@@ -530,10 +530,6 @@ importers:
         version: 4.1.12(@types/node@25.9.9)(vite@7.3.8(@types/node@25.9.9)(jiti@1.21.7)(yaml@2.8.3))
 
   packages/@secretlint/walker:
-    dependencies:
-      picomatch:
-        specifier: 'catalog:'
-        version: 4.0.7
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -541,6 +537,9 @@ importers:
       '@types/picomatch':
         specifier: 'catalog:'
         version: 4.0.3
+      picomatch:
+        specifier: 'catalog:'
+        version: 4.0.7
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
