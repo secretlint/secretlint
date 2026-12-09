@@ -116,6 +116,8 @@ describe("compileIncludeGlob", () => {
         check("**/@((group)|test)/*.ts", { "(group)/a.ts": true, "test/a.ts": true, "group/a.ts": false });
         // `)` in braces does not close a `(` before them
         check("**/report ({draft),final)}.ts", { "report (draft).ts": true, "report (final).ts": true });
+        // A `{` that is not closed does not hide the `)` of an extglob
+        check("**/@(draft{|src)/*.ts", { "src/a.ts": true, "draft{/a.ts": true, "draft/a.ts": false });
     });
 
     it("gives the same results as picomatch for `*`, `?`, `**`, classes, and braces", () => {

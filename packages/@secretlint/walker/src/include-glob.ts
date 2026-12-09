@@ -198,24 +198,45 @@ const EXTGLOB_CHARACTERS = new Set(["@", "?", "*", "+", "!"]);
  * Escaped characters and the characters in a class are skipped. An opening character without a closing one is not in the map.
  */
 const findPairs = (pattern: string): Map<number, number> => {
-    const pairs = new Map<number, number>();
-    const stack: number[] = [];
-    let index = 0;
-    while (index < pattern.length) {
-        const character = pattern[index];
-        if (character === "\\") {
-            index += 2;
-            continue;
-        }
-        if (character === "[") {
-            const parsed = parseClass(pattern, index);
-            if (parsed !== null) {
-                index = parsed.end;
+    /** Call `visit` with the index of each character that is not escaped and not in a class */
+    const scan = (visit: (character: string, index: number) => void): void => {
+        let index = 0;
+        while (index < pattern.length) {
+            const character = pattern[index] as string;
+            if (character === "\\") {
+                index += 2;
                 continue;
             }
-        } else if (character === "{" || character === "(") {
-            // A `(` without an extglob character is pushed too, so that its `)` does not close an extglob:
-            // `@((group)|test)`. It is not recorded as a pair, and it matches itself.
+            if (character === "[") {
+                const parsed = parseClass(pattern, index);
+                if (parsed !== null) {
+                    index = parsed.end;
+                    continue;
+                }
+            }
+            visit(character, index);
+            index++;
+        }
+    };
+    // The braces first, so that a `{` that is not closed does not hide the `)` of an extglob: `@(draft{|src)`
+    const pairs = new Map<number, number>();
+    const braces: number[] = [];
+    scan((character, index) => {
+        if (character === "{") {
+            braces.push(index);
+        } else if (character === "}") {
+            const openIndex = braces.pop();
+            if (openIndex !== undefined) pairs.set(openIndex, index);
+        }
+    });
+    const closingBraces = new Map<number, number>();
+    for (const [openIndex, closeIndex] of pairs) closingBraces.set(closeIndex, openIndex);
+    // Then the parentheses, in the paired braces.
+    // A `(` without an extglob character is pushed too, so that its `)` does not close an extglob:
+    // `@((group)|test)`. It is not recorded as a pair, and it matches itself.
+    const stack: number[] = [];
+    scan((character, index) => {
+        if (character === "(" || (character === "{" && pairs.has(index))) {
             stack.push(index);
         } else if (character === ")") {
             // Only the `(` on the top closes: a `)` in braces does not close a `(` before the braces
@@ -227,18 +248,13 @@ const findPairs = (pattern: string): Map<number, number> => {
                 }
             }
         } else if (character === "}") {
-            // The nearest `{`. The `(` after it are not closed
-            for (let depth = stack.length - 1; depth >= 0; depth--) {
-                const openIndex = stack[depth] as number;
-                if (pattern[openIndex] === "{") {
-                    pairs.set(openIndex, index);
-                    stack.length = depth;
-                    break;
-                }
+            const openIndex = closingBraces.get(index);
+            if (openIndex !== undefined) {
+                // The `(` after the `{` are not closed
+                stack.length = stack.lastIndexOf(openIndex);
             }
         }
-        index++;
-    }
+    });
     return pairs;
 };
 
