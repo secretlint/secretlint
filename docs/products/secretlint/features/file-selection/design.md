@@ -4,9 +4,9 @@
 
 ## About this document
 
-This document describes how the ignore rules of [File selection](requirements.md) are matched.
+This document describes how the globs of the user and the ignore rules of [File selection](requirements.md) are matched.
 The parent Product is [Secretlint](../../product.md).
-Like the Requirements, it covers only the ignore rules.
+Like the Requirements, it covers only the globs and the ignore rules.
 
 ### Audience
 
@@ -18,11 +18,32 @@ The format of `.gitignore` in the [Git manual](https://git-scm.com/docs/gitignor
 
 ### Outside this document
 
-Expanding the globs of the user, symbolic links, and the lint of the chosen files.
+How a glob is split into a directory to walk and the rest, symbolic links, and the lint of the chosen files.
 
 ## Implementation approach
 
 `searchFiles()` of the `secretlint` package calls `walk()` of `@secretlint/walker` with the built-in rules, the names of the ignore files, and `ignoreCase: true`.
+
+### The globs of the user are matched by `include-glob.ts`
+
+The walker splits a glob into the directory to walk and the rest, and tests the path of each file from that directory with `compileIncludeGlob()` of `include-glob.ts`.
+The module has no dependency, and it does not import Node.js or the other modules of the walker, so it can be used in other places later.
+The ignore rules are matched by `gitignore.ts` and `glob.ts`, which keep the meaning of Git and have no braces. The two are not merged: an option for braces in `glob.ts` would put the syntax of the command line into the matcher of Git, and a change for one syntax could change the other.
+
+`compileIncludeGlob()` parses a pattern into parts (characters, `?`, classes, `*`, `**`, and groups for braces and extglobs), and compiles them into a nondeterministic automaton (a Thompson NFA):
+
+- Braces are groups of alternatives in the automaton, not expanded into many patterns, so `{a,b}{a,b}{a,b}...` does not make the number of patterns grow exponentially. A range such as `{1..10}` is expanded into its members, up to 10,000.
+- `**` as a whole segment becomes "any characters" with the `/` next to it: `**/` matches nothing or characters that end with `/`, and `/**` at the end matches nothing or `/` and characters. The details of picomatch, such as `**` in braces and `**` before `{`, follow the results of picomatch, which the tests check.
+- The automaton is run as a deterministic automaton that is built while paths are tested (a lazy DFA). A state of it is a set of the states of the NFA, and characters that all states treat in the same way share a column of the table. A test reads each character of a path once and looks up one cell of the table.
+- `!(...)` can not be expressed by such an automaton. A pattern with it is run on the NFA directly: at each position, the alternatives are run on the rest of the name, and the positions that they do not reach are where the part after `!(...)` starts.
+- When the deterministic automaton would have more than 2,000 states, the test runs on the NFA directly, so the memory stays small for any pattern.
+
+A path that is the same as the pattern matches it, and `./` at the start of a pattern is removed, as in picomatch.
+
+### The globs are compared with picomatch in the tests
+
+`test/include-glob.test.ts` generates random patterns from the syntax and random paths with a fixed seed, and checks that the results are the same as picomatch, which is a devDependency for this purpose only.
+The cases in which Secretlint follows Bash instead of picomatch (see the Requirements) are tested one by one, and the tokens that picomatch reads in its own way (`?` after an extglob, `**` next to an extglob, `***`) are left out of the random patterns.
 
 ### The ignore file given by `--secretlintignore`
 
@@ -60,7 +81,15 @@ A matcher puts names and extensions in tables, so an entry is tested with a few 
 A rule is compiled to a list of parts for the whole name or path only when it has `?`, a character class, an escape, or `**` that is not a whole segment.
 With `ignoreCase`, the name of an entry is converted to lowercase once, and all levels compare the same string.
 
-### Time of a match
+### Time of a match of a glob
+
+The time of a test is in proportion to the length of the path for a pattern without `!(...)`, because the deterministic automaton reads each character once.
+With `!(...)`, it is at most (length of a name)² × (number of states).
+picomatch builds a regular expression, and a backtracking engine takes exponential time for some patterns: `*a*a*a*a*a*b` took 5 seconds for a name of 100 characters of `a` with picomatch 4.0.7, and the walker returns in about a millisecond, including the compile.
+
+The matcher is slower than the regular expressions of picomatch for a long path: on the 22,390 paths of the vscode repository (69 characters on average), a pattern such as `**/*.{js,ts}` takes about 8 ms where picomatch takes about 5 ms. The walk of the same repository takes about 60 ms, and the difference is within its variation.
+
+### Time of a match of an ignore rule
 
 An ignore file can come from a repository that the user does not trust, so a rule must not make the walk hang.
 The matcher does not use regular expressions and does not try every way to match the wildcards. When the rest of a rule does not match, only the last `*` and the last `**` move forward, which is enough to find a match if there is one.
@@ -104,6 +133,7 @@ sequenceDiagram
 ## APIs and interfaces
 
 - `walk({ cwd, patterns, ignoreFiles, extraIgnorePatterns, ignoreCase, ... })` and `walkSync()` of `@secretlint/walker`. `ignoreCase` is false by default in the library, like Git on a case-sensitive file system. The command always passes true.
+- `compileIncludeGlob(pattern)` returns a function that tests a relative path with `/`. It is internal to `@secretlint/walker`.
 - `compileGitignore(contents, { ignoreCase })` returns a matcher with `test(path)` for a path, and `forDirectory(dir)` and `testEntry(rules, name, isDirectory)` for the entries of a directory. It is internal to `@secretlint/walker`.
 
 ## External service integration
@@ -124,9 +154,29 @@ None in addition to the Requirements.
 
 ## Deployment notes
 
-`@secretlint/walker` no longer depends on the `ignore` package (node-ignore).
+`@secretlint/walker` no longer depends on the `ignore` package (node-ignore) or on `picomatch`. It has no dependency.
 
 ## Alternatives considered
+
+### Keep picomatch for the globs
+
+picomatch has no dependency, so the gain in the number of packages is small. It was replaced so that the walker has no dependency, and so that a glob can not take exponential time for a file name in a repository.
+
+### Add braces to `glob.ts`
+
+`glob.ts` matches the rules of `.gitignore`, which have no braces. Adding braces to it, or an option for them, would mix the syntax of the command line into the matcher of Git. The syntaxes are kept in separate modules (see the Requirements: globs have braces, ignore rules do not).
+
+### Expand braces into patterns and match each with `glob.ts`
+
+Most tools expand braces first. The number of patterns grows exponentially with the number of braces, and `glob.ts` differs from picomatch in other points: it matches bytes of UTF-8, and an unclosed `[` matches nothing.
+
+### Translate a glob into a regular expression
+
+It is what picomatch does, and the regular expressions of V8 are fast. A backtracking engine takes exponential time for some patterns and long names, and a repository can have names that someone whom the user does not trust chose.
+
+### Follow every result of picomatch
+
+Some results of picomatch depend on how it builds a regular expression, such as `[!a]` that matches `!` and `@(a|b)?` that matches `a`. Copying them would mean copying the regular expressions, and the cases are listed in the Requirements instead.
 
 ### Keep node-ignore for the rules that the fast path does not support
 

@@ -82,7 +82,7 @@ To choose the rules and their options, set up a configuration file:
 npx secretlint --init
 ```
 
-:memo: Secretlint supports [glob pattern](https://github.com/mrmlnc/fast-glob#basic-syntax) and glob pattern should be wrapped by a double quote.
+:memo: Secretlint accepts file paths and [glob patterns](#glob-patterns). Wrap a glob pattern in double quotes, so that your shell does not expand it.
 
 It is also possible to install Secretlint globally using `npm install --global`. But, We do not recommend it, some rules may be broken globally.
 
@@ -109,9 +109,8 @@ For more details, please see [publish/binary-compiler](./publish/binary-compiler
     $ secretlint [file|glob*]
     
     Note
-    supported glob syntax is based on picomatch (the engine used by micromatch)
-    https://github.com/micromatch/picomatch#globbing-features
-    https://github.com/micromatch/micromatch#matching-features
+    Glob patterns: * ? ** [abc] {a,b} {1..3} @(a|b) and more
+    https://github.com/secretlint/secretlint#glob-patterns
     
     Options
     --init             setup config file. Create .secretlintrc.json file from your package.json
@@ -360,6 +359,29 @@ secretlint --no-gitignore "**/*"
 > - Include patterns follow picomatch glob syntax (brace expansion, `**`, character classes, …). The cascaded ignore stack (`.gitignore`, `.secretlintignore`, and the built-in ignore list) follows standard `.gitignore` semantics, which does NOT support brace expansion — write `**/.cache` rather than `**/{cache,tmp}` for ignore patterns.
 > - Patterns are interpreted as globs by default. When a pattern resolves to an existing on-disk path the walker treats it literally even if the name contains glob metacharacters (`[`, `(`, `{`, `?`), mirroring globby's old `convertPathToPattern` behaviour. Pass `--no-glob` to force literal handling for paths that don't yet exist on disk.
 > - Symlinks (both files and directories) found while walking are not followed. Pass the symlink path explicitly (e.g. `secretlint "path/to/link/**/*"`) to scan its target.
+
+### Glob patterns
+
+The paths that you pass to `secretlint` are glob patterns. Secretlint matches them by itself, without a glob library.
+
+| Syntax | Matches | Example |
+| ------ | ------- | ------- |
+| `*` | Any characters in a file or directory name, except `/` | `*.js` matches `a.js` and `.eslintrc.js` |
+| `?` | One character, except `/` | `?.txt` matches `a.txt` |
+| `**` | Any number of directories, including none, when it is a whole part between `/` | `src/**/*.ts` matches `src/a.ts` and `src/x/y/a.ts` |
+| `[abc]`, `[a-z]` | One of the characters. `[!a]` and `[^a]` match a character other than `a`. `[[:digit:]]` and other POSIX classes are supported | `file[0-9].txt` |
+| `{a,b}` | One of the alternatives. They can have wildcards and other braces | `**/*.{js,ts}` matches `.js` and `.ts` files |
+| `{1..3}`, `{a..c}` | One of the members of the range, as in Bash. `{01..10}` and `{1..9..2}` are supported too | `log{1..3}.txt` |
+| `@(a\|b)`, `?(a\|b)`, `*(a\|b)`, `+(a\|b)`, `!(a\|b)` | One, zero or one, any number, one or more, or none of the alternatives (extglobs of Bash) | `*.@(js\|ts)` |
+| `!` at the start | Leaves out the files that the rest of the pattern matches | `secretlint "**/*" "!**/*.test.js"` |
+
+- `*`, `?`, and `**` match names that start with `.` too, so `**/*` matches every file, such as `.env`.
+- A brace without `,` or a range (`{a}`) matches itself. `(` and `)` without one of `@?*+!` before them match themselves, so `app/(group)/**/*` matches the directory `(group)` of Next.js. A class without a range, such as `[param]`, matches its text too, so `**/[param]/*.ts` matches the directory `[param]`.
+- The case of letters is not ignored.
+- A path to an existing file is matched as it is, even when its name has `[`, `{`, `(`, or `?`. Pass `--no-glob` to treat every argument as a path.
+
+Braces are supported in these patterns because they are written side by side on one command line, where `{a,b}` is a useful short form.
+The ignore files (`.gitignore` and `.secretlintignore`) do not support braces, as in Git: write one rule on each line instead.
 
 ### Ignoring by comment
 
