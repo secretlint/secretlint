@@ -59,4 +59,13 @@ describe("walk - stat-then-fallback for literal paths", () => {
         });
         expect(results).toEqual([]);
     });
+
+    it("matches a route directory such as [param] and (group) from a glob", async () => {
+        const rel = (paths: string[]) => paths.map((p) => path.relative(fixtureDir, p).replaceAll("\\", "/")).sort();
+        expect(rel(await walk({ cwd: fixtureDir, patterns: ["**/[param]/*.ts"] }))).toEqual(["[param]/b.ts"]);
+        expect(rel(await walk({ cwd: fixtureDir, patterns: ["**/(group)/*.ts"] }))).toEqual(["(group)/a.ts"]);
+        expect(rel(await walk({ cwd: fixtureDir, patterns: ["**/@((group)|\\[param\\])/*.ts"] }))).toEqual([
+            "(group)/a.ts",
+        ]);
+    });
 });

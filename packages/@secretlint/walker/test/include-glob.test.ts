@@ -72,6 +72,9 @@ describe("compileIncludeGlob", () => {
         check("[[:digit:]].ts", { "1.ts": true, "a.ts": false });
         check("x[^a]y", { "x/y": false, xby: true });
         check("[]]", { "]": true });
+        // A class without a range or other special characters also matches its text, as in picomatch
+        check("**/[param]/*.ts", { "[param]/b.ts": true, "p/b.ts": true, "[param]x/b.ts": false });
+        check("[a-c]/*", { "b/x": true, "[a-c]/x": false });
         // A class that is not closed matches itself
         check("[a", { "[a": true, a: false });
     });
@@ -108,6 +111,8 @@ describe("compileIncludeGlob", () => {
         // A route group of Next.js. picomatch reads `(group)` as a group of a regular expression and also matches `group/a.ts`.
         check("app/(group)/*.ts", { "app/(group)/a.ts": true, "app/group/a.ts": false });
         check("a|b", { "a|b": true, a: false });
+        // `)` of `(group)` does not close the extglob
+        check("**/@((group)|test)/*.ts", { "(group)/a.ts": true, "test/a.ts": true, "group/a.ts": false });
     });
 
     it("gives the same results as picomatch for `*`, `?`, `**`, classes, and braces", () => {

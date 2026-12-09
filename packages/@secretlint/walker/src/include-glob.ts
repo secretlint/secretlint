@@ -5,7 +5,7 @@
  * - `*` matches any characters except `/`, and `?` matches one character except `/`.
  * - `**` as a whole segment matches any number of directories, including none. Elsewhere it is the same as `*`.
  * - `[...]` matches one character of a class: ranges, `!` or `^` for negation, and `[:alpha:]` and other POSIX classes.
- *   A class does not match `/`.
+ *   A class does not match `/`. A class without a range or other special characters, such as `[param]`, also matches its text, as in picomatch.
  * - `{a,b}` matches one of the alternatives, and the alternatives can have braces and wildcards.
  *   `{1..10}`, `{a..e}`, and `{1..10..2}` match the members of a range, as in Bash.
  *   A brace without `,` or a range (`{a}`) and a brace that is not closed match themselves.
@@ -186,10 +186,14 @@ const expandRange = (text: string): string[] | null => {
     return null;
 };
 
+/** The content of a class that picomatch also matches as text: no character that is special in a regular expression */
+const LITERAL_CLASS_RE = /^[^-*+?.^${}(|)[\]\\]+$/;
+
 const EXTGLOB_CHARACTERS = new Set(["@", "?", "*", "+", "!"]);
 
 /**
  * Find the pairs of braces and of the parentheses of `@(`, `?(`, `*(`, `+(`, and `!(`.
+ * Other parentheses are paired too, but they are not in the map.
  * Returns a map from the index of an opening character to the index of its closing one.
  * Escaped characters and the characters in a class are skipped. An opening character without a closing one is not in the map.
  */
@@ -209,10 +213,9 @@ const findPairs = (pattern: string): Map<number, number> => {
                 index = parsed.end;
                 continue;
             }
-        } else if (
-            character === "{" ||
-            (character === "(" && index > 0 && EXTGLOB_CHARACTERS.has(pattern[index - 1] as string))
-        ) {
+        } else if (character === "{" || character === "(") {
+            // A `(` without an extglob character is pushed too, so that its `)` does not close an extglob:
+            // `@((group)|test)`. It is not recorded as a pair, and it matches itself.
             stack.push(index);
         } else if (character === "}" || character === ")") {
             const opening = character === "}" ? "{" : "(";
@@ -220,7 +223,9 @@ const findPairs = (pattern: string): Map<number, number> => {
             for (let depth = stack.length - 1; depth >= 0; depth--) {
                 const openIndex = stack[depth] as number;
                 if (pattern[openIndex] === opening) {
-                    pairs.set(openIndex, index);
+                    const isExtglob =
+                        opening === "{" || (openIndex > 0 && EXTGLOB_CHARACTERS.has(pattern[openIndex - 1] as string));
+                    if (isExtglob) pairs.set(openIndex, index);
                     stack.length = depth;
                     break;
                 }
@@ -319,7 +324,23 @@ const parseAlternatives = (
         if (character === "[") {
             const parsed = parseClass(pattern, index);
             if (parsed !== null && parsed.end <= end) {
-                sequence.push({ type: "class", test: parsed.test });
+                const content = pattern.slice(index + 1, parsed.end - 1);
+                if (LITERAL_CLASS_RE.test(content)) {
+                    // picomatch also matches the text of a class without range or other special characters,
+                    // so `[param]` matches the directory `[param]` of a route as well as one of `p`, `a`, `r`, and `m`
+                    const literal = Array.from(pattern.slice(index, parsed.end), (c): Node => ({
+                        type: "char",
+                        code: c.charCodeAt(0),
+                    }));
+                    sequence.push({
+                        type: "group",
+                        alternatives: [[{ type: "class", test: parsed.test }], literal],
+                        optional: false,
+                        repeat: false,
+                    });
+                } else {
+                    sequence.push({ type: "class", test: parsed.test });
+                }
                 index = parsed.end;
                 continue;
             }

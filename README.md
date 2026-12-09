@@ -376,7 +376,7 @@ The paths that you pass to `secretlint` are glob patterns. Secretlint matches th
 | `!` at the start | Leaves out the files that the rest of the pattern matches | `secretlint "**/*" "!**/*.test.js"` |
 
 - `*`, `?`, and `**` match names that start with `.` too, so `**/*` matches every file, such as `.env`.
-- A brace without `,` or a range (`{a}`) matches itself. `(` and `)` without one of `@?*+!` before them match themselves, so `app/(group)/**/*` matches the directory `(group)` of Next.js.
+- A brace without `,` or a range (`{a}`) matches itself. `(` and `)` without one of `@?*+!` before them match themselves, so `app/(group)/**/*` matches the directory `(group)` of Next.js. A class without a range, such as `[param]`, matches its text too, so `**/[param]/*.ts` matches the directory `[param]`.
 - The case of letters is not ignored.
 - A path to an existing file is matched as it is, even when its name has `[`, `{`, `(`, or `?`. Pass `--no-glob` to treat every argument as a path.
 

@@ -191,7 +191,7 @@ None for this part of the feature.
 The syntax is the one that Secretlint accepted before this change, when it used picomatch with `{ dot: true }`, so that the globs of the users choose the same files (the principle "Semantic Versioning"):
 
 - `*` and `?` match characters except `/`, and `**` as a whole segment matches any number of directories, including none.
-- `[...]` matches one character of a class, with ranges, negation by `!` or `^`, and POSIX classes such as `[:digit:]`.
+- `[...]` matches one character of a class, with ranges, negation by `!` or `^`, and POSIX classes such as `[:digit:]`. A class without a range or other characters that are special in a regular expression, such as `[param]`, also matches its text, so a glob can name a route directory such as `[param]`.
 - `{a,b}` matches one of the alternatives, and the alternatives can have wildcards and braces. `{1..3}` and `{a..c}` match the members of a range.
 - `@(a|b)`, `?(a|b)`, `*(a|b)`, `+(a|b)`, and `!(a|b)` are the extglobs of Bash.
 - The wildcards match a name that starts with `.`, so `**/*` matches every file.
