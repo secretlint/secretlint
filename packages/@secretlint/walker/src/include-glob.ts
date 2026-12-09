@@ -217,15 +217,21 @@ const findPairs = (pattern: string): Map<number, number> => {
             // A `(` without an extglob character is pushed too, so that its `)` does not close an extglob:
             // `@((group)|test)`. It is not recorded as a pair, and it matches itself.
             stack.push(index);
-        } else if (character === "}" || character === ")") {
-            const opening = character === "}" ? "{" : "(";
-            // The nearest opening character of the same kind. The ones after it are not closed.
+        } else if (character === ")") {
+            // Only the `(` on the top closes: a `)` in braces does not close a `(` before the braces
+            const openIndex = stack[stack.length - 1];
+            if (openIndex !== undefined && pattern[openIndex] === "(") {
+                stack.pop();
+                if (openIndex > 0 && EXTGLOB_CHARACTERS.has(pattern[openIndex - 1] as string)) {
+                    pairs.set(openIndex, index);
+                }
+            }
+        } else if (character === "}") {
+            // The nearest `{`. The `(` after it are not closed
             for (let depth = stack.length - 1; depth >= 0; depth--) {
                 const openIndex = stack[depth] as number;
-                if (pattern[openIndex] === opening) {
-                    const isExtglob =
-                        opening === "{" || (openIndex > 0 && EXTGLOB_CHARACTERS.has(pattern[openIndex - 1] as string));
-                    if (isExtglob) pairs.set(openIndex, index);
+                if (pattern[openIndex] === "{") {
+                    pairs.set(openIndex, index);
                     stack.length = depth;
                     break;
                 }
@@ -328,10 +334,9 @@ const parseAlternatives = (
                 if (LITERAL_CLASS_RE.test(content)) {
                     // picomatch also matches the text of a class without range or other special characters,
                     // so `[param]` matches the directory `[param]` of a route as well as one of `p`, `a`, `r`, and `m`
-                    const literal = Array.from(pattern.slice(index, parsed.end), (c): Node => ({
-                        type: "char",
-                        code: c.charCodeAt(0),
-                    }));
+                    const literal: Node[] = [];
+                    for (let at = index; at < parsed.end; at++)
+                        literal.push({ type: "char", code: pattern.charCodeAt(at) });
                     sequence.push({
                         type: "group",
                         alternatives: [[{ type: "class", test: parsed.test }], literal],

@@ -75,6 +75,7 @@ describe("compileIncludeGlob", () => {
         // A class without a range or other special characters also matches its text, as in picomatch
         check("**/[param]/*.ts", { "[param]/b.ts": true, "p/b.ts": true, "[param]x/b.ts": false });
         check("[a-c]/*", { "b/x": true, "[a-c]/x": false });
+        check("**/[😀]/*.ts", { "[😀]/a.ts": true });
         // A class that is not closed matches itself
         check("[a", { "[a": true, a: false });
     });
@@ -113,6 +114,8 @@ describe("compileIncludeGlob", () => {
         check("a|b", { "a|b": true, a: false });
         // `)` of `(group)` does not close the extglob
         check("**/@((group)|test)/*.ts", { "(group)/a.ts": true, "test/a.ts": true, "group/a.ts": false });
+        // `)` in braces does not close a `(` before them
+        check("**/report ({draft),final)}.ts", { "report (draft).ts": true, "report (final).ts": true });
     });
 
     it("gives the same results as picomatch for `*`, `?`, `**`, classes, and braces", () => {
