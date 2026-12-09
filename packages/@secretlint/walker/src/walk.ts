@@ -1,6 +1,5 @@
 import { readdirSync, realpathSync, statSync, type Dirent } from "node:fs";
 import path from "node:path";
-import picomatch from "picomatch";
 import {
     createDirIgnoreState,
     createRootIgnore,
@@ -11,6 +10,7 @@ import {
     type IgnoreChain,
 } from "./ignore-stack.js";
 import { isDynamicPattern, splitGlobRoot } from "./glob-root.js";
+import { compileNodeGlob } from "./node-glob-matcher.js";
 import { relativeFrom } from "./relative.js";
 
 /** Public options for {@link walk}. */
@@ -78,20 +78,10 @@ type CompiledMatcher = ((relPath: string) => boolean) | null;
 /**
  * Compile a list of glob patterns into a single matcher.
  *
- * Picomatch is used (rather than the gitignore matcher or `path.matchesGlob`) for
- * three reasons:
- *
- * 1. Brace expansion. Patterns like `**\/*.{ts,js}` are common in CLI usage
- *    but gitignore rules do not expand braces. The cascade ignore stack
- *    uses its own matcher: gitignore is a different pattern language from
- *    globs and the two should not be unified.
- * 2. Dotfile traversal under `**`. `path.matchesGlob` (Node 22+) and
- *    `fs.glob` do not match dotfiles via `**\/*`, and there is no `dot`
- *    flag to opt in. Picomatch's `{ dot: true }` makes `**\/*` match every
- *    file as users expect.
- * 3. Picomatch is the same engine that micromatch / globby / fast-glob
- *    wrap, so its glob dialect is the de-facto standard in the Node
- *    ecosystem.
+ * The patterns are matched by `path.matchesGlob()` of Node.js (see `node-glob-matcher.ts`), not by
+ * the matcher of the ignore rules: include patterns have braces (`**\/*.{ts,js}`), and gitignore rules do not.
+ * `path.matchesGlob()` has no `dot` option, so `node-glob-matcher.ts` replaces the leading `.` of each name
+ * so that `**\/*` matches dotfiles too.
  *
  * Negation patterns (those starting with `!`) are split out and applied
  * separately, mirroring micromatch's semantics: a path is included when
@@ -112,9 +102,9 @@ const compileMatcher = (patterns: readonly string[]): CompiledMatcher => {
     const negatives: ((p: string) => boolean)[] = [];
     for (const pattern of patterns) {
         if (pattern.startsWith("!")) {
-            negatives.push(picomatch(pattern.slice(1), { dot: true }));
+            negatives.push(compileNodeGlob(pattern.slice(1)));
         } else {
-            positives.push(picomatch(pattern, { dot: true }));
+            positives.push(compileNodeGlob(pattern));
         }
     }
     return (relPath) => {
