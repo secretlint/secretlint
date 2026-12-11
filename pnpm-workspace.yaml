@@ -7,7 +7,7 @@ packages:
 
 catalog:
   "@playwright/test": "^1.65.0"
-  "@rollup/plugin-commonjs": "^29.0.3"
+  "@rollup/plugin-commonjs": "^29.1.0"
   "@rollup/plugin-node-resolve": "^16.0.3"
   "@rollup/plugin-typescript": "^12.3.1"
   "@textlint/regexp-string-matcher": "^2.0.3"
@@ -24,12 +24,12 @@ catalog:
   "lint-staged": "^16.4.0"
   "node-sarif-builder": "^4.1.0"
   "picomatch": "^4.0.7"
-  oxfmt: "^0.79.0"
+  oxfmt: "^0.82.0"
   oxlint: "^1.94.0"
   oxlint-tsgolint: "^7.0.2007"
   "rc-config-loader": "^4.2.0"
   "rimraf": "^6.1.4"
-  "rollup": "^4.68.2"
+  "rollup": "^4.70.1"
   "rollup-plugin-polyfill-node": "^0.13.0"
   "scaffdog": "^4.1.0"
   "structured-source": "^4.0.0"
