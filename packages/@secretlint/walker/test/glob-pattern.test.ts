@@ -621,6 +621,33 @@ describe("compileGlobPattern", () => {
             }
         });
 
+        it("does not take long for a repeated group of many !(...)", () => {
+            // A path can pass any subset of the `!(...)`, so the table is not used
+            const names = [
+                "prod",
+                "test",
+                "mock",
+                "dev",
+                "stage",
+                "build",
+                "vendor",
+                "demo",
+                "local",
+                "tmp",
+                "old",
+                "sample",
+            ];
+            const pattern = `**/+(${names.map((name) => `!(${name})`).join("|")}).ts`;
+            const time = elapsed(() => {
+                const matcher = compileGlobPattern(pattern, { dot: true });
+                const expected = minimatchLikeNode(pattern, true);
+                for (const target of ["a/b.ts", "src/prod.ts", "prod.ts", "a/prodtest.ts", "a/b.js"]) {
+                    expect(matcher(target), target).toBe(expected(target));
+                }
+            });
+            expect(time).toBeLessThan(1000);
+        });
+
         it("goes on to match when the table of the fast matcher is full", () => {
             // Each of the last 14 characters can be `a` or `b`, so there are many sets of active states
             const matcher = compileGlobPattern(`*a${"?".repeat(14)}`);

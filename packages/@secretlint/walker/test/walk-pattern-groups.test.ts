@@ -76,12 +76,15 @@ describe("walk - a glob pattern means the same after it is split into a director
             try {
                 find(patterns);
             } catch (error) {
-                if (error instanceof GlobPatternError) return error.code;
+                // The error names the entry of `patterns`, not only the part after the directory or the `!`
+                if (error instanceof GlobPatternError) return patterns.includes(error.pattern) ? error.code : "?";
                 throw error;
             }
             return "";
         };
         expect(codeOf(["src/log{1..2000}.txt"])).toBe("TOO_MANY_BRACE_EXPANSIONS");
+        expect(codeOf([`./src/lib/${"a".repeat(5000)}*`])).toBe("PATTERN_TOO_LONG");
+        expect(codeOf(["**/*", `!src/${"!(a)".repeat(8)}`])).toBe("TOO_MANY_NEGATIONS");
         expect(codeOf(["src", "src/log{1..2000}.txt"])).toBe("TOO_MANY_BRACE_EXPANSIONS");
         expect(codeOf(["src", `src/${"!(a)".repeat(8)}`])).toBe("TOO_MANY_NEGATIONS");
         expect(codeOf(["src", "!{1..2000}"])).toBe("TOO_MANY_BRACE_EXPANSIONS");

@@ -10,7 +10,7 @@ import {
     type IgnoreChain,
 } from "./ignore-stack.js";
 import { isDynamicPattern, splitGlobRoot } from "./glob-root.js";
-import { compileGlobPattern, expandBraces } from "./glob-pattern.js";
+import { compileGlobPattern, expandBraces, GlobPatternError } from "./glob-pattern.js";
 import { relativeFrom } from "./relative.js";
 
 /** Public options for {@link walk}. */
@@ -91,10 +91,31 @@ type CompiledMatcher = ((relPath: string) => boolean) | null;
 // Patterns that match every file path when `dot` is true, so the matcher can be skipped.
 const MATCH_ALL_PATTERNS = new Set(["**", "**/*"]);
 
-const compileMatcher = (patterns: readonly string[], dot: boolean): CompiledMatcher => {
+/**
+ * Run `action` for a part of the entry `source` of `patterns`.
+ * An error for the part is thrown again for the whole entry, so the caller of the walker can find the entry.
+ */
+const forSource = <T>(source: string, action: () => T): T => {
+    try {
+        return action();
+    } catch (error) {
+        if (error instanceof GlobPatternError && error.pattern !== source) {
+            throw new GlobPatternError(error.code, error.reason, source);
+        }
+        throw error;
+    }
+};
+
+const compileMatcher = (
+    patterns: readonly string[],
+    sources: ReadonlyMap<string, string>,
+    dot: boolean,
+): CompiledMatcher => {
     if (patterns.length === 0) return null;
     if (dot && patterns.every((pattern) => MATCH_ALL_PATTERNS.has(pattern))) return null;
-    const matchers = patterns.map((pattern) => compileGlobPattern(pattern, { dot }));
+    const matchers = patterns.map((pattern) =>
+        forSource(sources.get(pattern) ?? pattern, () => compileGlobPattern(pattern, { dot })),
+    );
     if (matchers.length === 1) return matchers[0] as (relPath: string) => boolean;
     return (relPath) => matchers.some((matcher) => matcher(relPath));
 };
@@ -126,6 +147,8 @@ const withExclusions = (
 type PatternGroup = {
     rootDir: string;
     matchPatterns: string[];
+    /** For each of `matchPatterns`: the entry of `patterns` that it is a part of */
+    sources: Map<string, string>;
 };
 
 /**
@@ -159,9 +182,9 @@ const groupPatterns = (
     cwd: string,
     patterns: readonly string[] | undefined,
     noGlob: boolean | undefined,
-): { groups: PatternGroup[]; exclusions: string[] } => {
+): { groups: PatternGroup[]; exclusions: { pattern: string; source: string }[] } => {
     if (patterns === undefined || patterns.length === 0) {
-        return { groups: [{ rootDir: cwd, matchPatterns: [] }], exclusions: [] };
+        return { groups: [{ rootDir: cwd, matchPatterns: [], sources: new Map() }], exclusions: [] };
     }
     const exists = (pattern: string): boolean => {
         try {
@@ -172,38 +195,41 @@ const groupPatterns = (
         }
     };
     const byRoot = new Map<string, PatternGroup>();
-    const upsert = (rootDir: string, pattern: string): void => {
+    const upsert = (rootDir: string, pattern: string, source: string): void => {
         const absoluteRoot = rootDir === "" ? toPosix(cwd) : toPosix(path.resolve(cwd, rootDir));
         let group = byRoot.get(absoluteRoot);
         if (!group) {
-            group = { rootDir: absoluteRoot, matchPatterns: [] };
+            group = { rootDir: absoluteRoot, matchPatterns: [], sources: new Map() };
             byRoot.set(absoluteRoot, group);
         }
-        if (!group.matchPatterns.includes(pattern)) group.matchPatterns.push(pattern);
+        if (!group.matchPatterns.includes(pattern)) {
+            group.matchPatterns.push(pattern);
+            group.sources.set(pattern, source);
+        }
     };
-    const exclusions: string[] = [];
+    const exclusions: { pattern: string; source: string }[] = [];
     for (const raw of patterns) {
         const normalized = raw.replaceAll("\\", "/");
         const isExclusion = normalized.startsWith("!");
         const isDynamic = isDynamicPattern(normalized);
         if (noGlob || ((isDynamic || isExclusion) && exists(normalized)) || (!isDynamic && !isExclusion)) {
-            upsert(normalized, "");
+            upsert(normalized, "", raw);
             continue;
         }
         if (isExclusion) {
-            exclusions.push(normalized.slice(1));
+            exclusions.push({ pattern: normalized.slice(1), source: raw });
             continue;
         }
         const whole = splitGlobRoot(normalized);
-        const expanded = expandBraces(normalized).map((pattern) => splitGlobRoot(pattern));
+        const expanded = forSource(raw, () => expandBraces(normalized)).map((pattern) => splitGlobRoot(pattern));
         if (expanded.every((item) => item.rootDir === whole.rootDir)) {
             // One pattern is one matcher, which is faster than a matcher for each of the expanded patterns
-            upsert(whole.rootDir, whole.matchPattern);
+            upsert(whole.rootDir, whole.matchPattern, raw);
         } else {
-            for (const item of expanded) upsert(item.rootDir, item.matchPattern);
+            for (const item of expanded) upsert(item.rootDir, item.matchPattern, raw);
         }
     }
-    if (byRoot.size === 0) return { groups: [{ rootDir: cwd, matchPatterns: [] }], exclusions };
+    if (byRoot.size === 0) return { groups: [{ rootDir: cwd, matchPatterns: [], sources: new Map() }], exclusions };
     return { groups: [...byRoot.values()], exclusions };
 };
 
@@ -503,12 +529,14 @@ export const walkSync = (options: WalkOptions): string[] => {
     const visitedRealPaths = new Set<string>();
     const dot = options.dot === true;
     const { groups, exclusions } = groupPatterns(cwd, options.patterns, options.noGlob);
-    const exclusionMatchers = exclusions.map((pattern) => compileGlobPattern(pattern, { dot }));
+    const exclusionMatchers = exclusions.map(({ pattern, source }) =>
+        forSource(source, () => compileGlobPattern(pattern, { dot })),
+    );
     for (const group of groups) {
         const literalEntries = group.matchPatterns.filter((p) => p === "");
         const globPatterns = group.matchPatterns.filter((p) => p !== "");
         // The glob patterns are compiled also when they are not needed, so a pattern over a limit is always an error
-        const globMatcher = compileMatcher(globPatterns, dot);
+        const globMatcher = compileMatcher(globPatterns, group.sources, dot);
         if (literalEntries.length > 0 && globPatterns.length === 0) {
             const parentDir = path.dirname(group.rootDir);
             const seededChain = seedAncestorIgnore({

@@ -60,14 +60,17 @@ export type GlobPatternErrorCode =
 export class GlobPatternError extends Error {
     /** Why the pattern is not accepted */
     readonly code: GlobPatternErrorCode;
-    /** The whole pattern */
+    /** The whole pattern, as it was given */
     readonly pattern: string;
-    constructor(code: GlobPatternErrorCode, message: string, pattern: string) {
+    /** The reason in words, which is a part of the message. It can change: test `code`. */
+    readonly reason: string;
+    constructor(code: GlobPatternErrorCode, reason: string, pattern: string) {
         const shown = pattern.length > 80 ? `${pattern.slice(0, 80)}...` : pattern;
-        super(`Invalid glob pattern "${shown}": ${message}`);
+        super(`Invalid glob pattern "${shown}": ${reason}`);
         this.name = "GlobPatternError";
         this.code = code;
         this.pattern = pattern;
+        this.reason = reason;
     }
 }
 
@@ -1440,6 +1443,10 @@ const hasNestedNot = (automaton: Automaton): boolean =>
 
 /** The largest number of states of the deterministic automaton. A pattern that needs more is run by {@link run}. */
 const MAX_DFA_STATES = 2000;
+/** The largest number of ways to reach states with different `!(...)` passed, for one state of the deterministic automaton */
+const MAX_DFA_WAYS = 1000;
+/** The largest amount of work to build the table of a pattern with `!(...)`. A pattern that needs more is run without the table. */
+const MAX_DFA_WORK = 1_000_000;
 
 /**
  * A part of a state of the deterministic automaton: states of the pattern that are active together,
@@ -1614,8 +1621,15 @@ const createLazyDfa = (automaton: Automaton, start: number, match: number): ((te
         readers: { state: number; pending: number[] }[];
         isMatch: boolean;
     };
-    /** The readers of a state, and whether it matches, when the next character is `code` (-1: the end) */
-    const resolve = (state: number, code: number): Resolved => {
+    /** The work that was done to build the table, which is limited by {@link MAX_DFA_WORK} */
+    let tableWork = 0;
+    /**
+     * The readers of a state, and whether it matches, when the next character is `code` (-1: the end).
+     * Returns null when there are too many ways to pass the `!(...)` of the pattern, or the table took too much work:
+     * a repeated group of `!(...)`, such as `+(!(a)|!(b)|!(c))`, can be passed with any subset of them.
+     * The pattern is then run without the table.
+     */
+    const resolve = (state: number, code: number): Resolved | null => {
         const readersFound: Resolved["readers"] = [];
         let isMatch = false;
         for (const group of dfaStates[state] as DfaGroup[]) {
@@ -1628,6 +1642,7 @@ const createLazyDfa = (automaton: Automaton, start: number, match: number): ((te
                 if (s < 0) continue;
                 const key = `${s}|${item.added.join(",")}`;
                 if (reached.has(key)) continue;
+                if (reached.size >= MAX_DFA_WAYS || ++tableWork > MAX_DFA_WORK) return null;
                 reached.set(key, item);
                 switch (kinds[s]) {
                     case S_SPLIT:
@@ -1659,6 +1674,7 @@ const createLazyDfa = (automaton: Automaton, start: number, match: number): ((te
                 const addedKey = key.slice(key.indexOf("|") + 1);
                 let pending = pendingByKey.get(addedKey);
                 if (pending === undefined) {
+                    tableWork += group.pending.length + item.added.length;
                     pending = resolvePending([...group.pending, ...item.added], code);
                     pendingByKey.set(addedKey, pending);
                 }
@@ -1674,7 +1690,9 @@ const createLazyDfa = (automaton: Automaton, start: number, match: number): ((te
         const signature = signatures[classId] as Uint8Array;
         const code = classCodes[classId] as number;
         const targets: { state: number; pending: number[] }[] = [];
-        for (const reader of resolve(state, code).readers) {
+        const resolved = resolve(state, code);
+        if (resolved === null) return -1;
+        for (const reader of resolved.readers) {
             if (signature[readerIndex[reader.state] as number] !== 1) continue;
             const pending: number[] = [];
             // The content of a `!(...)` is tested in one segment
@@ -1710,12 +1728,16 @@ const createLazyDfa = (automaton: Automaton, start: number, match: number): ((te
             }
             let nextState = classId < currentWidth ? (currentTable[state * currentWidth + classId] as number) : -1;
             if (nextState === -1) {
-                if (dfaStates.length >= MAX_DFA_STATES) {
+                if (runner !== null || dfaStates.length >= MAX_DFA_STATES) {
                     runner ??= createRunner(automaton, start, match);
                     return runner(text);
                 }
                 resize(dfaStates.length, signatures.length);
                 nextState = transition(state, classId);
+                if (nextState === -1) {
+                    runner = createRunner(automaton, start, match);
+                    return runner(text);
+                }
                 table[state * width + classId] = nextState;
                 currentTable = table;
                 currentWidth = width;
@@ -1726,7 +1748,12 @@ const createLazyDfa = (automaton: Automaton, start: number, match: number): ((te
         }
         let isMatch = dfaIsMatch[state] as number;
         if (isMatch === -1) {
-            isMatch = resolve(state, -1).isMatch ? 1 : 0;
+            const resolved = resolve(state, -1);
+            if (resolved === null) {
+                runner = createRunner(automaton, start, match);
+                return runner(text);
+            }
+            isMatch = resolved.isMatch ? 1 : 0;
             dfaIsMatch[state] = isMatch;
         }
         return isMatch === 1;

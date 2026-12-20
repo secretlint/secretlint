@@ -133,13 +133,13 @@ The matcher compiles a pattern into states and advances all the states that can 
 - The time of a test is at most in proportion to (the number of states of the pattern) x (the length of the path). It never goes back in the path.
 - For a pattern without `!(...)`, the sets of active states are kept in a table while paths are tested, so a test is one lookup in the table for each character of the path.
 - `!(...)` means that its content does not match from a position to the end of the segment. The states that passed a `!(...)` carry the states of its content in the table, and they are dropped when the content matches, so a pattern with `!(...)` uses the table too.
-- A `!(...)` inside a `!(...)`, and a pattern whose table would have more than 2000 entries, are run without the table: all active states are advanced for each character, and the content of a `!(...)` is tested for all positions of a segment in one pass from the end of the segment. It is slower, and it stays in proportion to the length.
+- A `!(...)` inside a `!(...)`, a repeated group of many `!(...)` such as `+(!(a)|!(b)|!(c))`, and a pattern whose table would have more than 2000 entries, are run without the table: all active states are advanced for each character, and the content of a `!(...)` is tested for all positions of a segment in one pass from the end of the segment. It is slower, and it stays in proportion to the length.
 
 ### Limits
 
 `walk()` and `walkSync()` throw a `GlobPatternError` for a pattern over one of these limits. The limits keep the time and the memory of compiling a pattern small.
 
-The error has `code`, which says which limit, and `pattern`, the whole pattern. The codes are stable: test `error.code`, not the text of `error.message`.
+The error has `code`, which says which limit, and `pattern`, the entry of `patterns` as it was given. The codes are stable: test `error.code`, not the text of `error.message`.
 
 | `code` | Limit | Value |
 | ------ | ----- | ----- |
