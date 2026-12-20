@@ -1,3 +1,5 @@
+import { simplifyGlobPattern } from "./glob-pattern.js";
+
 // `*`, `?`, `[`, `]`, `{`, `}`, and the start of `@(...)`, `+(...)` and `!(...)`
 const DYNAMIC_RE = /[*?[\]{}]|[@+!]\(/;
 
@@ -49,4 +51,17 @@ const toRootDir = (staticSegments: readonly string[]): string => {
         if (/^[A-Za-z]:$/.test(first)) return `${first}/`;
     }
     return staticSegments.join("/");
+};
+
+/** The root of an absolute path: a UNC share (`//server/share/`), a drive (`C:/`), or `/` */
+const ABSOLUTE_ROOT = /^(?:\/\/[^/]+\/[^/]+(?:\/|$)|[A-Za-z]:\/|\/)/;
+
+/**
+ * {@link simplifyGlobPattern} without touching the root of an absolute pattern:
+ * `//server/share/` keeps its two slashes, and `..` does not remove `C:` of `C:/../src`.
+ */
+export const simplifyBelowRoot = (pattern: string): string => {
+    const root = ABSOLUTE_ROOT.exec(pattern)?.[0] ?? "";
+    const rest = pattern.slice(root.length);
+    return rest === "" ? pattern : root + simplifyGlobPattern(rest);
 };

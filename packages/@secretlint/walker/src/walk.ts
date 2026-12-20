@@ -10,14 +10,8 @@ import {
     type DirIgnoreState,
     type IgnoreChain,
 } from "./ignore-stack.js";
-import { isDynamicPattern, splitGlobRoot } from "./glob-root.js";
-import {
-    compileGlobStepper,
-    expandBraces,
-    GlobPatternError,
-    simplifyGlobPattern,
-    type GlobStepper,
-} from "./glob-pattern.js";
+import { isDynamicPattern, simplifyBelowRoot, splitGlobRoot } from "./glob-root.js";
+import { compileGlobStepper, expandBraces, GlobPatternError, type GlobStepper } from "./glob-pattern.js";
 import {
     combineFileMatchers,
     globFileMatcher,
@@ -244,7 +238,7 @@ const groupPatterns = (
         // `..` is removed with the segment before it before a pattern matches, as in Node.js,
         // so the directory to walk is read from the simpler pattern: `docs/*/../**/*.md` walks `docs` with `**/*.md`
         const expanded = forSource(raw, () => expandBraces(normalized)).map((pattern) => ({
-            ...splitGlobRoot(simplifyGlobPattern(pattern)),
+            ...splitGlobRoot(simplifyBelowRoot(pattern)),
             source: pattern,
         }));
         if (!DOT_DOT_SEGMENT.test(normalized) && expanded.every((item) => item.rootDir === whole.rootDir)) {

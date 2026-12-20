@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { splitGlobRoot, isDynamicPattern } from "../src/glob-root.js";
+import { splitGlobRoot, isDynamicPattern, simplifyBelowRoot } from "../src/glob-root.js";
 
 describe("isDynamicPattern", () => {
     it("returns true for *", () => {
@@ -59,5 +59,23 @@ describe("splitGlobRoot - the root of the file system", () => {
     });
     it("keeps a deeper absolute prefix", () => {
         expect(splitGlobRoot("/tmp/*.md")).toEqual({ rootDir: "/tmp", matchPattern: "*.md" });
+    });
+});
+
+describe("simplifyBelowRoot", () => {
+    it("removes `..` with the segment before it", () => {
+        expect(simplifyBelowRoot("docs/*/../**/*.md")).toBe("docs/**/*.md");
+    });
+    it("keeps a UNC share", () => {
+        expect(simplifyBelowRoot("//server/share/src/*.ts")).toBe("//server/share/src/*.ts");
+        expect(splitGlobRoot(simplifyBelowRoot("//server/share/src/*.ts")).rootDir).toBe("//server/share/src");
+    });
+    it("does not let `..` remove a drive", () => {
+        expect(simplifyBelowRoot("D:/../src/*.ts")).toBe("D:/../src/*.ts");
+        expect(simplifyBelowRoot("D:/a/*/../*.ts")).toBe("D:/a/*.ts");
+    });
+    it("keeps / of an absolute pattern", () => {
+        expect(simplifyBelowRoot("/a/*/../*.md")).toBe("/a/*.md");
+        expect(simplifyBelowRoot("/*.md")).toBe("/*.md");
     });
 });
