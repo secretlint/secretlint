@@ -1,6 +1,6 @@
 {
     "name": "@secretlint/config-creator",
-    "version": "15.0.0",
+    "version": "15.0.1",
     "description": "Config file creator for secretlint.",
     "keywords": [
         "secretlint"

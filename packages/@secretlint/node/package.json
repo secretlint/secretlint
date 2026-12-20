@@ -1,6 +1,6 @@
 {
     "name": "@secretlint/node",
-    "version": "15.0.0",
+    "version": "15.0.1",
     "description": "Secretlint client library for Node.js",
     "keywords": [
         "secretlint",
