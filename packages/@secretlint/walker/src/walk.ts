@@ -11,7 +11,13 @@ import {
     type IgnoreChain,
 } from "./ignore-stack.js";
 import { isDynamicPattern, splitGlobRoot } from "./glob-root.js";
-import { compileGlobStepper, expandBraces, GlobPatternError, type GlobStepper } from "./glob-pattern.js";
+import {
+    compileGlobStepper,
+    expandBraces,
+    GlobPatternError,
+    simplifyGlobPattern,
+    type GlobStepper,
+} from "./glob-pattern.js";
 import { combineFileMatchers, globFileMatcher, MATCH_ALL, type FileMatcher } from "./file-matcher.js";
 import { relativeFrom } from "./relative.js";
 
@@ -145,6 +151,9 @@ type PatternGroup = {
     sources: Map<string, string>;
 };
 
+/** A `..` segment, also as a member of braces (`{..,a}`), but not the `..` of a range (`{1..3}`) */
+const DOT_DOT_SEGMENT = /(?:^|[/{,])\.\.(?:[/},]|$)/;
+
 /**
  * Group user-supplied patterns by the static prefix they descend from.
  *
@@ -217,11 +226,13 @@ const groupPatterns = (
         }
         hasInclusion = true;
         const whole = splitGlobRoot(normalized);
+        // `..` is removed with the segment before it before a pattern matches, as in Node.js,
+        // so the directory to walk is read from the simpler pattern: `docs/*/../**/*.md` walks `docs` with `**/*.md`
         const expanded = forSource(raw, () => expandBraces(normalized)).map((pattern) => ({
-            ...splitGlobRoot(pattern),
+            ...splitGlobRoot(simplifyGlobPattern(pattern)),
             source: pattern,
         }));
-        if (expanded.every((item) => item.rootDir === whole.rootDir)) {
+        if (!DOT_DOT_SEGMENT.test(normalized) && expanded.every((item) => item.rootDir === whole.rootDir)) {
             // One pattern is one matcher, which is faster than a matcher for each of the expanded patterns
             upsert(whole.rootDir, whole.matchPattern, raw);
         } else {

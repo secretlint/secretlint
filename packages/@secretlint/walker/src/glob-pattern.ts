@@ -405,6 +405,14 @@ const splitPattern = (pattern: string): string[] => {
     return parts;
 };
 
+/**
+ * Make a pattern without braces simpler in the same way as {@link compileGlobPattern} does before it matches,
+ * so the directory that a pattern starts in can be read from the result: `docs/*\/../**\/*.md` is `docs/**\/*.md`.
+ */
+export const simplifyGlobPattern = (pattern: string): string => {
+    return splitPattern(pattern).join("/");
+};
+
 // ---------------------------------------------------------------------------------------------
 // A segment as a tree. It is built in the same way as the `AST` of minimatch,
 // because where `.` is allowed depends on how minimatch numbers the parts.
