@@ -18,7 +18,13 @@ import {
     simplifyGlobPattern,
     type GlobStepper,
 } from "./glob-pattern.js";
-import { combineFileMatchers, globFileMatcher, MATCH_ALL, type FileMatcher } from "./file-matcher.js";
+import {
+    combineFileMatchers,
+    globFileMatcher,
+    globFileMatcherFromAbove,
+    MATCH_ALL,
+    type FileMatcher,
+} from "./file-matcher.js";
 import { relativeFrom } from "./relative.js";
 
 /** Public options for {@link walk}. */
@@ -132,6 +138,15 @@ const createFileMatcher = (
 ): FileMatcher => {
     const include = patterns === null ? [MATCH_ALL] : patterns.map((pattern) => globFileMatcher(pattern));
     if (exclusions.length === 0) return combineFileMatchers(include, []);
+    // A walk that starts above `cwd`, such as from `../*/**` or `/[h]ome/**`, comes into `cwd` on its way
+    const down = path.relative(rootDir, cwd);
+    if (down !== "" && !isOutside(down)) {
+        const names = toPosix(down).split("/");
+        return combineFileMatchers(
+            include,
+            exclusions.map((exclusion) => globFileMatcherFromAbove(exclusion, names)),
+        );
+    }
     const fromCwd = toPosix(path.relative(cwd, rootDir));
     const prefix = fromCwd === "" ? "" : `${fromCwd}/`;
     return combineFileMatchers(
@@ -242,7 +257,7 @@ const groupPatterns = (
                 // and a pattern that starts with `/` only because a member of the braces is empty
                 // (`{src,}/a`) matches no path from `cwd`
                 if (item.matchPattern === "") continue;
-                if (!isAbsolute && item.rootDir === "/" && item.source.startsWith("/")) continue;
+                if (!isAbsolute && item.rootDir === "/" && /^\/[^/]/.test(item.source)) continue;
                 upsert(item.rootDir, item.matchPattern, raw);
             }
         }

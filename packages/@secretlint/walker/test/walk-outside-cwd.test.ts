@@ -92,3 +92,58 @@ describe("walk - an absolute glob whose first segment has glob characters", () =
         }
     });
 });
+
+describe("walk - exclusions in a walk that starts above cwd", () => {
+    let dir: string;
+    beforeAll(() => {
+        // dir/app/{a.md,ignored.md,sub/ignored.md}, dir/other/{a.md,ignored.md}
+        dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "walker-above-exclusion-")));
+        mkdirSync(path.join(dir, "app", "sub"), { recursive: true });
+        mkdirSync(path.join(dir, "other"));
+        for (const file of ["app/a.md", "app/ignored.md", "app/sub/ignored.md", "other/a.md", "other/ignored.md"]) {
+            writeFileSync(path.join(dir, file), "");
+        }
+    });
+    afterAll(() => {
+        rmSync(dir, { recursive: true, force: true });
+    });
+    const run = (patterns: string[]) =>
+        walkSync({ cwd: path.join(dir, "app"), patterns })
+            .map((p) => path.relative(dir, p).replaceAll("\\", "/"))
+            .sort();
+
+    it("matches an exclusion with the path from cwd", () => {
+        expect(run(["../*/**/*.md", "!ignored.md"])).toEqual([
+            "app/a.md",
+            "app/sub/ignored.md",
+            "other/a.md",
+            "other/ignored.md",
+        ]);
+        expect(run(["../*/**/*.md", "!**/ignored.md"])).toEqual(["app/a.md", "other/a.md", "other/ignored.md"]);
+    });
+
+    it.skipIf(process.platform === "win32")("matches an exclusion from cwd for an absolute glob from /", () => {
+        const [first, ...rest] = dir.split("/").filter(Boolean) as [string, ...string[]];
+        const pattern = `/[${first[0]}]${first.slice(1)}/${rest.join("/")}/app/*.md`;
+        expect(run([pattern, "!ignored.md"])).toEqual(["app/a.md"]);
+    });
+});
+
+describe("walk - an absolute glob from a member of braces", () => {
+    it.skipIf(process.platform === "win32")("keeps `//` from `{/,docs}/` and drops `/` from an empty member", () => {
+        const cwd = realpathSync(mkdtempSync(path.join(os.tmpdir(), "walker-brace-root-")));
+        try {
+            mkdirSync(path.join(cwd, "docs"));
+            writeFileSync(path.join(cwd, "docs", "a.md"), "");
+            const rel = (paths: string[]) => paths.map((p) => path.relative(cwd, p).replaceAll("\\", "/"));
+            // `{docs,}/*.md` is `docs/*.md` and `/*.md`, and the second one comes only from the empty member
+            expect(rel(walkSync({ cwd, patterns: ["{docs,}/*.md"] }))).toEqual(["docs/a.md"]);
+            // `{/,docs}/...` gives `//...`, where `/` is written by the user, so it is walked from `/`
+            const [first, ...rest] = cwd.split("/").filter(Boolean) as [string, ...string[]];
+            const pattern = `{/,docs}/[${first[0]}]${first.slice(1)}/${rest.join("/")}/docs/*.md`;
+            expect(walkSync({ cwd, patterns: [pattern] })).toEqual([path.join(cwd, "docs", "a.md")]);
+        } finally {
+            rmSync(cwd, { recursive: true, force: true });
+        }
+    });
+});

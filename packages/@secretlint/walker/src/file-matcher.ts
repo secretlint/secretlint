@@ -1,3 +1,4 @@
+import path from "node:path";
 import { STEP_DEAD, STEP_UNSUPPORTED, type GlobStepper } from "./glob-pattern.js";
 
 /**
@@ -50,6 +51,56 @@ export const globFileMatcher = (stepper: GlobStepper, prefix: string = ""): File
                 }
             }
             return stepper.test(prefix + relativePath());
+        },
+    };
+};
+
+/** The state of {@link globFileMatcherFromAbove} in a directory on the way down to `cwd`: how many names of the way it has read */
+type OnTheWay = { readonly onTheWay: number };
+
+/**
+ * Select the files that a glob pattern matches with their paths from `cwd`, in a walk that starts in a directory above `cwd`.
+ * `down` is the names of the directories from the start of the walk down to `cwd`.
+ * A file on the way, or below a directory that leaves the way, has a path that starts with `../`,
+ * and a file below `cwd` has its path from `cwd`, so an exclusion such as `ignored.md` applies in `cwd`.
+ */
+export const globFileMatcherFromAbove = (stepper: GlobStepper, down: readonly string[]): FileMatcher => {
+    const cwdFromStart = down.join("/");
+    const fromCwd = (relativePath: string): string => path.posix.relative(cwdFromStart, relativePath);
+    const leave = (state: OnTheWay, name: string): number =>
+        stepper.advance(stepper.start, `${"../".repeat(down.length - state.onTheWay)}${name}`);
+    return {
+        start: { onTheWay: 0 } satisfies OnTheWay,
+        enter(state, name) {
+            let next: number;
+            if (typeof state === "object") {
+                const onTheWay = (state as OnTheWay).onTheWay;
+                if (name === down[onTheWay]) {
+                    return onTheWay + 1 === down.length
+                        ? stepper.start
+                        : ({ onTheWay: onTheWay + 1 } satisfies OnTheWay);
+                }
+                next = leave(state as OnTheWay, name);
+            } else {
+                if (state === STEP_UNSUPPORTED) return state;
+                next = stepper.advance(state as number, name);
+            }
+            if (next >= 0) next = stepper.advance(next, "/");
+            return next === STEP_DEAD ? null : next;
+        },
+        matches(state, name, relativePath) {
+            const next =
+                typeof state === "object"
+                    ? leave(state as OnTheWay, name)
+                    : state === STEP_UNSUPPORTED
+                      ? STEP_UNSUPPORTED
+                      : stepper.advance(state as number, name);
+            if (next === STEP_DEAD) return false;
+            if (next !== STEP_UNSUPPORTED) {
+                const isMatch = stepper.isMatch(next);
+                if (isMatch !== undefined) return isMatch;
+            }
+            return stepper.test(fromCwd(relativePath()));
         },
     };
 };
