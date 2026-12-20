@@ -136,7 +136,7 @@ For the glob: the deterministic automaton of the pattern (see [Time of a match o
 
 There is one way to compute each result: from the parent and one name. A result for a path, such as the rules for the directory where a walk starts (`forDirectory`), reads the names of the path one by one in the same way.
 A level that starts below the directory where a walk starts, such as the levels at `cwd` when a glob like `../*/**` starts above it, is kept aside and added in its directory.
-A directory outside `cwd` adds no level: the walker reads its ignore files only when the directory starts with `cwd` and a separator.
+A directory outside `cwd` adds no level: the walker does not read its ignore files.
 The include patterns, the exclusions (`!`) and a directory given as a path are one matcher (`file-matcher.ts`): its state is the states of the patterns, and every walk uses it. A pattern that the table can not run, which has a `!(...)` inside a `!(...)` or needs too many states, has no state, and each file is tested with its whole path inside the matcher.
 
 ### Time of a match of a glob
