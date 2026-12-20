@@ -12,6 +12,8 @@ export const isDynamicPattern = (pattern: string): boolean => {
  *   "src/**\/*.ini" → { rootDir: "src", matchPattern: "**\/*.ini" }
  *   "**\/*.ini"     → { rootDir: "",    matchPattern: "**\/*.ini" }
  *   "src/foo.ts"    → { rootDir: "src", matchPattern: "foo.ts" }
+ *   "/*.md"         → { rootDir: "/",   matchPattern: "*.md" }
+ *   "C:/*.md"       → { rootDir: "C:/", matchPattern: "*.md" }
  *
  * The walker uses `rootDir` as the directory to descend into and `matchPattern`
  * as the relative-path pattern to match files against.
@@ -26,12 +28,25 @@ export const splitGlobRoot = (pattern: string): { rootDir: string; matchPattern:
     if (staticSegments.length === segments.length) {
         // Fully static path: treat last segment as match pattern, the rest as rootDir.
         return {
-            rootDir: staticSegments.slice(0, -1).join("/"),
+            rootDir: toRootDir(staticSegments.slice(0, -1)),
             matchPattern: staticSegments[staticSegments.length - 1] ?? "",
         };
     }
     return {
-        rootDir: staticSegments.join("/"),
+        rootDir: toRootDir(staticSegments),
         matchPattern: segments.slice(staticSegments.length).join("/"),
     };
+};
+
+/**
+ * Join the static segments. The root of the file system keeps its `/`:
+ * `[""]` of `/*.md` is `/`, not `""` (= `cwd`), and `["C:"]` of `C:/*.md` is `C:/`, not the current directory of the drive `C:`.
+ */
+const toRootDir = (staticSegments: readonly string[]): string => {
+    if (staticSegments.length === 1) {
+        const [first] = staticSegments as [string];
+        if (first === "") return "/";
+        if (/^[A-Za-z]:$/.test(first)) return `${first}/`;
+    }
+    return staticSegments.join("/");
 };

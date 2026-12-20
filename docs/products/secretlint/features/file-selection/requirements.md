@@ -166,6 +166,12 @@ Scenario: When the command runs in a subdirectory, the ignore files above it are
 - When: The developer runs `secretlint "**/*"` in `sub/`.
 - Then: `debug.log` is linted.
 
+Scenario: When a glob starts outside the working directory, the ignore files there are not read
+
+- Given: The working directory is `app/`, `shared/.gitignore` beside it has the rule `*.md`, and `shared/a.md` exists.
+- When: The developer runs `secretlint "../shared/**/*.md"` in `app/`.
+- Then: `shared/a.md` is linted, as it is with `secretlint ../shared/a.md`.
+
 ### Combine the ignore files
 
 As a developer, I want a file to be left out when any of the ignore files leaves it out, so that a `!` rule written for Git does not make Secretlint report the files that I left out for Secretlint.
@@ -332,6 +338,7 @@ A path below a link, such as `link/file.txt`, finds nothing, so the command fail
 
 `.secretlintignore` and `.gitignore` can be in any directory. Their rules apply to that directory and the directories below it.
 Ignore files in the directories above the working directory are not read, even in a Git repository whose root is above it. Decided by the maintainer (2026-11-15).
+Ignore files in the directories outside the working directory, such as `../shared/` that a glob `../shared/**` walks, are not read either, so a glob selects the same files as their paths. Decided by the maintainer (2026-12-20).
 
 ##### The meaning of a rule
 

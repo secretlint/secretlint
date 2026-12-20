@@ -231,7 +231,7 @@ const groupPatterns = (
                 // and a pattern that starts with `/` only because a member of the braces is empty
                 // (`{src,}/a`) matches no path from `cwd`
                 if (item.matchPattern === "") continue;
-                if (!isAbsolute && item.rootDir === "" && item.source.startsWith("/")) continue;
+                if (!isAbsolute && item.rootDir === "/" && item.source.startsWith("/")) continue;
                 upsert(item.rootDir, item.matchPattern, raw);
             }
         }
@@ -316,8 +316,14 @@ const presentIgnoreNames = (entries: readonly Dirent[], ignoreFiles: readonly st
  * stay slim instead of passing 5+ positional arguments.
  */
 type WalkContext = {
-    /** Names of ignore files (e.g. `.gitignore`) loaded at every directory. */
+    /** Names of ignore files (e.g. `.gitignore`) loaded at every directory inside `cwd`. */
     ignoreFiles: readonly string[];
+    /**
+     * `cwd` with a trailing separator in the normalized form.
+     * The ignore files of a directory outside `cwd` are not read, as for the directories above `cwd`,
+     * so a glob such as `../shared/**` selects the same files as their paths do.
+     */
+    cwdPrefix: string;
     /** Per-group anchor for include-pattern matching. Equals the group's `rootDir`. */
     patternRoot: string;
     /** The files that the walk selects */
@@ -422,7 +428,10 @@ const openSubdir = (
     const entries = safeReaddir(absDir);
     if (entries === null) return null;
     const present = presentIgnoreNames(entries, ctx.ignoreFiles);
-    const chain = extendIgnore(parentChain, absDir, ctx.ignoreFiles, present);
+    const chain =
+        present.size > 0 && prefix.startsWith(ctx.cwdPrefix)
+            ? extendIgnore(parentChain, absDir, ctx.ignoreFiles, present)
+            : parentChain;
     const state =
         parentState === null || parentState.ignored
             ? createDirIgnoreState(chain, absDir, parentState)
@@ -549,6 +558,8 @@ const handleStaticPath = (options: {
     matcher: FileMatcher;
     /** Whether the file `absPath` is left out by an exclusion */
     isExcluded: boolean;
+    /** See {@link WalkContext.cwdPrefix} */
+    cwdPrefix: string;
 }): void => {
     const { absPath, parentChain, ignoreFiles, results, followSymlinks, listSymlinks, visitedRealPaths } = options;
     // `stat` resolves symlinks. With followSymlinks, a path that points at a
@@ -570,6 +581,7 @@ const handleStaticPath = (options: {
         if (isIgnoredByChain(parentChain, absPath, true)) return;
         walkSubdir(absPath, parentChain, null, {
             ignoreFiles,
+            cwdPrefix: options.cwdPrefix,
             patternRoot: absPath,
             matcher: options.matcher,
             results,
@@ -592,6 +604,7 @@ const handleStaticPath = (options: {
  */
 export const walkSync = (options: WalkOptions): string[] => {
     const cwd = path.resolve(options.cwd);
+    const cwdPrefix = path.join(cwd, path.sep);
     const ignoreFiles = options.ignoreFileNames ?? [];
     const ignoreRules = options.ignoreRules ?? [];
     const rootChain = createRootIgnore(cwd, ignoreRules[0] ?? [], options.ignoreCase === true, ignoreRules.slice(1));
@@ -651,6 +664,7 @@ export const walkSync = (options: WalkOptions): string[] => {
                 visitedRealPaths,
                 matcher: createFileMatcher(null, exclusionPatterns, cwd, group.rootDir),
                 isExcluded: isExcluded(fileFromCwd),
+                cwdPrefix,
             });
             continue;
         }
@@ -678,6 +692,7 @@ export const walkSync = (options: WalkOptions): string[] => {
         );
         walkSeeded(group.rootDir, seededChain, {
             ignoreFiles,
+            cwdPrefix,
             patternRoot: group.rootDir,
             matcher,
             results,

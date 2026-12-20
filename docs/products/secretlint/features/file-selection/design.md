@@ -29,7 +29,7 @@ The lint of the chosen files.
 `groupPatterns()` of the walker decides it for each entry of `patterns`, in the order of the Requirements: `noGlob`, then `statSync()` of the entry, then a glob. It is decided for the whole entry, before the entry is split: an entry that starts with `!` and is not an existing path is an exclusion, so the `!` of `src/!(main).ts` is not one.
 An entry without a glob character (`*`, `?`, `[`, `]`, `{`, `}`, or `(` after one of `@+!`) is a path without the `statSync()`: as a glob it could match only the path itself, so the result is the same and one call is saved.
 
-The walker splits a glob into the directory to walk, which is the segments before the first one with a glob character, and the rest. The rest is compiled by `compileGlobPattern()` of `glob-pattern.ts` and tested against the path of each file from that directory.
+The walker splits a glob into the directory to walk, which is the segments before the first one with a glob character, and the rest. For an absolute glob, the root of the file system stays in the directory to walk, so `/*.md` walks `/` and `C:/*.md` walks `C:/`. The rest is compiled by `compileGlobPattern()` of `glob-pattern.ts` and tested against the path of each file from that directory.
 Braces are expanded before the split when the patterns that they expand to start in different directories: `{src,test}/**/*.ts` walks only `src` and `test`, and `src/{../test,lib}/**` selects files of `test` as for Node.js. When they start in the same directory, the glob is compiled as one pattern, which is one automaton.
 An exclusion is compiled without the `!` and tested against the path from the working directory, so it applies to every directory that is walked, and to a path that is given directly.
 Every glob is compiled, also when a directory in the arguments already selects the same files, so a glob over a limit is always an error.
@@ -136,6 +136,7 @@ For the glob: the deterministic automaton of the pattern (see [Time of a match o
 
 There is one way to compute each result: from the parent and one name. A result for a path, such as the rules for the directory where a walk starts (`forDirectory`), reads the names of the path one by one in the same way.
 A level that starts below the directory where a walk starts, such as the levels at `cwd` when a glob like `../*/**` starts above it, is kept aside and added in its directory.
+A directory outside `cwd` adds no level: the walker reads its ignore files only when the directory starts with `cwd` and a separator.
 The include patterns, the exclusions (`!`) and a directory given as a path are one matcher (`file-matcher.ts`): its state is the states of the patterns, and every walk uses it. A pattern that the table can not run, which has a `!(...)` inside a `!(...)` or needs too many states, has no state, and each file is tested with its whole path inside the matcher.
 
 ### Time of a match of a glob

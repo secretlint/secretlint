@@ -45,3 +45,19 @@ describe("splitGlobRoot", () => {
         expect(splitGlobRoot("src/foo.ts")).toEqual({ rootDir: "src", matchPattern: "foo.ts" });
     });
 });
+
+describe("splitGlobRoot - the root of the file system", () => {
+    it("keeps / when the first segment has glob characters", () => {
+        expect(splitGlobRoot("/*.md")).toEqual({ rootDir: "/", matchPattern: "*.md" });
+        expect(splitGlobRoot("/{a,b}/*.md")).toEqual({ rootDir: "/", matchPattern: "{a,b}/*.md" });
+    });
+    it("keeps / of a static path in the root", () => {
+        expect(splitGlobRoot("/a")).toEqual({ rootDir: "/", matchPattern: "a" });
+    });
+    it("keeps the drive root on Windows", () => {
+        expect(splitGlobRoot("C:/*.md")).toEqual({ rootDir: "C:/", matchPattern: "*.md" });
+    });
+    it("keeps a deeper absolute prefix", () => {
+        expect(splitGlobRoot("/tmp/*.md")).toEqual({ rootDir: "/tmp", matchPattern: "*.md" });
+    });
+});
