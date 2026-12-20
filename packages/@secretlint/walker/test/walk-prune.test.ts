@@ -31,7 +31,7 @@ describe("walk - subtree pruning", () => {
     it("does not call readdir on ignored directories", async () => {
         await walk({
             cwd: fixtureDir,
-            ignoreFiles: [".gitignore"],
+            ignoreFileNames: [".gitignore"],
         });
         const calledIntoNodeModules = readdirCalls.some((d) => d.includes(`${path.sep}node_modules`));
         expect(calledIntoNodeModules).toBe(false);
@@ -40,12 +40,12 @@ describe("walk - subtree pruning", () => {
     it("calls readdir on src/", async () => {
         await walk({
             cwd: fixtureDir,
-            ignoreFiles: [".gitignore"],
+            ignoreFileNames: [".gitignore"],
         });
         expect(readdirCalls.some((d) => d.endsWith(`${path.sep}src`))).toBe(true);
     });
 
-    it("extraIgnorePatterns prunes the directory itself, not just its contents", async () => {
+    it("ignoreRules prunes the directory itself, not just its contents", async () => {
         // Regression test for #1530 review: `**/node_modules/**` matches
         // entries inside node_modules but not the directory, so the walker
         // would readdir node_modules then check each child individually.
@@ -53,7 +53,7 @@ describe("walk - subtree pruning", () => {
         // directory itself matches and never gets opened.
         await walk({
             cwd: fixtureDir,
-            extraIgnorePatterns: ["**/node_modules"],
+            ignoreRules: [["**/node_modules"]],
         });
         const calledIntoNodeModules = readdirCalls.some((d) => d.includes(`${path.sep}node_modules`));
         expect(calledIntoNodeModules).toBe(false);

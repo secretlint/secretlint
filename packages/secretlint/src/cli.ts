@@ -15,9 +15,9 @@ Usage
   $ secretlint [file|glob*]
 
 Note
-  supported glob syntax is based on picomatch (the engine used by micromatch)
-  https://github.com/micromatch/picomatch#globbing-features
-  https://github.com/micromatch/micromatch#matching-features
+  Glob patterns have the syntax of path.matchesGlob() of Node.js,
+  and * and ** match dotfiles too: * ? ** [abc] {a,b} {1..3} @(a|b) !(a|b)
+  https://github.com/secretlint/secretlint#glob-patterns
 
 Options
   --init             setup config file. Create .secretlintrc.json file from your package.json

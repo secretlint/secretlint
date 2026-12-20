@@ -11,7 +11,7 @@ describe("walk - nested .gitignore cascade", () => {
     it("applies parent + child .gitignore additively", async () => {
         const results = await walk({
             cwd: fixtureDir,
-            ignoreFiles: [".gitignore"],
+            ignoreFileNames: [".gitignore"],
         });
         const r = rel(results);
         expect(r).toContain("packages/foo/src/main.ts");

@@ -26,14 +26,13 @@ describe("walk - each source of ignore rules decides by itself", () => {
         if (cwd) await rm(cwd, { recursive: true, force: true });
     });
     const rel = (paths: string[]) => paths.map((p) => path.relative(cwd, p).replaceAll("\\", "/")).sort();
-    const walkTxt = (extraIgnoreSources?: string[][]) =>
+    const walkTxt = (moreRules: string[][] = []) =>
         rel(
             walkSync({
                 cwd,
                 patterns: ["**/*.txt", "**/*.js"],
-                ignoreFiles: [".secretlintignore", ".gitignore"],
-                extraIgnorePatterns: ["**/node_modules"],
-                extraIgnoreSources,
+                ignoreFileNames: [".secretlintignore", ".gitignore"],
+                ignoreRules: [["**/node_modules"], ...moreRules],
             }),
         );
 
@@ -43,13 +42,13 @@ describe("walk - each source of ignore rules decides by itself", () => {
         // x.txt: .gitignore ignores it
         // sub/c.txt: sub/.gitignore includes it again, but sub/.secretlintignore ignores it
         // sub/d.txt: `!d.txt` of sub/.secretlintignore does not include again what .gitignore (*.txt) ignores
-        // node_modules/m.js: `!node_modules` of .gitignore does not include again what the extra patterns ignore
+        // node_modules/m.js: `!node_modules` of .gitignore does not include again what a set of ignoreRules ignores
         expect(walkTxt()).toEqual(["b.txt"]);
     });
 
-    it("treats each of extraIgnoreSources as a source of its own", () => {
+    it("treats each set of ignoreRules as a source of its own", () => {
         expect(walkTxt([["b.txt"]])).toEqual([]);
-        // `!x.txt` of the extra source does not include again what .gitignore ignores
+        // `!x.txt` of a set of ignoreRules does not include again what .gitignore ignores
         expect(walkTxt([["!x.txt"]])).toEqual(["b.txt"]);
     });
 
@@ -57,7 +56,7 @@ describe("walk - each source of ignore rules decides by itself", () => {
         const results = walkSync({
             cwd,
             patterns: ["a.txt", "b.txt"],
-            ignoreFiles: [".secretlintignore", ".gitignore"],
+            ignoreFileNames: [".secretlintignore", ".gitignore"],
         });
         expect(rel(results)).toEqual(["b.txt"]);
     });

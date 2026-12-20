@@ -22,7 +22,7 @@ const rel = (paths: string[], cwd: string) => paths.map((p) => path.relative(cwd
 describe("walk - biome-style nested .gitignore regressions", () => {
     it("biome#6252: subdir `.venv/.gitignore: *` only ignores files under .venv/", async () => {
         const cwd = fix("biome-regression-6252");
-        const results = await walk({ cwd, ignoreFiles: [".gitignore"] });
+        const results = await walk({ cwd, ignoreFileNames: [".gitignore"] });
         const r = rel(results, cwd);
         // Files outside the .venv subdirectory must remain visible.
         expect(r).toContain("index.js");
@@ -33,7 +33,7 @@ describe("walk - biome-style nested .gitignore regressions", () => {
 
     it("biome#6715: hidden subdir `.a/.gitignore: *` only ignores files under .a/", async () => {
         const cwd = fix("biome-regression-6715");
-        const results = await walk({ cwd, ignoreFiles: [".gitignore"] });
+        const results = await walk({ cwd, ignoreFileNames: [".gitignore"] });
         const r = rel(results, cwd);
         expect(r).toContain("index.js");
         expect(r).not.toContain(".a/inside.ts");

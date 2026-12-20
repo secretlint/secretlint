@@ -82,7 +82,7 @@ To choose the rules and their options, set up a configuration file:
 npx secretlint --init
 ```
 
-:memo: Secretlint supports [glob pattern](https://github.com/mrmlnc/fast-glob#basic-syntax) and glob pattern should be wrapped by a double quote.
+:memo: Secretlint accepts file paths and [glob patterns](#glob-patterns). Wrap a glob pattern in double quotes, so that your shell does not expand it.
 
 It is also possible to install Secretlint globally using `npm install --global`. But, We do not recommend it, some rules may be broken globally.
 
@@ -109,9 +109,9 @@ For more details, please see [publish/binary-compiler](./publish/binary-compiler
     $ secretlint [file|glob*]
     
     Note
-    supported glob syntax is based on picomatch (the engine used by micromatch)
-    https://github.com/micromatch/picomatch#globbing-features
-    https://github.com/micromatch/micromatch#matching-features
+    Glob patterns have the syntax of path.matchesGlob() of Node.js,
+    and * and ** match dotfiles too: * ? ** [abc] {a,b} {1..3} @(a|b) !(a|b)
+    https://github.com/secretlint/secretlint#glob-patterns
     
     Options
     --init             setup config file. Create .secretlintrc.json file from your package.json
@@ -343,10 +343,10 @@ project/
 
 `.secretlintignore*` and `.secretlintrc*` files themselves are never scanned.
 
-Symlinks found while walking are not followed, like Prettier, gitleaks, and ripgrep. This prevents a symlink inside the project from pulling in files outside the working directory. To scan a symlink's target, pass the symlink path explicitly:
+Symlinks are not followed. This prevents a symlink inside the project from pulling in files outside the working directory. It is the same for a symlink found while walking and for a symlink written in an argument: `secretlint "**/*"`, `secretlint link`, `secretlint link/file.txt`, and `secretlint "link/**/*"` all leave the target of `link` alone. To scan the target, pass its real path, or run secretlint in that directory:
 
 ```
-secretlint "path/to/link/**/*"
+secretlint "path/to/target/**/*"
 ```
 
 To scan files that are gitignored — for example, a `.env` file in a project where `.env` is gitignored — pass `--no-gitignore`:
@@ -357,9 +357,52 @@ secretlint --no-gitignore "**/*"
 
 > **Migrating to v13:**
 > - `.gitignore` is now respected by default. Previously, secretlint scanned all matching files regardless of `.gitignore`. Pass `--no-gitignore` to restore the previous behaviour.
-> - Include patterns follow picomatch glob syntax (brace expansion, `**`, character classes, …). The cascaded ignore stack (`.gitignore`, `.secretlintignore`, and the built-in ignore list) follows standard `.gitignore` semantics, which does NOT support brace expansion — write `**/.cache` rather than `**/{cache,tmp}` for ignore patterns.
-> - Patterns are interpreted as globs by default. When a pattern resolves to an existing on-disk path the walker treats it literally even if the name contains glob metacharacters (`[`, `(`, `{`, `?`), mirroring globby's old `convertPathToPattern` behaviour. Pass `--no-glob` to force literal handling for paths that don't yet exist on disk.
-> - Symlinks (both files and directories) found while walking are not followed. Pass the symlink path explicitly (e.g. `secretlint "path/to/link/**/*"`) to scan its target.
+> - The file arguments have the syntax of [Glob patterns](#glob-patterns) (brace expansion, `**`, character classes, …). The cascaded ignore stack (`.gitignore`, `.secretlintignore`, and the built-in ignore list) follows standard `.gitignore` semantics, which does NOT support brace expansion — write `**/.cache` rather than `**/{cache,tmp}` for ignore patterns.
+> - An argument that is the path of an existing file or directory is used as that path, even if the name has glob characters (`[`, `(`, `{`, `?`). Any other argument is a glob pattern. See [Glob patterns](#glob-patterns). Pass `--no-glob` to treat every argument as a path.
+> - Symlinks (both files and directories) are not followed, also when the symlink is written in an argument. Pass the real path to scan the target.
+
+### Glob patterns
+
+Secretlint reads each file argument in this order:
+
+1. With `--no-glob`, every argument is a path.
+2. An argument that is the path of an existing file or directory is that path, even when its name has `[`, `{`, `(`, or `?`. A directory selects all files in it.
+3. Any other argument is a glob pattern.
+
+The syntax of a glob pattern is the one of [`path.matchesGlob()`](https://nodejs.org/docs/latest-v24.x/api/path.html#pathmatchesglobpath-pattern) of Node.js. Secretlint matches the patterns by itself, without a glob library.
+
+| Syntax | Matches | Example |
+| ------ | ------- | ------- |
+| `*` | Any characters in a file or directory name | `*.js` matches `a.js` and `.eslintrc.js` |
+| `?` | One character in a file or directory name | `?.txt` matches `a.txt` |
+| `**` | Any number of directories, including none, when it is a whole part between `/` | `src/**/*.ts` matches `src/a.ts` and `src/x/y/a.ts` |
+| `[abc]`, `[a-z]` | One of the characters | `file[0-9].txt` |
+| `[!abc]`, `[^abc]` | One character that is not in the list | `[!.]*` |
+| `[[:alpha:]]` | One character of a named class, such as `[:alpha:]`, `[:digit:]`, and `[:upper:]` | `[[:digit:]].txt` |
+| `{a,b}` | Each member. Braces are expanded first, so a member can have `/` and other syntax | `**/*.{js,ts}` matches `.js` and `.ts` files |
+| `{1..3}`, `{a..c}` | Each member of the sequence. `{01..10}` and `{1..9..2}` work too | `log{1..3}.txt` |
+| `@(a\|b)` | One of the alternatives | `*.@(js\|ts)` |
+| `?(a\|b)` | None or one of the alternatives | `index?(.min).js` |
+| `*(a\|b)` | Any number of the alternatives, including none | `*(a\|b).txt` |
+| `+(a\|b)` | One or more of the alternatives | `+(a\|b).txt` |
+| `!(a\|b)` | Anything but the alternatives | `!(*.min).js` |
+| `!` at the start | Leaves out the files that the rest of the pattern matches | `secretlint "**/*" "!**/*.test.js"` |
+
+- `\` is a path separator, so `src\*.js` works on Windows. There is no escape character: pass a path that exists, or use `--no-glob`, for a name with a special character.
+- `**` at the end needs one name or more after it: `src/**` matches `src/a.js`, not `src` itself.
+- `**` that is not a whole part between `/` is the same as `*`: `src/**.js` does not match `src/x/a.js`.
+- `[abc]` is always one of the characters: `**/[param]/*.ts` does not match the directory `[param]`. `(` and `)` without one of `@?*+!` before them are the characters themselves, so `app/(group)/**/*` matches the directory `(group)`.
+- Braces without `,` or a sequence (`{a}`), and syntax that is not closed (`[a`, `{a,b`, `@(a`), are the characters themselves.
+
+Secretlint differs from Node.js in two points:
+
+- `*`, `?`, `[...]`, and `**` match names that start with `.` too, so `**/*` selects `.env` and the files in `.github/`. Node.js does not match them. A secret is often in such a file.
+- The case of letters is not ignored on any platform. Node.js ignores it on Windows and macOS.
+
+Matching does not use a regular expression, so a pattern such as `*a*a*a*a*b` does not take a long time for a long path (ReDoS). A pattern is an error if it is longer than 4096 characters, if its braces expand to more than 1024 patterns, or if it is too complex in another way.
+
+Braces are supported in these patterns because they are written side by side on one command line, where `{a,b}` is a useful short form.
+The ignore files (`.gitignore` and `.secretlintignore`) do not support braces, as in Git: write one rule on each line instead.
 
 ### Ignoring by comment
 

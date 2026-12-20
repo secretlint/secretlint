@@ -10,7 +10,7 @@
  * Most rules of real `.gitignore` files are a file name (`node_modules`), an extension
  * (`*.log`), or a path without wildcards (`build/Release`), so they are matched with string
  * comparisons, like the match strategies of ripgrep's `globset` crate.
- * The other rules are matched with a matcher of {@link compileGlob}.
+ * The other rules are matched with a matcher of {@link compileGitignorePattern}.
  *
  * The matcher tests only the given path. It does not test the parent
  * directories of the path, because a walker does not descend into an
@@ -28,7 +28,7 @@
  *
  * This module does not depend on Node.js or on other packages.
  */
-import { compileGlob, toByteString, type Glob } from "./glob.js";
+import { compileGitignorePattern, toByteString, type GitignorePattern } from "./gitignore-pattern.js";
 
 /**
  * A segment of a rule: a part of the pattern between `/`, which is matched against a name.
@@ -38,7 +38,7 @@ type Segment =
     | { type: "globstar" }
     | { type: "star"; parts: string[] }
     /** A pattern that has `?`, a character class, or an escaped character */
-    | { type: "glob"; glob: Glob };
+    | { type: "glob"; glob: GitignorePattern };
 
 type Rule = {
     negative: boolean;
@@ -54,7 +54,7 @@ type Rule = {
     /** For a rule with `/`: the beginning of the pattern that has no wildcard. The path starts with it. */
     prefix: string;
     /** For a rule with `/` that has no `segments`: the matcher for the whole path */
-    pathGlob: Glob | undefined;
+    pathGlob: GitignorePattern | undefined;
 };
 
 /**
@@ -147,7 +147,7 @@ const parseNameSegment = (pattern: string, ignoreCase: boolean): Segment | null 
     if (!/[?[\\]/.test(pattern)) {
         return { type: "star", parts: foldName(pattern, ignoreCase).split(/\*+/) };
     }
-    const glob = compileGlob(pattern, { pathname: false, caseFold: ignoreCase });
+    const glob = compileGitignorePattern(pattern, { pathname: false, caseFold: ignoreCase });
     return glob === null ? null : { type: "glob", glob };
 };
 
@@ -173,7 +173,7 @@ const parsePathSegment = (segment: string, ignoreCase: boolean): Segment | null 
         return { type: "star", parts: foldName(segment, ignoreCase).split("*") };
     }
     // A segment that is not complete alone ends with a backslash or has a character class that is not closed
-    const glob = compileGlob(segment, { pathname: true, caseFold: ignoreCase });
+    const glob = compileGitignorePattern(segment, { pathname: true, caseFold: ignoreCase });
     return glob === null ? null : { type: "glob", glob };
 };
 
@@ -252,7 +252,7 @@ const parseLine = (rawLine: string, ignoreCase: boolean): Rule | undefined => {
     if (segments !== null) {
         return { negative, dirOnly, nameOnly: false, segments, prefix, pathGlob: undefined };
     }
-    const pathGlob = compileGlob(pattern.slice(prefixLength), {
+    const pathGlob = compileGitignorePattern(pattern.slice(prefixLength), {
         pathname: true,
         caseFold: ignoreCase,
         literalPrefix: prefix,
@@ -543,7 +543,9 @@ export const compileGitignore = (contents: readonly string[], options: Gitignore
             if (orderedRule.nameSegment !== undefined) {
                 matched = matchSegment(orderedRule.nameSegment, foldedName);
             } else if (orderedRule.rule.segments === null) {
-                matched = (orderedRule.rule.pathGlob as Glob).test(toByteString(directoryRules.relDir + foldedName));
+                matched = (orderedRule.rule.pathGlob as GitignorePattern).test(
+                    toByteString(directoryRules.relDir + foldedName),
+                );
             } else {
                 values ??= (directoryRules.relDir + foldedName).split("/");
                 matched = matchSegments(orderedRule.rule.segments, 0, values, 0);

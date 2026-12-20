@@ -59,4 +59,23 @@ describe("walk - stat-then-fallback for literal paths", () => {
         });
         expect(results).toEqual([]);
     });
+
+    it("reads `[param]` in a glob as a class, and `(group)` as the characters", async () => {
+        const rel = (paths: string[]) => paths.map((p) => path.relative(fixtureDir, p).replaceAll("\\", "/")).sort();
+        // `[param]` is one of the characters p, a, r, m, so it does not match the directory `[param]`
+        expect(rel(await walk({ cwd: fixtureDir, patterns: ["**/[param]/*.ts"] }))).toEqual([]);
+        // `(` without `@`, `?`, `*`, `+` or `!` before it is not syntax
+        expect(rel(await walk({ cwd: fixtureDir, patterns: ["**/(group)/*.ts"] }))).toEqual(["(group)/a.ts"]);
+    });
+
+    it("selects the files of a directory such as [param] when the path exists", async () => {
+        const rel = (paths: string[]) => paths.map((p) => path.relative(fixtureDir, p).replaceAll("\\", "/")).sort();
+        expect(rel(await walk({ cwd: fixtureDir, patterns: ["[param]"] }))).toEqual(["[param]/b.ts"]);
+        expect(rel(await walk({ cwd: fixtureDir, patterns: ["[param]/b.ts"] }))).toEqual(["[param]/b.ts"]);
+    });
+
+    it("reads a group such as `@(a|b)` as a glob, though it has no `*`, `?`, `[` or `{`", async () => {
+        const rel = (paths: string[]) => paths.map((p) => path.relative(fixtureDir, p).replaceAll("\\", "/")).sort();
+        expect(rel(await walk({ cwd: fixtureDir, patterns: ["@(!(x))/a.ts"] }))).toEqual(["(group)/a.ts"]);
+    });
 });

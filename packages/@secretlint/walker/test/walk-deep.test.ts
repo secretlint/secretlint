@@ -39,7 +39,7 @@ describe.skipIf(process.platform === "win32")("walk - deep tree", () => {
         deepest = dir;
         fs.writeFileSync(path.join(dir, "f"), "");
         expect(depth).toBeGreaterThan(100);
-        const files = walkSync({ cwd: root, ignoreFiles: [".gitignore"], extraIgnorePatterns: ["**/.git"] });
+        const files = walkSync({ cwd: root, ignoreFileNames: [".gitignore"], ignoreRules: [["**/.git"]] });
         expect(files).toEqual([path.join(dir, "f")]);
     });
 });

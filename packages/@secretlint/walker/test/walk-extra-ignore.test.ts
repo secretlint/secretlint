@@ -9,7 +9,7 @@ const fixtureDir = path.join(__dirname, "fixtures", "extra-ignore");
 const gitDir = path.join(fixtureDir, ".git");
 const rel = (paths: string[]) => paths.map((p) => path.relative(fixtureDir, p).replaceAll("\\", "/")).sort();
 
-describe("walk - extraIgnorePatterns", () => {
+describe("walk - ignoreRules", () => {
     beforeAll(async () => {
         await mkdir(gitDir, { recursive: true });
         await writeFile(path.join(gitDir, "HEAD"), "x");
@@ -18,15 +18,15 @@ describe("walk - extraIgnorePatterns", () => {
         await rm(gitDir, { recursive: true, force: true });
     });
 
-    it("excludes .git and node_modules via extraIgnorePatterns", async () => {
+    it("excludes .git and node_modules via ignoreRules", async () => {
         const results = await walk({
             cwd: fixtureDir,
-            extraIgnorePatterns: ["**/.git/**", "**/node_modules/**"],
+            ignoreRules: [["**/.git/**", "**/node_modules/**"]],
         });
         expect(rel(results)).toEqual(["src/main.ts"]);
     });
 
-    it("includes everything when extraIgnorePatterns is empty", async () => {
+    it("includes everything when ignoreRules is empty", async () => {
         const results = await walk({ cwd: fixtureDir });
         const r = rel(results);
         expect(r).toContain("src/main.ts");

@@ -11,7 +11,7 @@ describe("walk - negation patterns", () => {
     it("child !pattern resurrects file ignored by parent", async () => {
         const results = await walk({
             cwd: fixtureDir,
-            ignoreFiles: [".gitignore"],
+            ignoreFileNames: [".gitignore"],
         });
         const r = rel(results);
         expect(r).not.toContain("debug.log"); // parent *.log

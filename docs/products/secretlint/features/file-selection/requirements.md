@@ -7,24 +7,68 @@
 File selection chooses the files that Secretlint lints from the paths and globs that the user gives, and leaves out the files that the user or Secretlint excludes with ignore rules.
 The parent Product is [Secretlint](../../product.md).
 
-This document is written for the part of the feature that a change needs: which files are ignored, and what an ignore rule means.
+This document is written for the parts of the feature that changes needed: the syntax of the globs that the user gives, which files are ignored, and what an ignore rule means.
 
 The behavior of ignore rules follows two development principles of the Product: "Reduce false positives" and "Ignore rules mean the same as in Git". A case that is not written in this document is decided from them too. Today the two differ in one point, the case of letters.
 
+The syntax of the globs follows a rule of its own, written in [The reference of the syntax](#the-reference-of-the-syntax): it is the syntax of Node.js, and each difference from it has a reason that is written here.
+
 ### Scope
 
+- The syntax of the globs that the user gives as the files to lint, and how an argument is read as a path or a glob
 - The sources of ignore rules: the built-in rules, `.secretlintignore`, the ignore file given by `--secretlintignore`, and `.gitignore` files
 - The meaning of an ignore rule
 - The case of letters in ignore rules
+- Symbolic links
 
 ### Out of scope
 
-- The syntax of the globs that the user gives as the files to lint. It is not written yet.
-- Symbolic links. They are not written yet.
 - The content type of a chosen file, and the lint of it. They belong to [Secret scanning](../secret-scanning/requirements.md).
 - Suppressing a report inside a file that is linted. It belongs to the features "Ignoring by comment" and [Configuration loading](../config-loading/requirements.md).
 
 ## User stories
+
+### Choose files with a short glob
+
+As a developer, I want to choose several kinds of files with one glob on the command line, so that I do not repeat the rest of the pattern for each kind.
+
+**Acceptance criteria:**
+
+Scenario: When a glob has braces, each alternative is matched
+
+- Given: A repository has `src/a.js`, `src/b.ts`, and `src/c.css`.
+- When: The developer runs `secretlint "src/**/*.{js,ts}"`.
+- Then: `src/a.js` and `src/b.ts` are linted, and `src/c.css` is not.
+
+Scenario: When a glob is valid for Node.js, it chooses the files that Node.js matches, and dotfiles
+
+- Given: A repository, and a glob that `path.matchesGlob()` of Node.js accepts.
+- When: The developer runs `secretlint` with the glob.
+- Then: A file whose path has no name that starts with `.` is linted if and only if `path.matchesGlob()` of Node.js on Linux matches its path.
+
+Scenario: When a glob has only wildcards, dotfiles are linted too
+
+- Given: A repository has `.env`, `.github/workflows/ci.yml`, and `src/a.js`.
+- When: The developer runs `secretlint "**/*"`.
+- Then: All three files are linted.
+
+Scenario: When a path with glob characters exists, it is linted as a path
+
+- Given: A repository has `app/[param]/page.tsx`.
+- When: The developer runs `secretlint "app/[param]/page.tsx"`.
+- Then: `app/[param]/page.tsx` is linted.
+
+Scenario: When a file has a long name, the match of a glob does not take long
+
+- Given: A repository has a file whose name is 200 characters of `a`, and the developer gives the glob `*a*a*a*a*a*b`.
+- When: The developer runs `secretlint "*a*a*a*a*a*b"`.
+- Then: The command ends in about the same time as with `*b`.
+
+Scenario: When a glob is over a limit, the command fails with the reason
+
+- Given: The glob `{1..100000}.txt`, whose braces expand to 100,000 patterns.
+- When: The developer runs `secretlint "{1..100000}.txt"`.
+- Then: The command fails, and the error names the glob and says that its braces expand to more than 1024 patterns.
 
 ### Leave out the files that Git ignores
 
@@ -152,6 +196,123 @@ None for this part of the feature.
 
 ## Functional requirements
 
+### Choose files by globs
+
+**Overview:** The files whose paths match a glob that the user gives are linted, except the ones that ignore rules leave out.
+
+**Input:** The globs and paths on the command line, or `filePathOrGlobList` of the API.
+
+**Output:** The files to lint.
+
+#### Applicable conditions
+
+##### Path or glob
+
+Each argument is read in this order:
+
+1. With `--no-glob`, every argument is a path.
+2. An argument that is the path of an existing file or directory is that path, even when its name has glob characters such as `[` or `(`. A directory chooses all files in it.
+3. Any other argument is a glob.
+
+An argument can not say by itself whether it is a path or a glob: `app/(group)/page.tsx` and `[abc].ts` are valid as both. So the file system decides, and `--no-glob` is for a path that does not exist yet. The syntax of a glob has no way to write "these characters are a name", and it does not need one because of this order.
+
+##### The reference of the syntax
+
+The syntax of a glob is the one of `path.matchesGlob()` of Node.js.
+
+No standard defines the glob syntax that tools use: POSIX defines only `*`, `?`, and `[...]`, and each shell and library adds its own. A syntax of Secretlint's own would be one more that users have to learn, and a library that Secretlint does not use would be a reference that can change without a reason for Secretlint.
+Node.js is what Secretlint runs on, its documentation describes the syntax, and a user can try a glob with `node -e`. So the rule is:
+
+- A glob means what it means for `path.matchesGlob()` of Node.js.
+- A difference needs a reason that comes from what Secretlint is for, and it is listed in [Differences from Node.js](#differences-from-nodejs).
+
+Decided by the maintainer (2026-12-20). Before, Secretlint followed picomatch, the library that it used.
+
+The syntax, as Node.js defines it:
+
+- `\` is a path separator, on every platform. There is no escape character.
+- `{a,b}` is expanded to each member, and `{1..3}` and `{a..c}` to each member of the sequence, before anything else is read.
+- A glob is split at `/`. `**` as a whole segment matches any number of directories, including none. At the end of a glob it needs one name or more, so `src/**` does not match `src`.
+- In a segment, `*` matches any characters, `?` one character, and `[...]` one character of a class, with ranges, negation by `!` or `^`, and named classes such as `[:digit:]`.
+- `@(a|b)`, `?(a|b)`, `*(a|b)`, `+(a|b)`, and `!(a|b)` match one, none or one, any number, one or more, or none of the alternatives.
+- What is not this syntax is the characters themselves: `(` without one of `@?*+!` before it, braces without `,` or a sequence, and syntax that is not closed.
+
+A glob that starts with `!` leaves out the files that the rest of it matches. This is not a part of the syntax of Node.js: Secretlint reads the `!` before the glob.
+
+The README of `@secretlint/walker` describes the syntax in full, in Secretlint's own words and with examples. The README of Secretlint has the part that a user of the command needs.
+
+##### Differences from Node.js
+
+- **Names that start with `.` are matched.** For Node.js, `*`, `?`, `[...]`, and `**` do not match a name that starts with `.`, as in a shell, and Node.js has no option to change it. For Secretlint they match, so `**/*` chooses `.env` and the files in `.github/`. A secret is often in such a file, and a linter of secrets that skips them by default would miss what it is for. The files that should be left out are left out by the ignore rules.
+- **The case of letters is not ignored.** Node.js ignores it on Windows and macOS. Secretlint does not ignore it on any platform, so a glob chooses the same files on the machine of a developer and in CI. (For ignore rules the case is ignored on every platform, for the principle "Reduce false positives".)
+- **A glob over a limit is an error.** See [Limits](#limits).
+
+`@secretlint/walker` has the first difference as an option (`dot`), whose default is what Node.js does, and Secretlint turns it on. So another tool can use the walker with the syntax of Node.js as it is.
+
+##### Globs have braces, ignore rules do not
+
+A glob on the command line is written side by side with other arguments on one line, so braces are a short form that saves repeating the rest of the pattern (`**/*.{js,ts}`).
+An ignore file has one rule on each line, so it does not need braces, and Git does not support them. Ignore rules keep the meaning of Git (the principle "Ignore rules mean the same as in Git"), so they have no braces.
+The two syntaxes are matched separately, and a change to one does not change the other. Decided by the maintainer (2026-12-09).
+
+##### Limits
+
+The time of a match grows only in proportion to the length of the path, for any glob (see [Security considerations](#security-considerations)). A glob is also limited in what it can make Secretlint build:
+
+- The length of a glob: 4096 characters
+- The patterns that the braces of a glob expand to: 1024
+- The depth of braces in braces, and of `(...)` in `(...)`
+- The number of `!(...)` in a segment, and the size of what the glob is compiled into
+
+The values are large enough for a glob that a person writes, and small enough that reading a glob at a limit takes a fraction of a second.
+
+#### Exceptional behavior
+
+##### A glob over a limit
+
+The command fails, and the error names the glob and the limit. The error of the API has a code for each limit, so a program does not depend on the text of the message. The glob is not cut and not skipped: linting fewer files than the developer asked for, without a sign, could hide a secret.
+
+##### A glob that is not complete
+
+A `[`, `{`, or `(` that is not closed is the characters themselves, as for Node.js.
+
+##### A glob for which Node.js throws
+
+Node.js throws a `SyntaxError` for a few globs, such as a named class next to `-` (`[[:alpha:]-]`). Secretlint reads them by the rules of the syntax and does not fail.
+
+### Do not follow symbolic links
+
+**Overview:** The target of a symbolic link is not linted.
+
+**Input:** The paths and globs of the user, and the symbolic links in the directories.
+
+**Output:** The files to lint, none of which is reached through a symbolic link below the working directory.
+
+#### Applicable conditions
+
+A symbolic link in a project can point outside the project, for example to the home directory. A file reached through it is not a file of the project, so a report on it is a false positive, and reading it is not what the developer asked for.
+
+The rule is the same wherever the link comes from:
+
+- A link found in a directory, as with `secretlint "**/*"`: it is skipped, a link to a file and a link to a directory alike.
+- A link written as a path, as with `secretlint link`: its target is not linted.
+- A path below a link, as with `secretlint link/file.txt`: the file is not linted.
+- A link at the start of a glob, as with `secretlint "link/**/*"`: nothing below the link is linted. With `{link,src}/**/*`, only `src` is searched.
+
+To lint the target, the developer passes its real path or runs the command in that directory.
+
+The working directory and the directories above it are not checked: the developer chose that place. A path outside the working directory, such as `../other/file.txt`, is checked only itself.
+
+#### Exceptional behavior
+
+##### Only symbolic links match
+
+When the arguments find only symbolic links, the command does not fail with "no file found": the links exist, and they are left out on purpose. No file is linted.
+
+##### A path below a symbolic link
+
+A path below a link, such as `link/file.txt`, finds nothing, so the command fails as for a path that does not exist.
+
 ### Ignore files by rules
 
 **Overview:** A file that an ignore rule matches is not linted.
@@ -230,6 +391,13 @@ None.
 None. Git is not run: Secretlint reads the ignore files itself, so it works where Git is not installed and in a directory that is not a Git repository.
 
 ## Security considerations
+
+A repository can have files whose names are chosen by someone whom the user does not trust, and a glob can come from a configuration that someone else wrote. Neither a name nor a glob must make the command hang or run out of memory:
+
+- The time of a match grows at most in proportion to the length of the path, for any glob and any path. A glob is not converted into a regular expression of JavaScript, whose matching can take a time that grows exponentially with the length of a name (ReDoS).
+- The time and the memory of reading a glob are limited by the [Limits](#limits).
+
+A symbolic link can be written by someone whom the user does not trust, and it can point at any file that the user can read. Its target is never read, also when an argument names the link, so a link in a repository can not make the command print a part of a file outside the repository.
 
 An ignore file can be written by someone whom the user does not trust, for example in a pull request. A rule in it can exclude files, but it must not make the command hang.
 
