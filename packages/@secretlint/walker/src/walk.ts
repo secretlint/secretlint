@@ -11,15 +11,8 @@ import {
     type IgnoreChain,
 } from "./ignore-stack.js";
 import { isDynamicPattern, splitGlobRoot } from "./glob-root.js";
-import {
-    compileGlobPattern,
-    compileGlobStepper,
-    expandBraces,
-    GlobPatternError,
-    STEP_DEAD,
-    STEP_UNSUPPORTED,
-    type GlobStepper,
-} from "./glob-pattern.js";
+import { compileGlobStepper, expandBraces, GlobPatternError, type GlobStepper } from "./glob-pattern.js";
+import { combineFileMatchers, globFileMatcher, MATCH_ALL, type FileMatcher } from "./file-matcher.js";
 import { relativeFrom } from "./relative.js";
 
 /** Public options for {@link walk}. */
@@ -80,23 +73,6 @@ export type WalkOptions = {
 
 const toPosix = (p: string): string => (path.sep === "\\" ? p.replaceAll("\\", "/") : p);
 
-/**
- * A matcher that returns true when a relative POSIX path matches the
- * compiled include patterns. `null` means "no patterns supplied" — callers
- * short-circuit and accept everything.
- */
-type CompiledMatcher = ((relPath: string) => boolean) | null;
-
-/**
- * Compile a list of glob patterns into a single matcher: a path matches when any of the patterns matches.
- *
- * The patterns are matched by `glob-pattern.ts`, not by the matcher of the ignore rules (`gitignore-pattern.ts`):
- * include patterns have the syntax of `path.matchesGlob()` of Node.js, such as brace expansion (`**\/*.{ts,js}`).
- * Ignore rules have the syntax of `.gitignore`, which has no braces, and the two are not unified.
- *
- * Returns `null` when there are no patterns so the caller can skip the
- * matcher call entirely on the hot path.
- */
 // Patterns that match every file path when `dot` is true, so the matcher can be skipped.
 const MATCH_ALL_PATTERNS = new Set(["**", "**/*"]);
 
@@ -115,44 +91,47 @@ const forSource = <T>(source: string, action: () => T): T => {
     }
 };
 
-const compileMatcher = (
+/**
+ * Compile the glob patterns of a group: a file is selected when any of the patterns matches.
+ * Returns null when every file is selected.
+ *
+ * The patterns are matched by `glob-pattern.ts`, not by the matcher of the ignore rules (`gitignore-pattern.ts`):
+ * include patterns have the syntax of `path.matchesGlob()` of Node.js, such as brace expansion (`**\/*.{ts,js}`).
+ * Ignore rules have the syntax of `.gitignore`, which has no braces, and the two are not unified.
+ */
+const compilePatterns = (
     patterns: readonly string[],
     sources: ReadonlyMap<string, string>,
     dot: boolean,
-): { matcher: CompiledMatcher; stepper: GlobStepper | null } => {
-    if (patterns.length === 0) return { matcher: null, stepper: null };
-    if (dot && patterns.every((pattern) => MATCH_ALL_PATTERNS.has(pattern))) return { matcher: null, stepper: null };
-    if (patterns.length === 1) {
-        const pattern = patterns[0] as string;
-        const compiled = forSource(sources.get(pattern) ?? pattern, () => compileGlobStepper(pattern, { dot }));
-        return typeof compiled === "function"
-            ? { matcher: compiled, stepper: null }
-            : { matcher: compiled.test, stepper: compiled };
-    }
-    const matchers = patterns.map((pattern) =>
-        forSource(sources.get(pattern) ?? pattern, () => compileGlobPattern(pattern, { dot })),
+): GlobStepper[] | null => {
+    // The patterns are compiled also when they are not needed, so a pattern over a limit is always an error
+    const steppers = patterns.map((pattern) =>
+        forSource(sources.get(pattern) ?? pattern, () => compileGlobStepper(pattern, { dot })),
     );
-    return { matcher: (relPath) => matchers.some((matcher) => matcher(relPath)), stepper: null };
+    if (patterns.length === 0) return null;
+    if (dot && patterns.every((pattern) => MATCH_ALL_PATTERNS.has(pattern))) return null;
+    return steppers;
 };
 
 /**
- * The matcher of a walk from `rootDir`: `matcher`, without the paths that a pattern of `exclusions` matches.
+ * The matcher of a walk from `rootDir`: the files that one of `patterns` (null: every file) matches,
+ * without the files that a pattern of `exclusions` matches.
  * An exclusion is matched with the path from `cwd`, so it applies to all the directories that are walked.
  */
-const withExclusions = (
-    matcher: CompiledMatcher,
-    exclusions: readonly ((relPath: string) => boolean)[],
+const createFileMatcher = (
+    patterns: readonly GlobStepper[] | null,
+    exclusions: readonly GlobStepper[],
     cwd: string,
     rootDir: string,
-): CompiledMatcher => {
-    if (exclusions.length === 0) return matcher;
+): FileMatcher => {
+    const include = patterns === null ? [MATCH_ALL] : patterns.map((pattern) => globFileMatcher(pattern));
+    if (exclusions.length === 0) return combineFileMatchers(include, []);
     const fromCwd = toPosix(path.relative(cwd, rootDir));
     const prefix = fromCwd === "" ? "" : `${fromCwd}/`;
-    return (relPath) => {
-        if (matcher !== null && !matcher(relPath)) return false;
-        const pathFromCwd = prefix + relPath;
-        return !exclusions.some((exclusion) => exclusion(pathFromCwd));
-    };
+    return combineFileMatchers(
+        include,
+        exclusions.map((exclusion) => globFileMatcher(exclusion, prefix)),
+    );
 };
 
 /**
@@ -341,13 +320,8 @@ type WalkContext = {
     ignoreFiles: readonly string[];
     /** Per-group anchor for include-pattern matching. Equals the group's `rootDir`. */
     patternRoot: string;
-    /** Compiled include matcher; null means "match every file". */
-    matcher: CompiledMatcher;
-    /**
-     * The include pattern read in parts, or null. When it is set, `matcher` is the same pattern, and
-     * each directory keeps the state of the pattern after its path, so a file is tested with its name only.
-     */
-    stepper: GlobStepper | null;
+    /** The files that the walk selects */
+    matcher: FileMatcher;
     /**
      * Absolute file paths in POSIX form. A walk does not add a path twice,
      * but two groups of patterns can find the same file, so {@link walkSync} removes the duplicates.
@@ -401,8 +375,8 @@ type DirectoryFrame = {
     index: number;
     chain: IgnoreChain;
     state: DirIgnoreState;
-    /** The state of `WalkContext.stepper` after the path of the directory from the pattern root, or STEP_UNSUPPORTED */
-    globState: number;
+    /** The state of `WalkContext.matcher` for the directory */
+    matchState: unknown;
 };
 
 /**
@@ -410,6 +384,8 @@ type DirectoryFrame = {
  * directory itself. Reads `absDir` once and processes entries.
  */
 const walkSeeded = (absDir: string, chain: IgnoreChain, ctx: WalkContext): void => {
+    // No file can be selected
+    if (ctx.matcher.start === null) return;
     const entries = safeReaddir(absDir);
     if (entries === null) return;
     // Normalize the directory once, so `prefix + name` is the same as `path.join(absDir, name)`.
@@ -421,7 +397,7 @@ const walkSeeded = (absDir: string, chain: IgnoreChain, ctx: WalkContext): void 
             index: 0,
             chain,
             state: createDirIgnoreState(chain, absDir, null),
-            globState: ctx.stepper === null ? STEP_UNSUPPORTED : ctx.stepper.start,
+            matchState: ctx.matcher.start,
         },
         ctx,
     );
@@ -439,7 +415,7 @@ const openSubdir = (
     ctx: WalkContext,
     /** `absDir` with a trailing separator in the normalized form. The caller passes it when `absDir` is already normalized. */
     prefix: string = path.join(absDir, path.sep),
-    globState: number = ctx.stepper === null ? STEP_UNSUPPORTED : ctx.stepper.start,
+    matchState: unknown = ctx.matcher.start,
     /** The name of `absDir` in its parent directory */
     name: string = path.basename(absDir),
 ): DirectoryFrame | null => {
@@ -451,7 +427,7 @@ const openSubdir = (
         parentState === null || parentState.ignored
             ? createDirIgnoreState(chain, absDir, parentState)
             : createSubdirIgnoreState(chain, parentChain, parentState, absDir, name);
-    return { prefix, entries, index: 0, chain, state, globState };
+    return { prefix, entries, index: 0, chain, state, matchState };
 };
 
 /**
@@ -542,28 +518,17 @@ const processEntries = (root: DirectoryFrame, ctx: WalkContext): void => {
                 if (ctx.visitedRealPaths.has(real)) continue;
                 ctx.visitedRealPaths.add(real);
             }
-            let globState = frame.globState;
-            if (globState !== STEP_UNSUPPORTED) {
-                const stepper = ctx.stepper as GlobStepper;
-                globState = stepper.advance(globState, entry.name);
-                if (globState >= 0) globState = stepper.advance(globState, "/");
-                // No file below the directory can match the pattern
-                if (globState === STEP_DEAD) continue;
-            }
+            const matchState = ctx.matcher.enter(frame.matchState, entry.name);
+            // No file below the directory can be selected
+            if (matchState === null) continue;
             // `full` is normalized, because `prefix` is
-            const child = openSubdir(full, frame.chain, frame.state, ctx, full + path.sep, globState, entry.name);
+            const child = openSubdir(full, frame.chain, frame.state, ctx, full + path.sep, matchState, entry.name);
             // The entries of the child directory are walked before the next entry of this directory
             if (child !== null) frames.push(child);
-        } else if (ctx.matcher === null) {
+        } else if (
+            ctx.matcher.matches(frame.matchState, entry.name, () => toPosix(relativeFrom(ctx.patternRoot, full)))
+        ) {
             ctx.results.push(toPosix(full));
-        } else if (frame.globState !== STEP_UNSUPPORTED) {
-            const stepper = ctx.stepper as GlobStepper;
-            const globState = stepper.advance(frame.globState, entry.name);
-            const isMatch = globState >= 0 ? stepper.isMatch(globState) : globState === STEP_DEAD ? false : undefined;
-            if (isMatch ?? ctx.matcher(toPosix(relativeFrom(ctx.patternRoot, full)))) ctx.results.push(toPosix(full));
-        } else {
-            const relFromPatternRoot = toPosix(relativeFrom(ctx.patternRoot, full));
-            if (ctx.matcher(relFromPatternRoot)) ctx.results.push(toPosix(full));
         }
     }
 };
@@ -580,8 +545,8 @@ const handleStaticPath = (options: {
     followSymlinks: boolean;
     listSymlinks: boolean;
     visitedRealPaths: Set<string>;
-    /** The matcher for a directory, from the directory. null means every file. */
-    matcher: CompiledMatcher;
+    /** The matcher for a directory, from the directory */
+    matcher: FileMatcher;
     /** Whether the file `absPath` is left out by an exclusion */
     isExcluded: boolean;
 }): void => {
@@ -607,7 +572,6 @@ const handleStaticPath = (options: {
             ignoreFiles,
             patternRoot: absPath,
             matcher: options.matcher,
-            stepper: null,
             results,
             followSymlinks,
             listSymlinks,
@@ -639,14 +603,15 @@ export const walkSync = (options: WalkOptions): string[] => {
     const visitedRealPaths = new Set<string>();
     const dot = options.dot === true;
     const { groups, exclusions } = groupPatterns(cwd, options.patterns, options.noGlob);
-    const exclusionMatchers = exclusions.map(({ pattern, source }) =>
-        forSource(source, () => compileGlobPattern(pattern, { dot })),
+    const exclusionPatterns = exclusions.map(({ pattern, source }) =>
+        forSource(source, () => compileGlobStepper(pattern, { dot })),
     );
+    const isExcluded = (pathFromCwd: string): boolean =>
+        exclusionPatterns.some((exclusion) => exclusion.test(pathFromCwd));
     for (const group of groups) {
         const literalEntries = group.matchPatterns.filter((p) => p === "");
         const globPatterns = group.matchPatterns.filter((p) => p !== "");
-        // The glob patterns are compiled also when they are not needed, so a pattern over a limit is always an error
-        const { matcher: globMatcher, stepper: globStepper } = compileMatcher(globPatterns, group.sources, dot);
+        const compiledPatterns = compilePatterns(globPatterns, group.sources, dot);
         // Without followSymlinks, a link named in a pattern is handled as a link found in a directory:
         // it is not followed. `listSymlinks` lists the link itself when it is named as a path.
         if (!followSymlinks) {
@@ -660,10 +625,7 @@ export const walkSync = (options: WalkOptions): string[] => {
                         targetDir: path.dirname(group.rootDir),
                         ignoreFiles,
                     });
-                    if (
-                        !isIgnoredByChain(parentChain, group.rootDir, false) &&
-                        !exclusionMatchers.some((exclusion) => exclusion(linkFromCwd))
-                    ) {
+                    if (!isIgnoredByChain(parentChain, group.rootDir, false) && !isExcluded(linkFromCwd)) {
                         results.push(toPosix(group.rootDir));
                     }
                 }
@@ -687,8 +649,8 @@ export const walkSync = (options: WalkOptions): string[] => {
                 followSymlinks,
                 listSymlinks,
                 visitedRealPaths,
-                matcher: withExclusions(null, exclusionMatchers, cwd, group.rootDir),
-                isExcluded: exclusionMatchers.some((exclusion) => exclusion(fileFromCwd)),
+                matcher: createFileMatcher(null, exclusionPatterns, cwd, group.rootDir),
+                isExcluded: isExcluded(fileFromCwd),
             });
             continue;
         }
@@ -708,9 +670,9 @@ export const walkSync = (options: WalkOptions): string[] => {
         // (= match every file). Without this, a call like
         // `walk({ patterns: ["src", "src/**/*.ini"] })` would silently
         // drop `src/c.ts` because only the glob ran.
-        const matcher = withExclusions(
-            literalEntries.length > 0 ? null : globMatcher,
-            exclusionMatchers,
+        const matcher = createFileMatcher(
+            literalEntries.length > 0 ? null : compiledPatterns,
+            exclusionPatterns,
             cwd,
             group.rootDir,
         );
@@ -718,8 +680,6 @@ export const walkSync = (options: WalkOptions): string[] => {
             ignoreFiles,
             patternRoot: group.rootDir,
             matcher,
-            // The stepper is the whole matcher only without exclusions and literal directories
-            stepper: matcher === globMatcher ? globStepper : null,
             results,
             followSymlinks,
             listSymlinks,

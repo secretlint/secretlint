@@ -461,7 +461,6 @@ describe("compileGlobPattern", () => {
                         if (error instanceof GlobPatternError) continue;
                         throw error;
                     }
-                    if (typeof stepper === "function") continue;
                     for (let pathIndex = 0; pathIndex < 12; pathIndex++) {
                         const segments: string[] = [];
                         const count = 1 + random(4);

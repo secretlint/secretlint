@@ -477,31 +477,6 @@ export const compileGitignore = (contents: readonly string[], options: Gitignore
         }
         return { orderedRule, segments, globstarIndex, prefixLength, prefixDir, ruleOfDirectory };
     });
-    /**
-     * Return the rule for the entries of the directory, or undefined if the rule matches no entry of the directory.
-     * The segments before the first `**` match the first names of the directory, or the rule is not for the directory.
-     * If only the last segment is left, the rule has it as `nameSegment` and it is tested with the name of the entry.
-     */
-    const getRuleOfDirectory = (
-        pathRule: (typeof pathRules)[number],
-        relDir: string,
-        dirSegments: string[],
-    ): OrderedRule | undefined => {
-        const { segments, globstarIndex, prefixLength, prefixDir, ruleOfDirectory } = pathRule;
-        if (segments === null) {
-            // The rule is tested with the path of the entry, and the path starts with `prefixDir`
-            return relDir.startsWith(prefixDir) ? ruleOfDirectory : undefined;
-        }
-        if (globstarIndex === -1 ? dirSegments.length !== prefixLength : dirSegments.length < prefixLength) {
-            return undefined;
-        }
-        for (let index = 0; index < prefixLength; index++) {
-            if (!matchSegment(segments[index] as Segment, dirSegments[index] as string)) {
-                return undefined;
-            }
-        }
-        return ruleOfDirectory;
-    };
     /** Merge the rules for a path into the rules for the name, sorted by `order` in descending order */
     const mergeOrderedRules = (rulesOfDirectory: OrderedRule[] | undefined): readonly OrderedRule[] => {
         if (rulesOfDirectory === undefined) {
@@ -514,8 +489,21 @@ export const compileGitignore = (contents: readonly string[], options: Gitignore
     };
     const NO_CANDIDATES: readonly PathCandidate[] = [];
     /**
-     * Whether the rule for a path can match an entry of the directory `relDir` or of a directory below it,
-     * when the directory matched `matched` segments of the rule
+     * Whether the rule for a path is for the entries of the directory `relDir`,
+     * when the names of the directory matched `matched` segments of the rule before the first `**`.
+     * The segments before the first `**` match the names of the directory one by one,
+     * or the rule is not for the directory. A rule without `**` is only for the directory where they end.
+     */
+    const appliesTo = (pathRule: (typeof pathRules)[number], relDir: string, matched: number): boolean => {
+        if (pathRule.segments === null) {
+            // The rule is tested with the path of the entry, and the path starts with `prefixDir`
+            return relDir.startsWith(pathRule.prefixDir);
+        }
+        return matched === pathRule.prefixLength;
+    };
+    /**
+     * Whether the rule for a path can be for the entries of a directory below the directory `relDir`,
+     * when the names of the directory matched `matched` segments of the rule before the first `**`
      */
     const isCandidate = (pathRule: (typeof pathRules)[number], relDir: string, matched: number): boolean => {
         if (pathRule.segments === null) {
@@ -523,51 +511,32 @@ export const compileGitignore = (contents: readonly string[], options: Gitignore
         }
         return matched < pathRule.prefixLength || pathRule.globstarIndex !== -1;
     };
-    const rootCandidates: readonly PathCandidate[] = pathRules.map((_, index) => ({ index, matched: 0 }));
-    const rootDirectoryRules: DirectoryRules = {
-        relDir: "",
-        orderedRules: mergeOrderedRules(pathRules.flatMap((pathRule) => getRuleOfDirectory(pathRule, "", []) ?? [])),
-        candidates: rootCandidates,
-    };
-    const forDirectory = (relDir: string): DirectoryRules => {
-        const foldedRelDir = foldName(relDir, ignoreCase);
-        if (foldedRelDir === "") {
-            return rootDirectoryRules;
-        }
-        if (pathRules.length === 0) {
-            return { relDir: foldedRelDir, orderedRules: nameOrderedRules, candidates: NO_CANDIDATES };
-        }
-        const dirSegments = foldedRelDir.slice(0, -1).split("/");
-        // The rules for a path that can match an entry of the directory, sorted by `order` in descending order
+    /** Collect the rules for the entries of the directory `relDir`, and the candidates for the directories below it */
+    const directoryRulesOf = (
+        relDir: string,
+        rulesOfDirectory: OrderedRule[] | undefined,
+        candidates: PathCandidate[] | undefined,
+    ): DirectoryRules => ({
+        relDir,
+        orderedRules: mergeOrderedRules(rulesOfDirectory),
+        candidates: candidates ?? NO_CANDIDATES,
+    });
+    // The rules of the directory of the ignore file. No name of a directory is read, so `matched` is 0
+    const rootDirectoryRules: DirectoryRules = (() => {
         let rulesOfDirectory: OrderedRule[] | undefined;
-        const candidates: PathCandidate[] = [];
+        let candidates: PathCandidate[] | undefined;
         for (let index = 0; index < pathRules.length; index++) {
             const pathRule = pathRules[index] as (typeof pathRules)[number];
-            const rule = getRuleOfDirectory(pathRule, foldedRelDir, dirSegments);
-            if (rule !== undefined) {
-                (rulesOfDirectory ??= []).push(rule);
-            }
-            // The number of the segments before the first `**` that the directory matches one by one
-            let matched = 0;
-            if (pathRule.segments !== null) {
-                const limit = Math.min(pathRule.prefixLength, dirSegments.length);
-                while (
-                    matched < limit &&
-                    matchSegment(pathRule.segments[matched] as Segment, dirSegments[matched] as string)
-                ) {
-                    matched++;
-                }
-                // A name of the directory does not match its segment
-                if (matched < limit) continue;
-                // The directory is deeper than the segments without `**`
-                if (pathRule.globstarIndex === -1 && dirSegments.length > pathRule.prefixLength) continue;
-            }
-            if (isCandidate(pathRule, foldedRelDir, matched)) {
-                candidates.push({ index, matched });
-            }
+            if (appliesTo(pathRule, "", 0)) (rulesOfDirectory ??= []).push(pathRule.ruleOfDirectory);
+            if (isCandidate(pathRule, "", 0)) (candidates ??= []).push({ index, matched: 0 });
         }
-        return { relDir: foldedRelDir, orderedRules: mergeOrderedRules(rulesOfDirectory), candidates };
-    };
+        return directoryRulesOf("", rulesOfDirectory, candidates);
+    })();
+    /**
+     * Read the name of a directory: the rules of its parent directory that can still match are checked with the
+     * name only. This is the only way the rules of a directory are picked: {@link forDirectory} reads the names
+     * of the path one by one.
+     */
     const forSubdirectory = (parent: DirectoryRules, name: string): DirectoryRules => {
         const foldedName = foldName(name, ignoreCase);
         const relDir = `${parent.relDir}${foldedName}/`;
@@ -581,20 +550,17 @@ export const compileGitignore = (contents: readonly string[], options: Gitignore
             const candidate = parentCandidates[index] as PathCandidate;
             const pathRule = pathRules[candidate.index] as (typeof pathRules)[number];
             let matched = candidate.matched;
-            let applies: boolean;
-            if (pathRule.segments === null) {
-                applies = relDir.startsWith(pathRule.prefixDir);
-            } else {
+            if (pathRule.segments !== null) {
                 if (matched < pathRule.prefixLength) {
+                    // A name of the directory does not match its segment
                     if (!matchSegment(pathRule.segments[matched] as Segment, foldedName)) continue;
                     matched++;
                 } else if (pathRule.globstarIndex === -1) {
                     // The directory is deeper than the segments without `**`
                     continue;
                 }
-                applies = matched === pathRule.prefixLength;
             }
-            if (applies) {
+            if (appliesTo(pathRule, relDir, matched)) {
                 (rulesOfDirectory ??= []).push(pathRule.ruleOfDirectory);
             }
             if (isCandidate(pathRule, relDir, matched)) {
@@ -603,11 +569,17 @@ export const compileGitignore = (contents: readonly string[], options: Gitignore
                 );
             }
         }
-        return {
-            relDir,
-            orderedRules: mergeOrderedRules(rulesOfDirectory),
-            candidates: candidates ?? NO_CANDIDATES,
-        };
+        return directoryRulesOf(relDir, rulesOfDirectory, candidates);
+    };
+    const forDirectory = (relDir: string): DirectoryRules => {
+        let directoryRules = rootDirectoryRules;
+        if (relDir === "") {
+            return directoryRules;
+        }
+        for (const name of relDir.slice(0, -1).split("/")) {
+            directoryRules = forSubdirectory(directoryRules, name);
+        }
+        return directoryRules;
     };
     const testEntry = (directoryRules: DirectoryRules, foldedName: string, isDirectory: boolean): GitignoreResult => {
         if (rules.length === 0) {

@@ -134,8 +134,9 @@ For the rules: a rule with `/` keeps how many of its segments before the first `
 
 For the glob: the deterministic automaton of the pattern (see [Time of a match of a glob](#time-of-a-match-of-a-glob)) has a state after each character. Each directory keeps the state after its path and `/`, and a file starts from that state. When no state is active after a directory, such as `packages/a/test/` for `packages/*/src/**/*.ts`, no file below it can match, so the walker does not read it.
 
-The ignore state is computed from the whole path only for the directory where a walk starts, and in a directory where rules anchored there start to apply, such as `cwd` when a glob like `../*/**` starts above it.
-The glob keeps its state only when a group has one pattern and no exclusion or path, and when the table can run the pattern. Otherwise each file is tested with its path from the root of the pattern.
+There is one way to compute each result: from the parent and one name. A result for a path, such as the rules for the directory where a walk starts (`forDirectory`), reads the names of the path one by one in the same way.
+A level that starts below the directory where a walk starts, such as the levels at `cwd` when a glob like `../*/**` starts above it, is kept aside and added in its directory.
+The include patterns, the exclusions (`!`) and a directory given as a path are one matcher (`file-matcher.ts`): its state is the states of the patterns, and every walk uses it. A pattern that the table can not run, which has a `!(...)` inside a `!(...)` or needs too many states, has no state, and each file is tested with its whole path inside the matcher.
 
 ### Time of a match of a glob
 
@@ -219,7 +220,7 @@ sequenceDiagram
 
 - `walk({ cwd, patterns, ignoreFileNames, ignoreRules, ignoreCase, ... })` and `walkSync()` of `@secretlint/walker`. `ignoreFileNames` has the names of the ignore files that the walker looks up in each directory, and `ignoreRules` has sets of rules that are matched from `cwd`. The vocabulary has two words: an ignore file, and a rule, which is a line of one. `ignoreCase` is false by default in the library, like Git on a case-sensitive file system. The command always passes true.
 - `dot` of `walk()` is false by default in the library, like `path.matchesGlob()` of Node.js. The command always passes true.
-- `compileGlobPattern(pattern, { dot })` returns a function that tests a relative path with `/`, and throws `GlobPatternError` for a pattern over a limit. `compileGlobStepper(pattern, { dot })` returns the same pattern as a stepper with `start`, `advance(state, text)`, `isMatch(state)` and `test(path)`, so a path can be read in parts, or a function when the pattern can not be read in parts. They are internal to `@secretlint/walker`, and `GlobPatternError` is exported. The error has `code` (see [Time of a match of a glob](#time-of-a-match-of-a-glob)) and `pattern`.
+- `compileGlobPattern(pattern, { dot })` returns a function that tests a relative path with `/`, and throws `GlobPatternError` for a pattern over a limit. `compileGlobStepper(pattern, { dot })` returns the same pattern as a stepper with `start`, `advance(state, text)`, `isMatch(state)` and `test(path)`, so a path can be read in parts. For a pattern that can not be read in parts, `advance` returns `STEP_UNSUPPORTED`. They are internal to `@secretlint/walker`, and `GlobPatternError` is exported. The error has `code` (see [Time of a match of a glob](#time-of-a-match-of-a-glob)) and `pattern`.
 - `compileGitignore(contents, { ignoreCase })` returns a matcher with `test(path)` for a path, and `forDirectory(dir)`, `forSubdirectory(rules, name)` and `testEntry(rules, name, isDirectory)` for the entries of a directory. It is internal to `@secretlint/walker`.
 
 ## External service integration

@@ -134,8 +134,9 @@ walkerはディレクトリを読み、その下のディレクトリへ進み�
 
 globについて: パターンの決定性オートマトン（[globの照合にかかる時間](#globの照合にかかる時間)を参照）は、1文字ごとに状態を持ちます。各ディレクトリはそのパスと`/`の後の状態を持ち、ファイルはその状態から始めます。`packages/*/src/**/*.ts`に対する`packages/a/test/`のように、あるディレクトリの後で有効な状態がなければ、その下のどのファイルも一致しないので、walkerはそのディレクトリを読みません。
 
-無視の状態をパス全体から求めるのは、walkを始めるディレクトリと、そこを起点とするルールが効き始めるディレクトリだけです。後者は、`../*/**`のようなglobがcwdより上から始まるときのcwdです。
-globが状態を持つのは、グループのパターンが一つで、除外もパスもなく、表でパターンを実行できるときだけです。それ以外では、各ファイルをパターンの起点からのパスで判定します。
+各結果の求め方は一つで、親と一つの名前から求めます。walkを始めるディレクトリのルール（`forDirectory`）のようにパスについての結果も、同じやり方でパスの名前を一つずつ読んで求めます。
+`../*/**`のようなglobがcwdより上から始まるときのcwdの階層のように、walkを始めるディレクトリより下から始まる階層は、別に持っておき、そのディレクトリで加えます。
+含めるパターン、除外（`!`）、パスとして渡されたディレクトリは、一つの照合（`file-matcher.ts`）にまとめます。その状態は各パターンの状態で、すべてのwalkがこれを使います。表で実行できないパターン（`!(...)`の中に`!(...)`がある、または状態が多すぎる）は状態を持たず、その照合の中で各ファイルをパス全体で判定します。
 
 ### globの照合にかかる時間
 
@@ -219,7 +220,7 @@ sequenceDiagram
 
 - `@secretlint/walker`の`walk({ cwd, patterns, ignoreFileNames, ignoreRules, ignoreCase, ... })`と`walkSync()`。`ignoreFileNames`はwalkerが各ディレクトリで探す無視ファイルの名前で、`ignoreRules`は`cwd`から照合するルールの組です。語彙は、無視ファイルと、その1行であるルールの二つです。ライブラリとしての`ignoreCase`の既定はfalseで、大文字小文字を区別するファイルシステムでのGitと同じです。コマンドは常にtrueを渡します。
 - `walk()`の`dot`は、ライブラリとしての既定がfalseで、Node.jsの`path.matchesGlob()`と同じです。コマンドは常にtrueを渡します。
-- `compileGlobPattern(pattern, { dot })`は、`/`区切りの相対パスを調べる関数を返し、上限を超えるパターンには`GlobPatternError`を投げます。`compileGlobStepper(pattern, { dot })`は、同じパターンを`start`、`advance(state, text)`、`isMatch(state)`、`test(path)`を持つステッパーとして返し、パスを部分ごとに読めるようにします。部分ごとに読めないパターンには関数を返します。これらは`@secretlint/walker`の内部のAPIで、`GlobPatternError`はexportします。エラーは`code`（[globの照合にかかる時間](#globの照合にかかる時間)を参照）と`pattern`を持ちます。
+- `compileGlobPattern(pattern, { dot })`は、`/`区切りの相対パスを調べる関数を返し、上限を超えるパターンには`GlobPatternError`を投げます。`compileGlobStepper(pattern, { dot })`は、同じパターンを`start`、`advance(state, text)`、`isMatch(state)`、`test(path)`を持つステッパーとして返し、パスを部分ごとに読めるようにします。部分ごとに読めないパターンでは、`advance`が`STEP_UNSUPPORTED`を返します。これらは`@secretlint/walker`の内部のAPIで、`GlobPatternError`はexportします。エラーは`code`（[globの照合にかかる時間](#globの照合にかかる時間)を参照）と`pattern`を持ちます。
 - `compileGitignore(contents, { ignoreCase })`は照合を返します。パスには`test(path)`、ディレクトリのエントリには`forDirectory(dir)`、`forSubdirectory(rules, name)`、`testEntry(rules, name, isDirectory)`を使います。`@secretlint/walker`の内部のAPIです。
 
 ## 外部サービスとの連携方式

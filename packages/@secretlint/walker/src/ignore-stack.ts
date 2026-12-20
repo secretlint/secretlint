@@ -33,6 +33,8 @@ export type IgnoreChain = {
      * A path is ignored if any source ignores it.
      */
     source: number;
+    /** The number of levels above this level. A level that was added later is deeper. */
+    depth: number;
     /** Parent level, or null at the root. */
     parent: IgnoreChain | null;
 };
@@ -44,12 +46,13 @@ export type IgnoreChain = {
 const sourceOfIgnoreFile = (index: number): number => -1 - index;
 
 /**
- * Sort the levels (given leaf → root) by source, keeping leaf → root within a source,
+ * Sort the levels by source, and leaf → root within a source,
  * so that the levels of a source are next to each other.
  */
 const groupBySource = <T extends { level: IgnoreChain }>(items: T[]): T[] => {
-    // Array.prototype.sort is stable, so the leaf → root order is kept within a source.
-    return items.length > 1 ? items.sort((a, b) => a.level.source - b.level.source) : items;
+    return items.length > 1
+        ? items.sort((a, b) => a.level.source - b.level.source || b.level.depth - a.level.depth)
+        : items;
 };
 
 /**
@@ -99,6 +102,7 @@ export const createRootIgnore = (
         dir: cwd,
         ...createMatcher(extraPatterns, ignoreCase),
         source: 0,
+        depth: 0,
         parent: null,
     };
     for (let index = 0; index < extraSources.length; index++) {
@@ -106,6 +110,7 @@ export const createRootIgnore = (
             dir: cwd,
             ...createMatcher(extraSources[index] as readonly string[], ignoreCase),
             source: index + 1,
+            depth: chain.depth + 1,
             parent: chain,
         };
     }
@@ -154,6 +159,7 @@ export const extendIgnore = (
             dir,
             ...createMatcher([content], parent.ignoreCase),
             source: sourceOfIgnoreFile(index),
+            depth: chain.depth + 1,
             parent: chain,
         };
     }
@@ -250,13 +256,14 @@ export const createDirIgnoreState = (
     };
 };
 
+const NO_LEVELS: readonly IgnoreChain[] = [];
+
 /**
  * Create the ignore state of the directory `name` in the directory of `parent`, which the walker reads
  * because `parent` does not ignore it. `chain` is `parentChain` extended with the ignore files of the directory.
- * It is the same as {@link createDirIgnoreState}, but the rules of each level are picked from the rules of
- * the parent directory with the name only.
+ * The rules of each level of the parent are picked with the name only (`forSubdirectory`).
+ * {@link createDirIgnoreState} gives the same state: it picks the rules by reading the names of the path one by one.
  */
-const NO_LEVELS: readonly IgnoreChain[] = [];
 
 export const createSubdirIgnoreState = (
     chain: IgnoreChain,
@@ -265,17 +272,21 @@ export const createSubdirIgnoreState = (
     absDir: string,
     name: string,
 ): DirIgnoreState => {
-    let pendingLevels: IgnoreChain[] | undefined;
-    for (const level of parent.pendingLevels) {
-        // A level starts in this directory: compute the state from the chain, in the order of the chain
-        if (isSameDirectory(level.dir, absDir)) return createDirIgnoreState(chain, absDir, parent);
-        if (isBelow(absDir, level.dir)) (pendingLevels ??= []).push(level);
-    }
     const levels: DirIgnoreState["levels"] = [];
-    // The levels of the ignore files of the directory itself
+    // The levels that start in this directory: the ignore files of the directory,
+    // and the levels of the chain for this directory, such as the levels at `cwd` when a walk starts above `cwd`
     for (let cur: IgnoreChain = chain; cur !== parentChain; cur = cur.parent as IgnoreChain) {
         levels.push({ level: cur, directoryRules: cur.matcher.forDirectory("") });
     }
+    let pendingLevels: IgnoreChain[] | undefined;
+    for (const level of parent.pendingLevels) {
+        if (isSameDirectory(level.dir, absDir)) {
+            levels.push({ level, directoryRules: level.matcher.forDirectory("") });
+        } else if (isBelow(absDir, level.dir)) {
+            (pendingLevels ??= []).push(level);
+        }
+    }
+    const startCount = levels.length;
     const parentLevels = parent.levels;
     for (let index = 0; index < parentLevels.length; index++) {
         const { level, directoryRules } = parentLevels[index] as DirIgnoreState["levels"][number];
@@ -284,8 +295,8 @@ export const createSubdirIgnoreState = (
     return {
         ignored: false,
         ignoreCase: parent.ignoreCase,
-        // The levels of the parent are grouped by source already, and a new level is deeper than them
-        levels: levels.length > parentLevels.length ? groupBySource(levels) : levels,
+        // The levels of the parent are grouped by source already
+        levels: startCount > 0 ? groupBySource(levels) : levels,
         pendingLevels: pendingLevels ?? NO_LEVELS,
     };
 };

@@ -1820,17 +1820,18 @@ export type GlobPatternOptions = {
  * Throws {@link GlobPatternError} if the pattern is over a limit.
  */
 export const compileGlobPattern = (rawPattern: string, options: GlobPatternOptions = {}): GlobPattern => {
-    const compiled = compileGlob(rawPattern, options);
-    return typeof compiled === "function" ? compiled : compiled.test;
+    return compileGlobStepper(rawPattern, options).test;
 };
 
 /**
- * Compile a glob pattern into a {@link GlobStepper}, or into a function that tests a whole path
- * when the pattern can not be read in parts.
+ * Compile a glob pattern into a {@link GlobStepper}.
  * Throws {@link GlobPatternError} if the pattern is over a limit.
  */
-export const compileGlobStepper = (rawPattern: string, options: GlobPatternOptions = {}): GlobStepper | GlobPattern => {
-    return compileGlob(rawPattern, options);
+export const compileGlobStepper = (rawPattern: string, options: GlobPatternOptions = {}): GlobStepper => {
+    const compiled = compileGlob(rawPattern, options);
+    if (typeof compiled !== "function") return compiled;
+    // A pattern that is run without the table is not read in parts: it is tested with the whole path
+    return { start: 0, advance: () => STEP_UNSUPPORTED, isMatch: () => undefined, test: compiled };
 };
 
 const compileGlob = (rawPattern: string, options: GlobPatternOptions): GlobStepper | GlobPattern => {

@@ -152,32 +152,6 @@ describe("compileGitignore", () => {
         expect(entry("packages/a/", "lib", true)).toBe("i");
         expect(entry("packages/a/b/", "lib", true)).toBe("-");
     });
-    it("picks the rules of a subdirectory from the rules of its parent directory", () => {
-        const contents = [
-            "*.log\nbuild/out\n!build/keep.log\n/src/**/tmp\npackages/*/lib\na/**/b/**/c\n/x/y/\n**/m/n\n" +
-                "q*/r\nA/B/**\n/out*/\nd/e/f\n[ab]/c\n",
-        ];
-        const directories = ["", "build/", "src/", "src/a/", "src/a/b/", "packages/", "packages/p/", "packages/p/q/"];
-        directories.push("a/", "a/b/", "a/b/z/", "a/z/b/", "x/", "x/y/", "m/", "z/m/", "q1/", "a/b/", "d/", "d/e/");
-        directories.push("A/", "a/B/", "a/B/c/", "out1/", "b/", "z/a/");
-        const names = ["a.log", "out", "keep.log", "tmp", "lib", "c", "y", "n", "r", "f", "z", "b"];
-        for (const ignoreCase of [false, true]) {
-            const matcher = compileGitignore(contents, { ignoreCase });
-            for (const relDir of directories) {
-                // Read the names of the directory one by one from the directory of the ignore file
-                let rules = matcher.forDirectory("");
-                for (const name of relDir.split("/").filter(Boolean)) rules = matcher.forSubdirectory(rules, name);
-                for (const name of names) {
-                    for (const isDirectory of [false, true]) {
-                        expect(
-                            matcher.testEntry(rules, name, isDirectory),
-                            `${relDir}${name} ${isDirectory} ${ignoreCase}`,
-                        ).toEqual(matcher.testEntry(matcher.forDirectory(relDir), name, isDirectory));
-                    }
-                }
-            }
-        }
-    });
     it("does not take exponential time for a rule that has many wildcards", () => {
         // Each of them took seconds or more with a backtracking matcher
         const name = "a".repeat(200);
