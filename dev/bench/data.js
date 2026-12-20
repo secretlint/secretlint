@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797762441948,
+  "lastUpdate": 1797762700639,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -63650,6 +63650,44 @@ window.BENCHMARK_DATA = {
             "range": "±0.90%",
             "unit": "ops/sec",
             "extra": "19 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "41898282+github-actions[bot]@users.noreply.github.com",
+            "name": "github-actions[bot]",
+            "username": "github-actions[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b0e5ab1cfc87e7a09e9ffd39609801d14acde565",
+          "message": "v15.0.1 (#1866)\n\n<!-- Release notes generated using configuration in .github/release.yml\nat main -->\n\n## What's Changed\n### Bug Fixes\n* fix(walker): ignore files outside cwd or behind symlinks, absolute\nglobs, and `..` in globs by @azu in\nhttps://github.com/secretlint/secretlint/pull/1865\n\n\n**Full Changelog**:\nhttps://github.com/secretlint/secretlint/compare/v15.0.0...v15.0.1\n\nCo-authored-by: azu <azu@users.noreply.github.com>",
+          "timestamp": "2026-12-20T10:30:36Z",
+          "tree_id": "14d3bd3da09551d3ccd6cddc4ae66489e6dc8e2a",
+          "url": "https://github.com/secretlint/secretlint/commit/b0e5ab1cfc87e7a09e9ffd39609801d14acde565"
+        },
+        "date": 1797762696349,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 5.8,
+            "range": "±0.52%",
+            "unit": "ops/sec",
+            "extra": "19 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 4.7,
+            "range": "±0.87%",
+            "unit": "ops/sec",
+            "extra": "16 samples"
           }
         ]
       }
