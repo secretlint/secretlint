@@ -26,11 +26,13 @@ Symbolic links, and the lint of the chosen files.
 
 ### An argument is a path or a glob
 
-`groupPatterns()` of the walker decides it for each entry of `patterns`, in the order of the Requirements: `noGlob`, then `statSync()` of the entry, then a glob.
+`groupPatterns()` of the walker decides it for each entry of `patterns`, in the order of the Requirements: `noGlob`, then `statSync()` of the entry, then a glob. It is decided for the whole entry, before the entry is split: an entry that starts with `!` and is not an existing path is an exclusion, so the `!` of `src/!(main).ts` is not one.
 An entry without a glob character (`*`, `?`, `[`, `]`, `{`, `}`, or `(` after one of `@+!`) is a path without the `statSync()`: as a glob it could match only the path itself, so the result is the same and one call is saved.
 
 The walker splits a glob into the directory to walk, which is the segments before the first one with a glob character, and the rest. The rest is compiled by `compileGlobPattern()` of `glob-pattern.ts` and tested against the path of each file from that directory.
-A glob that starts with `!` is compiled without the `!`, and a file that it matches is left out.
+Braces are expanded before the split when the patterns that they expand to start in different directories: `{src,test}/**/*.ts` walks only `src` and `test`, and `src/{../test,lib}/**` selects files of `test` as for Node.js. When they start in the same directory, the glob is compiled as one pattern, which is one automaton.
+An exclusion is compiled without the `!` and tested against the path from the working directory, so it applies to every directory that is walked, and to a path that is given directly.
+Every glob is compiled, also when a directory in the arguments already selects the same files, so a glob over a limit is always an error.
 
 ### The globs are matched by `glob-pattern.ts`, in the way of minimatch
 
@@ -64,11 +66,15 @@ The automaton is run in one of two ways:
 - **With the table:** as a deterministic automaton that is built while paths are tested (a lazy DFA). A state of it is a set of the states of the NFA, and characters that all states treat in the same way share a column of the table. A test reads each character of a path once and looks up one cell of the table. A `!(...)` is a condition on the rest of the segment: its content must not match from here. The states that passed a `!(...)` carry the states of its content in the state of the table. They are advanced with the same characters, and they are dropped when the content matches. At `/` the conditions end.
 - **Without the table:** all the states that can be active are advanced together for each character. When a `!(...)` is reached, its content is tested for all positions of the current segment in one pass that goes from the end of the segment to its start: a state "reaches the end" at a position if it can read the character there and its next state reaches the end at the next position. The result is kept for the segment, so each `!(...)` costs one pass for each segment. This way is used for a `!(...)` inside a `!(...)`, which the table can not carry as a condition, and when the table would have more than 2000 states, so the memory stays small for any pattern.
 
-### The globs are compared with minimatch in the tests
+### The globs are compared with Node.js and minimatch in the tests
 
-`test/glob-pattern.test.ts` generates random patterns and random paths with a fixed seed, and checks that the results are the same as minimatch 10.2.6 with the options of Node.js, with `dot` false and true. minimatch is a devDependency for this purpose only, and its version is fixed to the one that Node.js bundles.
-The patterns are made of the syntax, of groups, and of syntax that is not closed or not valid. Patterns for which minimatch throws, and patterns over a limit, are not compared.
-A list of patterns is also compared with `path.matchesGlob()` of the Node.js that runs the tests, to find a change of Node.js.
+`test/glob-pattern.test.ts` generates random patterns and random paths with a fixed seed, and checks that the results are the same as the reference:
+
+- With `dot` false, the reference is `path.matchesGlob()` of the Node.js that runs the tests. This also finds a change of Node.js.
+- With `dot` true, the reference is minimatch 10.2.6 with the options of Node.js, because Node.js has no `dot` option. minimatch is a devDependency for this purpose only, and its version is fixed to the one that Node.js bundles.
+
+The patterns are made of the syntax, of groups, and of syntax that is not closed or not valid. Patterns for which the reference throws, and patterns over a limit, are not compared.
+`test/walk-pattern-groups.test.ts` checks the patterns for which the split into a directory and the rest could change the meaning: `!(...)` after a directory, exclusions, and braces before the first glob character.
 
 ### The ignore file given by `--secretlintignore`
 

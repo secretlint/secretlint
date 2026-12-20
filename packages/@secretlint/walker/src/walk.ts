@@ -10,7 +10,7 @@ import {
     type IgnoreChain,
 } from "./ignore-stack.js";
 import { isDynamicPattern, splitGlobRoot } from "./glob-root.js";
-import { compileGlobPattern } from "./glob-pattern.js";
+import { compileGlobPattern, expandBraces } from "./glob-pattern.js";
 import { relativeFrom } from "./relative.js";
 
 /** Public options for {@link walk}. */
@@ -79,16 +79,11 @@ const toPosix = (p: string): string => (path.sep === "\\" ? p.replaceAll("\\", "
 type CompiledMatcher = ((relPath: string) => boolean) | null;
 
 /**
- * Compile a list of glob patterns into a single matcher.
+ * Compile a list of glob patterns into a single matcher: a path matches when any of the patterns matches.
  *
  * The patterns are matched by `glob-pattern.ts`, not by the matcher of the ignore rules (`gitignore-pattern.ts`):
  * include patterns have the syntax of `path.matchesGlob()` of Node.js, such as brace expansion (`**\/*.{ts,js}`).
  * Ignore rules have the syntax of `.gitignore`, which has no braces, and the two are not unified.
- *
- * A pattern that starts with `!` excludes the paths that the rest of it matches:
- * a path is included when any other pattern matches and no `!` pattern matches.
- * When all patterns start with `!`, every path that none of them matches is included,
- * so `["!**\/*.log"]` matches every file that is not a log.
  *
  * Returns `null` when there are no patterns so the caller can skip the
  * matcher call entirely on the hot path.
@@ -99,19 +94,28 @@ const MATCH_ALL_PATTERNS = new Set(["**", "**/*"]);
 const compileMatcher = (patterns: readonly string[], dot: boolean): CompiledMatcher => {
     if (patterns.length === 0) return null;
     if (dot && patterns.every((pattern) => MATCH_ALL_PATTERNS.has(pattern))) return null;
-    const positives: ((p: string) => boolean)[] = [];
-    const negatives: ((p: string) => boolean)[] = [];
-    for (const pattern of patterns) {
-        if (pattern.startsWith("!")) {
-            negatives.push(compileGlobPattern(pattern.slice(1), { dot }));
-        } else {
-            positives.push(compileGlobPattern(pattern, { dot }));
-        }
-    }
+    const matchers = patterns.map((pattern) => compileGlobPattern(pattern, { dot }));
+    if (matchers.length === 1) return matchers[0] as (relPath: string) => boolean;
+    return (relPath) => matchers.some((matcher) => matcher(relPath));
+};
+
+/**
+ * The matcher of a walk from `rootDir`: `matcher`, without the paths that a pattern of `exclusions` matches.
+ * An exclusion is matched with the path from `cwd`, so it applies to all the directories that are walked.
+ */
+const withExclusions = (
+    matcher: CompiledMatcher,
+    exclusions: readonly ((relPath: string) => boolean)[],
+    cwd: string,
+    rootDir: string,
+): CompiledMatcher => {
+    if (exclusions.length === 0) return matcher;
+    const fromCwd = toPosix(path.relative(cwd, rootDir));
+    const prefix = fromCwd === "" ? "" : `${fromCwd}/`;
     return (relPath) => {
-        if (positives.length > 0 && !positives.some((m) => m(relPath))) return false;
-        if (negatives.some((m) => m(relPath))) return false;
-        return true;
+        if (matcher !== null && !matcher(relPath)) return false;
+        const pathFromCwd = prefix + relPath;
+        return !exclusions.some((exclusion) => exclusion(pathFromCwd));
     };
 };
 
@@ -131,58 +135,76 @@ type PatternGroup = {
  * that share a static prefix collapse into the same group so the walker
  * traverses each directory at most once.
  *
- * - When `patterns` is omitted, returns a single group rooted at `cwd`.
- * - Patterns containing no glob characters (or any pattern when `noGlob` is
- *   true) are flagged with the empty-string sentinel so the caller knows to
- *   take the literal-path branch via {@link handleStaticPath}.
- * - Patterns with glob metacharacters but that resolve to an existing path
- *   on disk (e.g. `input-[group].md` when such a file exists) are also
- *   classified as literal — this mirrors globby's old `convertPathToPattern`
- *   behaviour so users don't need `--no-glob` for real filenames that happen
- *   to contain `[`, `(`, `{`, or `?`.
- * - Otherwise, {@link splitGlobRoot} pulls the static prefix off the front
- *   of the pattern and the remainder is stored as the per-group match pattern.
+ * Each pattern is read in this order:
+ *
+ * 1. With `noGlob`, it is a path.
+ * 2. A pattern that is the path of an existing file or directory is that path, even when its name has
+ *    glob characters (e.g. `input-[group].md`) or starts with `!`, so users don't need `--no-glob` for it.
+ * 3. A pattern that starts with `!` is an exclusion: the rest of it is a glob pattern from `cwd`,
+ *    and the files that it matches are left out. This is decided for the whole pattern, before it is split,
+ *    so the `!` of `src/!(a).ts` is not an exclusion.
+ * 4. A pattern without glob characters is a path. As a glob pattern it would match only itself.
+ * 5. Any other pattern is a glob pattern.
+ *
+ * A path is flagged with the empty-string sentinel so the caller knows to
+ * take the literal-path branch via {@link handleStaticPath}.
+ * For a glob pattern, {@link splitGlobRoot} pulls the static prefix off the front
+ * of the pattern and the remainder is stored as the per-group match pattern.
+ * Braces are expanded before that when the patterns that they expand to start in different directories,
+ * so `{src,test}/**` walks only `src` and `test`.
+ *
+ * - When `patterns` is omitted, or all of them are exclusions, returns a single group rooted at `cwd`.
  */
 const groupPatterns = (
     cwd: string,
     patterns: readonly string[] | undefined,
     noGlob: boolean | undefined,
-): PatternGroup[] => {
+): { groups: PatternGroup[]; exclusions: string[] } => {
     if (patterns === undefined || patterns.length === 0) {
-        return [{ rootDir: cwd, matchPatterns: [] }];
+        return { groups: [{ rootDir: cwd, matchPatterns: [] }], exclusions: [] };
     }
-    // Probe the disk for any pattern that has glob metacharacters but might
-    // also be a real file the user wants treated literally.
-    const probedLiteral = patterns.map((raw) => {
-        const normalized = raw.replaceAll("\\", "/");
-        if (noGlob || !isDynamicPattern(normalized)) return true;
+    const exists = (pattern: string): boolean => {
         try {
-            statSync(path.resolve(cwd, normalized));
+            statSync(path.resolve(cwd, pattern));
             return true;
         } catch {
             return false;
         }
-    });
+    };
     const byRoot = new Map<string, PatternGroup>();
     const upsert = (rootDir: string, pattern: string): void => {
-        let group = byRoot.get(rootDir);
+        const absoluteRoot = rootDir === "" ? toPosix(cwd) : toPosix(path.resolve(cwd, rootDir));
+        let group = byRoot.get(absoluteRoot);
         if (!group) {
-            group = { rootDir, matchPatterns: [] };
-            byRoot.set(rootDir, group);
+            group = { rootDir: absoluteRoot, matchPatterns: [] };
+            byRoot.set(absoluteRoot, group);
         }
-        group.matchPatterns.push(pattern);
+        if (!group.matchPatterns.includes(pattern)) group.matchPatterns.push(pattern);
     };
-    for (let i = 0; i < patterns.length; i++) {
-        const raw = patterns[i] as string;
+    const exclusions: string[] = [];
+    for (const raw of patterns) {
         const normalized = raw.replaceAll("\\", "/");
-        if (probedLiteral[i]) {
-            upsert(toPosix(path.resolve(cwd, normalized)), "");
+        const isExclusion = normalized.startsWith("!");
+        const isDynamic = isDynamicPattern(normalized);
+        if (noGlob || ((isDynamic || isExclusion) && exists(normalized)) || (!isDynamic && !isExclusion)) {
+            upsert(normalized, "");
             continue;
         }
-        const { rootDir, matchPattern } = splitGlobRoot(normalized);
-        upsert(rootDir === "" ? toPosix(cwd) : toPosix(path.resolve(cwd, rootDir)), matchPattern);
+        if (isExclusion) {
+            exclusions.push(normalized.slice(1));
+            continue;
+        }
+        const whole = splitGlobRoot(normalized);
+        const expanded = expandBraces(normalized).map((pattern) => splitGlobRoot(pattern));
+        if (expanded.every((item) => item.rootDir === whole.rootDir)) {
+            // One pattern is one matcher, which is faster than a matcher for each of the expanded patterns
+            upsert(whole.rootDir, whole.matchPattern);
+        } else {
+            for (const item of expanded) upsert(item.rootDir, item.matchPattern);
+        }
     }
-    return [...byRoot.values()];
+    if (byRoot.size === 0) return { groups: [{ rootDir: cwd, matchPatterns: [] }], exclusions };
+    return { groups: [...byRoot.values()], exclusions };
 };
 
 const safeReaddir = (absDir: string): Dirent[] | null => {
@@ -422,6 +444,10 @@ const handleStaticPath = (options: {
     followSymlinks: boolean;
     listSymlinks: boolean;
     visitedRealPaths: Set<string>;
+    /** The matcher for a directory, from the directory. null means every file. */
+    matcher: CompiledMatcher;
+    /** Whether the file `absPath` is left out by an exclusion */
+    isExcluded: boolean;
 }): void => {
     const { absPath, parentChain, ignoreFiles, results, followSymlinks, listSymlinks, visitedRealPaths } = options;
     // `stat` resolves symlinks. A literal user-supplied path is treated
@@ -445,7 +471,7 @@ const handleStaticPath = (options: {
         walkSubdir(absPath, parentChain, null, {
             ignoreFiles,
             patternRoot: absPath,
-            matcher: null,
+            matcher: options.matcher,
             results,
             followSymlinks,
             listSymlinks,
@@ -453,6 +479,7 @@ const handleStaticPath = (options: {
         });
     } else if (info.isFile()) {
         if (isIgnoredByChain(parentChain, absPath, false)) return;
+        if (options.isExcluded) return;
         results.push(toPosix(absPath));
     }
 };
@@ -474,10 +501,14 @@ export const walkSync = (options: WalkOptions): string[] => {
     // Shared across all groups so two patterns under the same job don't
     // re-enter the same symlinked directory twice.
     const visitedRealPaths = new Set<string>();
-    const groups = groupPatterns(cwd, options.patterns, options.noGlob);
+    const dot = options.dot === true;
+    const { groups, exclusions } = groupPatterns(cwd, options.patterns, options.noGlob);
+    const exclusionMatchers = exclusions.map((pattern) => compileGlobPattern(pattern, { dot }));
     for (const group of groups) {
         const literalEntries = group.matchPatterns.filter((p) => p === "");
         const globPatterns = group.matchPatterns.filter((p) => p !== "");
+        // The glob patterns are compiled also when they are not needed, so a pattern over a limit is always an error
+        const globMatcher = compileMatcher(globPatterns, dot);
         if (literalEntries.length > 0 && globPatterns.length === 0) {
             const parentDir = path.dirname(group.rootDir);
             const seededChain = seedAncestorIgnore({
@@ -486,6 +517,7 @@ export const walkSync = (options: WalkOptions): string[] => {
                 targetDir: parentDir,
                 ignoreFiles,
             });
+            const fileFromCwd = toPosix(path.relative(cwd, group.rootDir));
             handleStaticPath({
                 absPath: group.rootDir,
                 parentChain: seededChain,
@@ -494,6 +526,8 @@ export const walkSync = (options: WalkOptions): string[] => {
                 followSymlinks,
                 listSymlinks,
                 visitedRealPaths,
+                matcher: withExclusions(null, exclusionMatchers, cwd, group.rootDir),
+                isExcluded: exclusionMatchers.some((exclusion) => exclusion(fileFromCwd)),
             });
             continue;
         }
@@ -506,11 +540,16 @@ export const walkSync = (options: WalkOptions): string[] => {
         // A `""` sentinel in matchPatterns means the user supplied a
         // literal directory whose intent is "include every file under
         // here". When mixed with sibling glob patterns at the same root,
-        // the literal subsumes them — so collapse the matcher to null
+        // the literal subsumes them — so the matcher is null
         // (= match every file). Without this, a call like
         // `walk({ patterns: ["src", "src/**/*.ini"] })` would silently
         // drop `src/c.ts` because only the glob ran.
-        const matcher = literalEntries.length > 0 ? null : compileMatcher(globPatterns, options.dot === true);
+        const matcher = withExclusions(
+            literalEntries.length > 0 ? null : globMatcher,
+            exclusionMatchers,
+            cwd,
+            group.rootDir,
+        );
         walkSeeded(group.rootDir, seededChain, {
             ignoreFiles,
             patternRoot: group.rootDir,

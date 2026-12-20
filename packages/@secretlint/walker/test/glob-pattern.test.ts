@@ -6,7 +6,7 @@ import { compileGlobPattern, GlobPatternError, MAX_BRACE_EXPANSIONS, MAX_PATTERN
 /**
  * `path.matchesGlob()` of Node.js matches with the minimatch that Node.js bundles, with these options.
  * minimatch is in devDependencies, in the version that Node.js 22, 24 and 26 bundle,
- * only to check that the results are the same. It also has the `dot` option, which Node.js does not give.
+ * to check the results with the `dot` option, which Node.js does not give.
  */
 const minimatchLikeNode = (pattern: string, dot: boolean): ((path: string) => boolean) => {
     const matcher = new Minimatch(pattern, {
@@ -63,10 +63,22 @@ const PATH_PARTS = [
 ];
 
 /**
- * Compare with minimatch for random patterns made of `tokens`, and random paths, with `dot` false and true.
- * Returns the differences, at most 20.
+ * The reference for a pattern. Node.js itself is the reference when `dot` is false.
+ * Node.js has no `dot` option, so minimatch is the reference when `dot` is true,
+ * and with a Node.js that has no `path.matchesGlob()` (before 22.5.0).
  */
-const compareWithMinimatch = (options: { tokens: string[]; seed: number; patterns: number }): string[] => {
+const referenceOf = (pattern: string, dot: boolean): ((path: string) => boolean) => {
+    if (!dot && typeof path.posix.matchesGlob === "function") {
+        return (target) => path.posix.matchesGlob(target, pattern);
+    }
+    return minimatchLikeNode(pattern, dot);
+};
+
+/**
+ * Compare with the reference ({@link referenceOf}) for random patterns made of `tokens`, and random paths,
+ * with `dot` false and true. Returns the differences, at most 20.
+ */
+const compareWithReference = (options: { tokens: string[]; seed: number; patterns: number }): string[] => {
     const random = createRandom(options.seed);
     const differences: string[] = [];
     for (let patternIndex = 0; patternIndex < options.patterns; patternIndex++) {
@@ -86,7 +98,9 @@ const compareWithMinimatch = (options: { tokens: string[]; seed: number; pattern
             }
             let expected: (path: string) => boolean;
             try {
-                expected = minimatchLikeNode(pattern, dot);
+                expected = referenceOf(pattern, dot);
+                // Node.js throws when a path is tested, so test one here
+                expected("a");
             } catch {
                 // minimatch, and so Node.js, throws a SyntaxError for some patterns,
                 // such as a named class followed by `-`: https://github.com/nodejs/node/issues/67322
@@ -403,21 +417,21 @@ describe("compileGlobPattern", () => {
 
         it("for `*`, `?`, `**`, classes and braces", () => {
             for (const seed of [1, 2, 3]) {
-                expect(compareWithMinimatch({ tokens: tokensOfBasicSyntax, seed, patterns: 3000 })).toEqual([]);
+                expect(compareWithReference({ tokens: tokensOfBasicSyntax, seed, patterns: 3000 })).toEqual([]);
             }
         });
 
         it("for groups such as `@(a|b)` and `!(a)`", () => {
             const tokens = [...tokensOfBasicSyntax, ...tokensOfGroups];
             for (const seed of [1, 2, 3]) {
-                expect(compareWithMinimatch({ tokens, seed, patterns: 3000 })).toEqual([]);
+                expect(compareWithReference({ tokens, seed, patterns: 3000 })).toEqual([]);
             }
         });
 
         it("for patterns with syntax that is not closed or not valid", () => {
             const tokens = [...tokensOfBasicSyntax, ...tokensOfGroups, ...tokensOfBrokenSyntax];
             for (const seed of [1, 2, 3]) {
-                expect(compareWithMinimatch({ tokens, seed, patterns: 3000 })).toEqual([]);
+                expect(compareWithReference({ tokens, seed, patterns: 3000 })).toEqual([]);
             }
         });
 

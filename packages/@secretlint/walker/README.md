@@ -59,7 +59,9 @@ Each entry of `patterns` is read in this order:
 2. An entry that is the path of an existing file or directory is that path, even when its name has `[`, `{`, `(`, or `?`, such as `app/[param]/page.tsx`. A directory selects all files in it.
 3. Any other entry is a glob pattern.
 
-A glob pattern that starts with `!` leaves out the files that the rest of it matches. When all glob patterns start with `!`, all other files are selected.
+An entry that starts with `!`, and that is not an existing path, is an exclusion: the rest of it is a glob pattern from `cwd`, and the files that it matches are left out, for every other entry (`["src", "test/**", "!**/*.css"]`). When all glob patterns are exclusions, all other files are selected. Only a `!` at the start of an entry is an exclusion: in `src/!(main).ts` it is a part of the [syntax](#syntax).
+
+The walker walks from the directory that a glob pattern names before its first glob character: `src/**/*.ts` walks only `src`. Braces are expanded before that, so `{src,test}/**/*.ts` walks only `src` and `test`.
 
 ### Syntax
 
@@ -164,7 +166,7 @@ try {
 ### Tests against minimatch
 
 Node.js 22, 24 and 26 bundle minimatch 10.2.6 and call it with fixed options. This version is in `devDependencies`, only for the tests.
-`test/glob-pattern.test.ts` compares the matcher with it for random patterns and paths, with `dot` false and true, and with `path.matchesGlob()` of the Node.js that runs the tests.
+`test/glob-pattern.test.ts` compares the matcher for random patterns and paths. With `dot: false` the reference is `path.matchesGlob()` of the Node.js that runs the tests. Node.js has no `dot` option, so with `dot: true` the reference is minimatch.
 
 ### Ignore rules
 

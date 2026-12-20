@@ -321,8 +321,11 @@ const expandBraceText = (input: string, isTopLevel: boolean, depth: number, expa
 // A pattern has braces to expand only if it has `{`, then no other `{`, then `}`
 const HAS_BRACES_RE = /\{[^{\n\r\u2028\u2029]*\}/;
 
-/** The patterns that the braces of `pattern` expand to, without duplicates */
-const expandBraces = (pattern: string): string[] => {
+/**
+ * The patterns that the braces of `pattern` expand to, without duplicates.
+ * Throws {@link GlobPatternError} if there are too many.
+ */
+export const expandBraces = (pattern: string): string[] => {
     if (!HAS_BRACES_RE.test(pattern)) return [pattern];
     const expansion: Expansion = { pattern, count: 0, length: 0 };
     // A pattern that starts with `{}` keeps these two characters
