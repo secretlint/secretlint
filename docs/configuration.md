@@ -132,9 +132,9 @@ For example, If you want to ignore "AWSAccountID" and "AWSAccessKeyID" of "@secr
 
 ### `.secretlintignore`
 
-You can tell Secretlint to ignore specific files and directories by creating an `.secretlintignore` file in your project's root directory.
+You can tell Secretlint to ignore specific files and directories by creating an `.secretlintignore` file. It can be in any directory, like `.gitignore`, and its rules apply to that directory and the directories below it.
 
-The `.secretlintignore` file is a plain text file where each line is a glob pattern indicating which paths should be omitted from linting. For example, the following will omit all JavaScript files:
+The `.secretlintignore` file is a plain text file where each line is a rule indicating which paths should be omitted from linting. For example, the following will omit all JavaScript files:
 
 ```text
 **/*.js
@@ -143,7 +143,8 @@ The `.secretlintignore` file is a plain text file where each line is a glob patt
 `.secretlintignore` define syntax
 
 - Lines beginning with `#` are treated as comments and do not affect ignore patterns
-- Paths are relative to the current working directory
+- Paths are relative to the directory of the `.secretlintignore` file. The file given by `--secretlintignore` is the exception: its paths are relative to the working directory
+- A rule with a `/` at the start or in the middle is anchored to that directory: `/dist` ignores only `dist` next to the `.secretlintignore` file, and `docs/*.md` only `docs` there. A rule without one, such as `dist` or `*.log`, matches at any depth below it
 - Lines preceded by `!` are negated patterns that re-include a pattern that was ignored by an earlier pattern.
 - Ignore patterns behave according to the `.gitignore` [specification](https://git-scm.com/docs/gitignore).
 
@@ -157,7 +158,7 @@ Of particular note is that like `.gitignore` files, all paths used as patterns f
 \config\*.pem
 ```
 
-Please see [`.gitignore`'s specification](https://git-scm.com/docs/gitignor) for further examples of valid syntax.
+Please see [`.gitignore`'s specification](https://git-scm.com/docs/gitignore) for further examples of valid syntax.
 
 #### Ignoring by default
 
