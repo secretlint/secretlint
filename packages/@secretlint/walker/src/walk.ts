@@ -208,6 +208,7 @@ const groupPatterns = (
         }
     };
     const exclusions: { pattern: string; source: string }[] = [];
+    let hasInclusion = false;
     for (const raw of patterns) {
         const normalized = raw.replaceAll("\\", "/");
         const isExclusion = normalized.startsWith("!");
@@ -220,17 +221,40 @@ const groupPatterns = (
             exclusions.push({ pattern: normalized.slice(1), source: raw });
             continue;
         }
+        hasInclusion = true;
         const whole = splitGlobRoot(normalized);
-        const expanded = forSource(raw, () => expandBraces(normalized)).map((pattern) => splitGlobRoot(pattern));
+        const expanded = forSource(raw, () => expandBraces(normalized)).map((pattern) => ({
+            ...splitGlobRoot(pattern),
+            source: pattern,
+        }));
         if (expanded.every((item) => item.rootDir === whole.rootDir)) {
             // One pattern is one matcher, which is faster than a matcher for each of the expanded patterns
             upsert(whole.rootDir, whole.matchPattern, raw);
         } else {
-            for (const item of expanded) upsert(item.rootDir, item.matchPattern, raw);
+            const isAbsolute = normalized.startsWith("/");
+            for (const item of expanded) {
+                // As for Node.js, a pattern that ends with `/` matches no file,
+                // and a pattern that starts with `/` only because a member of the braces is empty
+                // (`{src,}/a`) matches no path from `cwd`
+                if (item.matchPattern === "") continue;
+                if (!isAbsolute && item.rootDir === "" && item.source.startsWith("/")) continue;
+                upsert(item.rootDir, item.matchPattern, raw);
+            }
         }
     }
-    if (byRoot.size === 0) return { groups: [{ rootDir: cwd, matchPatterns: [], sources: new Map() }], exclusions };
+    // Only exclusions select all other files. Patterns that can match nothing select nothing.
+    if (byRoot.size === 0 && !hasInclusion) {
+        return { groups: [{ rootDir: cwd, matchPatterns: [], sources: new Map() }], exclusions };
+    }
     return { groups: [...byRoot.values()], exclusions };
+};
+
+const isDirectory = (absPath: string): boolean => {
+    try {
+        return statSync(absPath).isDirectory();
+    } catch {
+        return false;
+    }
 };
 
 const safeReaddir = (absDir: string): Dirent[] | null => {
@@ -559,6 +583,9 @@ export const walkSync = (options: WalkOptions): string[] => {
             });
             continue;
         }
+        // The directory of a glob pattern can be a file, as `README.md` of `{src,README.md}/**`,
+        // or it can be below a file. Then the pattern matches nothing.
+        if (group.rootDir !== toPosix(cwd) && literalEntries.length === 0 && !isDirectory(group.rootDir)) continue;
         const seededChain = seedAncestorIgnore({
             rootIg: rootChain,
             cwd,

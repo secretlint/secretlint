@@ -71,6 +71,23 @@ describe("walk - a glob pattern means the same after it is split into a director
         expect(find(["{src,src}/*.css"])).toEqual(["src/style.css"]);
     });
 
+    it("a member of braces that can match nothing does not change what the others select", () => {
+        const withIgnoreFiles = (patterns: string[]) =>
+            walkSync({ cwd, patterns, dot: true, ignoreFileNames: [".gitignore"] })
+                .map((file) => path.relative(cwd, file).replaceAll("\\", "/"))
+                .sort();
+        // The directory is a file, or it does not exist
+        expect(withIgnoreFiles(["{src,!keep.txt}/*.ts"])).toEqual(["src/main.ts", "src/other.ts"]);
+        expect(withIgnoreFiles(["{src,src/main.ts/x,nothere}/*.ts"])).toEqual(["src/main.ts", "src/other.ts"]);
+        expect(withIgnoreFiles(["src/main.ts/**/*.ts"])).toEqual([]);
+        // A pattern that ends with `/` matches no file, as for Node.js: it is not the directory `src`
+        expect(find(["{src/,docs/c.ts}"])).toEqual(["docs/c.ts"]);
+        expect(find(["{src,test}/"])).toEqual([]);
+        // An empty member makes a pattern that starts with `/`, which matches no path from `cwd`
+        expect(find(["{src/lib,}/*.ts"])).toEqual(["src/lib/b.ts"]);
+        expect(find(["{src,}/**/*.ts"])).toEqual(["src/lib/b.ts", "src/main.ts", "src/other.ts"]);
+    });
+
     it("a pattern over a limit is an error also when a directory selects the same files", () => {
         const codeOf = (patterns: string[]): string => {
             try {
