@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797758399446,
+  "lastUpdate": 1797762441948,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -63612,6 +63612,44 @@ window.BENCHMARK_DATA = {
             "range": "±2.91%",
             "unit": "ops/sec",
             "extra": "21 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "azu@users.noreply.github.com",
+            "name": "azu",
+            "username": "azu"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a75808c372f2b41067be06f5d8e436823c1fcbca",
+          "message": "fix(walker): ignore files outside cwd or behind symlinks, absolute globs, and `..` in globs (#1865)\n\n<!-- claude-projects-attribution: {\"github_login\":\"azu\"} -->\n_Requested by **azu** · [project\nthread](https://claude.ai/code/project/chan_01ChfsKF1sN6vYsJMPZ7PuDt?thread=cmsg_01ChfsKF1sN6vYsJMPZ7PuDtUTeNqcPEGUhPJ3mYohNw3F)_\n\nFixes four bugs of `@secretlint/walker` 15.0.0 that were found while\nadopting the walker in textlint (textlint/textlint#2255).\n\n## Ignore files outside `cwd`\n\nA glob that starts outside `cwd`, such as `../shared/**/*.md`, applied\nthe ignore files (`.gitignore`, `.secretlintignore`, ...) of the\ndirectories that it walked. The same file given by its path\n(`../shared/a.md`) was not ignored, so the result depended on how the\nfile was named.\n\nIgnore files in a directory outside `cwd` are now never read, in the\nsame way as the directories above `cwd` (decided 2026-11-15). This also\napplies to a directory path outside `cwd` (`../shared`). When a glob\nthat starts above `cwd` (`../*/**`) reaches `cwd`, the ignore files of\n`cwd` and below are still read.\n\n`openSubdir()` does not read the ignore files of a directory outside\n`cwd` (`isOutside(path.relative(cwd, dir))`, the check that `walk.ts`\nalready uses for symlinks). The check runs only when the directory has\nan ignore file, so the walk inside `cwd` does no extra work.\n\n## Absolute globs whose first segment has glob characters\n\n`/*.md` was split into the directory `\"\"` (= `cwd`) and `*.md`, so it\nwas walked from `cwd`. `splitGlobRoot()` now keeps the root of the file\nsystem: `/*.md` walks `/`, and `C:/*.md` walks `C:/`. The rule that a\nmember of braces that only starts with `/` because another member is\nempty (`{src,}/a`) matches nothing is kept.\n\n## `..` after a segment with glob characters\n\n`docs/*/../**/*.md` was split into the directory `docs` and\n`*/../**/*.md` before `..` was removed, so the rest became `./**/*.md`\nand matched nothing. `path.matchesGlob()` matches `docs/README.md`\n(textlint/textlint#2255 review). Each expanded pattern is now simplified\nwith the same function the matcher uses (`simplifyGlobPattern()`, `..`\nremoved with the segment before it) before the directory is read. A\npattern with a `..` segment (also inside braces, but not a range\n`{1..3}`) is grouped per expanded pattern.\n\nOne difference from `path.matchesGlob()` remains on purpose:\n`*/../**/*.md` becomes `./**/*.md`, and the walker reads a leading `./`\nas `cwd`, as it already does for a pattern typed as `./**/*.md`.\n`path.matchesGlob(\"docs/README.md\", \"./**/*.md\")` is false.\n\n## An ignore file that is a symbolic link\n\nThe walk skipped a `.gitignore` that is a symlink\n(`presentIgnoreNames()` accepts only regular files), but a path such as\n`docs/draft.md` read it through `seedAncestorIgnore()`, so `**/*.md`\nreturned `docs/draft.md` and the path returned nothing\n(textlint/textlint#2255 review). `extendIgnore()` without `presentNames`\nnow reads only regular files (`lstat`), as Git does: git 2.56 prints\n`unable to access 'docs/.gitignore': Too many levels of symbolic links`\nand does not use it.\n\n## Review follow-ups\n\n- Exclusions in a walk that starts above `cwd` (`../*/**`,\n`/[h]ome/...`) now match each file with its path from `cwd`\n(`globFileMatcherFromAbove()`), so `!ignored.md` applies inside `cwd`.\nThis was broken before this PR for `../*/**`.\n- `{/,docs}/*.md` keeps the `//` member.\n- The root of an absolute pattern (`//server/share/`, `C:/`, `/`) is\nkept when `..` is removed (`simplifyBelowRoot()`); a UNC share needs\nexactly two slashes and two names without glob characters.\n\n## Docs\n\n- sdev Requirements (en/ja) of File selection: the rule and a scenario\nfor ignore files outside the working directory\n- sdev Design (en/ja): the check in the walker, the root of an absolute\nglob, and `..` before the split\n- walker README: `ignoreFileNames` says which files are read, and what a\nleading `/` means in `patterns` and in ignore rules\n- docs/configuration.md: `.secretlintignore` explained with an example\nproject and a table of results (checked with `searchFiles()`); the old\ntext said paths are relative to the working directory\n- sdev Requirements: symlinked ignore files are not read; decision dates\nremoved\n\n## Tests\n\n- `test/walk-outside-cwd.test.ts`: globs and paths outside `cwd`, a\ndirectory path outside `cwd`, a glob from above `cwd` that reaches\n`cwd`, and an absolute glob `/[t]mp/.../*.md` (skipped on Windows)\n- `test/walk-dot-dot.test.ts`: globs with `..` compared with\n`path.matchesGlob()` (2 of 7 failed before the fix)\n- `test/walk-symlink.test.ts`: a symlinked `.gitignore` for `**/*.md`\nand for the path\n- `test/glob-root.test.ts`: `/*.md`, `/{a,b}/*.md`, `/a`, `C:/*.md`\n\nhttps://claude.ai/code/session_01TSdrAGsok4nRrSi4dQcj9V\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n\n---------\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+          "timestamp": "2026-12-20T10:26:27Z",
+          "tree_id": "7b15c8711de368f5e367ff29286cd268813a7248",
+          "url": "https://github.com/secretlint/secretlint/commit/a75808c372f2b41067be06f5d8e436823c1fcbca"
+        },
+        "date": 1797762438538,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 7.05,
+            "range": "±0.87%",
+            "unit": "ops/sec",
+            "extra": "22 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 5.91,
+            "range": "±0.90%",
+            "unit": "ops/sec",
+            "extra": "19 samples"
           }
         ]
       }
