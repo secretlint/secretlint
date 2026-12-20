@@ -28,7 +28,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     messages,
     meta: {
         id: "@secretlint/secretlint-rule-digitalocean",
-        recommended: false,
+        recommended: true,
         type: "scanner",
         supportedContentTypes: ["text"],
         docs: {

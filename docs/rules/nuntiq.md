@@ -3,7 +3,7 @@
 A rule for detecting [Nuntiq](https://www.nuntiq.com/) API keys in your code.
 
 This rule is built into secretlint (`@secretlint/core`), so you do not need to install a package for it.
-This rule is in [@secretlint/secretlint-rule-preset-canary](./preset-canary.md), and is not in [@secretlint/secretlint-rule-preset-recommend](./preset-recommend.md) yet.
+This rule is in [@secretlint/secretlint-rule-preset-recommend](./preset-recommend.md).
 
 ## Usage
 

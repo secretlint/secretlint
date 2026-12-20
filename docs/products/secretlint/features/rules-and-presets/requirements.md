@@ -413,7 +413,7 @@ Secretlint does not run the pattern without the guard instead, so a mistake in t
 
 ##### Recommended preset
 
-`@secretlint/secretlint-rule-preset-recommend` contains 28 rules, including `@secretlint/secretlint-rule-filter-comments`.
+`@secretlint/secretlint-rule-preset-recommend` contains 38 rules, including `@secretlint/secretlint-rule-filter-comments`.
 Adding a rule to the recommended preset makes Secretlint report more errors by default, so it is done in a major release.
 
 ##### Canary preset
