@@ -28,11 +28,13 @@ Node.jsのモジュール解決と、[ルールとルールプリセット](../r
 - `configFileJSON`があるとき（CLIは`--secretlintrcJSON`をパースして渡します）は、そのオブジェクトで`loadPackagesFromConfigDescriptor()`を呼び、`configFilePath`を設定しません。そのため、設定についての結果は報告されません。
 - それ以外のときは`loadConfig({ cwd, configFilePath })`を呼びます。CLIは`--secretlintrc`を`configFilePath`として渡します。
 
-`loadConfigDescriptor()`は、`rc-config-loader`の`rcFile("secretlint", { cwd, configFileName: configFilePath, packageJSON: { fieldName: "secretlint" } })`を呼びます。
-`rcFile()`は`cwd`をディレクトリに分け、最も深いディレクトリから、`<configFileName>.cjs`、`.js`、`.json`、`.yaml`、`.yml`を試し（読み込み方の表のキーの順です）、次に`<configFileName>`を`.json`、`.yaml`、`.yml`、`.js`、`.cjs`の読み込み方で順に試し、最後に`package.json`の`secretlint`フィールドを試します。これを親ディレクトリでルートまで繰り返します。
+`loadConfigDescriptor()`は、`rc-config-loader` v5の`rcFile("secretlint", { cwd, extensions: [".json", ".yaml", ".yml", ".js", ".cjs", ".ts"], packageJSON: { fieldName: "secretlint" } })`を呼びます。
+`rcFile()`は`cwd`をディレクトリに分け、最も深いディレクトリから、`<configFileName>`に`extensions`の拡張子を順に付けて試し、次に`<configFileName>`を`.json`、`.yaml`、`.yml`、`.js`の読み込み方で`extensions`の順に試し、最後に`package.json`の`secretlint`フィールドを試します。これを親ディレクトリでルートまで繰り返します。
+rc-config-loader v5は、`.js`、`.cjs`、`.ts`をNode.jsの`require()`で読み込みます。`require()`はES Modulesを読み込み（`require(esm)`）、TypeScriptの型を取り除きます。どちらもNode.js 22.18.0以降が必要なので、`engines.node`は`>=22.18.0`です。
+v5の`rcFile()`は既定の`extensions`に`.cjs`を含まないため、Secretlintは`extensions`を渡します。渡さないと`.secretlintrc.cjs`が読み飛ばされ、既定の設定が黙って使われます。
 `configFileName`は`.secretlintrc`です。
 
-`configFilePath`が指定されたとき（`--secretlintrc`）は、`loadConfigDescriptor()`は探索しません。この変更のためにrc-config-loaderへ依頼した、ちょうど1つのファイルを読むAPIで、`path.resolve(cwd, configFilePath)`だけを読みます。このAPIは拡張子で読み込み方を選ぶので（`.json`、`.yaml`、`.yml`、`.js`、`.cjs`。これらの拡張子がない名前は、`.secretlintrc`と同じくJSON、YAML、JavaScriptの順に読みます）、Secretlintは自前の読み込み方を持ちません。
+`configFilePath`が指定されたとき（`--secretlintrc`）は、`loadConfigDescriptor()`は探索しません。この変更のためにrc-config-loaderへ依頼した、ちょうど1つのファイルを読むAPIで、`path.resolve(cwd, configFilePath)`だけを読みます。このAPIは拡張子で読み込み方を選ぶので（`.json`、`.yaml`、`.yml`、`.js`、`.cjs`、`.mjs`、`.ts`、`.cts`、`.mts`。これらの拡張子がない名前は、`.secretlintrc`と同じくJSON、YAML、JavaScriptの順に読みます）、Secretlintは自前の読み込み方を持ちません。
 この変更の前は、`configFilePath`を`configFileName`として`rcFile()`に渡していたため、各ディレクトリと結合され、相対パスは親ディレクトリでも、拡張子を付けた名前でも探されていました。
 ファイルが見つからないと、`loadConfigDescriptor()`は`configFilePath`によって次のように決めます。
 
