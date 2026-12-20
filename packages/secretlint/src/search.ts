@@ -1,3 +1,4 @@
+import { lstatSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { walk } from "@secretlint/walker";
@@ -5,24 +6,24 @@ import debug0 from "debug";
 
 const debug = debug0("secretlint");
 
-// Patterns are written WITHOUT a trailing `/**` so the walker prunes the
-// directory itself (not just its contents). With `**/foo/**` the walker
-// would still readdir `foo/` and check each child individually.
-//
-// Ignore rules (gitignore semantics) do not expand braces, so the
-// `.secretlintrc.{json,yaml,yml,js,cjs,ts}` variants are listed individually
-// rather than as a single brace pattern.
-const DEFAULT_IGNORE_PATTERNS = [
-    "**/.git",
-    "**/node_modules",
-    "**/.secretlintrc",
-    "**/.secretlintrc.json",
-    "**/.secretlintrc.yaml",
-    "**/.secretlintrc.yml",
-    "**/.secretlintrc.js",
-    "**/.secretlintrc.cjs",
-    "**/.secretlintrc.ts",
-    "**/.secretlintignore*",
+/**
+ * Directories that are never searched, at any depth, also outside `cwd` and in a path given directly.
+ * They are names and not rules from `cwd`, so `../shared/node_modules` is skipped too.
+ */
+const SKIP_DIRECTORY_NAMES = [".git", "node_modules"];
+/**
+ * The config files and the ignore files of secretlint, which are never linted, in any directory.
+ * They are whole names: a name is looked up, not matched as a pattern.
+ */
+const SKIP_FILE_NAMES = [
+    ".secretlintrc",
+    ".secretlintrc.json",
+    ".secretlintrc.yaml",
+    ".secretlintrc.yml",
+    ".secretlintrc.js",
+    ".secretlintrc.cjs",
+    ".secretlintrc.ts",
+    ".secretlintignore",
 ];
 
 /**
@@ -70,8 +71,41 @@ export type SearchFilesOptions = {
 };
 
 /**
+ * Whether `pattern` is an existing path from `cwd` that has a directory of SKIP_DIRECTORY_NAMES on its way.
+ * As in the walker, `\` is a separator, `..` and the directories from `cwd` up are not names that are checked,
+ * and a path below a symbolic link is not found (a link named by the path itself is found).
+ */
+const isExistingPathInSkippedDirectory = (pattern: string, cwd: string): boolean => {
+    const base = path.resolve(cwd);
+    const absPath = path.resolve(base, pattern.replaceAll("\\", "/"));
+    const fromCwd = path.relative(base, absPath);
+    if (fromCwd === "") return false;
+    const names = fromCwd.split(path.sep);
+    if (!names.some((name) => SKIP_DIRECTORY_NAMES.includes(name.toLowerCase()))) return false;
+    const isOutside = names[0] === ".." || path.isAbsolute(fromCwd);
+    // A link between `cwd` and the path is not followed, so nothing below it is found
+    if (!isOutside) {
+        let current = base;
+        for (const name of names.slice(0, -1)) {
+            current = path.join(current, name);
+            try {
+                if (lstatSync(current).isSymbolicLink()) return false;
+            } catch {
+                return false;
+            }
+        }
+    }
+    try {
+        lstatSync(absPath);
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+/**
  * Search files matching the given patterns under `options.cwd`.
- * Always honours DEFAULT_IGNORE_PATTERNS. When `respectGitignore` is true
+ * Always skips SKIP_DIRECTORY_NAMES and SKIP_FILE_NAMES. When `respectGitignore` is true
  * (default), nested `.gitignore` files are respected with Git semantics.
  *
  * Symlinks encountered while walking are not followed, like Prettier,
@@ -87,12 +121,11 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
     // `!` in `.gitignore` does not include again what `.secretlintignore` or the given file ignores.
     const ignoreFileNames: string[] = [DEFAULT_IGNORE_FILE_NAME];
     if (options.respectGitignore !== false) ignoreFileNames.push(".gitignore");
-    // The built-in rules and the rules of the given file are matched from `cwd`, each set by itself
-    const ignoreRules: string[][] = [DEFAULT_IGNORE_PATTERNS];
+    // The rules of the given file are matched from `cwd`
+    const ignoreRules: string[][] = [];
     if (options.ignoreFilePath) ignoreRules.push(await readIgnoreFileRules(options.ignoreFilePath, options.cwd));
 
     debug("search patterns: %o", patterns);
-    debug("search DEFAULT_IGNORE_PATTERNS: %o", DEFAULT_IGNORE_PATTERNS);
     debug("search ignoreFileNames: %o", ignoreFileNames);
     debug("search ignoreRules: %o", ignoreRules);
 
@@ -101,6 +134,8 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
         patterns,
         ignoreFileNames,
         ignoreRules,
+        skipDirectoryNames: SKIP_DIRECTORY_NAMES,
+        skipFileNames: SKIP_FILE_NAMES,
         noGlob: options.noGlob,
         // A secret is often in a dotfile such as `.env`, so `**/*` selects dotfiles too
         dot: true,
@@ -115,15 +150,20 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
     /**
      * If the result is empty because every match was filtered out by an
      * ignore file or was a skipped symlink, suppress the "not found target
-     * file" error. The fallback walk drops the file-based cascade (`ignoreFileNames: []`) but
-     * keeps DEFAULT_IGNORE_PATTERNS so we never descend into `.git/` or
-     * `node_modules/` just to answer this diagnostic question.
+     * file" error. The fallback walk drops the ignore files and the given ignore file.
+     * It keeps SKIP_DIRECTORY_NAMES, so it does not read `.git/` or `node_modules/`, and SKIP_FILE_NAMES:
+     * a pattern that selects only config files is "not found".
+     * A path in `.git/` or `node_modules/` that is given directly and exists is not "not found" either.
      */
+    if (patterns.some((pattern) => isExistingPathInSkippedDirectory(pattern, options.cwd))) {
+        return { ok: true, items: [] as string[] };
+    }
     const itemsWithoutIgnore = await walk({
         cwd: options.cwd,
         patterns,
         ignoreFileNames: [],
-        ignoreRules: [DEFAULT_IGNORE_PATTERNS],
+        skipDirectoryNames: SKIP_DIRECTORY_NAMES,
+        skipFileNames: SKIP_FILE_NAMES,
         noGlob: options.noGlob,
         // A secret is often in a dotfile such as `.env`, so `**/*` selects dotfiles too
         dot: true,

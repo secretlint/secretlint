@@ -3,20 +3,32 @@
     "version": "15.0.1",
     "description": "Secretlint CLI that scan secret/credential data.",
     "keywords": [
-        "secretlint",
-        "cli"
+        "cli",
+        "secretlint"
     ],
     "homepage": "https://github.com/secretlint/secretlint/tree/master/packages/secretlint/",
     "bugs": {
         "url": "https://github.com/secretlint/secretlint/issues"
     },
+    "license": "MIT",
+    "author": "azu",
     "repository": {
         "type": "git",
         "url": "https://github.com/secretlint/secretlint.git"
     },
-    "license": "MIT",
-    "author": "azu",
+    "bin": "./bin/secretlint.js",
+    "directories": {
+        "lib": "lib",
+        "test": "test"
+    },
+    "files": [
+        "bin/",
+        "module/",
+        "src/"
+    ],
     "type": "module",
+    "main": "./module/index.js",
+    "types": "./module/index.d.ts",
     "exports": {
         ".": {
             "import": {
@@ -34,18 +46,6 @@
         },
         "./package.json": "./package.json"
     },
-    "main": "./module/index.js",
-    "types": "./module/index.d.ts",
-    "bin": "./bin/secretlint.js",
-    "directories": {
-        "lib": "lib",
-        "test": "test"
-    },
-    "files": [
-        "bin/",
-        "module/",
-        "src/"
-    ],
     "scripts": {
         "build": "tsc --build",
         "clean": "tsc --build --clean",

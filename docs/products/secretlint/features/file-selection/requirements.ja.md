@@ -190,6 +190,12 @@ Scenario: 組み込みのルールが無視するディレクトリに`.gitignor
 - When: 開発者が`secretlint "**/*"`を実行する。
 - Then: `node_modules/pkg/index.js`はlintされない。
 
+Scenario: globが作業ディレクトリの外に出る場合、そこにある`node_modules`は飛ばされる
+
+- Given: 作業ディレクトリは`app/`で、その隣に`shared/src/a.js`と`shared/node_modules/pkg/index.js`がある。
+- When: 開発者が`app/`で`secretlint "../shared/**/*"`を実行する。
+- Then: `shared/src/a.js`はlintされ、`shared/node_modules/pkg/index.js`はlintされない。
+
 Scenario: `.gitignore`が無視するファイルをlintしたい場合は、`.gitignore`を無効にする
 
 - Given: `.gitignore`にルール`dist/`があり、`dist/app.js`に秘密情報がある。
@@ -334,12 +340,12 @@ Node.jsは、名前付きのクラスの隣に`-`がある（`[[:alpha:]-]`）�
 
 ##### 無視ルールの出どころ
 
-- **組み込みのルール:** `.git`と`node_modules`のディレクトリ、Secretlintの設定ファイル（`.secretlintrc`と、その`.json`、`.yaml`、`.yml`、`.js`、`.cjs`、`.ts`の形）、名前が`.secretlintignore`で始まるファイル。これらは常に無視します。
+- **組み込みのルール:** 名前が`.git`か`node_modules`のディレクトリと、名前がSecretlintの設定ファイル（`.secretlintrc`と、その`.json`、`.yaml`、`.yml`、`.js`、`.cjs`、`.ts`の形）か`.secretlintignore`のファイル。これらはどこにあっても常に無視します（後述）。
 - **`.secretlintignore`:** `.gitignore`と同じように各ディレクトリで読みます。
 - **`--secretlintignore`で渡したファイル:** ほかの無視ファイルに加えて読みます。相対パスは作業ディレクトリから解決し、ルールはGitの`core.excludesFile`のファイルと同じように作業ディレクトリから照合します。API（`ignoreFilePath`を渡した`runSecretLint()`と`searchFiles()`）も同じです。
 - **`.gitignore`:** 既定で使います。`--no-gitignore`で無効にできます。
 
-`.secretlintignore`と`.gitignore`はどのディレクトリにも置けます。そのルールは、置いたディレクトリとその下のディレクトリに適用されます。
+`.secretlintignore`と`.gitignore`はどのディレクトリにも置けます。そのルールは置いたディレクトリから照合し、置いたディレクトリとその下のディレクトリに適用されます。`src/.gitignore`の`/dist`は`src/dist`です。
 作業ディレクトリより上のディレクトリにある無視ファイルは、Gitリポジトリのルートがそれより上にあっても読みません。メンテナーが決めました。
 glob `../shared/**`がたどる`../shared/`のような、作業ディレクトリの外のディレクトリにある無視ファイルも読みません。そのため、globはパスで指定した場合と同じファイルを選びます。メンテナーが決めました。
 
@@ -359,7 +365,8 @@ glob `../shared/**`がたどる`../shared/`のような、作業ディレクト�
 これによって、どれか一つの出どころが外したファイルはすべて外れます（指針「誤検知を減らす」）。`.gitignore`の`!`は、Gitがファイルを追跡するために書くもので、Secretlintにlintさせるためのものではありません。
 `.gitignore`が無視するファイルをlintしたいときは、`--no-gitignore`で`.gitignore`を無効にします。メンテナーが決めました。
 
-組み込みのルールと渡したファイルは、作業ディレクトリから照合します。
+`--secretlintignore`で渡したファイルのルールは、そのファイルが作業ディレクトリにあるものとして作業ディレクトリから照合します。`/dist`は`<作業ディレクトリ>/dist`で、作業ディレクトリの外のパスには届きません。
+組み込みのルールは、作業ディレクトリからのルールではなく名前です。名前が`.git`か`node_modules`のディレクトリは、作業ディレクトリの外も含めてどこにあっても飛ばします（`secretlint "../shared/**/*"`は`../shared/node_modules`を飛ばします）。また、そのようなディレクトリの中のパスを直接渡しても、lintしません。組み込みのファイル名のファイルも同じように、パスを渡しても飛ばします。名前はパターンではなく名前全体なので、`.secretlintignore.bak`はlintします。作業ディレクトリと、それより上のディレクトリは調べないので、`node_modules/some-package`の中でもコマンドを実行できます。これらの名前はディレクトリがどこにあるかではなく何であるかを表し、作業ディレクトリからのルールは作業ディレクトリの外のディレクトリに届かないためです。これらをlintするオプションはありません。依存パッケージやGitリポジトリの中身はプロジェクトのファイルではなく、RuffやBiomeのような他のツールも名前で飛ばします。
 
 ##### 大文字と小文字
 

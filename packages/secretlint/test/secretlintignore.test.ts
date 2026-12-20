@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
-import { mkdir, writeFile, rm, mkdtemp } from "node:fs/promises";
+import { mkdir, writeFile, rm, mkdtemp, symlink } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { searchFiles } from "../src/search.js";
@@ -173,5 +173,70 @@ describe("searchFiles - ignoreFilePath", () => {
             ignoreFilePath: path.join(root, "outside", "custom-ignore"),
         });
         expect(result).toEqual({ ok: true, items: [] });
+    });
+});
+
+describe("searchFiles - .git, node_modules, and the config files", () => {
+    let root: string;
+    beforeAll(async () => {
+        // root/app (cwd), root/shared/{src/a.txt,node_modules/dep/b.txt,.git/c.txt,.secretlintrc.json,.secretlintignore}
+        root = await mkdtemp(path.join(os.tmpdir(), "secretlint-skip-directories-"));
+        for (const file of [
+            "app/x.txt",
+            "shared/src/a.txt",
+            "shared/node_modules/dep/b.txt",
+            "shared/.git/c.txt",
+            "shared/.secretlintrc.json",
+            "shared/.secretlintignore",
+            "shared/.secretlintignore.bak",
+        ]) {
+            await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+            await writeFile(path.join(root, file), "x");
+        }
+    });
+    afterAll(async () => {
+        await rm(root, { recursive: true, force: true });
+    });
+
+    it("are skipped also when a glob or a path goes outside cwd", async () => {
+        const cwd = path.join(root, "app");
+        const rel = (items: string[]) => items.map((item) => path.relative(root, item).replaceAll("\\", "/")).sort();
+        expect(rel((await searchFiles(["../shared/**/*"], { cwd })).items)).toEqual([
+            "shared/.secretlintignore.bak",
+            "shared/src/a.txt",
+        ]);
+        const direct = await searchFiles(["../shared/node_modules/dep/b.txt", "../shared/.git/c.txt"], { cwd });
+        expect(direct.items).toEqual([]);
+        // The paths exist, so they are skipped, not "not found"
+        expect(direct.ok).toBe(true);
+        expect((await searchFiles(["../shared/node_modules/missing.txt"], { cwd })).ok).toBe(false);
+        // A glob does not read them to decide "not found", as before
+        expect((await searchFiles(["../shared/node_modules/**/*"], { cwd })).ok).toBe(false);
+    });
+
+    it("give a path in them with backslashes, or below a link, as the walker does", async () => {
+        const cwd = path.join(root, "app");
+        // `\` is a separator, as in the walker
+        expect((await searchFiles(["..\\shared\\node_modules\\dep\\b.txt"], { cwd })).ok).toBe(true);
+        // A link in cwd/node_modules is not followed, so a path below it is "not found"
+        const link = path.join(cwd, "node_modules", "linked");
+        await mkdir(path.dirname(link), { recursive: true });
+        try {
+            await symlink(path.join(root, "shared", "src"), link);
+        } catch {
+            return; // symlinks are not available (Windows without the privilege)
+        }
+        try {
+            expect((await searchFiles(["node_modules/linked/a.txt"], { cwd })).ok).toBe(false);
+            expect((await searchFiles(["node_modules/linked"], { cwd })).ok).toBe(true);
+        } finally {
+            await rm(path.join(cwd, "node_modules"), { recursive: true, force: true });
+        }
+    });
+
+    it("skip the config files also when their path is given", async () => {
+        const cwd = path.join(root, "app");
+        const result = await searchFiles(["../shared/.secretlintrc.json", "../shared/.secretlintignore"], { cwd });
+        expect(result.items).toEqual([]);
     });
 });
