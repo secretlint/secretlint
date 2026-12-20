@@ -3,6 +3,7 @@ import path from "node:path";
 import {
     createDirIgnoreState,
     createRootIgnore,
+    createSubdirIgnoreState,
     extendIgnore,
     isIgnoredByChain,
     isIgnoredInDir,
@@ -10,7 +11,15 @@ import {
     type IgnoreChain,
 } from "./ignore-stack.js";
 import { isDynamicPattern, splitGlobRoot } from "./glob-root.js";
-import { compileGlobPattern, expandBraces, GlobPatternError } from "./glob-pattern.js";
+import {
+    compileGlobPattern,
+    compileGlobStepper,
+    expandBraces,
+    GlobPatternError,
+    STEP_DEAD,
+    STEP_UNSUPPORTED,
+    type GlobStepper,
+} from "./glob-pattern.js";
 import { relativeFrom } from "./relative.js";
 
 /** Public options for {@link walk}. */
@@ -110,14 +119,20 @@ const compileMatcher = (
     patterns: readonly string[],
     sources: ReadonlyMap<string, string>,
     dot: boolean,
-): CompiledMatcher => {
-    if (patterns.length === 0) return null;
-    if (dot && patterns.every((pattern) => MATCH_ALL_PATTERNS.has(pattern))) return null;
+): { matcher: CompiledMatcher; stepper: GlobStepper | null } => {
+    if (patterns.length === 0) return { matcher: null, stepper: null };
+    if (dot && patterns.every((pattern) => MATCH_ALL_PATTERNS.has(pattern))) return { matcher: null, stepper: null };
+    if (patterns.length === 1) {
+        const pattern = patterns[0] as string;
+        const compiled = forSource(sources.get(pattern) ?? pattern, () => compileGlobStepper(pattern, { dot }));
+        return typeof compiled === "function"
+            ? { matcher: compiled, stepper: null }
+            : { matcher: compiled.test, stepper: compiled };
+    }
     const matchers = patterns.map((pattern) =>
         forSource(sources.get(pattern) ?? pattern, () => compileGlobPattern(pattern, { dot })),
     );
-    if (matchers.length === 1) return matchers[0] as (relPath: string) => boolean;
-    return (relPath) => matchers.some((matcher) => matcher(relPath));
+    return { matcher: (relPath) => matchers.some((matcher) => matcher(relPath)), stepper: null };
 };
 
 /**
@@ -329,6 +344,11 @@ type WalkContext = {
     /** Compiled include matcher; null means "match every file". */
     matcher: CompiledMatcher;
     /**
+     * The include pattern read in parts, or null. When it is set, `matcher` is the same pattern, and
+     * each directory keeps the state of the pattern after its path, so a file is tested with its name only.
+     */
+    stepper: GlobStepper | null;
+    /**
      * Absolute file paths in POSIX form. A walk does not add a path twice,
      * but two groups of patterns can find the same file, so {@link walkSync} removes the duplicates.
      */
@@ -381,6 +401,8 @@ type DirectoryFrame = {
     index: number;
     chain: IgnoreChain;
     state: DirIgnoreState;
+    /** The state of `WalkContext.stepper` after the path of the directory from the pattern root, or STEP_UNSUPPORTED */
+    globState: number;
 };
 
 /**
@@ -392,7 +414,17 @@ const walkSeeded = (absDir: string, chain: IgnoreChain, ctx: WalkContext): void 
     if (entries === null) return;
     // Normalize the directory once, so `prefix + name` is the same as `path.join(absDir, name)`.
     const prefix = path.join(absDir, path.sep);
-    processEntries({ prefix, entries, index: 0, chain, state: createDirIgnoreState(chain, absDir, null) }, ctx);
+    processEntries(
+        {
+            prefix,
+            entries,
+            index: 0,
+            chain,
+            state: createDirIgnoreState(chain, absDir, null),
+            globState: ctx.stepper === null ? STEP_UNSUPPORTED : ctx.stepper.start,
+        },
+        ctx,
+    );
 };
 
 /**
@@ -407,12 +439,19 @@ const openSubdir = (
     ctx: WalkContext,
     /** `absDir` with a trailing separator in the normalized form. The caller passes it when `absDir` is already normalized. */
     prefix: string = path.join(absDir, path.sep),
+    globState: number = ctx.stepper === null ? STEP_UNSUPPORTED : ctx.stepper.start,
+    /** The name of `absDir` in its parent directory */
+    name: string = path.basename(absDir),
 ): DirectoryFrame | null => {
     const entries = safeReaddir(absDir);
     if (entries === null) return null;
     const present = presentIgnoreNames(entries, ctx.ignoreFiles);
     const chain = extendIgnore(parentChain, absDir, ctx.ignoreFiles, present);
-    return { prefix, entries, index: 0, chain, state: createDirIgnoreState(chain, absDir, parentState) };
+    const state =
+        parentState === null || parentState.ignored
+            ? createDirIgnoreState(chain, absDir, parentState)
+            : createSubdirIgnoreState(chain, parentChain, parentState, name);
+    return { prefix, entries, index: 0, chain, state, globState };
 };
 
 /**
@@ -503,12 +542,25 @@ const processEntries = (root: DirectoryFrame, ctx: WalkContext): void => {
                 if (ctx.visitedRealPaths.has(real)) continue;
                 ctx.visitedRealPaths.add(real);
             }
+            let globState = frame.globState;
+            if (globState !== STEP_UNSUPPORTED) {
+                const stepper = ctx.stepper as GlobStepper;
+                globState = stepper.advance(globState, entry.name);
+                if (globState >= 0) globState = stepper.advance(globState, "/");
+                // No file below the directory can match the pattern
+                if (globState === STEP_DEAD) continue;
+            }
             // `full` is normalized, because `prefix` is
-            const child = openSubdir(full, frame.chain, frame.state, ctx, full + path.sep);
+            const child = openSubdir(full, frame.chain, frame.state, ctx, full + path.sep, globState, entry.name);
             // The entries of the child directory are walked before the next entry of this directory
             if (child !== null) frames.push(child);
         } else if (ctx.matcher === null) {
             ctx.results.push(toPosix(full));
+        } else if (frame.globState !== STEP_UNSUPPORTED) {
+            const stepper = ctx.stepper as GlobStepper;
+            const globState = stepper.advance(frame.globState, entry.name);
+            const isMatch = globState >= 0 ? stepper.isMatch(globState) : globState === STEP_DEAD ? false : undefined;
+            if (isMatch ?? ctx.matcher(toPosix(relativeFrom(ctx.patternRoot, full)))) ctx.results.push(toPosix(full));
         } else {
             const relFromPatternRoot = toPosix(relativeFrom(ctx.patternRoot, full));
             if (ctx.matcher(relFromPatternRoot)) ctx.results.push(toPosix(full));
@@ -555,6 +607,7 @@ const handleStaticPath = (options: {
             ignoreFiles,
             patternRoot: absPath,
             matcher: options.matcher,
+            stepper: null,
             results,
             followSymlinks,
             listSymlinks,
@@ -593,7 +646,7 @@ export const walkSync = (options: WalkOptions): string[] => {
         const literalEntries = group.matchPatterns.filter((p) => p === "");
         const globPatterns = group.matchPatterns.filter((p) => p !== "");
         // The glob patterns are compiled also when they are not needed, so a pattern over a limit is always an error
-        const globMatcher = compileMatcher(globPatterns, group.sources, dot);
+        const { matcher: globMatcher, stepper: globStepper } = compileMatcher(globPatterns, group.sources, dot);
         // Without followSymlinks, a link named in a pattern is handled as a link found in a directory:
         // it is not followed. `listSymlinks` lists the link itself when it is named as a path.
         if (!followSymlinks) {
@@ -665,6 +718,8 @@ export const walkSync = (options: WalkOptions): string[] => {
             ignoreFiles,
             patternRoot: group.rootDir,
             matcher,
+            // The stepper is the whole matcher only without exclusions and literal directories
+            stepper: matcher === globMatcher ? globStepper : null,
             results,
             followSymlinks,
             listSymlinks,

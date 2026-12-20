@@ -229,6 +229,36 @@ export const createDirIgnoreState = (
 };
 
 /**
+ * Create the ignore state of the directory `name` in the directory of `parent`, which the walker reads
+ * because `parent` does not ignore it. `chain` is `parentChain` extended with the ignore files of the directory.
+ * It is the same as {@link createDirIgnoreState}, but the rules of each level are picked from the rules of
+ * the parent directory with the name only.
+ */
+export const createSubdirIgnoreState = (
+    chain: IgnoreChain,
+    parentChain: IgnoreChain,
+    parent: DirIgnoreState,
+    name: string,
+): DirIgnoreState => {
+    const levels: DirIgnoreState["levels"] = [];
+    // The levels of the ignore files of the directory itself
+    for (let cur: IgnoreChain = chain; cur !== parentChain; cur = cur.parent as IgnoreChain) {
+        levels.push({ level: cur, directoryRules: cur.matcher.forDirectory("") });
+    }
+    const parentLevels = parent.levels;
+    for (let index = 0; index < parentLevels.length; index++) {
+        const { level, directoryRules } = parentLevels[index] as DirIgnoreState["levels"][number];
+        levels.push({ level, directoryRules: level.matcher.forSubdirectory(directoryRules, name) });
+    }
+    return {
+        ignored: false,
+        ignoreCase: parent.ignoreCase,
+        // The levels of the parent are grouped by source already, and a new level is deeper than them
+        levels: levels.length > parentLevels.length ? groupBySource(levels) : levels,
+    };
+};
+
+/**
  * Same as {@link isIgnoredByChain} for the entry `name` of the directory of `state`.
  */
 export const isIgnoredInDir = (state: DirIgnoreState, name: string, isDirectory: boolean): boolean => {
@@ -236,10 +266,19 @@ export const isIgnoredInDir = (state: DirIgnoreState, name: string, isDirectory:
     const levels = state.levels;
     // The matchers find the rules by the name of the entry, so the path is not created.
     // All levels use the same name.
+    if (levels.length === 0) return false;
     const foldedName = foldName(name, state.ignoreCase);
-    return isIgnoredBySources(levels, ({ level, directoryRules }) =>
-        level.matcher.testEntry(directoryRules, foldedName, isDirectory),
-    );
+    // Same as isIgnoredBySources, without a function for each entry
+    let decidedSource: number | null = null;
+    for (let index = 0; index < levels.length; index++) {
+        const { level, directoryRules } = levels[index] as DirIgnoreState["levels"][number];
+        // This source already included the path again
+        if (level.source === decidedSource) continue;
+        const r = level.matcher.testEntry(directoryRules, foldedName, isDirectory);
+        if (r.ignored) return true;
+        if (r.unignored) decidedSource = level.source;
+    }
+    return false;
 };
 
 /**

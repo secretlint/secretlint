@@ -118,6 +118,13 @@ Gitのマニュアルは細部をfnmatch(3)に任せており、ライブラリ�
 ルールを名前やパス全体と比べる部品の列にするのは、`?`、文字クラス、エスケープ、またはセグメント全体ではない`**`を含むときだけです。
 `ignoreCase`のときは、エントリの名前を一度だけ小文字にし、すべての階層が同じ文字列と比べます。
 
+walkerは、ディレクトリやファイルごとに先頭からのパスを読むのではなく、各名前を一度だけ読みます。
+
+- ディレクトリのルールは、親ディレクトリのルールとそのディレクトリの名前から選びます（`forSubdirectory`）。`/`を含む各ルールは、最初の`**`より前のセグメントのうちいくつがディレクトリと一致したかを持ちます。名前がセグメントと一致しなければそのルールは外れるので、`src/vs/base/browser`のような一つのディレクトリのためのルールを、ほかのディレクトリで試しません。
+- 階層とそのルールを持つディレクトリの無視の状態は、親ディレクトリの状態から作ります。パスから計算するのは、walkを始めるディレクトリだけです。
+- `patterns`のglobは、ディレクトリごとに決定性オートマトンの状態を持ちます。ディレクトリのパスと`/`を読んだ後の状態です。ファイルはその状態から名前だけを読んで判定するので、パターンの起点からのパスをファイルごとに作りません。あるディレクトリの後で有効な状態がなければ、その下のどのファイルも一致しないので、walkerはそのディレクトリを読みません。
+- 状態を持つのは、グループのglobパターンが一つで、除外もパスもないときだけです。表で実行できないパターン（[globの照合にかかる時間](#globの照合にかかる時間)を参照）は、これまでどおりパス全体で判定します。
+
 ### globの照合にかかる時間
 
 一回の照合の時間は、どんなパターンとどんなパスでも、最大で（パターンの状態の数）×（パスの長さ）に比例します。
@@ -167,7 +174,7 @@ walkerは読んでいる途中のディレクトリを再帰呼び出しでは�
 無視ファイルごとに、そのファイルのルールを持つ階層が一つ増えます。各階層には出どころがあります。出どころは、`ignoreRules`の各組（組み込みのルールと、渡されたファイルのルール）か、`ignoreFileNames`の一つの名前のファイル群です。
 一つの出どころの階層は、Gitの無視ファイルと同じように単独で判定します。最も深い階層から上へ順に判定し、一致するルールを持つ最初の階層がその出どころの結果を決めます。
 どれか一つの出どころが無視したエントリは無視します。ある出どころが`!`で対象に戻したときは、その出どころの残りの階層を飛ばし、ほかの出どころはそのまま判定します。
-階層はディレクトリごとに一度だけ出どころの順に並べるので、エントリの判定で配列は作りません。
+階層はディレクトリごとに一度だけ出どころの順に並べるので、エントリの判定で配列も関数も作りません。
 `ignoreRules`の各組は、作業ディレクトリの階層です。
 利用者が直接渡したパスは、作業ディレクトリからの親ディレクトリも合わせて判定します。walkerが途中でそれらを判定していないためです。
 
@@ -200,8 +207,8 @@ sequenceDiagram
 
 - `@secretlint/walker`の`walk({ cwd, patterns, ignoreFileNames, ignoreRules, ignoreCase, ... })`と`walkSync()`。`ignoreFileNames`はwalkerが各ディレクトリで探す無視ファイルの名前で、`ignoreRules`は`cwd`から照合するルールの組です。語彙は、無視ファイルと、その1行であるルールの二つです。ライブラリとしての`ignoreCase`の既定はfalseで、大文字小文字を区別するファイルシステムでのGitと同じです。コマンドは常にtrueを渡します。
 - `walk()`の`dot`は、ライブラリとしての既定がfalseで、Node.jsの`path.matchesGlob()`と同じです。コマンドは常にtrueを渡します。
-- `compileGlobPattern(pattern, { dot })`は、`/`区切りの相対パスを調べる関数を返し、上限を超えるパターンには`GlobPatternError`を投げます。`@secretlint/walker`の内部のAPIで、`GlobPatternError`はexportします。エラーは`code`（[globの照合にかかる時間](#globの照合にかかる時間)を参照）と`pattern`を持ちます。
-- `compileGitignore(contents, { ignoreCase })`は照合を返します。パスには`test(path)`、ディレクトリのエントリには`forDirectory(dir)`と`testEntry(rules, name, isDirectory)`を使います。`@secretlint/walker`の内部のAPIです。
+- `compileGlobPattern(pattern, { dot })`は、`/`区切りの相対パスを調べる関数を返し、上限を超えるパターンには`GlobPatternError`を投げます。`compileGlobStepper(pattern, { dot })`は、同じパターンを`start`、`advance(state, text)`、`isMatch(state)`、`test(path)`を持つステッパーとして返し、パスを部分ごとに読めるようにします。部分ごとに読めないパターンには関数を返します。これらは`@secretlint/walker`の内部のAPIで、`GlobPatternError`はexportします。エラーは`code`（[globの照合にかかる時間](#globの照合にかかる時間)を参照）と`pattern`を持ちます。
+- `compileGitignore(contents, { ignoreCase })`は照合を返します。パスには`test(path)`、ディレクトリのエントリには`forDirectory(dir)`、`forSubdirectory(rules, name)`、`testEntry(rules, name, isDirectory)`を使います。`@secretlint/walker`の内部のAPIです。
 
 ## 外部サービスとの連携方式
 

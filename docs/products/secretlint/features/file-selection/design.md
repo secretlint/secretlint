@@ -118,6 +118,13 @@ A matcher puts names and extensions in tables, so an entry is tested with a few 
 A rule is compiled to a list of parts for the whole name or path only when it has `?`, a character class, an escape, or `**` that is not a whole segment.
 With `ignoreCase`, the name of an entry is converted to lowercase once, and all levels compare the same string.
 
+The walker reads each name once, not the path from the top for each directory and file:
+
+- The rules of a directory are picked from the rules of its parent directory with the name of the directory (`forSubdirectory`). Each rule with `/` keeps how many of its segments before the first `**` the directories matched, so a rule drops out when a name does not match its segment, and a rule for one directory, such as `src/vs/base/browser`, is not tried in the other directories.
+- The ignore state of a directory, which has the levels and their rules, is made from the state of its parent directory. Only the directory where a walk starts is computed from its path.
+- A glob of `patterns` keeps the state of its deterministic automaton for each directory: the state after the path of the directory and `/`. A file is tested by reading only its name from that state, so the path from the root of the pattern is not created for each file. When no state is active after a directory, no file below it can match, and the walker does not read the directory.
+- The state is kept only when a group has one glob pattern, and no exclusion or path. A pattern that the table can not run (see [Time of a match of a glob](#time-of-a-match-of-a-glob)) is tested with the whole path, as before.
+
 ### Time of a match of a glob
 
 The time of a test is at most in proportion to (the number of states of the pattern) × (the length of the path), for any pattern and any path:
@@ -167,7 +174,7 @@ The walker keeps the directories that it is reading in a list, not in recursive 
 Each ignore file adds a level with the rules of that file, and each level has a source: each set of `ignoreRules` (the built-in rules, and the rules of the given file), or the files of one name in `ignoreFileNames`.
 The levels of one source decide by themselves, like the ignore files of Git: they are tested from the deepest level to the top, and the first level that has a matching rule decides for the source.
 An entry is ignored when one source ignores it. When a source includes it again with `!`, the other levels of that source are skipped, and the other sources are still tested.
-The levels are sorted by source once for each directory, so the test of an entry does not create arrays.
+The levels are sorted by source once for each directory, so the test of an entry does not create arrays or functions.
 The sets of `ignoreRules` are levels at the working directory.
 A path that the user gives directly is tested with its parent directories from the working directory, because the walker did not test them on the way.
 
@@ -200,8 +207,8 @@ sequenceDiagram
 
 - `walk({ cwd, patterns, ignoreFileNames, ignoreRules, ignoreCase, ... })` and `walkSync()` of `@secretlint/walker`. `ignoreFileNames` has the names of the ignore files that the walker looks up in each directory, and `ignoreRules` has sets of rules that are matched from `cwd`. The vocabulary has two words: an ignore file, and a rule, which is a line of one. `ignoreCase` is false by default in the library, like Git on a case-sensitive file system. The command always passes true.
 - `dot` of `walk()` is false by default in the library, like `path.matchesGlob()` of Node.js. The command always passes true.
-- `compileGlobPattern(pattern, { dot })` returns a function that tests a relative path with `/`, and throws `GlobPatternError` for a pattern over a limit. It is internal to `@secretlint/walker`, and `GlobPatternError` is exported. The error has `code` (see [Time of a match of a glob](#time-of-a-match-of-a-glob)) and `pattern`.
-- `compileGitignore(contents, { ignoreCase })` returns a matcher with `test(path)` for a path, and `forDirectory(dir)` and `testEntry(rules, name, isDirectory)` for the entries of a directory. It is internal to `@secretlint/walker`.
+- `compileGlobPattern(pattern, { dot })` returns a function that tests a relative path with `/`, and throws `GlobPatternError` for a pattern over a limit. `compileGlobStepper(pattern, { dot })` returns the same pattern as a stepper with `start`, `advance(state, text)`, `isMatch(state)` and `test(path)`, so a path can be read in parts, or a function when the pattern can not be read in parts. They are internal to `@secretlint/walker`, and `GlobPatternError` is exported. The error has `code` (see [Time of a match of a glob](#time-of-a-match-of-a-glob)) and `pattern`.
+- `compileGitignore(contents, { ignoreCase })` returns a matcher with `test(path)` for a path, and `forDirectory(dir)`, `forSubdirectory(rules, name)` and `testEntry(rules, name, isDirectory)` for the entries of a directory. It is internal to `@secretlint/walker`.
 
 ## External service integration
 
