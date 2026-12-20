@@ -450,7 +450,7 @@ const openSubdir = (
     const state =
         parentState === null || parentState.ignored
             ? createDirIgnoreState(chain, absDir, parentState)
-            : createSubdirIgnoreState(chain, parentChain, parentState, name);
+            : createSubdirIgnoreState(chain, parentChain, parentState, absDir, name);
     return { prefix, entries, index: 0, chain, state, globState };
 };
 

@@ -164,8 +164,20 @@ export const extendIgnore = (
  * Return the path of `fullPath` relative to the level's directory in POSIX form,
  * or null when the path is not inside the directory.
  */
-const relativeInLevel = (level: IgnoreChain, fullPath: string): string | null => {
-    const rel = relativeFrom(level.dir, fullPath);
+const relativeInLevel = (level: IgnoreChain, fullPath: string): string | null => relativeInDir(level.dir, fullPath);
+
+/** `dir` and `other` are the same directory. They can use different separators on Windows. */
+const isSameDirectory = (dir: string, other: string): boolean => dir === other || relativeFrom(dir, other) === "";
+
+/** `fullPath` is below the directory `dir` */
+const isBelow = (dir: string, fullPath: string): boolean => relativeInDir(dir, fullPath) !== null;
+
+/**
+ * Return the path of `fullPath` relative to the directory `dir` in POSIX form,
+ * or null when the path is not inside the directory.
+ */
+const relativeInDir = (dir: string, fullPath: string): string | null => {
+    const rel = relativeFrom(dir, fullPath);
     // Skip levels whose dir does not contain fullPath. The path leaves
     // the level only when the relative result IS the literal `..`
     // directive or starts with `..` followed by a separator, never
@@ -193,6 +205,11 @@ export type DirIgnoreState = {
         /** The rules of the level for the entries of the directory */
         directoryRules: DirectoryRules;
     }[];
+    /**
+     * The levels of the chain whose directory is below the directory, such as the levels at `cwd` when a walk starts
+     * above `cwd`. A level is added to `levels` in the directory of the level.
+     */
+    pendingLevels: readonly IgnoreChain[];
 };
 
 /**
@@ -208,15 +225,19 @@ export const createDirIgnoreState = (
     parent: DirIgnoreState | null,
 ): DirIgnoreState => {
     const levels: DirIgnoreState["levels"] = [];
+    const pendingLevels: IgnoreChain[] = [];
     for (let cur: IgnoreChain | null = chain; cur !== null; cur = cur.parent) {
         let relDir: string;
-        // `cur.dir` and `absDir` can use different separators on Windows, so compare them with `path.relative`.
-        if (cur.dir === absDir || relativeFrom(cur.dir, absDir) === "") {
+        if (isSameDirectory(cur.dir, absDir)) {
             relDir = "";
         } else {
             const rel = relativeInLevel(cur, absDir);
             // The entries of the directory are not in this level
-            if (rel === null) continue;
+            if (rel === null) {
+                // The level is for a directory below this directory
+                if (isBelow(absDir, cur.dir)) pendingLevels.push(cur);
+                continue;
+            }
             relDir = `${rel}/`;
         }
         levels.push({ level: cur, directoryRules: cur.matcher.forDirectory(relDir) });
@@ -225,6 +246,7 @@ export const createDirIgnoreState = (
         ignored: parent === null && isIgnoredByChain(chain, absDir, true),
         ignoreCase: chain.ignoreCase,
         levels: groupBySource(levels),
+        pendingLevels,
     };
 };
 
@@ -234,12 +256,21 @@ export const createDirIgnoreState = (
  * It is the same as {@link createDirIgnoreState}, but the rules of each level are picked from the rules of
  * the parent directory with the name only.
  */
+const NO_LEVELS: readonly IgnoreChain[] = [];
+
 export const createSubdirIgnoreState = (
     chain: IgnoreChain,
     parentChain: IgnoreChain,
     parent: DirIgnoreState,
+    absDir: string,
     name: string,
 ): DirIgnoreState => {
+    let pendingLevels: IgnoreChain[] | undefined;
+    for (const level of parent.pendingLevels) {
+        // A level starts in this directory: compute the state from the chain, in the order of the chain
+        if (isSameDirectory(level.dir, absDir)) return createDirIgnoreState(chain, absDir, parent);
+        if (isBelow(absDir, level.dir)) (pendingLevels ??= []).push(level);
+    }
     const levels: DirIgnoreState["levels"] = [];
     // The levels of the ignore files of the directory itself
     for (let cur: IgnoreChain = chain; cur !== parentChain; cur = cur.parent as IgnoreChain) {
@@ -255,6 +286,7 @@ export const createSubdirIgnoreState = (
         ignoreCase: parent.ignoreCase,
         // The levels of the parent are grouped by source already, and a new level is deeper than them
         levels: levels.length > parentLevels.length ? groupBySource(levels) : levels,
+        pendingLevels: pendingLevels ?? NO_LEVELS,
     };
 };
 

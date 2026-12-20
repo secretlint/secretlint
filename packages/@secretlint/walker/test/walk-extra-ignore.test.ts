@@ -34,3 +34,38 @@ describe("walk - ignoreRules", () => {
         expect(r).toContain("node_modules/some-dep/index.js");
     });
 });
+
+describe("walk - ignoreRules with a glob that starts above cwd", () => {
+    const root = path.join(__dirname, "fixtures", "above-cwd");
+    beforeAll(async () => {
+        await rm(root, { recursive: true, force: true });
+        await mkdir(path.join(root, "app", "src"), { recursive: true });
+        await mkdir(path.join(root, "app", ".git"), { recursive: true });
+        await mkdir(path.join(root, "app", "sub"), { recursive: true });
+        await writeFile(path.join(root, "app", "src", "main.ts"), "");
+        await writeFile(path.join(root, "app", "src", "main.js"), "");
+        await writeFile(path.join(root, "app", ".git", "HEAD"), "");
+        await writeFile(path.join(root, "app", "sub", ".gitignore"), "*.js\n");
+        await writeFile(path.join(root, "app", "sub", "a.js"), "");
+        await writeFile(path.join(root, "app", "sub", "a.md"), "");
+    });
+    afterAll(async () => {
+        await rm(root, { recursive: true, force: true });
+    });
+
+    it("applies the rules of cwd when the walk reaches cwd", async () => {
+        const cwd = path.join(root, "app");
+        const results = await walk({
+            cwd,
+            patterns: ["../*/**"],
+            ignoreFileNames: [".gitignore"],
+            ignoreRules: [["**/.git"], ["*.ts"]],
+            dot: true,
+        });
+        expect(results.map((p) => path.relative(root, p).replaceAll("\\", "/")).sort()).toEqual([
+            "app/src/main.js",
+            "app/sub/.gitignore",
+            "app/sub/a.md",
+        ]);
+    });
+});
