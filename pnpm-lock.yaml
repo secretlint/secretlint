@@ -13,8 +13,8 @@ catalogs:
       specifier: ^2.0.3
       version: 2.0.3
     '@types/bun':
-      specifier: ^1.4.4
-      version: 1.4.4
+      specifier: ^1.5.0
+      version: 1.5.0
     '@types/debug':
       specifier: ^4.1.13
       version: 4.1.13
@@ -607,7 +607,7 @@ importers:
         version: link:../../packages/@secretlint/secretlint-formatter-sarif
       '@types/bun':
         specifier: 'catalog:'
-        version: 1.4.4
+        version: 1.5.0
       secretlint:
         specifier: workspace:*
         version: link:../../packages/secretlint
@@ -1291,8 +1291,8 @@ packages:
     cpu: [arm64]
     os: [win32]
 
-  '@types/bun@1.4.4':
-    resolution: {integrity: sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ==}
+  '@types/bun@1.5.0':
+    resolution: {integrity: sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ==}
 
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
@@ -1444,8 +1444,8 @@ packages:
   buffer@5.7.1:
     resolution: {integrity: sha512-EHcyIPBQ4BSGlvjB16k5KgAJ27CIsHY/2JBmCRReo48y9rQ3MaUzWX3KVlBa4U7MyX02HdVj0K7C3WaB3ju7FQ==}
 
-  bun-types@1.4.4:
-    resolution: {integrity: sha512-yjrJh5oGX7mMPKGd19YXyIjmEuj4G4zNC30bs7PM9Az7NQ3ndF3j6hbeRdvJTRQEhJ/FYQwW0a2moweEi2hMxQ==}
+  bun-types@1.5.0:
+    resolution: {integrity: sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w==}
 
   camelcase@8.0.0:
     resolution: {integrity: sha512-8WB3Jcas3swSvjIeA2yvCJ+Miyz5l1ZmB6HFb9R1317dt9LCQoswg/BGrmAmkWVEszSrrg4RwmO46qIm2OEnSA==}
@@ -2923,9 +2923,9 @@ snapshots:
   '@turbo/windows-arm64@2.11.11':
     optional: true
 
-  '@types/bun@1.4.4':
+  '@types/bun@1.5.0':
     dependencies:
-      bun-types: 1.4.4
+      bun-types: 1.5.0
 
   '@types/chai@5.2.3':
     dependencies:
@@ -3089,7 +3089,7 @@ snapshots:
       base64-js: 1.5.1
       ieee754: 1.2.1
 
-  bun-types@1.4.4:
+  bun-types@1.5.0:
     dependencies:
       '@types/node': 25.9.9
       undici-types: 7.24.6
