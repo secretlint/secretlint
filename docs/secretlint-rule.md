@@ -100,7 +100,7 @@ It will help you to write snapshot testing for your rule.
 
 `@secretlint/tester` supports Node.js's [Test runner](https://nodejs.org/dist/latest-v22.x/docs/api/test.html#test-reporters) for testing as test runner.
 
-- Requires Node.js 22+
+- Requires Node.js 22.18.0+
 
 There are a template for testing.
 
