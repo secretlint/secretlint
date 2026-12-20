@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
-import { mkdir, writeFile, rm, mkdtemp } from "node:fs/promises";
+import { mkdir, writeFile, rm, mkdtemp, symlink } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { searchFiles } from "../src/search.js";
@@ -212,6 +212,26 @@ describe("searchFiles - .git, node_modules, and the config files", () => {
         expect((await searchFiles(["../shared/node_modules/missing.txt"], { cwd })).ok).toBe(false);
         // A glob does not read them to decide "not found", as before
         expect((await searchFiles(["../shared/node_modules/**/*"], { cwd })).ok).toBe(false);
+    });
+
+    it("give a path in them with backslashes, or below a link, as the walker does", async () => {
+        const cwd = path.join(root, "app");
+        // `\` is a separator, as in the walker
+        expect((await searchFiles(["..\\shared\\node_modules\\dep\\b.txt"], { cwd })).ok).toBe(true);
+        // A link in cwd/node_modules is not followed, so a path below it is "not found"
+        const link = path.join(cwd, "node_modules", "linked");
+        await mkdir(path.dirname(link), { recursive: true });
+        try {
+            await symlink(path.join(root, "shared", "src"), link);
+        } catch {
+            return; // symlinks are not available (Windows without the privilege)
+        }
+        try {
+            expect((await searchFiles(["node_modules/linked/a.txt"], { cwd })).ok).toBe(false);
+            expect((await searchFiles(["node_modules/linked"], { cwd })).ok).toBe(true);
+        } finally {
+            await rm(path.join(cwd, "node_modules"), { recursive: true, force: true });
+        }
     });
 
     it("skip the config files also when their path is given", async () => {

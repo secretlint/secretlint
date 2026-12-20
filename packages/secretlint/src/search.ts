@@ -72,12 +72,29 @@ export type SearchFilesOptions = {
 
 /**
  * Whether `pattern` is an existing path from `cwd` that has a directory of SKIP_DIRECTORY_NAMES on its way.
- * As in the walker, `..` and the directories from `cwd` up are not names that are checked.
+ * As in the walker, `\` is a separator, `..` and the directories from `cwd` up are not names that are checked,
+ * and a path below a symbolic link is not found (a link named by the path itself is found).
  */
 const isExistingPathInSkippedDirectory = (pattern: string, cwd: string): boolean => {
-    const absPath = path.resolve(cwd, pattern);
-    const names = path.relative(path.resolve(cwd), absPath).split(path.sep);
+    const base = path.resolve(cwd);
+    const absPath = path.resolve(base, pattern.replaceAll("\\", "/"));
+    const fromCwd = path.relative(base, absPath);
+    if (fromCwd === "") return false;
+    const names = fromCwd.split(path.sep);
     if (!names.some((name) => SKIP_DIRECTORY_NAMES.includes(name.toLowerCase()))) return false;
+    const isOutside = names[0] === ".." || path.isAbsolute(fromCwd);
+    // A link between `cwd` and the path is not followed, so nothing below it is found
+    if (!isOutside) {
+        let current = base;
+        for (const name of names.slice(0, -1)) {
+            current = path.join(current, name);
+            try {
+                if (lstatSync(current).isSymbolicLink()) return false;
+            } catch {
+                return false;
+            }
+        }
+    }
     try {
         lstatSync(absPath);
         return true;
