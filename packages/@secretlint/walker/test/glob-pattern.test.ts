@@ -1,7 +1,15 @@
 import path from "node:path";
 import { describe, it, expect } from "vitest";
 import { Minimatch } from "minimatch";
-import { compileGlobPattern, GlobPatternError, MAX_BRACE_EXPANSIONS, MAX_PATTERN_LENGTH } from "../src/glob-pattern.js";
+import {
+    compileGlobPattern,
+    compileGlobStepper,
+    GlobPatternError,
+    MAX_BRACE_EXPANSIONS,
+    MAX_PATTERN_LENGTH,
+    STEP_DEAD,
+    STEP_UNSUPPORTED,
+} from "../src/glob-pattern.js";
 
 /**
  * `path.matchesGlob()` of Node.js matches with the minimatch that Node.js bundles, with these options.
@@ -433,6 +441,56 @@ describe("compileGlobPattern", () => {
             for (const seed of [1, 2, 3]) {
                 expect(compareWithReference({ tokens, seed, patterns: 3000 })).toEqual([]);
             }
+        });
+
+        it("reads a path in parts with the same results, as the walker does", () => {
+            const tokens = [...tokensOfBasicSyntax, ...tokensOfGroups, ...tokensOfBrokenSyntax];
+            const random = createRandom(4);
+            const differences: string[] = [];
+            for (let patternIndex = 0; patternIndex < 3000; patternIndex++) {
+                let pattern = "";
+                const partCount = 1 + random(6);
+                for (let index = 0; index < partCount; index++) pattern += tokens[random(tokens.length)];
+                for (const dot of [false, true]) {
+                    let stepper;
+                    let whole: (path: string) => boolean;
+                    try {
+                        stepper = compileGlobStepper(pattern, { dot });
+                        whole = compileGlobPattern(pattern, { dot });
+                    } catch (error) {
+                        if (error instanceof GlobPatternError) continue;
+                        throw error;
+                    }
+                    for (let pathIndex = 0; pathIndex < 12; pathIndex++) {
+                        const segments: string[] = [];
+                        const count = 1 + random(4);
+                        for (let index = 0; index < count; index++) {
+                            let segment = "";
+                            const length = 1 + random(3);
+                            for (let k = 0; k < length; k++) segment += PATH_PARTS[random(PATH_PARTS.length)];
+                            segment = segment.replaceAll("/", "");
+                            if (segment !== "" && segment !== "." && segment !== "..") segments.push(segment);
+                        }
+                        if (segments.length === 0) continue;
+                        const target = segments.join("/");
+                        // The directories, each followed by `/`, and then the name of the file
+                        let state = stepper.start;
+                        let actual: boolean | undefined;
+                        for (let index = 0; index < segments.length; index++) {
+                            state = stepper.advance(state, segments[index] as string);
+                            if (state >= 0 && index < segments.length - 1) state = stepper.advance(state, "/");
+                            if (state < 0) break;
+                        }
+                        if (state === STEP_DEAD) actual = false;
+                        else if (state !== STEP_UNSUPPORTED) actual = stepper.isMatch(state);
+                        actual ??= stepper.test(target);
+                        if (actual !== whole(target) && differences.length < 20) {
+                            differences.push(`${JSON.stringify(pattern)} ${JSON.stringify(target)} dot: ${dot}`);
+                        }
+                    }
+                }
+            }
+            expect(differences).toEqual([]);
         });
 
         // `path.matchesGlob()` is in Node.js 22.5.0 and later

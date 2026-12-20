@@ -1471,7 +1471,7 @@ type DfaGroup = {
  * and they are dropped when the content matches. A `!(...)` inside the content of a `!(...)` is not
  * run this way (see {@link hasNestedNot}).
  */
-const createLazyDfa = (automaton: Automaton, start: number, match: number): ((text: string) => boolean) => {
+const createLazyDfa = (automaton: Automaton, start: number, match: number): GlobStepper => {
     const { kinds, arguments_, next, next2, classes } = automaton;
     const readers: number[] = [];
     for (let s = 0; s < kinds.length; s++) {
@@ -1706,10 +1706,11 @@ const createLazyDfa = (automaton: Automaton, start: number, match: number): ((te
         return stateOf(targets);
     };
     const startState = stateOf([{ state: start, pending: [] }]);
-    let runner: ((text: string) => boolean) | null = null;
-
-    return (text) => {
-        let state = startState;
+    // Set when the table can not be used for the pattern. Then every call returns STEP_UNSUPPORTED.
+    let isUnsupported = false;
+    const advance = (fromState: number, text: string): number => {
+        if (isUnsupported) return STEP_UNSUPPORTED;
+        let state = fromState;
         const length = text.length;
         let currentTable = table;
         let currentWidth = width;
@@ -1728,15 +1729,15 @@ const createLazyDfa = (automaton: Automaton, start: number, match: number): ((te
             }
             let nextState = classId < currentWidth ? (currentTable[state * currentWidth + classId] as number) : -1;
             if (nextState === -1) {
-                if (runner !== null || dfaStates.length >= MAX_DFA_STATES) {
-                    runner ??= createRunner(automaton, start, match);
-                    return runner(text);
+                if (dfaStates.length >= MAX_DFA_STATES) {
+                    isUnsupported = true;
+                    return STEP_UNSUPPORTED;
                 }
                 resize(dfaStates.length, signatures.length);
                 nextState = transition(state, classId);
                 if (nextState === -1) {
-                    runner = createRunner(automaton, start, match);
-                    return runner(text);
+                    isUnsupported = true;
+                    return STEP_UNSUPPORTED;
                 }
                 table[state * width + classId] = nextState;
                 currentTable = table;
@@ -1744,20 +1745,63 @@ const createLazyDfa = (automaton: Automaton, start: number, match: number): ((te
             }
             state = nextState;
             // No state is active: no more characters can be read
-            if ((dfaStates[state] as DfaGroup[]).length === 0) return false;
+            if ((dfaStates[state] as DfaGroup[]).length === 0) return STEP_DEAD;
         }
+        return state;
+    };
+    const isMatchAt = (state: number): boolean | undefined => {
+        if (isUnsupported) return undefined;
         let isMatch = dfaIsMatch[state] as number;
         if (isMatch === -1) {
             const resolved = resolve(state, -1);
             if (resolved === null) {
-                runner = createRunner(automaton, start, match);
-                return runner(text);
+                isUnsupported = true;
+                return undefined;
             }
             isMatch = resolved.isMatch ? 1 : 0;
             dfaIsMatch[state] = isMatch;
         }
         return isMatch === 1;
     };
+    let runner: ((text: string) => boolean) | null = null;
+    const test = (text: string): boolean => {
+        if (runner === null) {
+            const state = advance(startState, text);
+            if (state === STEP_DEAD) return false;
+            if (state !== STEP_UNSUPPORTED) {
+                const isMatch = isMatchAt(state);
+                if (isMatch !== undefined) return isMatch;
+            }
+            runner = createRunner(automaton, start, match);
+        }
+        return runner(text);
+    };
+    return { start: startState, advance, isMatch: isMatchAt, test };
+};
+
+/** {@link GlobStepper.advance}: no path that starts with the text that was read matches */
+export const STEP_DEAD = -1;
+/** {@link GlobStepper.advance}: the pattern can not be matched step by step. Test the whole path with {@link GlobStepper.test} */
+export const STEP_UNSUPPORTED = -2;
+
+/**
+ * A compiled pattern that reads a path in parts: the walker reads the name of each directory once,
+ * and then only the name of each file in the directory.
+ * A state is a number that stands for the text that was read from `start`.
+ */
+export type GlobStepper = {
+    /** The state before any character is read */
+    readonly start: number;
+    /**
+     * Read `text` from `state` and return the new state,
+     * {@link STEP_DEAD} if no path that starts with the text that was read can match,
+     * or {@link STEP_UNSUPPORTED} if the pattern can not be read in parts.
+     */
+    advance(state: number, text: string): number;
+    /** Whether the path that was read up to `state` matches. undefined if the pattern can not be read in parts. */
+    isMatch(state: number): boolean | undefined;
+    /** Test a whole path, as {@link GlobPattern} does */
+    test(path: string): boolean;
 };
 
 /** Tests a path. The path is relative, its separators are `/`, and it has no `.` or `..` segment. */
@@ -1776,6 +1820,21 @@ export type GlobPatternOptions = {
  * Throws {@link GlobPatternError} if the pattern is over a limit.
  */
 export const compileGlobPattern = (rawPattern: string, options: GlobPatternOptions = {}): GlobPattern => {
+    return compileGlobStepper(rawPattern, options).test;
+};
+
+/**
+ * Compile a glob pattern into a {@link GlobStepper}.
+ * Throws {@link GlobPatternError} if the pattern is over a limit.
+ */
+export const compileGlobStepper = (rawPattern: string, options: GlobPatternOptions = {}): GlobStepper => {
+    const compiled = compileGlob(rawPattern, options);
+    if (typeof compiled !== "function") return compiled;
+    // A pattern that is run without the table is not read in parts: it is tested with the whole path
+    return { start: 0, advance: () => STEP_UNSUPPORTED, isMatch: () => undefined, test: compiled };
+};
+
+const compileGlob = (rawPattern: string, options: GlobPatternOptions): GlobStepper | GlobPattern => {
     const dot = options.dot === true;
     if (rawPattern.length > MAX_PATTERN_LENGTH) {
         throw new GlobPatternError(

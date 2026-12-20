@@ -33,6 +33,8 @@ export type IgnoreChain = {
      * A path is ignored if any source ignores it.
      */
     source: number;
+    /** The number of levels above this level. A level that was added later is deeper. */
+    depth: number;
     /** Parent level, or null at the root. */
     parent: IgnoreChain | null;
 };
@@ -44,12 +46,13 @@ export type IgnoreChain = {
 const sourceOfIgnoreFile = (index: number): number => -1 - index;
 
 /**
- * Sort the levels (given leaf → root) by source, keeping leaf → root within a source,
+ * Sort the levels by source, and leaf → root within a source,
  * so that the levels of a source are next to each other.
  */
 const groupBySource = <T extends { level: IgnoreChain }>(items: T[]): T[] => {
-    // Array.prototype.sort is stable, so the leaf → root order is kept within a source.
-    return items.length > 1 ? items.sort((a, b) => a.level.source - b.level.source) : items;
+    return items.length > 1
+        ? items.sort((a, b) => a.level.source - b.level.source || b.level.depth - a.level.depth)
+        : items;
 };
 
 /**
@@ -99,6 +102,7 @@ export const createRootIgnore = (
         dir: cwd,
         ...createMatcher(extraPatterns, ignoreCase),
         source: 0,
+        depth: 0,
         parent: null,
     };
     for (let index = 0; index < extraSources.length; index++) {
@@ -106,6 +110,7 @@ export const createRootIgnore = (
             dir: cwd,
             ...createMatcher(extraSources[index] as readonly string[], ignoreCase),
             source: index + 1,
+            depth: chain.depth + 1,
             parent: chain,
         };
     }
@@ -154,6 +159,7 @@ export const extendIgnore = (
             dir,
             ...createMatcher([content], parent.ignoreCase),
             source: sourceOfIgnoreFile(index),
+            depth: chain.depth + 1,
             parent: chain,
         };
     }
@@ -164,8 +170,20 @@ export const extendIgnore = (
  * Return the path of `fullPath` relative to the level's directory in POSIX form,
  * or null when the path is not inside the directory.
  */
-const relativeInLevel = (level: IgnoreChain, fullPath: string): string | null => {
-    const rel = relativeFrom(level.dir, fullPath);
+const relativeInLevel = (level: IgnoreChain, fullPath: string): string | null => relativeInDir(level.dir, fullPath);
+
+/** `dir` and `other` are the same directory. They can use different separators on Windows. */
+const isSameDirectory = (dir: string, other: string): boolean => dir === other || relativeFrom(dir, other) === "";
+
+/** `fullPath` is below the directory `dir` */
+const isBelow = (dir: string, fullPath: string): boolean => relativeInDir(dir, fullPath) !== null;
+
+/**
+ * Return the path of `fullPath` relative to the directory `dir` in POSIX form,
+ * or null when the path is not inside the directory.
+ */
+const relativeInDir = (dir: string, fullPath: string): string | null => {
+    const rel = relativeFrom(dir, fullPath);
     // Skip levels whose dir does not contain fullPath. The path leaves
     // the level only when the relative result IS the literal `..`
     // directive or starts with `..` followed by a separator, never
@@ -193,6 +211,11 @@ export type DirIgnoreState = {
         /** The rules of the level for the entries of the directory */
         directoryRules: DirectoryRules;
     }[];
+    /**
+     * The levels of the chain whose directory is below the directory, such as the levels at `cwd` when a walk starts
+     * above `cwd`. A level is added to `levels` in the directory of the level.
+     */
+    pendingLevels: readonly IgnoreChain[];
 };
 
 /**
@@ -208,15 +231,19 @@ export const createDirIgnoreState = (
     parent: DirIgnoreState | null,
 ): DirIgnoreState => {
     const levels: DirIgnoreState["levels"] = [];
+    const pendingLevels: IgnoreChain[] = [];
     for (let cur: IgnoreChain | null = chain; cur !== null; cur = cur.parent) {
         let relDir: string;
-        // `cur.dir` and `absDir` can use different separators on Windows, so compare them with `path.relative`.
-        if (cur.dir === absDir || relativeFrom(cur.dir, absDir) === "") {
+        if (isSameDirectory(cur.dir, absDir)) {
             relDir = "";
         } else {
             const rel = relativeInLevel(cur, absDir);
             // The entries of the directory are not in this level
-            if (rel === null) continue;
+            if (rel === null) {
+                // The level is for a directory below this directory
+                if (isBelow(absDir, cur.dir)) pendingLevels.push(cur);
+                continue;
+            }
             relDir = `${rel}/`;
         }
         levels.push({ level: cur, directoryRules: cur.matcher.forDirectory(relDir) });
@@ -225,6 +252,52 @@ export const createDirIgnoreState = (
         ignored: parent === null && isIgnoredByChain(chain, absDir, true),
         ignoreCase: chain.ignoreCase,
         levels: groupBySource(levels),
+        pendingLevels,
+    };
+};
+
+const NO_LEVELS: readonly IgnoreChain[] = [];
+
+/**
+ * Create the ignore state of the directory `name` in the directory of `parent`, which the walker reads
+ * because `parent` does not ignore it. `chain` is `parentChain` extended with the ignore files of the directory.
+ * The rules of each level of the parent are picked with the name only (`forSubdirectory`).
+ * {@link createDirIgnoreState} gives the same state: it picks the rules by reading the names of the path one by one.
+ */
+
+export const createSubdirIgnoreState = (
+    chain: IgnoreChain,
+    parentChain: IgnoreChain,
+    parent: DirIgnoreState,
+    absDir: string,
+    name: string,
+): DirIgnoreState => {
+    const levels: DirIgnoreState["levels"] = [];
+    // The levels that start in this directory: the ignore files of the directory,
+    // and the levels of the chain for this directory, such as the levels at `cwd` when a walk starts above `cwd`
+    for (let cur: IgnoreChain = chain; cur !== parentChain; cur = cur.parent as IgnoreChain) {
+        levels.push({ level: cur, directoryRules: cur.matcher.forDirectory("") });
+    }
+    let pendingLevels: IgnoreChain[] | undefined;
+    for (const level of parent.pendingLevels) {
+        if (isSameDirectory(level.dir, absDir)) {
+            levels.push({ level, directoryRules: level.matcher.forDirectory("") });
+        } else if (isBelow(absDir, level.dir)) {
+            (pendingLevels ??= []).push(level);
+        }
+    }
+    const startCount = levels.length;
+    const parentLevels = parent.levels;
+    for (let index = 0; index < parentLevels.length; index++) {
+        const { level, directoryRules } = parentLevels[index] as DirIgnoreState["levels"][number];
+        levels.push({ level, directoryRules: level.matcher.forSubdirectory(directoryRules, name) });
+    }
+    return {
+        ignored: false,
+        ignoreCase: parent.ignoreCase,
+        // The levels of the parent are grouped by source already
+        levels: startCount > 0 ? groupBySource(levels) : levels,
+        pendingLevels: pendingLevels ?? NO_LEVELS,
     };
 };
 
@@ -236,10 +309,19 @@ export const isIgnoredInDir = (state: DirIgnoreState, name: string, isDirectory:
     const levels = state.levels;
     // The matchers find the rules by the name of the entry, so the path is not created.
     // All levels use the same name.
+    if (levels.length === 0) return false;
     const foldedName = foldName(name, state.ignoreCase);
-    return isIgnoredBySources(levels, ({ level, directoryRules }) =>
-        level.matcher.testEntry(directoryRules, foldedName, isDirectory),
-    );
+    // Same as isIgnoredBySources, without a function for each entry
+    let decidedSource: number | null = null;
+    for (let index = 0; index < levels.length; index++) {
+        const { level, directoryRules } = levels[index] as DirIgnoreState["levels"][number];
+        // This source already included the path again
+        if (level.source === decidedSource) continue;
+        const r = level.matcher.testEntry(directoryRules, foldedName, isDirectory);
+        if (r.ignored) return true;
+        if (r.unignored) decidedSource = level.source;
+    }
+    return false;
 };
 
 /**
