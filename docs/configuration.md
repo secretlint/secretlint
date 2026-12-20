@@ -9,6 +9,8 @@ Also, secretlint support `.secretlintrc.{yml,yaml,js,cjs,ts}` file.
 - `.secretlintrc.cjs` is CommonJS
 - `.secretlintrc.ts` is TypeScript that Node.js can run by removing its types (`export default { rules: [...] }`)
 
+JavaScript and TypeScript configuration files are loaded with `require()` of Node.js, so they can not use top-level `await`, also in the modules they import.
+
 ```json
 {
   "rules": [
