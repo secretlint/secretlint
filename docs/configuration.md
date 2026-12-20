@@ -3,7 +3,11 @@
 ## .secretlintrc file
 
 `.secretlintrc.json` is configuration file on secretlint.
-Also, secretlint support `.secretlintrc.{yml,yaml,js}` file.
+Also, secretlint support `.secretlintrc.{yml,yaml,js,cjs,ts}` file.
+
+- `.secretlintrc.js` is CommonJS or ES Modules, following the `type` field of the nearest `package.json`
+- `.secretlintrc.cjs` is CommonJS
+- `.secretlintrc.ts` is TypeScript that Node.js can run by removing its types (`export default { rules: [...] }`)
 
 ```json
 {
@@ -162,7 +166,7 @@ Currently, secretlint ignore following file by default:
     "**/.git/**",
     "**/node_modules/**",
     "**/.secretlintrc/**",
-    "**/.secretlintrc.{json,yaml,yml,js}/**",
+    "**/.secretlintrc.{json,yaml,yml,js,cjs,ts}/**",
     "**/.secretlintignore*/**"
 ]
 ```

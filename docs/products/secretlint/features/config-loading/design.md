@@ -28,11 +28,13 @@ Validating the configuration file, and running the loaded rules in `@secretlint/
 - With `configFileJSON` (the CLI passes the parsed `--secretlintrcJSON`), it calls `loadPackagesFromConfigDescriptor()` with the object, and sets no `configFilePath`, so no config result is reported.
 - Otherwise it calls `loadConfig({ cwd, configFilePath })`, and the CLI passes `--secretlintrc` as `configFilePath`.
 
-`loadConfigDescriptor()` calls `rcFile("secretlint", { cwd, configFileName: configFilePath, packageJSON: { fieldName: "secretlint" } })` of `rc-config-loader`.
-`rcFile()` splits `cwd` into its directories and, from the deepest one, tries `<configFileName>.cjs`, `.js`, `.json`, `.yaml`, `.yml` (the key order of its loader table), then `<configFileName>` with the loaders of `.json`, `.yaml`, `.yml`, `.js`, and `.cjs` in order, then the `secretlint` field of `package.json`, and repeats this in the parent directory up to the root.
+`loadConfigDescriptor()` calls `rcFile("secretlint", { cwd, extensions: [".json", ".yaml", ".yml", ".js", ".cjs", ".ts"], packageJSON: { fieldName: "secretlint" } })` of `rc-config-loader` v5.
+`rcFile()` splits `cwd` into its directories and, from the deepest one, tries `<configFileName>` with each of `extensions` in order, then `<configFileName>` with the loaders of `.json`, `.yaml`, `.yml`, and `.js` in the order of `extensions`, then the `secretlint` field of `package.json`, and repeats this in the parent directory up to the root.
+rc-config-loader v5 loads `.js`, `.cjs`, and `.ts` with `require()` of Node.js, which loads ES Modules (`require(esm)`) and strips the types of TypeScript. Both need Node.js 22.18.0 or later, so `engines.node` is `>=22.18.0`.
+`.cjs` is not in the default `extensions` of `rcFile()` in v5, so Secretlint passes `extensions`. Without it, a `.secretlintrc.cjs` would be skipped and the default configuration would be used silently.
 `configFileName` is `.secretlintrc`.
 
-When `configFilePath` is given (`--secretlintrc`), `loadConfigDescriptor()` does not search. It reads only `path.resolve(cwd, configFilePath)` with an API of `rc-config-loader` that loads exactly one file, requested from rc-config-loader for this change. That API chooses the loader by the extension (`.json`, `.yaml`, `.yml`, `.js`, `.cjs`; a name without these extensions is read as JSON, YAML, then JavaScript, like `.secretlintrc`), so Secretlint does not have its own loaders.
+When `configFilePath` is given (`--secretlintrc`), `loadConfigDescriptor()` does not search. It reads only `path.resolve(cwd, configFilePath)` with an API of `rc-config-loader` that loads exactly one file, requested from rc-config-loader for this change. That API chooses the loader by the extension (`.json`, `.yaml`, `.yml`, `.js`, `.cjs`, `.mjs`, `.ts`, `.cts`, `.mts`; a name without these extensions is read as JSON, YAML, then JavaScript, like `.secretlintrc`), so Secretlint does not have its own loaders.
 Before this change, `configFilePath` was passed to `rcFile()` as `configFileName`, which joined it to each directory, so a relative path was also looked for in the parent directories with the extensions appended.
 When the file is not found, `loadConfigDescriptor()` decides by `configFilePath`:
 

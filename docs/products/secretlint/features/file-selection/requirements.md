@@ -325,7 +325,7 @@ A path below a link, such as `link/file.txt`, finds nothing, so the command fail
 
 ##### The sources of ignore rules
 
-- **Built-in rules:** `.git` and `node_modules` directories, the configuration files of Secretlint (`.secretlintrc` and its `.json`, `.yaml`, `.yml`, and `.js` forms), and files whose names start with `.secretlintignore`. They are always ignored.
+- **Built-in rules:** `.git` and `node_modules` directories, the configuration files of Secretlint (`.secretlintrc` and its `.json`, `.yaml`, `.yml`, `.js`, `.cjs`, and `.ts` forms), and files whose names start with `.secretlintignore`. They are always ignored.
 - **`.secretlintignore`:** Read in every directory, like `.gitignore`.
 - **The file given by `--secretlintignore`:** Read in addition to the other ignore files. A relative path is resolved from the working directory, and the rules are matched from the working directory, like the file of `core.excludesFile` in Git. The API (`runSecretLint()` and `searchFiles()` with `ignoreFilePath`) works the same.
 - **`.gitignore`:** Used by default. `--no-gitignore` turns it off.

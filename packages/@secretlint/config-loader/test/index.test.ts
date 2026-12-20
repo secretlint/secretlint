@@ -156,6 +156,14 @@ describe("@secretlint/config-loader", () => {
             const result = await loadConfigDescriptor({ cwd: tmpDir });
             assert.deepStrictEqual(result.configDescriptor, expected);
         });
+        it("should load .secretlintrc.cjs", async () => {
+            fs.writeFileSync(path.join(tmpDir, "package.json"), JSON.stringify({ type: "module" }));
+            fs.writeFileSync(path.join(tmpDir, ".secretlintrc.cjs"), `module.exports = ${JSON.stringify(expected)};`);
+            const result = await loadConfigDescriptor({ cwd: tmpDir });
+            assert.deepStrictEqual(result.configDescriptor, expected);
+            assert.strictEqual(result.configFilePath, path.join(tmpDir, ".secretlintrc.cjs"));
+            assert.strictEqual(result.isDefault, false);
+        });
         it("should load .secretlintrc.ts", async () => {
             fs.writeFileSync(
                 path.join(tmpDir, ".secretlintrc.ts"),

@@ -9,8 +9,8 @@ const debug = debug0("secretlint");
 // directory itself (not just its contents). With `**/foo/**` the walker
 // would still readdir `foo/` and check each child individually.
 //
-// Ignore rules (gitignore semantics) do not expand braces, so the four
-// `.secretlintrc.{json,yaml,yml,js}` variants are listed individually
+// Ignore rules (gitignore semantics) do not expand braces, so the
+// `.secretlintrc.{json,yaml,yml,js,cjs,ts}` variants are listed individually
 // rather than as a single brace pattern.
 const DEFAULT_IGNORE_PATTERNS = [
     "**/.git",
@@ -20,6 +20,8 @@ const DEFAULT_IGNORE_PATTERNS = [
     "**/.secretlintrc.yaml",
     "**/.secretlintrc.yml",
     "**/.secretlintrc.js",
+    "**/.secretlintrc.cjs",
+    "**/.secretlintrc.ts",
     "**/.secretlintignore*",
 ];
 
