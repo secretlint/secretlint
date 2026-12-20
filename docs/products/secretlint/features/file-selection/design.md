@@ -118,12 +118,24 @@ A matcher puts names and extensions in tables, so an entry is tested with a few 
 A rule is compiled to a list of parts for the whole name or path only when it has `?`, a character class, an escape, or `**` that is not a whole segment.
 With `ignoreCase`, the name of an entry is converted to lowercase once, and all levels compare the same string.
 
-The walker reads each name once, not the path from the top for each directory and file:
+### Each name is read once
 
-- The rules of a directory are picked from the rules of its parent directory with the name of the directory (`forSubdirectory`). Each rule with `/` keeps how many of its segments before the first `**` the directories matched, so a rule drops out when a name does not match its segment, and a rule for one directory, such as `src/vs/base/browser`, is not tried in the other directories.
-- The ignore state of a directory, which has the levels and their rules, is made from the state of its parent directory. Only the directory where a walk starts is computed from its path.
-- A glob of `patterns` keeps the state of its deterministic automaton for each directory: the state after the path of the directory and `/`. A file is tested by reading only its name from that state, so the path from the root of the pattern is not created for each file. When no state is active after a directory, no file below it can match, and the walker does not read the directory.
-- The state is kept only when a group has one glob pattern, and no exclusion or path. A pattern that the table can not run (see [Time of a match of a glob](#time-of-a-match-of-a-glob)) is tested with the whole path, as before.
+The walker reads a directory, then the directories below it. The path of a directory is its parent's path and one more name. So the results for a directory are computed from the results for its parent and that one name, and the path from the top is not read again. Without this, the work for each directory and each file grows with the depth of the path.
+
+Example: `.gitignore` at the top has `src/vs/base/browser/ui/codicons/codicon/codicon.ttf`, and the pattern is `**/*.ts`. The walker is in `src/vs/editor/` and enters `common/`.
+
+| What | Computed from |
+| ---- | ------------- |
+| Which rules of each ignore file can match in `common/` | The rules that could match in `src/vs/editor/`, checked with `common` only. The `codicon.ttf` rule dropped out already in `src/vs/editor/`, because `editor` is not `base`. |
+| The ignore state of `common/` (the levels and their rules) | The state of `src/vs/editor/`, and the ignore files of `common/` if it has any |
+| Whether `model.ts` in `common/` matches `**/*.ts` | The state of the pattern after `src/vs/editor/common/`, then the characters of `model.ts` only |
+
+For the rules: a rule with `/` keeps how many of its segments before the first `**` the directories have matched. When a name does not match the next segment, the rule is dropped for that directory and the directories below it. A rule for one directory is tried only on the way to that directory.
+
+For the glob: the deterministic automaton of the pattern (see [Time of a match of a glob](#time-of-a-match-of-a-glob)) has a state after each character. Each directory keeps the state after its path and `/`, and a file starts from that state. When no state is active after a directory, such as `packages/a/test/` for `packages/*/src/**/*.ts`, no file below it can match, so the walker does not read it.
+
+The ignore state is computed from the whole path only for the directory where a walk starts, and in a directory where rules anchored there start to apply, such as `cwd` when a glob like `../*/**` starts above it.
+The glob keeps its state only when a group has one pattern and no exclusion or path, and when the table can run the pattern. Otherwise each file is tested with its path from the root of the pattern.
 
 ### Time of a match of a glob
 
