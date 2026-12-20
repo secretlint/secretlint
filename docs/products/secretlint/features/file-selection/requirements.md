@@ -270,7 +270,7 @@ The values are large enough for a glob that a person writes, and small enough th
 
 ##### A glob over a limit
 
-The command fails, and the error names the glob and the limit. The glob is not cut and not skipped: linting fewer files than the developer asked for, without a sign, could hide a secret.
+The command fails, and the error names the glob and the limit. The error of the API has a code for each limit, so a program does not depend on the text of the message. The glob is not cut and not skipped: linting fewer files than the developer asked for, without a sign, could hide a secret.
 
 ##### A glob that is not complete
 

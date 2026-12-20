@@ -16,8 +16,8 @@ import { walk } from "@secretlint/walker";
 const files = await walk({
     cwd: process.cwd(),
     patterns: ["**/*.{ts,js}"],
-    ignoreFiles: [".gitignore"],
-    extraIgnorePatterns: ["**/.git", "**/node_modules"],
+    ignoreFileNames: [".gitignore"],
+    ignoreRules: [["**/.git", "**/node_modules"]],
 });
 ```
 
@@ -28,10 +28,9 @@ const files = await walk({
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `cwd` | `string` | (required) | Absolute or relative starting directory |
-| `patterns` | `string[]` | `undefined` | [Glob patterns](#glob-patterns) and/or static paths. Omit to walk all of `cwd`. Throws `IncludeGlobError` for a pattern over a [limit](#limits). |
-| `ignoreFiles` | `string[]` | `[]` | Names of ignore files honoured per directory in cascade order (e.g. `[".gitignore"]`). The files of each name are a source of their own: a path is ignored if any source ignores it, and `!` includes again only what the same source ignores. |
-| `extraIgnorePatterns` | `string[]` | `[]` | Hard-coded ignore patterns added at the cascade root. They are a source of their own, so `!` in an ignore file does not include again what they ignore. |
-| `extraIgnoreSources` | `string[][]` | `[]` | More sets of ignore patterns anchored at `cwd`, each a source of its own (e.g. the rules of an ignore file given by the user). |
+| `patterns` | `string[]` | `undefined` | [Glob patterns](#glob-patterns) and/or static paths. Omit to walk all of `cwd`. Throws [`GlobPatternError`](#limits) for a pattern over a limit. |
+| `ignoreFileNames` | `string[]` | `[]` | Names of ignore files that the walker looks up in each directory (e.g. `[".gitignore"]`). The rules of a file apply to its directory and below. The files of each name decide by themselves: a path is ignored if the files of any name ignore it, and `!` includes again only what the files of the same name ignore. |
+| `ignoreRules` | `string[][]` | `[]` | Sets of ignore rules that are given directly and matched from `cwd` (e.g. `[["**/.git", "**/node_modules"]]`, or the lines of an ignore file that the caller read). A rule is a line of an ignore file. Each set decides by itself, so `!` in an ignore file or in another set does not include again what a set ignores. |
 | `ignoreCase` | `boolean` | `false` | Match ignore rules without regard to the case of A-Z, like Git with `core.ignoreCase=true` (the setting of Git on a case-insensitive file system). |
 | `dot` | `boolean` | `false` | Whether `*`, `?`, `[...]` and `**` in `patterns` match a name that starts with `.`. `false` is what `path.matchesGlob()` of Node.js does. See [Glob patterns](#glob-patterns). |
 | `noGlob` | `boolean` | `false` | Treat all `patterns` as literal paths. |
@@ -131,22 +130,36 @@ The matcher compiles a pattern into states and advances all the states that can 
 
 - The time of a test is at most in proportion to (the number of states of the pattern) x (the length of the path). It never goes back in the path.
 - For a pattern without `!(...)`, the sets of active states are kept in a table while paths are tested, so a test is one lookup in the table for each character of the path.
-- `!(...)` must know if its content matches from a position to the end of the segment. This is computed for all positions of a segment in one pass from the end of the segment, so it stays in proportion to the length. A pattern with `!(...)` does not use the table, and it is slower than other patterns.
+- `!(...)` means that its content does not match from a position to the end of the segment. The states that passed a `!(...)` carry the states of its content in the table, and they are dropped when the content matches, so a pattern with `!(...)` uses the table too.
+- A `!(...)` inside a `!(...)`, and a pattern whose table would have more than 2000 entries, are run without the table: all active states are advanced for each character, and the content of a `!(...)` is tested for all positions of a segment in one pass from the end of the segment. It is slower, and it stays in proportion to the length.
 
 ### Limits
 
-`walk()` and `walkSync()` throw an `IncludeGlobError` for a pattern over one of these limits, with the pattern and the reason in the message. The limits keep the time and the memory of compiling a pattern small.
+`walk()` and `walkSync()` throw a `GlobPatternError` for a pattern over one of these limits. The limits keep the time and the memory of compiling a pattern small.
 
-| Limit | Value |
-| ----- | ----- |
-| Length of a pattern | 4096 characters |
-| Patterns that the braces of a pattern expand to | 1024 |
-| Depth of braces in braces | 32 |
-| Depth of `(...)` in `(...)` | 3 as in minimatch: a deeper group is the characters themselves, unless it can be merged into the group around it (`@(a\|@(b))`). Depth 16 with merged groups |
-| `!(...)` in a segment | 32, counted with the copies that are made: each `!(...)` gets a copy of what follows it in the segment, so 4 in a row are 15 |
-| States of a pattern | 50,000, and 5000 for a pattern with `!(...)` |
+The error has `code`, which says which limit, and `pattern`, the whole pattern. The codes are stable: test `error.code`, not the text of `error.message`.
 
-A pattern can not have the control characters U+0000 and U+0001.
+| `code` | Limit | Value |
+| ------ | ----- | ----- |
+| `PATTERN_TOO_LONG` | Length of a pattern | 4096 characters |
+| `TOO_MANY_BRACE_EXPANSIONS` | Patterns that the braces of a pattern expand to | 1024, and 262,144 characters in total |
+| `BRACES_TOO_DEEP` | Depth of braces in braces | 32 |
+| `GROUPS_TOO_DEEP` | Depth of `(...)` in `(...)` | 16. As in minimatch, a group deeper than 3 is the characters themselves, unless it can be merged into the group around it (`@(a\|@(b))`) |
+| `TOO_MANY_NEGATIONS` | `!(...)` in a segment | 32, counted with the copies that are made: each `!(...)` gets a copy of what follows it in the segment, so the count doubles with each `!(...)` in a row |
+| `PATTERN_TOO_COMPLEX` | States that a pattern is compiled into | 50,000, and 5000 for a pattern with `!(...)` |
+| `CONTROL_CHARACTER` | The pattern has the control character U+0000 or U+0001 | |
+
+```ts
+import { walk, GlobPatternError } from "@secretlint/walker";
+
+try {
+    await walk({ cwd, patterns: ["{1..100000}.txt"] });
+} catch (error) {
+    if (error instanceof GlobPatternError && error.code === "TOO_MANY_BRACE_EXPANSIONS") {
+        // ...
+    }
+}
+```
 
 ### Tests against minimatch
 
@@ -155,7 +168,7 @@ Node.js 22, 24 and 26 bundle minimatch 10.2.6 and call it with fixed options. Th
 
 ### Ignore rules
 
-Ignore patterns (`extraIgnorePatterns`, `extraIgnoreSources` and the contents of `ignoreFiles`) have the meaning of a `.gitignore` of Git ([PATTERN FORMAT](https://git-scm.com/docs/gitignore#_pattern_format)): comments, `!` negation, a trailing `/` for directories, `*`, `?`, `[...]` with ranges and POSIX classes, `\` escapes, and `**`. They are matched by this package without a dependency (`src/gitignore.ts`), and the tests compare the results with `git check-ignore` and `git ls-files`. Brace expansion is **not** supported here, as in Git; spell out alternatives explicitly. Trailing `/**` matches contents only — write `**/node_modules` (no `/**`) when you want to prune the directory entry itself.
+Ignore rules (`ignoreRules` and the contents of the files of `ignoreFileNames`) have the meaning of a `.gitignore` of Git ([PATTERN FORMAT](https://git-scm.com/docs/gitignore#_pattern_format)): comments, `!` negation, a trailing `/` for directories, `*`, `?`, `[...]` with ranges and POSIX classes, `\` escapes, and `**`. They are matched by this package without a dependency (`src/gitignore.ts`), and the tests compare the results with `git check-ignore` and `git ls-files`. Brace expansion is **not** supported here, as in Git; spell out alternatives explicitly. Trailing `/**` matches contents only — write `**/node_modules` (no `/**`) when you want to prune the directory entry itself.
 
 ## Semantics
 

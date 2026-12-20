@@ -26,19 +26,48 @@
  * with the length of the path (ReDoS).
  * The pattern is compiled into states (an NFA), and all the states that can be active are advanced together,
  * one character of the path at a time. The time of a test is at most (states of the pattern) x (length of the path).
- * `!(...)` is tested from each position where it can start, once per position,
- * so it adds at most a factor of the length of a path segment.
+ * The sets of active states are kept in a table (a lazy DFA), so a test is one lookup for each character.
+ * `!(...)` is a condition on the rest of the segment, which the states that passed it carry in the table.
+ * A pattern that the table can not hold is run without it, and the content of a `!(...)` is then tested
+ * for all positions of a segment in one pass from the end of the segment.
  *
  * What a pattern can make the matcher build is limited too: the length of a pattern, the number of patterns
- * that braces expand to, the depth of `(...)`, and the number of states. A pattern over a limit is an error.
+ * that braces expand to, the depth of `(...)`, and the number of states. A pattern over a limit is an error
+ * ({@link GlobPatternError}, with a code for each limit).
  */
 
+/**
+ * Why a pattern is not accepted. The codes do not change when the text of a message changes,
+ * so a program tests `error.code` and not `error.message`.
+ */
+export type GlobPatternErrorCode =
+    /** The pattern is longer than {@link MAX_PATTERN_LENGTH} characters */
+    | "PATTERN_TOO_LONG"
+    /** The pattern has the character U+0000 or U+0001 */
+    | "CONTROL_CHARACTER"
+    /** The braces of the pattern expand to more than {@link MAX_BRACE_EXPANSIONS} patterns */
+    | "TOO_MANY_BRACE_EXPANSIONS"
+    /** Braces are nested too deep in braces */
+    | "BRACES_TOO_DEEP"
+    /** `(...)` is nested too deep in `(...)` */
+    | "GROUPS_TOO_DEEP"
+    /** A segment has too many `!(...)` */
+    | "TOO_MANY_NEGATIONS"
+    /** What the pattern is compiled into is too large */
+    | "PATTERN_TOO_COMPLEX";
+
 /** A pattern over a limit, or one that can not be a glob pattern */
-export class IncludeGlobError extends Error {
-    constructor(message: string, pattern: string) {
+export class GlobPatternError extends Error {
+    /** Why the pattern is not accepted */
+    readonly code: GlobPatternErrorCode;
+    /** The whole pattern */
+    readonly pattern: string;
+    constructor(code: GlobPatternErrorCode, message: string, pattern: string) {
         const shown = pattern.length > 80 ? `${pattern.slice(0, 80)}...` : pattern;
         super(`Invalid glob pattern "${shown}": ${message}`);
-        this.name = "IncludeGlobError";
+        this.name = "GlobPatternError";
+        this.code = code;
+        this.pattern = pattern;
     }
 }
 
@@ -163,7 +192,11 @@ const expandSequence = (body: string, isAlpha: boolean, expansion: Expansion): s
     if (isReverse) step = -step;
     const isPadded = parts.some((part) => PADDED_RE.test(part));
     if (Math.floor(Math.abs(to - from) / Math.abs(step)) + 1 > MAX_BRACE_EXPANSIONS) {
-        throw new IncludeGlobError(`braces expand to more than ${MAX_BRACE_EXPANSIONS} patterns`, expansion.pattern);
+        throw new GlobPatternError(
+            "TOO_MANY_BRACE_EXPANSIONS",
+            `braces expand to more than ${MAX_BRACE_EXPANSIONS} patterns`,
+            expansion.pattern,
+        );
     }
     const values: string[] = [];
     for (let value = from; isReverse ? value >= to : value <= to; value += step) {
@@ -200,7 +233,8 @@ const combine = (
             expansion.count++;
             expansion.length += text.length;
             if (expansion.count > MAX_BRACE_EXPANSIONS * 8 || expansion.length > MAX_EXPANDED_LENGTH * 8) {
-                throw new IncludeGlobError(
+                throw new GlobPatternError(
+                    "TOO_MANY_BRACE_EXPANSIONS",
                     `braces expand to more than ${MAX_BRACE_EXPANSIONS} patterns`,
                     expansion.pattern,
                 );
@@ -213,7 +247,11 @@ const combine = (
 
 const expandBraceText = (input: string, isTopLevel: boolean, depth: number, expansion: Expansion): string[] => {
     if (depth > MAX_BRACE_DEPTH) {
-        throw new IncludeGlobError(`braces are nested deeper than ${MAX_BRACE_DEPTH}`, expansion.pattern);
+        throw new GlobPatternError(
+            "BRACES_TOO_DEEP",
+            `braces are nested deeper than ${MAX_BRACE_DEPTH}`,
+            expansion.pattern,
+        );
     }
     let text = input;
     let isTop = isTopLevel;
@@ -296,7 +334,11 @@ const expandBraces = (pattern: string): string[] => {
     let length = 0;
     for (const item of unique) length += item.length;
     if (unique.length > MAX_BRACE_EXPANSIONS || length > MAX_EXPANDED_LENGTH) {
-        throw new IncludeGlobError(`braces expand to more than ${MAX_BRACE_EXPANSIONS} patterns`, pattern);
+        throw new GlobPatternError(
+            "TOO_MANY_BRACE_EXPANSIONS",
+            `braces expand to more than ${MAX_BRACE_EXPANSIONS} patterns`,
+            pattern,
+        );
     }
     return unique;
 };
@@ -387,7 +429,7 @@ type TreeContext = {
 const createTree = (type: GroupType | null, parent: Tree | null, context: TreeContext): Tree => {
     context.nodeCount++;
     if (context.nodeCount > MAX_STATES) {
-        throw new IncludeGlobError("the pattern is too complex", context.pattern);
+        throw new GlobPatternError("PATTERN_TOO_COMPLEX", "the pattern is too complex", context.pattern);
     }
     const tree: Tree = {
         type,
@@ -441,7 +483,11 @@ const parseTree = (
     context: TreeContext,
 ): number => {
     if (realDepth > MAX_GROUP_DEPTH) {
-        throw new IncludeGlobError(`(...) is nested deeper than ${MAX_GROUP_DEPTH}`, context.pattern);
+        throw new GlobPatternError(
+            "GROUPS_TOO_DEEP",
+            `(...) is nested deeper than ${MAX_GROUP_DEPTH}`,
+            context.pattern,
+        );
     }
     let isInClass = false;
     let classStart = -1;
@@ -977,7 +1023,7 @@ const treeToExpression = (tree: Tree, allowDot: boolean | undefined, context: Ex
             }
             context.negationCount++;
             if (context.negationCount > MAX_NEGATIONS) {
-                throw new IncludeGlobError("a segment has too many !(...)", context.pattern);
+                throw new GlobPatternError("TOO_MANY_NEGATIONS", "a segment has too many !(...)", context.pattern);
             }
             const items: Expression[] = [{ kind: "not", item: body }];
             if (isDotChecked && allowDot !== true) items.push(NOT_DOT);
@@ -1040,7 +1086,7 @@ type Automaton = {
 
 const addState = (automaton: Automaton, kind: number, argument = 0, next = -1, next2 = -1): number => {
     if (automaton.kinds.length >= MAX_STATES) {
-        throw new IncludeGlobError("the pattern is too complex", automaton.pattern);
+        throw new GlobPatternError("PATTERN_TOO_COMPLEX", "the pattern is too complex", automaton.pattern);
     }
     automaton.kinds.push(kind);
     automaton.arguments_.push(argument);
@@ -1385,15 +1431,35 @@ const createRunner = (automaton: Automaton, start: number, match: number): ((tex
     };
 };
 
+/** Whether the content of a `!(...)` has a `!(...)` */
+const hasNestedNot = (automaton: Automaton): boolean =>
+    automaton.kinds.some((kind, state) => kind === S_NOT && createNotProgram(automaton, state).innerNots.length > 0);
+
 /** The largest number of states of the deterministic automaton. A pattern that needs more is run by {@link run}. */
 const MAX_DFA_STATES = 2000;
+
+/**
+ * A part of a state of the deterministic automaton: states of the pattern that are active together,
+ * and the states of the contents of the `!(...)` that they passed in the current segment.
+ * The part is alive while none of `pending` reaches the end of its content.
+ */
+type DfaGroup = {
+    /** States of the pattern, in order */
+    states: number[];
+    /** States of the contents of `!(...)`, in order */
+    pending: number[];
+};
 
 /**
  * A deterministic automaton that is built while paths are tested (a lazy DFA).
  * A state of it is a set of the states of the automaton that can be active at the same time,
  * so a test reads each character of a path once, with one lookup in a table.
  * Characters that all states treat in the same way have the same number (an alphabet class).
- * A pattern with `!(...)` is not run this way.
+ *
+ * A `!(...)` is a condition on the rest of the segment: its content must not match from here.
+ * The states that passed it carry the states of its content, which are advanced with the same characters,
+ * and they are dropped when the content matches. A `!(...)` inside the content of a `!(...)` is not
+ * run this way (see {@link hasNestedNot}).
  */
 const createLazyDfa = (automaton: Automaton, start: number, match: number): ((text: string) => boolean) => {
     const { kinds, arguments_, next, next2, classes } = automaton;
@@ -1440,8 +1506,8 @@ const createLazyDfa = (automaton: Automaton, start: number, match: number): ((te
     const otherClasses = new Map<number, number>();
 
     // A state of the deterministic automaton is the states that are reached after a character,
-    // before the checks of the next character (S_NOT_DOT, S_SEGMENT_END) are made.
-    const dfaStates: number[][] = [];
+    // before the checks of the next character (S_NOT_DOT, S_SEGMENT_END, S_NOT) are made.
+    const dfaStates: DfaGroup[][] = [];
     const dfaByKey = new Map<string, number>();
     /** Whether the pattern is matched if the path ends in the state. -1 is not computed yet. */
     const dfaIsMatch: number[] = [];
@@ -1461,8 +1527,8 @@ const createLazyDfa = (automaton: Automaton, start: number, match: number): ((te
     const addedAt = new Int32Array(kinds.length).fill(-1);
     let closureId = 0;
     const stack: number[] = [];
-    /** The states after `starts` without a character and without a check of the next character */
-    const stateOf = (starts: readonly number[]): number => {
+    /** The states after `starts` without a character and without a check of the next character, in order */
+    const closureOf = (starts: readonly number[]): number[] => {
         closureId++;
         const found: number[] = [];
         for (const first of starts) {
@@ -1475,24 +1541,46 @@ const createLazyDfa = (automaton: Automaton, start: number, match: number): ((te
                 else found.push(s);
             }
         }
-        found.sort((a, b) => a - b);
-        const key = found.join(",");
+        return found.sort((x, y) => x - y);
+    };
+    /** The state of the deterministic automaton for the states `starts`, each with the states of the contents of `!(...)` */
+    const stateOf = (starts: readonly { state: number; pending: readonly number[] }[]): number => {
+        const startsByPending = new Map<string, { states: number[]; pending: number[] }>();
+        for (const { state, pending } of starts) {
+            const closed = closureOf(pending);
+            const key = closed.join(",");
+            const group = startsByPending.get(key);
+            if (group === undefined) startsByPending.set(key, { states: [state], pending: closed });
+            else group.states.push(state);
+        }
+        const keys = [...startsByPending.keys()].sort();
+        const groups: DfaGroup[] = [];
+        let key = "";
+        for (const pendingKey of keys) {
+            const group = startsByPending.get(pendingKey) as { states: number[]; pending: number[] };
+            const states = closureOf(group.states);
+            if (states.length === 0) continue;
+            groups.push({ states, pending: group.pending });
+            key += `${states.join(",")}:${pendingKey};`;
+        }
         let id = dfaByKey.get(key);
         if (id === undefined) {
             id = dfaStates.length;
             dfaByKey.set(key, id);
-            dfaStates.push(found);
+            dfaStates.push(groups);
             dfaIsMatch.push(-1);
             resize(dfaStates.length, signatures.length);
         }
         return id;
     };
-    /** The readers of a state, and whether it matches, when the next character is `code` (-1: the end) */
-    const resolve = (state: number, code: number): { readers: number[]; isMatch: boolean } => {
+    /**
+     * The states of contents of `!(...)` that read a character when the next character is `code` (-1: the end),
+     * or null if a content is matched.
+     */
+    const resolvePending = (pending: readonly number[], code: number): number[] | null => {
         closureId++;
         const found: number[] = [];
-        let isMatch = false;
-        for (const first of dfaStates[state] as number[]) {
+        for (const first of pending) {
             stack.push(first);
             while (stack.length > 0) {
                 const s = stack.pop() as number;
@@ -1509,24 +1597,94 @@ const createLazyDfa = (automaton: Automaton, start: number, match: number): ((te
                         if (code === -1 || code === SLASH) stack.push(next[s] as number);
                         break;
                     case S_MATCH:
-                        if (s === match) isMatch = true;
-                        break;
+                        stack.length = 0;
+                        return null;
                     default:
                         found.push(s);
                 }
             }
         }
-        return { readers: found, isMatch };
+        return found;
+    };
+    type Resolved = {
+        /** A state of the pattern that reads a character, with the states of contents of `!(...)` that read one */
+        readers: { state: number; pending: number[] }[];
+        isMatch: boolean;
+    };
+    /** The readers of a state, and whether it matches, when the next character is `code` (-1: the end) */
+    const resolve = (state: number, code: number): Resolved => {
+        const readersFound: Resolved["readers"] = [];
+        let isMatch = false;
+        for (const group of dfaStates[state] as DfaGroup[]) {
+            // The states that are reached, each with the contents of the `!(...)` that were passed on the way
+            const reached = new Map<string, { state: number; added: number[] }>();
+            const work: { state: number; added: number[] }[] = group.states.map((s) => ({ state: s, added: [] }));
+            while (work.length > 0) {
+                const item = work.pop() as { state: number; added: number[] };
+                const s = item.state;
+                if (s < 0) continue;
+                const key = `${s}|${item.added.join(",")}`;
+                if (reached.has(key)) continue;
+                reached.set(key, item);
+                switch (kinds[s]) {
+                    case S_SPLIT:
+                        work.push({ state: next2[s] as number, added: item.added });
+                        work.push({ state: next[s] as number, added: item.added });
+                        break;
+                    case S_NOT_DOT:
+                        if (code !== DOT) work.push({ state: next[s] as number, added: item.added });
+                        break;
+                    case S_SEGMENT_END:
+                        if (code === -1 || code === SLASH) work.push({ state: next[s] as number, added: item.added });
+                        break;
+                    case S_NOT: {
+                        const content = arguments_[s] as number;
+                        const added = item.added.includes(content)
+                            ? item.added
+                            : [...item.added, content].sort((x, y) => x - y);
+                        work.push({ state: next[s] as number, added });
+                        break;
+                    }
+                    default:
+                }
+            }
+            const pendingByKey = new Map<string, number[] | null>();
+            for (const [key, item] of reached) {
+                const kind = kinds[item.state];
+                if (kind === S_SPLIT || kind === S_NOT_DOT || kind === S_SEGMENT_END || kind === S_NOT) continue;
+                if (kind === S_MATCH && item.state !== match) continue;
+                const addedKey = key.slice(key.indexOf("|") + 1);
+                let pending = pendingByKey.get(addedKey);
+                if (pending === undefined) {
+                    pending = resolvePending([...group.pending, ...item.added], code);
+                    pendingByKey.set(addedKey, pending);
+                }
+                // The content of a `!(...)` is matched: this way is not a match
+                if (pending === null) continue;
+                if (kind === S_MATCH) isMatch = true;
+                else readersFound.push({ state: item.state, pending });
+            }
+        }
+        return { readers: readersFound, isMatch };
     };
     const transition = (state: number, classId: number): number => {
         const signature = signatures[classId] as Uint8Array;
-        const targets: number[] = [];
-        for (const s of resolve(state, classCodes[classId] as number).readers) {
-            if (signature[readerIndex[s] as number] === 1) targets.push(next[s] as number);
+        const code = classCodes[classId] as number;
+        const targets: { state: number; pending: number[] }[] = [];
+        for (const reader of resolve(state, code).readers) {
+            if (signature[readerIndex[reader.state] as number] !== 1) continue;
+            const pending: number[] = [];
+            // The content of a `!(...)` is tested in one segment
+            if (code !== SLASH) {
+                for (const s of reader.pending) {
+                    if (signature[readerIndex[s] as number] === 1) pending.push(next[s] as number);
+                }
+            }
+            targets.push({ state: next[reader.state] as number, pending });
         }
         return stateOf(targets);
     };
-    const startState = stateOf([start]);
+    const startState = stateOf([{ state: start, pending: [] }]);
     let runner: ((text: string) => boolean) | null = null;
 
     return (text) => {
@@ -1561,7 +1719,7 @@ const createLazyDfa = (automaton: Automaton, start: number, match: number): ((te
             }
             state = nextState;
             // No state is active: no more characters can be read
-            if ((dfaStates[state] as number[]).length === 0) return false;
+            if ((dfaStates[state] as DfaGroup[]).length === 0) return false;
         }
         let isMatch = dfaIsMatch[state] as number;
         if (isMatch === -1) {
@@ -1585,15 +1743,19 @@ export type IncludeGlobOptions = {
 
 /**
  * Compile a glob pattern into a function that tests a path.
- * Throws {@link IncludeGlobError} if the pattern is over a limit.
+ * Throws {@link GlobPatternError} if the pattern is over a limit.
  */
 export const compileIncludeGlob = (rawPattern: string, options: IncludeGlobOptions = {}): IncludeGlob => {
     const dot = options.dot === true;
     if (rawPattern.length > MAX_PATTERN_LENGTH) {
-        throw new IncludeGlobError(`the pattern is longer than ${MAX_PATTERN_LENGTH} characters`, rawPattern);
+        throw new GlobPatternError(
+            "PATTERN_TOO_LONG",
+            `the pattern is longer than ${MAX_PATTERN_LENGTH} characters`,
+            rawPattern,
+        );
     }
     if (rawPattern.includes(LITERAL_OPEN) || rawPattern.includes(LITERAL_CLOSE)) {
-        throw new IncludeGlobError("the pattern has a control character", rawPattern);
+        throw new GlobPatternError("CONTROL_CHARACTER", "the pattern has a control character", rawPattern);
     }
     // `\` is a separator, as with `windowsPathsNoEscape` of minimatch
     const pattern = rawPattern.replaceAll("\\", "/");
@@ -1624,9 +1786,9 @@ export const compileIncludeGlob = (rawPattern: string, options: IncludeGlobOptio
     if (start === -1) return () => false;
     if (automaton.hasNot) {
         if (automaton.kinds.length > MAX_STATES_WITH_NEGATION) {
-            throw new IncludeGlobError("the pattern is too complex", rawPattern);
+            throw new GlobPatternError("PATTERN_TOO_COMPLEX", "the pattern is too complex", rawPattern);
         }
-        return createRunner(automaton, start, match);
+        if (hasNestedNot(automaton)) return createRunner(automaton, start, match);
     }
     return createLazyDfa(automaton, start, match);
 };

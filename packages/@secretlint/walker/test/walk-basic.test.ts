@@ -19,7 +19,7 @@ describe("walk - basic", () => {
     });
 
     it("walkSync returns the same files as walk", async () => {
-        const options = { cwd: fixtureDir, patterns: ["**/*.ts"], ignoreFiles: [".gitignore"] };
+        const options = { cwd: fixtureDir, patterns: ["**/*.ts"], ignoreFileNames: [".gitignore"] };
         expect(walkSync(options)).toEqual(await walk(options));
         expect(rel(walkSync({ cwd: fixtureDir }))).toEqual(["other/x.ts", "src/main.ts", "src/sub/util.ts"]);
     });

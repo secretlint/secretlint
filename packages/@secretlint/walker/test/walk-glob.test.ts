@@ -64,7 +64,7 @@ describe("walk - glob + ignore cascade interaction", () => {
         const results = await walk({
             cwd: dir,
             patterns: ["src/**/*"],
-            ignoreFiles: [".gitignore"],
+            ignoreFileNames: [".gitignore"],
         });
         expect(r(results)).toEqual(["src/api.ts", "src/main.ts"]); // NOT api.secrets
     });
@@ -73,7 +73,7 @@ describe("walk - glob + ignore cascade interaction", () => {
         const results = await walk({
             cwd: dir,
             patterns: ["src/api.secrets"],
-            ignoreFiles: [".gitignore"],
+            ignoreFileNames: [".gitignore"],
         });
         expect(r(results)).toEqual([]); // *.secrets ignored even though path was explicit
     });

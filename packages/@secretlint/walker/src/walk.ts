@@ -20,24 +20,20 @@ export type WalkOptions = {
     /** Glob patterns and/or static paths. Omit to walk all of `cwd`. */
     patterns?: string[];
     /**
-     * File names looked up per directory and merged into the cascade ignore
-     * stack (e.g. `[".secretlintignore", ".gitignore"]`).
+     * Names of ignore files that are looked up in each directory (e.g. `[".secretlintignore", ".gitignore"]`).
+     * The rules of a file apply to its directory and below.
      * The files of each name decide by themselves, like `.gitignore` of Git: the file in a deeper
      * directory is stronger, and `!` includes again only what the files of the same name ignore.
-     * A path is ignored if the files of any name, or the extra patterns, ignore it.
+     * A path is ignored if the files of any name, or a set of `ignoreRules`, ignore it.
      */
-    ignoreFiles?: string[];
+    ignoreFileNames?: string[];
     /**
-     * Hard-coded patterns added to the root ignore instance before any
-     * file-based rules (e.g. `["**\/.git"]`). They are a source of their own:
-     * `!` in an ignore file does not include again what they ignore.
+     * Sets of ignore rules that are given directly and matched from `cwd`
+     * (e.g. `[["**\/.git", "**\/node_modules"], linesOfAFileThatTheUserGave]`).
+     * A rule is a line of an ignore file. Each set decides by itself:
+     * `!` includes again only what the same set ignores.
      */
-    extraIgnorePatterns?: string[];
-    /**
-     * More sets of rules anchored at `cwd`, each a source of its own like `extraIgnorePatterns`
-     * (e.g. the rules of an ignore file that the user gives).
-     */
-    extraIgnoreSources?: string[][];
+    ignoreRules?: string[][];
     /**
      * Match the ignore rules case-insensitively, like `core.ignoreCase` of Git.
      * Git sets it to true for a repository on a case-insensitive file system.
@@ -465,17 +461,13 @@ const handleStaticPath = (options: {
  * Walk the file system rooted at `options.cwd`, returning POSIX-form
  * absolute paths of files that match `options.patterns` (or every file when
  * `patterns` is omitted), with `.gitignore`-style cascade applied per the
- * given `ignoreFiles`.
+ * given `ignoreFileNames`.
  */
 export const walkSync = (options: WalkOptions): string[] => {
     const cwd = path.resolve(options.cwd);
-    const ignoreFiles = options.ignoreFiles ?? [];
-    const rootChain = createRootIgnore(
-        cwd,
-        options.extraIgnorePatterns ?? [],
-        options.ignoreCase === true,
-        options.extraIgnoreSources ?? [],
-    );
+    const ignoreFiles = options.ignoreFileNames ?? [];
+    const ignoreRules = options.ignoreRules ?? [];
+    const rootChain = createRootIgnore(cwd, ignoreRules[0] ?? [], options.ignoreCase === true, ignoreRules.slice(1));
     const results: string[] = [];
     const followSymlinks = options.followSymlinks !== false;
     const listSymlinks = !followSymlinks && options.listSymlinks === true;

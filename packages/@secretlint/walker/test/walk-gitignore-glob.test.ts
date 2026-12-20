@@ -9,7 +9,7 @@ const rel = (paths: string[]) => paths.map((p) => path.relative(fixtureDir, p).r
 
 describe("walk - .gitignore with glob patterns", () => {
     it("rooted glob `src/**/*.ts` excludes only files under src/", async () => {
-        const results = await walk({ cwd: fixtureDir, ignoreFiles: [".gitignore"] });
+        const results = await walk({ cwd: fixtureDir, ignoreFileNames: [".gitignore"] });
         const r = rel(results);
         // Excluded by `src/**/*.ts`
         expect(r).not.toContain("src/main.ts");
@@ -21,7 +21,7 @@ describe("walk - .gitignore with glob patterns", () => {
     });
 
     it("anchored glob `**/*.test.js` excludes at any depth", async () => {
-        const results = await walk({ cwd: fixtureDir, ignoreFiles: [".gitignore"] });
+        const results = await walk({ cwd: fixtureDir, ignoreFileNames: [".gitignore"] });
         const r = rel(results);
         expect(r).not.toContain("lib/main.test.js");
         expect(r).toContain("lib/main.js");
@@ -31,7 +31,7 @@ describe("walk - .gitignore with glob patterns", () => {
         const results = await walk({
             cwd: fixtureDir,
             patterns: ["**/*"],
-            ignoreFiles: [".gitignore"],
+            ignoreFileNames: [".gitignore"],
         });
         const r = rel(results);
         expect(r).not.toContain("src/main.ts");

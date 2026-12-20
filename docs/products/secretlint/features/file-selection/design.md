@@ -61,8 +61,8 @@ The expressions of the segments are compiled into one nondeterministic automaton
 
 The automaton is run in one of two ways:
 
-- **Without `!(...)`:** as a deterministic automaton that is built while paths are tested (a lazy DFA). A state of it is a set of the states of the NFA, and characters that all states treat in the same way share a column of the table. A test reads each character of a path once and looks up one cell of the table. When the table would have more than 2000 states, the test goes on with the second way, so the memory stays small for any pattern.
-- **With `!(...)`:** all the states that can be active are advanced together for each character. When a `!(...)` is reached, its content is tested for all positions of the current segment in one pass that goes from the end of the segment to its start: a state "reaches the end" at a position if it can read the character there and its next state reaches the end at the next position. The result is kept for the segment, so each `!(...)` costs one pass for each segment.
+- **With the table:** as a deterministic automaton that is built while paths are tested (a lazy DFA). A state of it is a set of the states of the NFA, and characters that all states treat in the same way share a column of the table. A test reads each character of a path once and looks up one cell of the table. A `!(...)` is a condition on the rest of the segment: its content must not match from here. The states that passed a `!(...)` carry the states of its content in the state of the table. They are advanced with the same characters, and they are dropped when the content matches. At `/` the conditions end.
+- **Without the table:** all the states that can be active are advanced together for each character. When a `!(...)` is reached, its content is tested for all positions of the current segment in one pass that goes from the end of the segment to its start: a state "reaches the end" at a position if it can read the character there and its next state reaches the end at the next position. The result is kept for the segment, so each `!(...)` costs one pass for each segment. This way is used for a `!(...)` inside a `!(...)`, which the table can not carry as a condition, and when the table would have more than 2000 states, so the memory stays small for any pattern.
 
 ### The globs are compared with minimatch in the tests
 
@@ -72,9 +72,9 @@ A list of patterns is also compared with `path.matchesGlob()` of the Node.js tha
 
 ### The ignore file given by `--secretlintignore`
 
-The walker looks for ignore files by name in each directory (`ignoreFiles`), so a path such as `config/ignore` or `/shared/ignore` can not be given to it as a name.
-`searchFiles()` always passes `.secretlintignore` in `ignoreFiles`, and the walker reads it in each directory.
-With `ignoreFilePath`, `searchFiles()` also resolves it from `cwd`, reads the file itself, and passes its lines in `extraIgnoreSources`. The walker puts them in a level at the working directory, so they are matched from it, and they are a source of their own (see [Levels and sources](#levels-and-sources)).
+The walker looks for ignore files by name in each directory (`ignoreFileNames`), so a path such as `config/ignore` or `/shared/ignore` can not be given to it as a name.
+`searchFiles()` always passes `.secretlintignore` in `ignoreFileNames`, and the walker reads it in each directory.
+With `ignoreFilePath`, `searchFiles()` also resolves it from `cwd`, reads the file itself, and passes its lines as a set of `ignoreRules`. The walker puts them in a level at the working directory, so they are matched from it, and they are a source of their own (see [Levels and sources](#levels-and-sources)).
 A missing file (`ENOENT`) gives a warning by `console.warn` and no rules. Any other error of reading the file is thrown.
 The CLI option has no default value, so the CLI and the API take the same path.
 The walker reads directories from the top, and tests each entry before it goes into a directory. It does not read an ignored directory, which also gives the Git behavior that a file in an ignored directory can not be included again.
@@ -110,19 +110,20 @@ With `ignoreCase`, the name of an entry is converted to lowercase once, and all 
 
 The time of a test is at most in proportion to (the number of states of the pattern) × (the length of the path), for any pattern and any path:
 
-- Without `!(...)`, the deterministic automaton reads each character once.
-- With `!(...)`, each character advances the active states once, and each `!(...)` adds one pass over each segment. A first version tested the content of a `!(...)` from each position separately, which took a time in proportion to the square of the length of a segment: 4 seconds for a name of 4000 characters. The pass from the end of the segment takes about a millisecond for the same name.
+- With the table, the deterministic automaton reads each character once.
+- Without the table, each character advances the active states once, and each `!(...)` adds one pass over each segment. A first version tested the content of a `!(...)` from each position separately, which took a time in proportion to the square of the length of a segment: 4 seconds for a name of 4000 characters. The pass from the end of the segment takes about a millisecond for the same name.
 
-The number of states is limited (see the Requirements: Limits), because some patterns need many: each `!(...)` has a copy of what follows it, so the size doubles with each `!(...)` in a row, and braces multiply the patterns. A pattern over a limit throws `IncludeGlobError` before anything large is built. The limits in `include-glob.ts`:
+The number of states is limited (see the Requirements: Limits), because some patterns need many: each `!(...)` has a copy of what follows it, so the size doubles with each `!(...)` in a row, and braces multiply the patterns. A pattern over a limit throws `GlobPatternError` before anything large is built. The error has a `code` for each limit, so a program does not test the text of the message. The limits in `include-glob.ts`:
 
-| Limit | Value | Why |
-| ----- | ----- | --- |
-| Length of a pattern | 4096 | Longer than a path can be on most systems |
-| Patterns from braces | 1024 | minimatch stops at 100,000 without an error |
-| Depth of braces | 32 | The expansion calls itself for each depth |
-| Depth of `(...)` | 16 | The parser calls itself for each depth. Groups deeper than 3 that are not merged are text, as in minimatch |
-| `!(...)` in a segment, with copies | 32 | The copies double with each `!(...)` in a row |
-| States | 50,000, and 5000 with `!(...)` | With `!(...)` the time of a test grows with the number of states |
+| Limit | `code` | Value | Why |
+| ----- | ------ | ----- | --- |
+| Length of a pattern | `PATTERN_TOO_LONG` | 4096 | Longer than a path can be on most systems |
+| Patterns from braces | `TOO_MANY_BRACE_EXPANSIONS` | 1024 | minimatch stops at 100,000 without an error |
+| Depth of braces | `BRACES_TOO_DEEP` | 32 | The expansion calls itself for each depth |
+| Depth of `(...)` | `GROUPS_TOO_DEEP` | 16 | The parser calls itself for each depth. Groups deeper than 3 that are not merged are text, as in minimatch |
+| `!(...)` in a segment, with copies | `TOO_MANY_NEGATIONS` | 32 | The copies double with each `!(...)` in a row |
+| States | `PATTERN_TOO_COMPLEX` | 50,000, and 5000 with `!(...)` | Without the table, the time of a test grows with the number of states |
+| The characters U+0000 and U+0001 | `CONTROL_CHARACTER` | Not allowed | The parser uses them as marks |
 
 Parts of the parser that scan forward are written so that they do not scan the same text many times: a `[` that is not closed is remembered, so 4000 of them do not each scan the rest of the pattern.
 
@@ -138,9 +139,9 @@ On the 22,390 paths of the vscode repository (Node.js 22.23.5, median):
 | `**/{src,test}/**/*.ts` | 10.5 ms | 9.2 ms |
 | `**/*.{json,md,yml,yaml,txt}` | 15.6 ms | 9.2 ms |
 | `**/*.@(js\|ts)` | 10.5 ms | 9.2 ms |
-| `**/!(*.min).js` | 9.1 ms | 155 ms |
+| `**/!(*.min).js` | 9.1 ms | 9.0 ms |
 
-A pattern with `!(...)` is slower than minimatch, because it does not use the table. The walk of the same repository takes about 50 ms.
+Without the table, `**/!(*.min).js` took 155 ms, so `!(...)` is carried in the table. The walk of the same repository takes about 50 ms.
 
 ### Time of a match of an ignore rule
 
@@ -151,11 +152,11 @@ The walker keeps the directories that it is reading in a list, not in recursive 
 
 ### Levels and sources
 
-Each ignore file adds a level with the rules of that file, and each level has a source: the built-in rules (`extraIgnorePatterns`), each set of `extraIgnoreSources`, or the files of one name in `ignoreFiles`.
+Each ignore file adds a level with the rules of that file, and each level has a source: each set of `ignoreRules` (the built-in rules, and the rules of the given file), or the files of one name in `ignoreFileNames`.
 The levels of one source decide by themselves, like the ignore files of Git: they are tested from the deepest level to the top, and the first level that has a matching rule decides for the source.
 An entry is ignored when one source ignores it. When a source includes it again with `!`, the other levels of that source are skipped, and the other sources are still tested.
 The levels are sorted by source once for each directory, so the test of an entry does not create arrays.
-The built-in rules and the sets of `extraIgnoreSources` are levels at the working directory.
+The sets of `ignoreRules` are levels at the working directory.
 A path that the user gives directly is tested with its parent directories from the working directory, because the walker did not test them on the way.
 
 ## Architecture and sequence diagrams
@@ -166,7 +167,7 @@ sequenceDiagram
     participant Walker as @secretlint/walker walk()
     participant Matcher as gitignore.ts
     CLI->>CLI: read the file of --secretlintignore, if given
-    CLI->>Walker: patterns, ignore file names, built-in rules, the given file (extraIgnoreSources), ignoreCase
+    CLI->>Walker: patterns, ignore file names, built-in rules and the given file (ignoreRules), ignoreCase
     loop each directory
         Walker->>Walker: readdir
         Walker->>Matcher: compileGitignore(ignore files of the directory)
@@ -185,9 +186,9 @@ sequenceDiagram
 
 ## APIs and interfaces
 
-- `walk({ cwd, patterns, ignoreFiles, extraIgnorePatterns, ignoreCase, ... })` and `walkSync()` of `@secretlint/walker`. `ignoreCase` is false by default in the library, like Git on a case-sensitive file system. The command always passes true.
+- `walk({ cwd, patterns, ignoreFileNames, ignoreRules, ignoreCase, ... })` and `walkSync()` of `@secretlint/walker`. `ignoreFileNames` has the names of the ignore files that the walker looks up in each directory, and `ignoreRules` has sets of rules that are matched from `cwd`. The vocabulary has two words: an ignore file, and a rule, which is a line of one. `ignoreCase` is false by default in the library, like Git on a case-sensitive file system. The command always passes true.
 - `dot` of `walk()` is false by default in the library, like `path.matchesGlob()` of Node.js. The command always passes true.
-- `compileIncludeGlob(pattern, { dot })` returns a function that tests a relative path with `/`, and throws `IncludeGlobError` for a pattern over a limit. It is internal to `@secretlint/walker`, and `IncludeGlobError` is exported.
+- `compileIncludeGlob(pattern, { dot })` returns a function that tests a relative path with `/`, and throws `GlobPatternError` for a pattern over a limit. It is internal to `@secretlint/walker`, and `GlobPatternError` is exported. The error has `code` (see [Time of a match of a glob](#time-of-a-match-of-a-glob)) and `pattern`.
 - `compileGitignore(contents, { ignoreCase })` returns a matcher with `test(path)` for a path, and `forDirectory(dir)` and `testEntry(rules, name, isDirectory)` for the entries of a directory. It is internal to `@secretlint/walker`.
 
 ## External service integration
@@ -254,9 +255,13 @@ It does not multiply the patterns: `{a,b}{a,b}{a,b}...` stays small. Node.js exp
 
 It is what minimatch and picomatch do, and the regular expressions of V8 are fast. A backtracking engine takes exponential time for some patterns and long names, and a repository can have names that someone whom the user does not trust chose.
 
-### Make `!(...)` a part of the deterministic automaton
+### Run every pattern with `!(...)` without the table
 
-`!(...)` depends on the rest of the segment, which a table that reads one character at a time does not know. The results of the pass from the end of the segment could be given to the table as a part of its input, which would make a pattern with `!(...)` about as fast as the others. It is not done, because `!(...)` is rare and the code would be larger.
+It was the first version, and it is simpler. `**/!(*.min).js` took 155 ms for the 22,390 paths of the vscode repository, where minimatch takes 9 ms and the walk about 50 ms. With the conditions in the table it takes 9 ms.
+
+### Three options for ignore rules: `ignoreFiles`, `extraIgnorePatterns`, `extraIgnoreSources`
+
+They were the names before. The last two did the same thing, rules that are matched from `cwd` as a set of their own, and the three names used three words (file, pattern, source) for two things. They are now `ignoreFileNames` and `ignoreRules`. Decided by the maintainer (2026-12-20).
 
 ### Keep node-ignore for the rules that the fast path does not support
 
@@ -277,7 +282,7 @@ It is what Git does. It was not chosen because of the principle "Reduce false po
 
 ### Pass the path of the given file to the walker
 
-The walker could take paths of ignore files and their base directories. It would add an API to the walker only for this case, while `extraIgnorePatterns` already means "rules at the working directory".
+The walker could take paths of ignore files and their base directories. It would add an API to the walker only for this case, while `ignoreRules` already means "rules at the working directory".
 
 ### Order the sources
 

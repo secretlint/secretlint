@@ -1,7 +1,7 @@
 import path from "node:path";
 import { describe, it, expect } from "vitest";
 import { Minimatch } from "minimatch";
-import { compileIncludeGlob, IncludeGlobError, MAX_BRACE_EXPANSIONS, MAX_PATTERN_LENGTH } from "../src/include-glob.js";
+import { compileIncludeGlob, GlobPatternError, MAX_BRACE_EXPANSIONS, MAX_PATTERN_LENGTH } from "../src/include-glob.js";
 
 /**
  * `path.matchesGlob()` of Node.js matches with the minimatch that Node.js bundles, with these options.
@@ -81,7 +81,7 @@ const compareWithMinimatch = (options: { tokens: string[]; seed: number; pattern
                 own = compileIncludeGlob(pattern, { dot });
             } catch (error) {
                 // A pattern over a limit is not compared
-                if (error instanceof IncludeGlobError) continue;
+                if (error instanceof GlobPatternError) continue;
                 throw error;
             }
             let expected: (path: string) => boolean;
@@ -511,28 +511,28 @@ describe("compileIncludeGlob", () => {
 
         it("throws for a pattern that is too long", () => {
             expect(() => compileIncludeGlob("a".repeat(MAX_PATTERN_LENGTH))).not.toThrow();
-            expect(() => compileIncludeGlob("a".repeat(MAX_PATTERN_LENGTH + 1))).toThrow(IncludeGlobError);
+            expect(() => compileIncludeGlob("a".repeat(MAX_PATTERN_LENGTH + 1))).toThrow(GlobPatternError);
         });
 
         it("throws for braces that expand to too many patterns", () => {
             expect(() => compileIncludeGlob(`{1..${MAX_BRACE_EXPANSIONS}}`)).not.toThrow();
-            expect(() => compileIncludeGlob(`{1..${MAX_BRACE_EXPANSIONS + 1}}`)).toThrow(IncludeGlobError);
-            expect(() => compileIncludeGlob("{1..1000000000}")).toThrow(IncludeGlobError);
-            expect(() => compileIncludeGlob("{a,b}".repeat(11))).toThrow(IncludeGlobError);
-            expect(() => compileIncludeGlob("{a,b}".repeat(40))).toThrow(IncludeGlobError);
+            expect(() => compileIncludeGlob(`{1..${MAX_BRACE_EXPANSIONS + 1}}`)).toThrow(GlobPatternError);
+            expect(() => compileIncludeGlob("{1..1000000000}")).toThrow(GlobPatternError);
+            expect(() => compileIncludeGlob("{a,b}".repeat(11))).toThrow(GlobPatternError);
+            expect(() => compileIncludeGlob("{a,b}".repeat(40))).toThrow(GlobPatternError);
         });
 
         it("throws for braces and groups that are nested too deeply, without a stack overflow", () => {
-            expect(() => compileIncludeGlob(`${"{a,".repeat(1300)}a${"}".repeat(1300)}`)).toThrow(IncludeGlobError);
-            expect(() => compileIncludeGlob(`${"+(".repeat(2000)}a${")".repeat(2000)}`)).toThrow(IncludeGlobError);
+            expect(() => compileIncludeGlob(`${"{a,".repeat(1300)}a${"}".repeat(1300)}`)).toThrow(GlobPatternError);
+            expect(() => compileIncludeGlob(`${"+(".repeat(2000)}a${")".repeat(2000)}`)).toThrow(GlobPatternError);
             expect(() => compileIncludeGlob(`${"{".repeat(2000)}a${"}".repeat(2000)}`)).not.toThrow();
         });
 
         it("throws for `!(...)` that would need too many states", () => {
             // Each `!(...)` has a copy of what follows it, so the size doubles with each one in a row
             expect(() => compileIncludeGlob("!(a)!(b)!(c)!(d)x")).not.toThrow();
-            expect(() => compileIncludeGlob("!(a)".repeat(8))).toThrow(IncludeGlobError);
-            expect(() => compileIncludeGlob("!(a)".repeat(30))).toThrow(IncludeGlobError);
+            expect(() => compileIncludeGlob("!(a)".repeat(8))).toThrow(GlobPatternError);
+            expect(() => compileIncludeGlob("!(a)".repeat(30))).toThrow(GlobPatternError);
         });
 
         it("does not take long to throw", () => {
@@ -543,7 +543,7 @@ describe("compileIncludeGlob", () => {
                     "{1..9}".repeat(600),
                     "+(".repeat(2000),
                 ]) {
-                    expect(() => compileIncludeGlob(pattern)).toThrow(IncludeGlobError);
+                    expect(() => compileIncludeGlob(pattern)).toThrow(GlobPatternError);
                 }
                 // Not closed, so these are the characters themselves
                 for (const pattern of ["{a,".repeat(1300), "[".repeat(4000), "(a|".repeat(1000)]) {
@@ -557,6 +557,54 @@ describe("compileIncludeGlob", () => {
             expect(() => compileIncludeGlob("{1..5000}.ts")).toThrow(
                 'Invalid glob pattern "{1..5000}.ts": braces expand to more than 1024 patterns',
             );
+        });
+
+        it("has a code for each reason, which does not depend on the message", () => {
+            const codeOf = (pattern: string): string => {
+                try {
+                    compileIncludeGlob(pattern);
+                } catch (error) {
+                    if (error instanceof GlobPatternError) {
+                        expect(error.pattern).toBe(pattern);
+                        return error.code;
+                    }
+                    throw error;
+                }
+                return "";
+            };
+            expect(codeOf("a".repeat(MAX_PATTERN_LENGTH + 1))).toBe("PATTERN_TOO_LONG");
+            expect(codeOf("a\u0000b")).toBe("CONTROL_CHARACTER");
+            expect(codeOf("{1..5000}.ts")).toBe("TOO_MANY_BRACE_EXPANSIONS");
+            expect(codeOf(`${"{a,".repeat(40)}a${"}".repeat(40)}`)).toBe("BRACES_TOO_DEEP");
+            expect(codeOf(`${"+(".repeat(40)}a${")".repeat(40)}`)).toBe("GROUPS_TOO_DEEP");
+            expect(codeOf("!(a)".repeat(8))).toBe("TOO_MANY_NEGATIONS");
+            expect(codeOf(`!(a)!(a)!(a)!(a)${"x".repeat(3000)}`)).toBe("PATTERN_TOO_COMPLEX");
+            expect(codeOf("*.ts")).toBe("");
+        });
+
+        it("matches !(...) with the table, and without it when a !(...) is in a !(...)", () => {
+            const matcher = compileIncludeGlob("**/!(*.min).js", { dot: true });
+            expect(matcher("a/b/c.js")).toBe(true);
+            expect(matcher("a/b/c.min.js")).toBe(false);
+            expect(matcher("a.min/c.js")).toBe(true);
+            expect(matcher(".min.js")).toBe(false);
+            const nested = compileIncludeGlob("!(!(a|b)c)", { dot: true });
+            expect(nested("ac")).toBe(true);
+            expect(nested("xc")).toBe(false);
+            expect(nested("x")).toBe(true);
+        });
+
+        it("goes on to match !(...) when the table of the fast matcher is full", () => {
+            // Each `*` starts the content of the `!(...)` again, so the sets of active states do not repeat
+            const pattern = "*!(*a*b)c";
+            const matcher = compileIncludeGlob(pattern, { dot: true });
+            const expected = minimatchLikeNode(pattern, true);
+            const random = createRandom(2);
+            for (let count = 0; count < 200; count++) {
+                let name = "";
+                for (let index = 0; index < 300; index++) name += "abc"[random(3)];
+                expect(matcher(name)).toBe(expected(name));
+            }
         });
 
         it("goes on to match when the table of the fast matcher is full", () => {

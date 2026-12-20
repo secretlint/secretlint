@@ -83,23 +83,22 @@ export type SearchFilesOptions = {
 export const searchFiles = async (patterns: string[], options: SearchFilesOptions) => {
     // Each kind of ignore file decides by itself, and a path is ignored if any kind ignores it:
     // `!` in `.gitignore` does not include again what `.secretlintignore` or the given file ignores.
-    const ignoreFiles: string[] = [DEFAULT_IGNORE_FILE_NAME];
-    if (options.respectGitignore !== false) ignoreFiles.push(".gitignore");
-    const extraIgnoreSources = options.ignoreFilePath
-        ? [await readIgnoreFileRules(options.ignoreFilePath, options.cwd)]
-        : [];
+    const ignoreFileNames: string[] = [DEFAULT_IGNORE_FILE_NAME];
+    if (options.respectGitignore !== false) ignoreFileNames.push(".gitignore");
+    // The built-in rules and the rules of the given file are matched from `cwd`, each set by itself
+    const ignoreRules: string[][] = [DEFAULT_IGNORE_PATTERNS];
+    if (options.ignoreFilePath) ignoreRules.push(await readIgnoreFileRules(options.ignoreFilePath, options.cwd));
 
     debug("search patterns: %o", patterns);
     debug("search DEFAULT_IGNORE_PATTERNS: %o", DEFAULT_IGNORE_PATTERNS);
-    debug("search ignoreFiles: %o", ignoreFiles);
-    debug("search extraIgnoreSources: %o", extraIgnoreSources);
+    debug("search ignoreFileNames: %o", ignoreFileNames);
+    debug("search ignoreRules: %o", ignoreRules);
 
     const items = await walk({
         cwd: options.cwd,
         patterns,
-        ignoreFiles,
-        extraIgnorePatterns: DEFAULT_IGNORE_PATTERNS,
-        extraIgnoreSources,
+        ignoreFileNames,
+        ignoreRules,
         noGlob: options.noGlob,
         // A secret is often in a dotfile such as `.env`, so `**/*` selects dotfiles too
         dot: true,
@@ -114,15 +113,15 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
     /**
      * If the result is empty because every match was filtered out by an
      * ignore file or was a skipped symlink, suppress the "not found target
-     * file" error. The fallback walk drops the file-based cascade (`ignoreFiles: []`) but
+     * file" error. The fallback walk drops the file-based cascade (`ignoreFileNames: []`) but
      * keeps DEFAULT_IGNORE_PATTERNS so we never descend into `.git/` or
      * `node_modules/` just to answer this diagnostic question.
      */
     const itemsWithoutIgnore = await walk({
         cwd: options.cwd,
         patterns,
-        ignoreFiles: [],
-        extraIgnorePatterns: DEFAULT_IGNORE_PATTERNS,
+        ignoreFileNames: [],
+        ignoreRules: [DEFAULT_IGNORE_PATTERNS],
         noGlob: options.noGlob,
         // A secret is often in a dotfile such as `.env`, so `**/*` selects dotfiles too
         dot: true,

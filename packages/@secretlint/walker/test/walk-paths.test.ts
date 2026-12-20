@@ -8,7 +8,7 @@ const fixtureDir = path.join(__dirname, "fixtures", "gitignore-nested");
 
 describe("walk - path normalisation", () => {
     it("returns absolute paths using the OS-native separator", async () => {
-        const results = await walk({ cwd: fixtureDir, ignoreFiles: [".gitignore"] });
+        const results = await walk({ cwd: fixtureDir, ignoreFileNames: [".gitignore"] });
         for (const p of results) {
             expect(path.isAbsolute(p)).toBe(true);
             // Native separator is used on the result paths
@@ -22,7 +22,7 @@ describe("walk - path normalisation", () => {
         const results = await walk({
             cwd: fixtureDir,
             patterns: ["packages\\foo\\src\\main.ts"],
-            ignoreFiles: [".gitignore"],
+            ignoreFileNames: [".gitignore"],
         });
         // patterns are normalised to forward slashes
         const relResults = results.map((p) => path.relative(fixtureDir, p).replaceAll("\\", "/"));

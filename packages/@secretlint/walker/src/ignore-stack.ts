@@ -27,7 +27,7 @@ export type IgnoreChain = {
     ignoreCase: boolean;
     /**
      * The source of the rules of this level: the built-in patterns (0), a set of extra rules,
-     * or the files of one name in `ignoreFiles`.
+     * or the files of one name in `ignoreFileNames`.
      * The levels of each source decide by themselves, like the ignore files of Git:
      * a deeper level is stronger, and `!` includes again only what the same source ignores.
      * A path is ignored if any source ignores it.
@@ -38,7 +38,7 @@ export type IgnoreChain = {
 };
 
 /**
- * The source of the files of the name `ignoreFiles[index]`.
+ * The source of the files of the name `ignoreFileNames[index]`.
  * Negative, so it never equals the source of the built-in patterns (0) or of a set of extra rules (1, 2, ...).
  */
 const sourceOfIgnoreFile = (index: number): number => -1 - index;

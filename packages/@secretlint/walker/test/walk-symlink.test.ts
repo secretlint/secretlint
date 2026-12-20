@@ -73,7 +73,7 @@ describe.skipIf(!canSymlink)("walk - symlinks", () => {
         // followSymlinks is true.
         const results = await walk({
             cwd: dir,
-            extraIgnorePatterns: ["linked"],
+            ignoreRules: [["linked"]],
         });
         const r = results.map((p) => path.relative(dir, p).replaceAll("\\", "/")).sort();
         expect(r).toContain("real/in-real.ts");
