@@ -22,8 +22,8 @@ The lint of the chosen files.
 
 ## Implementation approach
 
-`searchFiles()` of the `secretlint` package calls `walk()` of `@secretlint/walker` with the built-in rules, `skipDirectoryNames: [".git", "node_modules"]`, the names of the ignore files, and `ignoreCase: true`.
-`skipDirectoryNames` is checked by name: the walk does not enter a directory with one of the names, and a group of patterns, or a path given directly, is dropped when a directory on its path from `cwd` (without `..`) has one. It is a separate option from `ignoreRules`, whose rules keep the meaning of a `.gitignore` and are matched from `cwd`.
+`searchFiles()` of the `secretlint` package calls `walk()` of `@secretlint/walker` with `skipDirectoryNames: [".git", "node_modules"]`, `skipFileNames` (the names of the configuration files and `.secretlintignore`), the names of the ignore files, the rules of the file given by `--secretlintignore` as `ignoreRules`, and `ignoreCase: true`.
+`skipDirectoryNames` and `skipFileNames` are checked by name with one lookup in a `Set`: the walk does not enter a directory with one of the names and does not select a file with one of the names, and a group of patterns, or a path given directly, is dropped when a directory on its path from `cwd` (without `..`) has one, or when the file has one. They are separate options from `ignoreRules`, whose rules keep the meaning of a `.gitignore` and are matched from `cwd`.
 
 ### An argument is a path or a glob
 
@@ -186,7 +186,7 @@ The walker keeps the directories that it is reading in a list, not in recursive 
 
 ### Levels and sources
 
-Each ignore file adds a level with the rules of that file, and each level has a source: each set of `ignoreRules` (the built-in rules, and the rules of the given file), or the files of one name in `ignoreFileNames`.
+Each ignore file adds a level with the rules of that file, and each level has a source: each set of `ignoreRules` (the rules of the given file), or the files of one name in `ignoreFileNames`.
 The levels of one source decide by themselves, like the ignore files of Git: they are tested from the deepest level to the top, and the first level that has a matching rule decides for the source.
 An entry is ignored when one source ignores it. When a source includes it again with `!`, the other levels of that source are skipped, and the other sources are still tested.
 The levels are sorted by source once for each directory, so the test of an entry does not create arrays or functions.
@@ -201,7 +201,7 @@ sequenceDiagram
     participant Walker as @secretlint/walker walk()
     participant Matcher as gitignore.ts
     CLI->>CLI: read the file of --secretlintignore, if given
-    CLI->>Walker: patterns, ignore file names, built-in rules and the given file (ignoreRules), ignoreCase
+    CLI->>Walker: patterns, ignore file names, the given file (ignoreRules), skip names, ignoreCase
     loop each directory
         Walker->>Walker: readdir
         Walker->>Matcher: compileGitignore(ignore files of the directory)

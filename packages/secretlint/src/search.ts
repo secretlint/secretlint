@@ -5,27 +5,24 @@ import debug0 from "debug";
 
 const debug = debug0("secretlint");
 
-// Patterns are written WITHOUT a trailing `/**` so the walker prunes the
-// directory itself (not just its contents). With `**/foo/**` the walker
-// would still readdir `foo/` and check each child individually.
-//
-// Ignore rules (gitignore semantics) do not expand braces, so the
-// `.secretlintrc.{json,yaml,yml,js,cjs,ts}` variants are listed individually
-// rather than as a single brace pattern.
 /**
  * Directories that are never searched, at any depth, also outside `cwd` and in a path given directly.
  * They are names and not rules from `cwd`, so `../shared/node_modules` is skipped too.
  */
 const SKIP_DIRECTORY_NAMES = [".git", "node_modules"];
-const DEFAULT_IGNORE_PATTERNS = [
-    "**/.secretlintrc",
-    "**/.secretlintrc.json",
-    "**/.secretlintrc.yaml",
-    "**/.secretlintrc.yml",
-    "**/.secretlintrc.js",
-    "**/.secretlintrc.cjs",
-    "**/.secretlintrc.ts",
-    "**/.secretlintignore*",
+/**
+ * The config files and the ignore files of secretlint, which are never linted, in any directory.
+ * They are whole names: a name is looked up, not matched as a pattern.
+ */
+const SKIP_FILE_NAMES = [
+    ".secretlintrc",
+    ".secretlintrc.json",
+    ".secretlintrc.yaml",
+    ".secretlintrc.yml",
+    ".secretlintrc.js",
+    ".secretlintrc.cjs",
+    ".secretlintrc.ts",
+    ".secretlintignore",
 ];
 
 /**
@@ -74,7 +71,7 @@ export type SearchFilesOptions = {
 
 /**
  * Search files matching the given patterns under `options.cwd`.
- * Always honours DEFAULT_IGNORE_PATTERNS. When `respectGitignore` is true
+ * Always skips SKIP_DIRECTORY_NAMES and SKIP_FILE_NAMES. When `respectGitignore` is true
  * (default), nested `.gitignore` files are respected with Git semantics.
  *
  * Symlinks encountered while walking are not followed, like Prettier,
@@ -90,12 +87,11 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
     // `!` in `.gitignore` does not include again what `.secretlintignore` or the given file ignores.
     const ignoreFileNames: string[] = [DEFAULT_IGNORE_FILE_NAME];
     if (options.respectGitignore !== false) ignoreFileNames.push(".gitignore");
-    // The built-in rules and the rules of the given file are matched from `cwd`, each set by itself
-    const ignoreRules: string[][] = [DEFAULT_IGNORE_PATTERNS];
+    // The rules of the given file are matched from `cwd`
+    const ignoreRules: string[][] = [];
     if (options.ignoreFilePath) ignoreRules.push(await readIgnoreFileRules(options.ignoreFilePath, options.cwd));
 
     debug("search patterns: %o", patterns);
-    debug("search DEFAULT_IGNORE_PATTERNS: %o", DEFAULT_IGNORE_PATTERNS);
     debug("search ignoreFileNames: %o", ignoreFileNames);
     debug("search ignoreRules: %o", ignoreRules);
 
@@ -105,6 +101,7 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
         ignoreFileNames,
         ignoreRules,
         skipDirectoryNames: SKIP_DIRECTORY_NAMES,
+        skipFileNames: SKIP_FILE_NAMES,
         noGlob: options.noGlob,
         // A secret is often in a dotfile such as `.env`, so `**/*` selects dotfiles too
         dot: true,
@@ -119,14 +116,15 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
     /**
      * If the result is empty because every match was filtered out by an
      * ignore file or was a skipped symlink, suppress the "not found target
-     * file" error. The fallback walk drops the file-based cascade (`ignoreFileNames: []`) and
+     * file" error. The fallback walk drops the ignore files, the given ignore file, and
      * SKIP_DIRECTORY_NAMES, so a path in `.git/` or `node_modules/` that exists is not "not found".
+     * It keeps SKIP_FILE_NAMES: a pattern that selects only config files is "not found".
      */
     const itemsWithoutIgnore = await walk({
         cwd: options.cwd,
         patterns,
         ignoreFileNames: [],
-        ignoreRules: [DEFAULT_IGNORE_PATTERNS],
+        skipFileNames: SKIP_FILE_NAMES,
         // No skipDirectoryNames: this walk runs only when nothing was selected, so entering those directories costs nothing otherwise
         noGlob: options.noGlob,
         // A secret is often in a dotfile such as `.env`, so `**/*` selects dotfiles too

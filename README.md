@@ -310,12 +310,12 @@ Secretlint walks the file system the same way Git does, honouring nested `.gitig
 
 `.secretlintignore` works the same way as `.gitignore` and is consulted in addition. A file is skipped when any of these sources ignores it:
 
-- Built-in ignores: `.git` and `node_modules` directories at any depth (also outside the working directory), and the `.secretlintrc*` family.
+- Built-in ignores: `.git` and `node_modules` directories, the `.secretlintrc` family, and `.secretlintignore` files, at any depth (also outside the working directory).
 - `.secretlintignore` in each directory (cascaded).
 - Each directory's `.gitignore` (cascaded).
 - The file given by `--secretlintignore`.
 
-Each source is evaluated on its own with `.gitignore` semantics, and the results are combined. As in Git, a rule with a leading `/` is anchored to the directory of its ignore file (to the working directory for the file given by `--secretlintignore`): `/dist` in `sub/.secretlintignore` ignores `sub/dist`, but not `sub/a/dist`. See [the example in Configuring Secretlint](docs/configuration.md#secretlintignore) for which files each rule ignores. A `!` rule only re-includes what the same source ignores: for example, `!a.txt` in `.gitignore` does not bring back `a.txt` when `.secretlintignore` ignores it. To scan files that `.gitignore` ignores, pass `--no-gitignore`.
+Each source is evaluated on its own with `.gitignore` semantics, and the results are combined. As in Git, a rule with a leading `/` is anchored to the directory of its ignore file (to the working directory for the file given by `--secretlintignore`): `/dist` in `sub/.secretlintignore` ignores `sub/dist`, but not `sub/a/dist`. See [the example in Configuring Secretlint](docs/configuration.md#secretlintignore) for which files each rule ignores. A `!` rule only re-includes what the same source ignores: for example, `!a.txt` in `.gitignore` does not bring back `a.txt` when `.secretlintignore` ignores it. To scan files that `.gitignore` ignores, pass `--no-gitignore`. The rules of ignore files do not reach a path outside the working directory, such as `../shared/a.log` of `secretlint "../shared/**/*"`; only the built-in ignores are skipped there.
 
 #### `--secretlintignore`
 
@@ -341,7 +341,7 @@ project/
 | `secretlint "**/*" --secretlintignore=/abs/path/ignore`  | `.secretlintignore` files, and `/abs/path/ignore` from `project/` | depends on the file           |
 | `secretlint "**/*" --secretlintignore=missing`           | `.secretlintignore` files; prints `ignore file not found` warning | `b.txt`                       |
 
-`.secretlintignore*` and `.secretlintrc*` files themselves are never scanned.
+`.secretlintignore` and `.secretlintrc*` files themselves are never scanned.
 
 Symlinks are not followed. This prevents a symlink inside the project from pulling in files outside the working directory. It is the same for a symlink found while walking and for a symlink written in an argument: `secretlint "**/*"`, `secretlint link`, `secretlint link/file.txt`, and `secretlint "link/**/*"` all leave the target of `link` alone. To scan the target, pass its real path, or run secretlint in that directory:
 

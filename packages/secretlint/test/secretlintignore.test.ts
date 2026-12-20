@@ -176,12 +176,20 @@ describe("searchFiles - ignoreFilePath", () => {
     });
 });
 
-describe("searchFiles - .git and node_modules", () => {
+describe("searchFiles - .git, node_modules, and the config files", () => {
     let root: string;
     beforeAll(async () => {
-        // root/app (cwd), root/shared/{src/a.txt,node_modules/dep/b.txt,.git/c.txt}
+        // root/app (cwd), root/shared/{src/a.txt,node_modules/dep/b.txt,.git/c.txt,.secretlintrc.json,.secretlintignore}
         root = await mkdtemp(path.join(os.tmpdir(), "secretlint-skip-directories-"));
-        for (const file of ["app/x.txt", "shared/src/a.txt", "shared/node_modules/dep/b.txt", "shared/.git/c.txt"]) {
+        for (const file of [
+            "app/x.txt",
+            "shared/src/a.txt",
+            "shared/node_modules/dep/b.txt",
+            "shared/.git/c.txt",
+            "shared/.secretlintrc.json",
+            "shared/.secretlintignore",
+            "shared/.secretlintignore.bak",
+        ]) {
             await mkdir(path.dirname(path.join(root, file)), { recursive: true });
             await writeFile(path.join(root, file), "x");
         }
@@ -193,11 +201,20 @@ describe("searchFiles - .git and node_modules", () => {
     it("are skipped also when a glob or a path goes outside cwd", async () => {
         const cwd = path.join(root, "app");
         const rel = (items: string[]) => items.map((item) => path.relative(root, item).replaceAll("\\", "/")).sort();
-        expect(rel((await searchFiles(["../shared/**/*"], { cwd })).items)).toEqual(["shared/src/a.txt"]);
+        expect(rel((await searchFiles(["../shared/**/*"], { cwd })).items)).toEqual([
+            "shared/.secretlintignore.bak",
+            "shared/src/a.txt",
+        ]);
         const direct = await searchFiles(["../shared/node_modules/dep/b.txt", "../shared/.git/c.txt"], { cwd });
         expect(direct.items).toEqual([]);
         // The paths exist, so they are skipped, not "not found"
         expect(direct.ok).toBe(true);
         expect((await searchFiles(["../shared/node_modules/missing.txt"], { cwd })).ok).toBe(false);
+    });
+
+    it("skip the config files also when their path is given", async () => {
+        const cwd = path.join(root, "app");
+        const result = await searchFiles(["../shared/.secretlintrc.json", "../shared/.secretlintignore"], { cwd });
+        expect(result.items).toEqual([]);
     });
 });

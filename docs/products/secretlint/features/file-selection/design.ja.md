@@ -22,8 +22,8 @@ Requirementsと同じく、globと無視ルールだけを扱います。
 
 ## 実装方針
 
-`secretlint`パッケージの`searchFiles()`が、組み込みのルール、`skipDirectoryNames: [".git", "node_modules"]`、無視ファイルの名前、`ignoreCase: true`を渡して`@secretlint/walker`の`walk()`を呼びます。
-`skipDirectoryNames`は名前で判定します。walkはその名前のディレクトリに入らず、パターンのグループや直接渡したパスは、cwdからのパス（`..`を除く）にその名前のディレクトリがあれば落とします。これは`ignoreRules`とは別のオプションです。`ignoreRules`のルールは`.gitignore`の意味のまま、cwdから照合します。
+`secretlint`パッケージの`searchFiles()`が、`skipDirectoryNames: [".git", "node_modules"]`、`skipFileNames`（設定ファイルと`.secretlintignore`の名前）、無視ファイルの名前、`ignoreRules`として`--secretlintignore`で渡したファイルのルール、`ignoreCase: true`を渡して`@secretlint/walker`の`walk()`を呼びます。
+`skipDirectoryNames`と`skipFileNames`は、`Set`を1回引いて名前で判定します。walkはその名前のディレクトリに入らず、その名前のファイルを選びません。パターンのグループや直接渡したパスは、cwdからのパス（`..`を除く）にその名前のディレクトリがあるか、ファイルがその名前なら落とします。これらは`ignoreRules`とは別のオプションです。`ignoreRules`のルールは`.gitignore`の意味のまま、cwdから照合します。
 
 ### 引数はパスかglobである
 
@@ -186,7 +186,7 @@ walkerは読んでいる途中のディレクトリを再帰呼び出しでは�
 
 ### 階層と出どころ
 
-無視ファイルごとに、そのファイルのルールを持つ階層が一つ増えます。各階層には出どころがあります。出どころは、`ignoreRules`の各組（組み込みのルールと、渡されたファイルのルール）か、`ignoreFileNames`の一つの名前のファイル群です。
+無視ファイルごとに、そのファイルのルールを持つ階層が一つ増えます。各階層には出どころがあります。出どころは、`ignoreRules`の各組（渡されたファイルのルール）か、`ignoreFileNames`の一つの名前のファイル群です。
 一つの出どころの階層は、Gitの無視ファイルと同じように単独で判定します。最も深い階層から上へ順に判定し、一致するルールを持つ最初の階層がその出どころの結果を決めます。
 どれか一つの出どころが無視したエントリは無視します。ある出どころが`!`で対象に戻したときは、その出どころの残りの階層を飛ばし、ほかの出どころはそのまま判定します。
 階層はディレクトリごとに一度だけ出どころの順に並べるので、エントリの判定で配列も関数も作りません。
@@ -201,7 +201,7 @@ sequenceDiagram
     participant Walker as @secretlint/walker walk()
     participant Matcher as gitignore.ts
     CLI->>CLI: --secretlintignoreのファイルを読む（渡されたとき）
-    CLI->>Walker: パターン、無視ファイルの名前、組み込みのルールと渡されたファイル（ignoreRules）、ignoreCase
+    CLI->>Walker: パターン、無視ファイルの名前、渡されたファイル（ignoreRules）、飛ばす名前、ignoreCase
     loop ディレクトリごと
         Walker->>Walker: readdir
         Walker->>Matcher: compileGitignore(そのディレクトリの無視ファイル)
