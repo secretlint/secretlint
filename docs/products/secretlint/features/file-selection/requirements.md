@@ -338,7 +338,7 @@ A path below a link, such as `link/file.txt`, finds nothing, so the command fail
 
 `.secretlintignore` and `.gitignore` can be in any directory. Their rules apply to that directory and the directories below it.
 Ignore files in the directories above the working directory are not read, even in a Git repository whose root is above it. Decided by the maintainer (2026-11-15).
-Ignore files in the directories outside the working directory, such as `../shared/` that a glob `../shared/**` walks, are not read either, so a glob selects the same files as their paths. Decided by the maintainer (2026-12-20).
+Ignore files in the directories outside the working directory, such as `../shared/` that a glob `../shared/**` walks, are not read either, so a glob selects the same files as their paths. Decided by the maintainer.
 
 ##### The meaning of a rule
 
