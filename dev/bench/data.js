@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797769400131,
+  "lastUpdate": 1797769591745,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -63724,6 +63724,44 @@ window.BENCHMARK_DATA = {
             "name": "run secretlint for js-primer",
             "value": 7.41,
             "range": "±1.46%",
+            "unit": "ops/sec",
+            "extra": "23 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "41898282+github-actions[bot]@users.noreply.github.com",
+            "name": "github-actions[bot]",
+            "username": "github-actions[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a178f55d42a7bc93b395e95b1068ab8d0a257b6e",
+          "message": "v15.1.0 (#1868)\n\n<!-- Release notes generated using configuration in .github/release.yml\nat main -->\n\n## What's Changed\n### Features\n* feat(walker): skip directories and files by name everywhere\n(skipDirectoryNames, skipFileNames) by @azu in\nhttps://github.com/secretlint/secretlint/pull/1867\n\n\n**Full Changelog**:\nhttps://github.com/secretlint/secretlint/compare/v15.0.1...v15.1.0\n\nCo-authored-by: azu <azu@users.noreply.github.com>",
+          "timestamp": "2026-12-20T12:25:28Z",
+          "tree_id": "913f2363dab0b2a3553978d356f8a2f56faeabec",
+          "url": "https://github.com/secretlint/secretlint/commit/a178f55d42a7bc93b395e95b1068ab8d0a257b6e"
+        },
+        "date": 1797769588637,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 8.51,
+            "range": "±0.97%",
+            "unit": "ops/sec",
+            "extra": "26 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 7.31,
+            "range": "±0.88%",
             "unit": "ops/sec",
             "extra": "23 samples"
           }
