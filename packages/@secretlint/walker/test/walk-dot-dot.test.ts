@@ -35,4 +35,14 @@ describe("walk - `..` after a segment with glob characters", () => {
     ])("selects the files that path.matchesGlob() matches: %s", (pattern) => {
         expect(run(pattern)).toEqual(files.filter((file) => path.matchesGlob(file, pattern)));
     });
+
+    it.skipIf(process.platform === "win32")(
+        "removes `..` after `//` and a glob from the root of the file system",
+        () => {
+            // /tmp/walker-dot-dot-xxx → //tmp/*/../walker-dot-dot-xxx/docs/*.md
+            const [first, ...rest] = root.split("/").filter(Boolean) as [string, ...string[]];
+            const pattern = `//${first}/*/../${rest.join("/")}/docs/*.md`;
+            expect(run(pattern)).toEqual(["docs/README.md"]);
+        },
+    );
 });

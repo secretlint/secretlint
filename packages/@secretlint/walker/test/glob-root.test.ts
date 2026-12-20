@@ -79,3 +79,12 @@ describe("simplifyBelowRoot", () => {
         expect(simplifyBelowRoot("/*.md")).toBe("/*.md");
     });
 });
+
+describe("simplifyBelowRoot - slashes at the start", () => {
+    it("reads a share with a glob character as a path from /", () => {
+        expect(simplifyBelowRoot("//home/*/../**/*.md")).toBe("/home/**/*.md");
+    });
+    it("does not make a UNC share from three slashes", () => {
+        expect(simplifyBelowRoot("///projects/app/*.ts")).toBe("/projects/app/*.ts");
+    });
+});

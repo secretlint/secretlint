@@ -53,15 +53,21 @@ const toRootDir = (staticSegments: readonly string[]): string => {
     return staticSegments.join("/");
 };
 
-/** The root of an absolute path: a UNC share (`//server/share/`), a drive (`C:/`), or `/` */
-const ABSOLUTE_ROOT = /^(?:\/\/[^/]+\/[^/]+(?:\/|$)|[A-Za-z]:\/|\/)/;
+/**
+ * The root of an absolute path: a UNC share (`//server/share/`, exactly two slashes and no glob character in the two names),
+ * a drive (`C:/`), or a run of slashes, which is `/` (`///a` is `/a`, as for Windows and POSIX)
+ */
+const ABSOLUTE_ROOT = /^(?:\/\/[^/*?[\]{}()]+\/[^/*?[\]{}()]+(?:\/|$)|[A-Za-z]:\/|\/+)/;
 
 /**
  * {@link simplifyGlobPattern} without touching the root of an absolute pattern:
  * `//server/share/` keeps its two slashes, and `..` does not remove `C:` of `C:/../src`.
  */
 export const simplifyBelowRoot = (pattern: string): string => {
-    const root = ABSOLUTE_ROOT.exec(pattern)?.[0] ?? "";
-    const rest = pattern.slice(root.length);
-    return rest === "" ? pattern : root + simplifyGlobPattern(rest);
+    const match = ABSOLUTE_ROOT.exec(pattern)?.[0] ?? "";
+    const rest = pattern.slice(match.length);
+    if (rest === "") return pattern;
+    // A run of slashes that is not a UNC share is one `/`
+    const root = /^\/+$/.test(match) ? "/" : match;
+    return root + simplifyGlobPattern(rest);
 };
