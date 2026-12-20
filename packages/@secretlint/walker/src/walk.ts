@@ -10,9 +10,15 @@ import {
     type DirIgnoreState,
     type IgnoreChain,
 } from "./ignore-stack.js";
-import { isDynamicPattern, splitGlobRoot } from "./glob-root.js";
+import { isDynamicPattern, simplifyBelowRoot, splitGlobRoot } from "./glob-root.js";
 import { compileGlobStepper, expandBraces, GlobPatternError, type GlobStepper } from "./glob-pattern.js";
-import { combineFileMatchers, globFileMatcher, MATCH_ALL, type FileMatcher } from "./file-matcher.js";
+import {
+    combineFileMatchers,
+    globFileMatcher,
+    globFileMatcherFromAbove,
+    MATCH_ALL,
+    type FileMatcher,
+} from "./file-matcher.js";
 import { relativeFrom } from "./relative.js";
 
 /** Public options for {@link walk}. */
@@ -126,6 +132,15 @@ const createFileMatcher = (
 ): FileMatcher => {
     const include = patterns === null ? [MATCH_ALL] : patterns.map((pattern) => globFileMatcher(pattern));
     if (exclusions.length === 0) return combineFileMatchers(include, []);
+    // A walk that starts above `cwd`, such as from `../*/**` or `/[h]ome/**`, comes into `cwd` on its way
+    const down = path.relative(rootDir, cwd);
+    if (down !== "" && !isOutside(down)) {
+        const names = toPosix(down).split("/");
+        return combineFileMatchers(
+            include,
+            exclusions.map((exclusion) => globFileMatcherFromAbove(exclusion, names)),
+        );
+    }
     const fromCwd = toPosix(path.relative(cwd, rootDir));
     const prefix = fromCwd === "" ? "" : `${fromCwd}/`;
     return combineFileMatchers(
@@ -144,6 +159,9 @@ type PatternGroup = {
     /** For each of `matchPatterns`: the entry of `patterns` that it is a part of */
     sources: Map<string, string>;
 };
+
+/** A `..` segment, also as a member of braces (`{..,a}`), but not the `..` of a range (`{1..3}`) */
+const DOT_DOT_SEGMENT = /(?:^|[/{,])\.\.(?:[/},]|$)/;
 
 /**
  * Group user-supplied patterns by the static prefix they descend from.
@@ -217,11 +235,13 @@ const groupPatterns = (
         }
         hasInclusion = true;
         const whole = splitGlobRoot(normalized);
+        // `..` is removed with the segment before it before a pattern matches, as in Node.js,
+        // so the directory to walk is read from the simpler pattern: `docs/*/../**/*.md` walks `docs` with `**/*.md`
         const expanded = forSource(raw, () => expandBraces(normalized)).map((pattern) => ({
-            ...splitGlobRoot(pattern),
+            ...splitGlobRoot(simplifyBelowRoot(pattern)),
             source: pattern,
         }));
-        if (expanded.every((item) => item.rootDir === whole.rootDir)) {
+        if (!DOT_DOT_SEGMENT.test(normalized) && expanded.every((item) => item.rootDir === whole.rootDir)) {
             // One pattern is one matcher, which is faster than a matcher for each of the expanded patterns
             upsert(whole.rootDir, whole.matchPattern, raw);
         } else {
@@ -231,7 +251,7 @@ const groupPatterns = (
                 // and a pattern that starts with `/` only because a member of the braces is empty
                 // (`{src,}/a`) matches no path from `cwd`
                 if (item.matchPattern === "") continue;
-                if (!isAbsolute && item.rootDir === "" && item.source.startsWith("/")) continue;
+                if (!isAbsolute && item.rootDir === "/" && /^\/[^/]/.test(item.source)) continue;
                 upsert(item.rootDir, item.matchPattern, raw);
             }
         }
@@ -316,8 +336,13 @@ const presentIgnoreNames = (entries: readonly Dirent[], ignoreFiles: readonly st
  * stay slim instead of passing 5+ positional arguments.
  */
 type WalkContext = {
-    /** Names of ignore files (e.g. `.gitignore`) loaded at every directory. */
+    /** Names of ignore files (e.g. `.gitignore`) loaded at every directory inside `cwd`. */
     ignoreFiles: readonly string[];
+    /**
+     * The working directory. The ignore files of a directory outside it are not read, as for the directories above it,
+     * so a glob such as `../shared/**` selects the same files as their paths do.
+     */
+    cwd: string;
     /** Per-group anchor for include-pattern matching. Equals the group's `rootDir`. */
     patternRoot: string;
     /** The files that the walk selects */
@@ -422,7 +447,10 @@ const openSubdir = (
     const entries = safeReaddir(absDir);
     if (entries === null) return null;
     const present = presentIgnoreNames(entries, ctx.ignoreFiles);
-    const chain = extendIgnore(parentChain, absDir, ctx.ignoreFiles, present);
+    const chain =
+        present.size > 0 && !isOutside(path.relative(ctx.cwd, absDir))
+            ? extendIgnore(parentChain, absDir, ctx.ignoreFiles, present)
+            : parentChain;
     const state =
         parentState === null || parentState.ignored
             ? createDirIgnoreState(chain, absDir, parentState)
@@ -549,6 +577,8 @@ const handleStaticPath = (options: {
     matcher: FileMatcher;
     /** Whether the file `absPath` is left out by an exclusion */
     isExcluded: boolean;
+    /** See {@link WalkContext.cwd} */
+    cwd: string;
 }): void => {
     const { absPath, parentChain, ignoreFiles, results, followSymlinks, listSymlinks, visitedRealPaths } = options;
     // `stat` resolves symlinks. With followSymlinks, a path that points at a
@@ -570,6 +600,7 @@ const handleStaticPath = (options: {
         if (isIgnoredByChain(parentChain, absPath, true)) return;
         walkSubdir(absPath, parentChain, null, {
             ignoreFiles,
+            cwd: options.cwd,
             patternRoot: absPath,
             matcher: options.matcher,
             results,
@@ -651,6 +682,7 @@ export const walkSync = (options: WalkOptions): string[] => {
                 visitedRealPaths,
                 matcher: createFileMatcher(null, exclusionPatterns, cwd, group.rootDir),
                 isExcluded: isExcluded(fileFromCwd),
+                cwd,
             });
             continue;
         }
@@ -678,6 +710,7 @@ export const walkSync = (options: WalkOptions): string[] => {
         );
         walkSeeded(group.rootDir, seededChain, {
             ignoreFiles,
+            cwd,
             patternRoot: group.rootDir,
             matcher,
             results,

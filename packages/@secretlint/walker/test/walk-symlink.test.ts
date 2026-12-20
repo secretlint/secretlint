@@ -2,7 +2,8 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { symlink, mkdir, writeFile, rm, mkdtemp } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
-import { walk } from "../src/index.js";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { walk, walkSync } from "../src/index.js";
 
 // Probe whether the test environment lets us create symlinks (Windows
 // without privileges, restricted CI sandboxes, etc.). When it doesn't,
@@ -175,4 +176,31 @@ describe.skipIf(!canSymlink)("walk - symlink cycles", () => {
         // direction the walker enters first; we just assert no loop.
         expect(results.length).toBeLessThan(20);
     }, 10_000);
+});
+
+describe("walk - an ignore file that is a symbolic link", () => {
+    let root: string;
+    beforeAll(() => {
+        root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "walker-symlink-ignore-")));
+        mkdirSync(path.join(root, "docs"));
+        writeFileSync(path.join(root, "shared-ignore"), "draft.md\n");
+        writeFileSync(path.join(root, "docs", "draft.md"), "");
+        writeFileSync(path.join(root, "draft.md"), "");
+    });
+    afterAll(() => {
+        rmSync(root, { recursive: true, force: true });
+    });
+
+    it.skipIf(!canSymlink)("is not read, by a walk or for a path, as in Git", () => {
+        symlinkSync("../shared-ignore", path.join(root, "docs", ".gitignore"));
+        symlinkSync("shared-ignore", path.join(root, ".gitignore"));
+        const run = (patterns: string[]) =>
+            walkSync({ cwd: root, patterns, ignoreFileNames: [".gitignore"] })
+                .map((p) => path.relative(root, p).replaceAll("\\", "/"))
+                .sort();
+        expect(run(["**/*.md"])).toEqual(["docs/draft.md", "draft.md"]);
+        expect(run(["docs/draft.md"])).toEqual(["docs/draft.md"]);
+        expect(run(["draft.md"])).toEqual(["draft.md"]);
+        expect(run(["docs/*.md"])).toEqual(["docs/draft.md"]);
+    });
 });

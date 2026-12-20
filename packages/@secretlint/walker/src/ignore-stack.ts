@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { compileGitignore, foldName, type DirectoryRules, type Gitignore } from "./gitignore.js";
 import { relativeFrom } from "./relative.js";
@@ -123,6 +123,19 @@ export const createRootIgnore = (
  * or locked ignore file does not abort the entire walk; other errors are
  * wrapped and rethrown with the original error preserved on `cause`.
  */
+/**
+ * Whether `filePath` is a regular file and not a symbolic link.
+ * An ignore file that is a link is not read, as in Git (2.32 and later) and as the walk does with `presentNames`,
+ * so a file gives the same result when it is found by a walk and when its path is given.
+ */
+const isRegularFile = (filePath: string): boolean => {
+    try {
+        return lstatSync(filePath, { throwIfNoEntry: false })?.isFile() === true;
+    } catch {
+        return false;
+    }
+};
+
 const tryReadIgnoreFile = (filePath: string): string | null => {
     try {
         return readFileSync(filePath, "utf8");
@@ -152,7 +165,7 @@ export const extendIgnore = (
     let chain = parent;
     for (let index = 0; index < ignoreFiles.length; index++) {
         const name = ignoreFiles[index] as string;
-        if (presentNames && !presentNames.has(name)) continue;
+        if (presentNames ? !presentNames.has(name) : !isRegularFile(path.join(dir, name))) continue;
         const content = tryReadIgnoreFile(path.join(dir, name));
         if (content === null || content.trim().length === 0) continue;
         chain = {

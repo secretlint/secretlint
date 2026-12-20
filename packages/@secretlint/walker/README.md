@@ -29,7 +29,7 @@ const files = await walk({
 |---|---|---|---|
 | `cwd` | `string` | (required) | Absolute or relative starting directory |
 | `patterns` | `string[]` | `undefined` | [Glob patterns](#glob-patterns) and/or static paths. Omit to walk all of `cwd`. Throws [`GlobPatternError`](#limits) for a pattern over a limit. |
-| `ignoreFileNames` | `string[]` | `[]` | Names of ignore files that the walker looks up in each directory (e.g. `[".gitignore"]`). The rules of a file apply to its directory and below. The files of each name decide by themselves: a path is ignored if the files of any name ignore it, and `!` includes again only what the files of the same name ignore. |
+| `ignoreFileNames` | `string[]` | `[]` | Names of ignore files that the walker looks up in each directory (e.g. `[".gitignore"]`). The rules of a file apply to its directory and below. The files in `cwd` and below are read; the files in a directory outside `cwd`, such as `../shared/` of the pattern `../shared/**`, are not. The files of each name decide by themselves: a path is ignored if the files of any name ignore it, and `!` includes again only what the files of the same name ignore. |
 | `ignoreRules` | `string[][]` | `[]` | Sets of ignore rules that are given directly and matched from `cwd` (e.g. `[["**/.git", "**/node_modules"]]`, or the lines of an ignore file that the caller read). A rule is a line of an ignore file. Each set decides by itself, so `!` in an ignore file or in another set does not include again what a set ignores. |
 | `ignoreCase` | `boolean` | `false` | Match ignore rules without regard to the case of A-Z, like Git with `core.ignoreCase=true` (the setting of Git on a case-insensitive file system). |
 | `dot` | `boolean` | `false` | Whether `*`, `?`, `[...]` and `**` in `patterns` match a name that starts with `.`. `false` is what `path.matchesGlob()` of Node.js does. See [Glob patterns](#glob-patterns). |
@@ -62,6 +62,11 @@ Each entry of `patterns` is read in this order:
 An entry that starts with `!`, and that is not an existing path, is an exclusion: the rest of it is a glob pattern from `cwd`, and the files that it matches are left out, for every other entry (`["src", "test/**", "!**/*.css"]`). When all glob patterns are exclusions, all other files are selected. Only a `!` at the start of an entry is an exclusion: in `src/!(main).ts` it is a part of the [syntax](#syntax).
 
 The walker walks from the directory that a glob pattern names before its first glob character: `src/**/*.ts` walks only `src`. Braces are expanded before that, so `{src,test}/**/*.ts` walks only `src` and `test`.
+
+A leading `/` means different things in `patterns` and in ignore rules:
+
+- An entry of `patterns` is a path as on a command line: a relative one is from `cwd`, and one that starts with `/` (or `C:/`) is from the root of the file system. `/*.md` selects the `.md` files in `/`, as `fs.glob()` of Node.js does.
+- An ignore rule means what it means in Git: a rule that starts with `/` is anchored to the directory of its ignore file, and a rule of `ignoreRules` to `cwd`. `/dist` in a `.gitignore` leaves out only `dist` next to that `.gitignore`.
 
 ### Syntax
 
