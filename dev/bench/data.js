@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797758129585,
+  "lastUpdate": 1797758399446,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -63574,6 +63574,44 @@ window.BENCHMARK_DATA = {
             "range": "±1.24%",
             "unit": "ops/sec",
             "extra": "24 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "41898282+github-actions[bot]@users.noreply.github.com",
+            "name": "github-actions[bot]",
+            "username": "github-actions[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a9f2ce84e3e6da68c3400676b2372524c7f2ba83",
+          "message": "v15.0.0 (#1864)\n\n## Highlights\n\nSecretlint v15 finds more kinds of tokens by default, reports fewer\nmade-up GitHub tokens, and matches file arguments without a glob\nlibrary.\n\n- **Ten more rules in the recommended preset**: DigitalOcean, Doppler,\nNuntiq, Postman, PyPI, Replicate, RubyGems, Sentry, Supabase, and\nTelegram (#1857).\n- **GitHub token checksum**: classic GitHub tokens with an invalid CRC32\nchecksum, such as made-up examples in docs, are no longer reported\n(#1860).\n- **Own glob matcher**: file arguments have the syntax of Node.js\n`path.matchesGlob()`, without picomatch (#1854).\n- **TypeScript config**: `.secretlintrc.ts` and ES Modules\n`.secretlintrc.js` are read (#1859).\n\nUpgrading from v14? Read the [migration\nguide](https://github.com/secretlint/secretlint/blob/HEAD/docs/migrations/v14-to-v15.md).\n\n### Ten more rules in the recommended preset\n\nThese rules were added to the canary preset in v14.1.0 and are now in\n`@secretlint/secretlint-rule-preset-recommend` (#1857):\n\n-\n[digitalocean](https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/digitalocean.md)\n-\n[doppler](https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/doppler.md)\n-\n[nuntiq](https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/nuntiq.md)\n-\n[postman](https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/postman.md)\n-\n[pypi](https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/pypi.md)\n-\n[replicate](https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/replicate.md)\n-\n[rubygems](https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/rubygems.md)\n-\n[sentry](https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/sentry.md)\n-\n[supabase](https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/supabase.md)\n-\n[telegram](https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/telegram.md)\n\nEach of them looks for a token with a fixed prefix, so they report few\nfalse positives. The recommended preset also runs when there is no\nconfiguration file, so `npx secretlint \"**/*\"` can report new errors\nafter the upgrade.\n\n### GitHub token checksum\n\nA classic GitHub token (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`) ends\nwith a CRC32 checksum of its random part ([GitHub\nblog](https://github.blog/engineering/platform-security/behind-githubs-new-authentication-token-formats/)).\nThe GitHub rule now checks it and skips tokens whose checksum is invalid\n(#1860). Set `checkChecksum: false` to report them as before.\nFine-grained tokens (`github_pat_`) are not changed. Thanks to\n@awais-ur-rehman for the original idea in #1741.\n\n### Glob patterns without a glob library\n\n`@secretlint/walker` matches the file arguments with its own code, and\npicomatch is no longer a dependency (#1854). The syntax is the one of\n[`path.matchesGlob()`](https://nodejs.org/docs/latest-v24.x/api/path.html#pathmatchesglobpath-pattern)\nof Node.js, and `*` and `**` also match dotfiles. A glob is never turned\ninto a regular expression, so a pattern cannot cause ReDoS, and a\npattern over a limit is an error. See [Glob\npatterns](https://github.com/secretlint/secretlint#glob-patterns).\n\nSymlinks are never followed, also when an argument names one. This keeps\na link in the project from pulling in files outside of it.\n\nThe walker now reads each file and directory name once for the globs and\nthe ignore rules (#1863). On the vscode repository, the file search\nphase of `secretlint \"**/*\"` went from 72 ms to 61 ms, and the lint\nresults are the same.\n\n### Configuration files\n\nThe configuration loader moved to rc-config-loader v5 (#1859).\n`.secretlintrc.ts` and `.secretlintrc.js` written as ES Modules are read\nnow.\n\n## Breaking Changes\n\n**Most users can upgrade without changing anything** if they use Node.js\n22.18.0 or later and `\"**/*\"`-style globs. See the [migration\nguide](https://github.com/secretlint/secretlint/blob/HEAD/docs/migrations/v14-to-v15.md)\nfor details and examples.\n\n### For everyone\n\n- **Node.js 22.18.0 or later** is required (was 22.0.0). The Docker\nimage and the binary include their own runtime.\n- **New errors**: the ten rules above run with the recommended preset.\nTo turn one off, set `disabled: true` on it in the `rules` of the preset\nentry.\n- **Duplicate rule entries**: if your config lists one of the ten rules\nnext to the recommended preset, Secretlint stops with `rule.id:<id> is\nalready registered.`. Move the entry into the `rules` of the preset\nentry.\n\n### For users of the command line\n\n- A symlink named in an argument is not followed. Pass the real path.\n- `\\` is a path separator, `[param]` is a character class (an existing\npath is still used as a path), `(a|b)` needs `@` in front, and an\nargument that starts with `!` excludes files from the other arguments.\n- A `.secretlintrc.js` that uses `module.exports` in a `\"type\":\n\"module\"` package fails to load. Rename it to `.secretlintrc.cjs`.\n- When a directory has several `.secretlintrc.*` files,\n`.secretlintrc.json` now wins over `.js`/`.cjs`.\n\n### For users of `@secretlint/walker`\n\n- `ignoreFiles` / `extraIgnorePatterns` / `extraIgnoreSources` are now\n`ignoreFileNames` and `ignoreRules`.\n- `GlobPatternError` (with `code`) is thrown for a pattern over a limit.\n`dot` controls dotfile matching (false by default, as in Node.js).\n- With `followSymlinks: false`, symlinks named in `patterns` are not\nfollowed either.\n\n<!-- Release notes generated using configuration in .github/release.yml\nat main -->\n\n## What's Changed\n### Breaking Changes\n* feat(walker)!: glob syntax of Node.js path.matchesGlob() without\npicomatch by @azu in https://github.com/secretlint/secretlint/pull/1854\n* feat(core)!: add the canary-only rules to the recommended preset by\n@azu in https://github.com/secretlint/secretlint/pull/1857\n* feat(config-loader)!: update rc-config-loader to v5 and search\n.secretlintrc.cjs and .ts by @azu in\nhttps://github.com/secretlint/secretlint/pull/1859\n### Features\n* feat(core): check the GitHub token checksum in the GitHub rule by @azu\nin https://github.com/secretlint/secretlint/pull/1860\n### Bug Fixes\n* fix(walker): a name that starts with two dots is not outside cwd by\n@azu in https://github.com/secretlint/secretlint/pull/1856\n### Performance\n* perf(walker): read each name once for globs and ignore rules by @azu\nin https://github.com/secretlint/secretlint/pull/1863\n### Documentation\n* docs: add the walker, glob, and GitHub checksum changes to the v15\nmigration guide by @azu in\nhttps://github.com/secretlint/secretlint/pull/1861\n### Dependency Updates\n* chore(deps): update Bun to 1.5.0 by @azu in\nhttps://github.com/secretlint/secretlint/pull/1858\n### Other Changes\n* chore(deps): update node.js to v24.22.2 by @renovate[bot] in\nhttps://github.com/secretlint/secretlint/pull/1609\n\n\n**Full Changelog**:\nhttps://github.com/secretlint/secretlint/compare/v14.1.0...v15.0.0\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n\nCo-authored-by: azu <azu@users.noreply.github.com>",
+          "timestamp": "2026-12-20T09:19:10Z",
+          "tree_id": "076202f7c882b8131d4c01af9107d276d637ee0d",
+          "url": "https://github.com/secretlint/secretlint/commit/a9f2ce84e3e6da68c3400676b2372524c7f2ba83"
+        },
+        "date": 1797758396407,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 8.06,
+            "range": "±2.64%",
+            "unit": "ops/sec",
+            "extra": "24 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 6.81,
+            "range": "±2.91%",
+            "unit": "ops/sec",
+            "extra": "21 samples"
           }
         ]
       }
