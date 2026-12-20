@@ -91,6 +91,33 @@ describe.skipIf(!canSymlink)("walk - symlinks", () => {
         expect(results.map((p) => path.basename(p))).toEqual(["in-real.ts"]);
     });
 
+    it("does not follow a symlink whose name starts with two dots", async () => {
+        const link = path.join(dir, "..linked");
+        await symlink(path.join(dir, "real"), link, "dir");
+        try {
+            for (const pattern of ["..linked", "..linked/in-real.ts", "..linked/**"]) {
+                const results = await walk({ cwd: dir, patterns: [pattern], followSymlinks: false });
+                expect({ pattern, results: rel(results) }).toEqual({ pattern, results: [] });
+            }
+        } finally {
+            await rm(link);
+        }
+    });
+
+    it("reads the ignore file of a directory whose name starts with two dots", async () => {
+        const dotDir = path.join(dir, "..data");
+        await mkdir(path.join(dotDir, "sub"), { recursive: true });
+        await writeFile(path.join(dotDir, ".gitignore"), "ignored.ts\n");
+        await writeFile(path.join(dotDir, "sub", "ignored.ts"), "x");
+        await writeFile(path.join(dotDir, "sub", "kept.ts"), "x");
+        try {
+            const results = await walk({ cwd: dir, patterns: ["..data/sub/**"], ignoreFileNames: [".gitignore"] });
+            expect(rel(results)).toEqual(["..data/sub/kept.ts"]);
+        } finally {
+            await rm(dotDir, { recursive: true });
+        }
+    });
+
     it("ignores listSymlinks when followSymlinks is true", async () => {
         const results = await walk({ cwd: dir, listSymlinks: true });
         const r = results.map((p) => path.relative(dir, p).replaceAll("\\", "/")).sort();

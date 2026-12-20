@@ -274,7 +274,7 @@ const isSymlink = (absPath: string): boolean => {
 const symlinkOnPath = (cwd: string, absPath: string): "self" | "ancestor" | null => {
     const fromCwd = path.relative(cwd, absPath);
     if (fromCwd === "") return null;
-    if (fromCwd.startsWith("..") || path.isAbsolute(fromCwd)) {
+    if (isOutside(fromCwd)) {
         return isSymlink(absPath) ? "self" : null;
     }
     const names = fromCwd.split(path.sep);
@@ -284,6 +284,11 @@ const symlinkOnPath = (cwd: string, absPath: string): "self" | "ancestor" | null
         if (isSymlink(current)) return i === names.length - 1 ? "self" : "ancestor";
     }
     return null;
+};
+
+/** Whether a result of `path.relative()` goes out of its base. A name such as `..cache` does not. */
+const isOutside = (relative: string): boolean => {
+    return relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
 };
 
 const safeReaddir = (absDir: string): Dirent[] | null => {
@@ -356,7 +361,7 @@ const seedAncestorIgnore = (options: {
 }): IgnoreChain => {
     const { rootIg, cwd, targetDir, ignoreFiles } = options;
     const relative = path.relative(cwd, targetDir);
-    if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
+    if (relative === "" || isOutside(relative)) {
         return extendIgnore(rootIg, cwd, ignoreFiles);
     }
     let chain = extendIgnore(rootIg, cwd, ignoreFiles);
