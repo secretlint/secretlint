@@ -234,7 +234,7 @@ Node.js is what Secretlint runs on, its documentation describes the syntax, and 
 - A glob means what it means for `path.matchesGlob()` of Node.js.
 - A difference needs a reason that comes from what Secretlint is for, and it is listed in [Differences from Node.js](#differences-from-nodejs).
 
-Decided by the maintainer (2026-12-20). Before, Secretlint followed picomatch, the library that it used.
+Decided by the maintainer. Before, Secretlint followed picomatch, the library that it used.
 
 The syntax, as Node.js defines it:
 
@@ -261,7 +261,7 @@ The README of `@secretlint/walker` describes the syntax in full, in Secretlint's
 
 A glob on the command line is written side by side with other arguments on one line, so braces are a short form that saves repeating the rest of the pattern (`**/*.{js,ts}`).
 An ignore file has one rule on each line, so it does not need braces, and Git does not support them. Ignore rules keep the meaning of Git (the principle "Ignore rules mean the same as in Git"), so they have no braces.
-The two syntaxes are matched separately, and a change to one does not change the other. Decided by the maintainer (2026-12-09).
+The two syntaxes are matched separately, and a change to one does not change the other. Decided by the maintainer.
 
 ##### Limits
 
@@ -339,7 +339,7 @@ A path below a link, such as `link/file.txt`, finds nothing, so the command fail
 - **`.gitignore`:** Used by default. `--no-gitignore` turns it off.
 
 `.secretlintignore` and `.gitignore` can be in any directory. Their rules apply to that directory and the directories below it.
-Ignore files in the directories above the working directory are not read, even in a Git repository whose root is above it. Decided by the maintainer (2026-11-15).
+Ignore files in the directories above the working directory are not read, even in a Git repository whose root is above it. Decided by the maintainer.
 Ignore files in the directories outside the working directory, such as `../shared/` that a glob `../shared/**` walks, are not read either, so a glob selects the same files as their paths. Decided by the maintainer.
 
 ##### The meaning of a rule
@@ -356,7 +356,7 @@ A rule means what the same rule means in a `.gitignore` of Git (the principle "I
 The four sources (the built-in rules, the `.secretlintignore` files, the `.gitignore` files, and the file given by `--secretlintignore`) are not ordered. Each source decides by itself with the meaning above, and a path is ignored if any source ignores it.
 So a rule that starts with `!` includes a path again only for its own source: `!` in a `.gitignore` does not include a path that `.secretlintignore`, the given file, or a built-in rule ignores.
 This leaves out every file that one of the sources leaves out (the principle "Reduce false positives"). A `!` in `.gitignore` is written so that Git tracks a file, not so that Secretlint lints it.
-To lint the files that `.gitignore` ignores, the developer turns off `.gitignore` with `--no-gitignore`. Decided by the maintainer (2026-11-15).
+To lint the files that `.gitignore` ignores, the developer turns off `.gitignore` with `--no-gitignore`. Decided by the maintainer.
 
 The built-in rules and the given file are matched from the working directory.
 
