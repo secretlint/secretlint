@@ -88,3 +88,13 @@ describe("simplifyBelowRoot - slashes at the start", () => {
         expect(simplifyBelowRoot("///projects/app/*.ts")).toBe("/projects/app/*.ts");
     });
 });
+
+describe("simplifyBelowRoot - a UNC share with parentheses", () => {
+    it("keeps a share whose name has ( and )", () => {
+        expect(simplifyBelowRoot("//server/Team (Docs)/a/*/../*.md")).toBe("//server/Team (Docs)/a/*.md");
+        expect(splitGlobRoot(simplifyBelowRoot("//server/Team (Docs)/*.md")).rootDir).toBe("//server/Team (Docs)");
+    });
+    it("does not keep a share whose name is an extglob", () => {
+        expect(simplifyBelowRoot("//server/@(a|b)/*/../*.md")).toBe("/server/@(a|b)/*.md");
+    });
+});

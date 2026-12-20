@@ -54,17 +54,20 @@ const toRootDir = (staticSegments: readonly string[]): string => {
 };
 
 /**
- * The root of an absolute path: a UNC share (`//server/share/`, exactly two slashes and no glob character in the two names),
+ * The root of an absolute path: a UNC share (`//server/share/`, exactly two slashes and two names without a glob character),
  * a drive (`C:/`), or a run of slashes, which is `/` (`///a` is `/a`, as for Windows and POSIX)
  */
-const ABSOLUTE_ROOT = /^(?:\/\/[^/*?[\]{}()]+\/[^/*?[\]{}()]+(?:\/|$)|[A-Za-z]:\/|\/+)/;
+const ABSOLUTE_ROOT = /^(?:\/\/[^/]+\/[^/]+(?:\/|$)|[A-Za-z]:\/|\/+)/;
 
 /**
  * {@link simplifyGlobPattern} without touching the root of an absolute pattern:
  * `//server/share/` keeps its two slashes, and `..` does not remove `C:` of `C:/../src`.
  */
 export const simplifyBelowRoot = (pattern: string): string => {
-    const match = ABSOLUTE_ROOT.exec(pattern)?.[0] ?? "";
+    let match = ABSOLUTE_ROOT.exec(pattern)?.[0] ?? "";
+    // A name with a glob character is not a share, as for minimatch: `//home/*/` is `/home/*/`.
+    // `(` without `@+!` before it is a character of a name, so `//server/Team (Docs)/` is a share.
+    if (match.startsWith("//") && isDynamicPattern(match)) match = "//";
     const rest = pattern.slice(match.length);
     if (rest === "") return pattern;
     // A run of slashes that is not a UNC share is one `/`
