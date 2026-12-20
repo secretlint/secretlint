@@ -571,7 +571,14 @@ const processEntries = (root: DirectoryFrame, ctx: WalkContext): void => {
         if (resolved === null) continue;
         const isDir = resolved.kind === "dir";
         // Ignore evaluation always uses the symlink's path, never the resolved target.
-        if (isDir && isSkippedDirectory(ctx.skipDirectories, entry.name)) continue;
+        // `cwd` and the directories above it are not checked, also when a walk from above `cwd` comes down to it
+        if (
+            isDir &&
+            isSkippedDirectory(ctx.skipDirectories, entry.name) &&
+            !path.join(ctx.cwd, path.sep).startsWith(full + path.sep)
+        ) {
+            continue;
+        }
         if (isIgnoredInDir(frame.state, entry.name, isDir)) continue;
         if (isDir) {
             if (resolved.isSymlink) {

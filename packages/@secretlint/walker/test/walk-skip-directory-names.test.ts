@@ -88,3 +88,31 @@ describe("walk - skipDirectoryNames", () => {
         expect(results).toContain("shared/node_modules/dep/f.js");
     });
 });
+
+describe("walk - skipDirectoryNames on the way down to cwd", () => {
+    it("does not skip the directories above cwd when a walk from above cwd comes down to it", () => {
+        const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "walker-skip-way-down-")));
+        try {
+            for (const file of [
+                "project/src/app.js",
+                "project/node_modules/pkg/index.js",
+                "project/node_modules/other/x.js",
+            ]) {
+                mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+                writeFileSync(path.join(dir, file), "");
+            }
+            const cwd = path.join(dir, "project", "node_modules", "pkg");
+            const results = walkSync({ cwd, patterns: ["../../**/*.js"], skipDirectoryNames: ["node_modules"] })
+                .map((p) => path.relative(dir, p).replaceAll("\\", "/"))
+                .sort();
+            // `project/node_modules` is above cwd, so it is not checked, as for the path `../other/x.js`
+            expect(results).toEqual([
+                "project/node_modules/other/x.js",
+                "project/node_modules/pkg/index.js",
+                "project/src/app.js",
+            ]);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+});

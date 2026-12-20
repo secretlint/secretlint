@@ -196,5 +196,8 @@ describe("searchFiles - .git and node_modules", () => {
         expect(rel((await searchFiles(["../shared/**/*"], { cwd })).items)).toEqual(["shared/src/a.txt"]);
         const direct = await searchFiles(["../shared/node_modules/dep/b.txt", "../shared/.git/c.txt"], { cwd });
         expect(direct.items).toEqual([]);
+        // The paths exist, so they are skipped, not "not found"
+        expect(direct.ok).toBe(true);
+        expect((await searchFiles(["../shared/node_modules/missing.txt"], { cwd })).ok).toBe(false);
     });
 });

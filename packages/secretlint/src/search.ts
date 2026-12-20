@@ -119,16 +119,15 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
     /**
      * If the result is empty because every match was filtered out by an
      * ignore file or was a skipped symlink, suppress the "not found target
-     * file" error. The fallback walk drops the file-based cascade (`ignoreFileNames: []`) but
-     * keeps SKIP_DIRECTORY_NAMES and DEFAULT_IGNORE_PATTERNS so we never descend into `.git/` or
-     * `node_modules/` just to answer this diagnostic question.
+     * file" error. The fallback walk drops the file-based cascade (`ignoreFileNames: []`) and
+     * SKIP_DIRECTORY_NAMES, so a path in `.git/` or `node_modules/` that exists is not "not found".
      */
     const itemsWithoutIgnore = await walk({
         cwd: options.cwd,
         patterns,
         ignoreFileNames: [],
         ignoreRules: [DEFAULT_IGNORE_PATTERNS],
-        skipDirectoryNames: SKIP_DIRECTORY_NAMES,
+        // No skipDirectoryNames: this walk runs only when nothing was selected, so entering those directories costs nothing otherwise
         noGlob: options.noGlob,
         // A secret is often in a dotfile such as `.env`, so `**/*` selects dotfiles too
         dot: true,
