@@ -306,6 +306,7 @@ Node.jsは、名前付きのクラスの隣に`-`がある（`[[:alpha:]-]`）�
 - パスとして書いたリンク（`secretlint link`）: リンクの先はlintしません。
 - リンクの下のパス（`secretlint link/file.txt`）: そのファイルはlintしません。
 - globの先頭にあるリンク（`secretlint "link/**/*"`）: リンクの下は何もlintしません。`{link,src}/**/*`では、`src`だけを探します。
+- リンクである無視ファイル（`.gitignore`や`.secretlintignore`）: Gitと同じく読みません。globで見つけたファイルにも、パスで渡したファイルにも、同じ結果になります。
 
 リンクの先をlintするには、開発者は実際のパスを渡すか、そのディレクトリでコマンドを実行します。
 

@@ -306,6 +306,7 @@ The rule is the same wherever the link comes from:
 - A link written as a path, as with `secretlint link`: its target is not linted.
 - A path below a link, as with `secretlint link/file.txt`: the file is not linted.
 - A link at the start of a glob, as with `secretlint "link/**/*"`: nothing below the link is linted. With `{link,src}/**/*`, only `src` is searched.
+- An ignore file (`.gitignore` or `.secretlintignore`) that is a link: it is not read, as in Git. A file gets the same result when it is found by a glob and when its path is given.
 
 To lint the target, the developer passes its real path or runs the command in that directory.
 
