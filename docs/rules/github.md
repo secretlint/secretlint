@@ -22,6 +22,7 @@ Via `.secretlintrc.json`(Recommended)
 ## MessageIDs
 
 ### GITHUB_TOKEN
+
 > found GitHub Token({{typeName}}): {{KEY}}
 
 Disallow to write GitHub Token.
@@ -42,3 +43,21 @@ This rule can detect a new format of GitHub Token.
 
 - `allows: string[]`
     - Allows a list of [RegExp-like String](https://github.com/textlint/regexp-string-matcher#regexp-like-string)
+- `checkChecksum: boolean` (default: `true`)
+    - Validate the CRC32 checksum of classic 40-character tokens (`ghp_`, `gho_`, `ghu_`, `ghs_`, and `ghr_` with a Base62 body), and do not report a match whose checksum is invalid, such as a made-up example token. Set `false` to report these matches too.
+    - A classic token has 30 Base62 characters of random data and a six-character Base62 CRC32 checksum of that data. See [Behind GitHub's new authentication token formats](https://github.blog/engineering/platform-security/behind-githubs-new-authentication-token-formats/).
+    - Fine-grained personal access tokens (`github_pat_`), JWT-style installation tokens, and other token shapes are reported as before. Their checksum is not checked.
+    - The check runs locally. A valid checksum does not mean that the token is active.
+
+```json
+{
+    "rules": [
+        {
+            "id": "@secretlint/secretlint-rule-github",
+            "options": {
+                "checkChecksum": false
+            }
+        }
+    ]
+}
+```

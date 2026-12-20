@@ -15,6 +15,11 @@ export type Options = {
      * See https://github.com/textlint/regexp-string-matcher#regexp-like-string
      **/
     allows?: string[];
+    /**
+     * Validate the CRC32 checksum of classic 40-character tokens (ghp_, gho_, ghu_, ghs_, ghr_ with a Base62 body).
+     * Matches with an invalid checksum are not reported. Enabled by default; set `false` to report them.
+     **/
+    checkChecksum?: boolean;
 };
 
 type GITHUB_TOKEN_TYPE = "ghp" | "gho" | "ghu" | "ghs" | "ghr" | "github_pat";
@@ -33,11 +38,32 @@ const typeMap = new Map<GITHUB_TOKEN_TYPE, string>([
     ["github_pat", "fine-grained personal access tokens"],
 ]);
 
-// FIXME: GitHub Token implement CRC-32 checksum
-// We need to check it
-// https://github.blog/2021-04-05-behind-githubs-new-authentication-token-formats/
-const validChecksum = (_token: string): boolean => {
-    return true;
+const BASE62_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+const CLASSIC_TOKEN = /^gh[pousr]_([A-Za-z0-9]{30})([A-Za-z0-9]{6})$/;
+
+/**
+ * A classic token has 30 Base62 characters of random data and a six-character Base62 CRC32 checksum of that data.
+ * https://github.blog/engineering/platform-security/behind-githubs-new-authentication-token-formats/
+ * Tokens that are not in this shape (fine-grained PATs, JWT-style installation tokens, bodies with "_") are not checked.
+ */
+const validChecksum = (token: string): boolean => {
+    const match = CLASSIC_TOKEN.exec(token);
+    if (!match) {
+        return true;
+    }
+    const [, entropy, encodedChecksum] = match;
+    let crc = 0xffffffff;
+    for (let i = 0; i < entropy.length; i++) {
+        crc ^= entropy.charCodeAt(i);
+        for (let bit = 0; bit < 8; bit++) {
+            crc = crc & 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
+        }
+    }
+    let checksum = 0;
+    for (let i = 0; i < encodedChecksum.length; i++) {
+        checksum = checksum * 62 + BASE62_ALPHABET.indexOf(encodedChecksum[i]);
+    }
+    return (crc ^ 0xffffffff) >>> 0 === checksum;
 };
 
 const reportGitHubToken: SecretLintRulePattern<Options>["report"] = (match, context) => {
@@ -46,7 +72,7 @@ const reportGitHubToken: SecretLintRulePattern<Options>["report"] = (match, cont
     if (!typeName) {
         throw new Error("Unknown type:" + typeName);
     }
-    if (!validChecksum(match.text)) {
+    if (context.options.checkChecksum !== false && !validChecksum(match.text)) {
         return;
     }
     const allowedResults = matchPatterns(match.text, context.options.allows ?? []);
