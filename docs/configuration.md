@@ -132,56 +132,95 @@ For example, If you want to ignore "AWSAccountID" and "AWSAccessKeyID" of "@secr
 
 ### `.secretlintignore`
 
-You can tell Secretlint to ignore specific files and directories by creating an `.secretlintignore` file. It can be in any directory, like `.gitignore`, and its rules apply to that directory and the directories below it.
+Use `.secretlintignore` to leave files and directories out of linting.
 
-The `.secretlintignore` file is a plain text file where each line is a rule indicating which paths should be omitted from linting. For example, the following will omit all JavaScript files:
-
-```text
-**/*.js
-```
-
-`.secretlintignore` define syntax
-
-- Lines beginning with `#` are treated as comments and do not affect ignore patterns
-- Paths are relative to the directory of the `.secretlintignore` file. The file given by `--secretlintignore` is the exception: its paths are relative to the working directory
-- A rule with a `/` at the start or in the middle is anchored to that directory: `/dist` ignores only `dist` next to the `.secretlintignore` file, and `docs/*.md` only `docs` there. A rule without one, such as `dist` or `*.log`, matches at any depth below it
-- Lines preceded by `!` are negated patterns that re-include a pattern that was ignored by an earlier pattern.
-- Ignore patterns behave according to the `.gitignore` [specification](https://git-scm.com/docs/gitignore).
-
-Of particular note is that like `.gitignore` files, all paths used as patterns for `.secretlintignore` must use forward slashes as their path separators.
+Example:
 
 ```text
-# Valid - use \
-/config/*.pem
+# Ignore files at any depth:
+*.pem
 
-# Invalid
-\config\*.pem
+# Ignore a directory next to this file, but not a directory of the same name below it:
+/fixtures/
+
+# Do not ignore a file that a rule above ignores:
+!keep.pem
 ```
 
-Please see [`.gitignore`'s specification](https://git-scm.com/docs/gitignore) for further examples of valid syntax.
+A `.secretlintignore` file has the same format as a [`.gitignore` file of Git](https://git-scm.com/docs/gitignore#_pattern_format):
+
+- `*.pem` or `fixtures` (no `/`, or only a `/` at the end) matches at any depth below the file.
+- A line with `/` at the start or in the middle, such as `/fixtures/` or `docs/draft.md`, is matched from the directory of the `.secretlintignore` file.
+- A line that starts with `!` includes again a path that an earlier line ignores. A line that starts with `#` is a comment.
+- Write `/` as the separator, also on Windows.
+
+Secretlint reads `.secretlintignore` and `.gitignore` in the working directory and in every directory below it, like Git.
+The rules of a file apply to its directory and below, and the rules of a deeper file are stronger.
+Files in the directories above the working directory, or outside it, are not read.
+
+Example: the project has these ignore files, and Secretlint runs in the project directory.
+
+`.secretlintignore`:
+
+```text
+*.pem
+/fixtures/
+```
+
+`docs/.secretlintignore`:
+
+```text
+!keep.pem
+/api/
+```
+
+`.gitignore`:
+
+```text
+dist/
+!key.pem
+```
+
+`secretlint "**/*"` gives these results:
+
+| File | Result |
+| --- | --- |
+| `README.md` | Linted |
+| `key.pem` | Ignored by `*.pem` in `.secretlintignore`. `!key.pem` in `.gitignore` does not include it again, because `!` works only within the same kind of ignore file |
+| `dist/app.js` | Ignored by `dist/` in `.gitignore` |
+| `fixtures/a.txt` | Ignored by `/fixtures/` in `.secretlintignore` |
+| `docs/fixtures/b.txt` | Linted: `/fixtures/` is matched from the directory of `.secretlintignore`, so it is only the top `fixtures/` |
+| `docs/key.pem` | Ignored by `*.pem` in `.secretlintignore` |
+| `docs/keep.pem` | Linted: `!keep.pem` in `docs/.secretlintignore` includes it again |
+| `docs/api/token.txt` | Ignored by `/api/` in `docs/.secretlintignore` (matched from `docs/`) |
+
+To lint the files that `.gitignore` ignores, pass `--no-gitignore`.
+A file that is ignored is not linted even if you give its path to Secretlint.
 
 #### Ignoring by default
 
-Currently, secretlint ignore following file by default:
+Secretlint always ignores these files and directories:
 
+- `.git` and `node_modules` directories
+- The configuration files: `.secretlintrc`, and `.secretlintrc.json`, `.yaml`, `.yml`, `.js`, `.cjs`, and `.ts`
+- Files whose names start with `.secretlintignore`
+
+### Using an Additional Ignore File
+
+`--secretlintignore` gives one more ignore file, which is read in addition to the `.secretlintignore` and `.gitignore` files.
+Its path and its rules are relative to the working directory, like [`core.excludesFile`](https://git-scm.com/docs/gitignore) of Git.
+
+Example: `extra-ignore` has this line, in the project above.
+
+```text
+README.md
 ```
-[
-    "**/.git/**",
-    "**/node_modules/**",
-    "**/.secretlintrc/**",
-    "**/.secretlintrc.{json,yaml,yml,js,cjs,ts}/**",
-    "**/.secretlintignore*/**"
-]
+
+```sh
+secretlint "**/*" --secretlintignore=extra-ignore
 ```
 
-### Using an Alternate Ignoring File
-
-You can use specified file as ignoring configuration.
-you can specify it on the command line using the `--secretlintignore` option.
-
-For example, you can use `.gitignore` file because it has the same format:
-
-    secretlint --secretlintignore .gitignore "**/*"
+This lints the same files as `secretlint "**/*"` without `README.md`.
 
 ## Ignoring error by comments
 
