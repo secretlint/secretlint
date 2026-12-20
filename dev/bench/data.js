@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797762700639,
+  "lastUpdate": 1797769400131,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -63688,6 +63688,44 @@ window.BENCHMARK_DATA = {
             "range": "±0.87%",
             "unit": "ops/sec",
             "extra": "16 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "azu@users.noreply.github.com",
+            "name": "azu",
+            "username": "azu"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f961d00551dfedf5c1175b531dafdd501b9b160e",
+          "message": "feat(walker): skip directories and files by name everywhere (skipDirectoryNames, skipFileNames) (#1867)\n\n<!-- claude-projects-attribution: {\"github_login\":\"azu\"} -->\n_Requested by **azu** · [project\nthread](https://claude.ai/code/project/chan_01ChfsKF1sN6vYsJMPZ7PuDt?thread=cmsg_01ChfsKF1sN6vYsJMPZ7PuDtUTeNqcPEGUhPJ3mYohNw3F)_\n\n## Problem\n\nThe built-in `.git` and `node_modules` exclusions were ignore rules\n(`**/.git`, `**/node_modules`) passed in `ignoreRules`, which are\nmatched from `cwd`. A glob or a path that goes outside `cwd` is not\nmatched by them, so `secretlint \"../shared/**/*\"` searched\n`../shared/node_modules/**` and `../shared/.git/**`. Found by Devin on\ntextlint/textlint#2255, where textlint passes the same exclusions.\n\n## Change\n\nNew walker option `skipDirectoryNames: string[]`. A directory whose name\nis in the list is never searched, wherever it is:\n\n- below `cwd` at any depth (the walk does not enter it);\n- outside `cwd` (`../shared/node_modules`, `../*/**`, `/abs/**`);\n- on the path of an entry of `patterns`: `node_modules/a.js`,\n`node_modules`, and `node_modules/**` select nothing, as the ignore\nrules already did for paths inside `cwd`.\n\n`cwd` and the directories above it are not checked, so a run inside\n`node_modules/some-package` still works (path from `cwd`, without `..`).\nThe names follow `ignoreCase`.\n\nNew walker option `skipFileNames: string[]`, the same for files: a file\nwhose name is in the list is never selected, in any directory, also\noutside `cwd` and for a path given in `patterns`. A directory with such\na name is still walked.\n\nBoth options take whole names, not patterns, so each check is one `Set`\nlookup (azu chose the efficient way). The names follow `ignoreCase`.\n\nsecretlint passes `skipDirectoryNames: [\".git\", \"node_modules\"]` and\n`skipFileNames` with `.secretlintrc`, its `.json` / `.yaml` / `.yml` /\n`.js` / `.cjs` / `.ts` forms, and `.secretlintignore`. Its built-in\nignore rules are gone; `ignoreRules` now holds only the rules of\n`--secretlintignore`. The old rule `**/.secretlintignore*` becomes the\nexact name `.secretlintignore`: the prefix had no documented use, and\nazu agreed to fix it, so `.secretlintignore.bak` is now linted.\n`ignoreRules` are unchanged: gitignore meaning, matched from `cwd`, and\nthe docs now say that they are matched from `cwd` (`/dist` is\n`<cwd>/dist`), and the rules of an ignore file from its directory, and\nthat they do not reach outside `cwd` (azu asked to make the cwd base\nclear).\n\n## Why the name `skipDirectoryNames`\n\n- **Not `ignoreDirectoryNames`**: `ignoreFileNames` means \"names of\nignore files\" (`.gitignore`), so `ignoreDirectoryNames` would read as\n\"names of ignore directories\". \"ignore\" in the walker also means the\n`.gitignore` machinery, and this option is deliberately not part of it\n(no anchoring, no `!`, no sources).\n- **Not `exclude…`**: an exclusion is a `!pattern` entry of `patterns`.\n- **`skip`**: the walker does not enter the directory, as \"skipped\" is\nalready used for symlinks. `…DirectoryNames` says that the entries are\nplain names, not globs or paths, in the same shape as `ignoreFileNames`.\n- **`skipFileNames`**: the same word for files. Two options, not one\nlist with a marker such as a trailing `/`, so each is a plain `Set` of\nnames.\n\n## Other tools (checked by running them, 2026-12-20)\n\nRuff, Biome, and git skip `.git` / `node_modules` (git: `.git` only) by\nname at any depth, also outside `cwd`. ESLint anchors `**/node_modules/`\nand `.git/` to the config directory. Prettier checks names for a path\ngiven directly, but passes `**/.git` from `cwd` to fast-glob for a walk,\nso `../shared/.git` leaks. node-glob's `ignore` is relative to `cwd` and\ndoes not reach `../`. ripgrep and oxlint have no `node_modules` default.\n\nThere is no CLI switch to lint these directories (azu: a generic means\nin the walker is enough).\n\n## Docs\n\n- walker README and JSDoc: `skipDirectoryNames`, `skipFileNames`, the\nexample uses them; `ignoreRules` = matched from `cwd`, `ignoreFileNames`\n= matched from the directory of the file, neither reaches outside `cwd`\n- sdev Requirements (en/ja): the built-in rules (`.git`, `node_modules`,\nthe config files, `.secretlintignore`) are names at any depth, also\noutside the working directory, with a scenario; sdev Design (en/ja): how\nthe walker checks names\n- docs/configuration.md and README: \"Ignoring by default\"\n\n## Tests\n\n- `walker/test/walk-skip-directory-names.test.ts`: below `cwd`,\n`ignoreCase`, outside `cwd` (`../shared/**`, `../shared`, `../*/**`),\npaths given directly, `cwd` inside `node_modules`, and `ignoreRules` not\nreaching outside `cwd`\n- `walker/test/walk-skip-file-names.test.ts`: every directory, whole\nnames only, `ignoreCase`, outside `cwd`, paths given directly, a\ndirectory with the name, a listed symlink with the name\n- `secretlint/test/secretlintignore.test.ts`:\n`searchFiles([\"../shared/**/*\"])`, direct paths, and config files\noutside `cwd` (failed before the change)\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n\n---------\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+          "timestamp": "2026-12-20T12:22:32Z",
+          "tree_id": "3e17e2aa5b5a951f76cdc2f869f0d13b217dfadb",
+          "url": "https://github.com/secretlint/secretlint/commit/f961d00551dfedf5c1175b531dafdd501b9b160e"
+        },
+        "date": 1797769396960,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 8.49,
+            "range": "±2.66%",
+            "unit": "ops/sec",
+            "extra": "26 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 7.41,
+            "range": "±1.46%",
+            "unit": "ops/sec",
+            "extra": "23 samples"
           }
         ]
       }
