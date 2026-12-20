@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795319041453,
+  "lastUpdate": 1797754267207,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -63308,6 +63308,44 @@ window.BENCHMARK_DATA = {
             "range": "±0.95%",
             "unit": "ops/sec",
             "extra": "25 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "azu@users.noreply.github.com",
+            "name": "azu",
+            "username": "azu"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fe055fd37c6e008ec3045c43cded07a475962204",
+          "message": "feat(walker)!: glob syntax of Node.js path.matchesGlob() without picomatch (#1854)\n\n## Summary\n\n`@secretlint/walker` no longer depends on `picomatch`. The globs of the\ncommand line are matched by the walker's own code (`include-glob.ts`),\nand their syntax is now the one of\n[`path.matchesGlob()`](https://nodejs.org/api/path.html#pathmatchesglobpath-pattern)\nof Node.js, with one addition: `*` and `**` also match names that start\nwith `.`.\n\nThis is a breaking change, for the next major version.\n\n## Why the syntax of Node.js\n\nNo standard defines the glob syntax that tools use (POSIX has only `*`,\n`?`, `[...]`). Until now the syntax was \"what picomatch does\", and some\nresults came from how picomatch builds a regular expression.\nThe new rule, written in the Requirements: a glob means what it means\nfor `path.matchesGlob()` of Node.js, and each difference needs a reason\nand is listed.\n\n`path.matchesGlob()` itself is not used (it was tried in #1855), because\nit has no option for dotfiles, it is slow in Node.js 22 (150-320 ms for\nthe 22,390 paths of vscode), and it matches with regular expressions.\n\n## What changes for users\n\n- `src/**` no longer matches `src` itself.\n- `[param]` in a glob is only a character class. A path that exists is\nstill linted as a path (the order is: `--no-glob`, existing path, glob).\n- `\\` is a path separator, not an escape character.\n- `{a}` and `${a,b}` are the characters themselves. `(a|b)` without\n`@?*+!` is the characters themselves.\n- A glob over a limit is an error (`GlobPatternError`), for example\n`{1..100000}.txt`.\n- An argument that starts with `!` is an exclusion for all the other\narguments: `secretlint \"**/*\" \"!src/**\"`. To start a glob with `!(...)`,\nwrite `@(!(a))`.\n- Braces are expanded before the directory to search is chosen:\n`{src,test}/**` searches only `src` and `test`.\n- A symlink is never followed, also when an argument names it:\n`secretlint link`, `secretlint link/file.txt`, and `secretlint\n\"link/**/*\"` no longer lint the target of `link` (before, only links\nfound while walking were skipped, and the README told users to pass the\nlink to scan its target). Pass the real path to lint the target. In the\nwalker, this is `followSymlinks: false`.\n- For users of `@secretlint/walker`: the options `ignoreFiles`,\n`extraIgnorePatterns`, and `extraIgnoreSources` are now\n`ignoreFileNames` (names of ignore files looked up in each directory)\nand `ignoreRules: string[][]` (sets of rules matched from `cwd`).\n\nDifferences from Node.js, each with its reason in the Requirements:\n\n- Names that start with `.` are matched (`secretlint \"**/*\"` lints\n`.env`). In the walker this is the `dot` option, false by default as in\nNode.js; the CLI passes `dot: true`.\n- The case of letters is never ignored (Node.js ignores it on Windows\nand macOS).\n- A glob over a limit is an error.\n\n## How it is matched\n\n- A pattern is read in the same steps as minimatch 10.2.6, which Node.js\n22/24/26 bundle: `\\` to `/`, brace expansion first, split at `/`, the\nsame tree for extglob.\n- The result is one Thompson NFA over the whole path, which runs as a\nlazy DFA (one table lookup for each character). The states that passed a\n`!(...)` carry the states of its content in the table and are dropped\nwhen the content matches. A `!(...)` inside a `!(...)`, and a table over\n2000 states, run without the table.\n- No JavaScript regular expression is built from a glob, so there is no\nReDoS. The time of a match is at most (states) x (length of the path).\n- `GlobPatternError` has `code` (`PATTERN_TOO_LONG`,\n`TOO_MANY_BRACE_EXPANSIONS`, `BRACES_TOO_DEEP`, `GROUPS_TOO_DEEP`,\n`TOO_MANY_NEGATIONS`, `PATTERN_TOO_COMPLEX`, `CONTROL_CHARACTER`) and\n`pattern`, so a program does not test the text of the message.\n- Limits: pattern length 4096, brace expansions 1024, brace depth 32,\ngroup depth 16, `!(...)` in a segment 32, states 50,000 (5000 with\n`!(...)`).\n\n## Tests\n\n- Random patterns and paths (fixed seeds) are compared with minimatch\n10.2.6 with the options of Node.js, with `dot` false and true. minimatch\nis a devDependency for this only.\n- A list of patterns is compared with `path.posix.matchesGlob()` of the\nrunning Node.js.\n- Tests for the limits, for the time of long names, and for the walker\n(`dot`, path before glob, `--no-glob`).\n\n## Speed\n\n22,390 paths of the vscode repository, Node.js 22.23.5, median ms. The\nwalk itself takes about 50 ms.\n\n| Pattern | minimatch 10.2.6 | this PR |\n| ------- | ---------------- | ------- |\n| `**/*.{js,ts}` | 10.7 | 8.7 |\n| `src/**/*.{ts,tsx,js}` | 10.5 | 6.5 |\n| `**/{src,test}/**/*.ts` | 10.5 | 9.2 |\n| `**/*.{json,md,yml,yaml,txt}` | 15.6 | 9.2 |\n| `**/*.@(js\\|ts)` | 10.5 | 9.2 |\n| `**/!(*.min).js` | 9.1 | 9.0 |\n\nWithout `!(...)` in the table, `**/!(*.min).js` took 155 ms.\npicomatch took 3-5 ms for the first patterns, and 5 seconds for\n`*a*a*a*a*a*b` against a name of 100 `a`; this PR takes about 1 ms for\nthat.\n\n## Documents\n\n- README: \"Glob patterns\" (path or glob, syntax table, differences from\nNode.js, limits)\n- `packages/@secretlint/walker/README.md`: \"Glob patterns\" in full, the\n`dot` option, and symlinks named in patterns\n- `docs/products/secretlint/features/file-selection/` Requirements and\nDesign (en, ja)\n\nhttps://claude.ai/code/session_01TSdrAFw7e9pALAE25oFMkB\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n\n---------\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+          "timestamp": "2026-12-20T08:10:13Z",
+          "tree_id": "89bfd3c80fd40026f110ca39ce90fa53fb4cc16f",
+          "url": "https://github.com/secretlint/secretlint/commit/fe055fd37c6e008ec3045c43cded07a475962204"
+        },
+        "date": 1797754263524,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 7.12,
+            "range": "±3.38%",
+            "unit": "ops/sec",
+            "extra": "23 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 6.13,
+            "range": "±0.68%",
+            "unit": "ops/sec",
+            "extra": "20 samples"
           }
         ]
       }
