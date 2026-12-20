@@ -12,12 +12,12 @@
  * The matcher does not use a regular expression, and it does not try all the ways to match `*`:
  * a pattern such as `*a*a*a*a*b` would take exponential time with them, and an ignore file can come
  * from a repository that the user does not trust. When a match fails, only the last `*` and the last `**`
- * are moved forward, which is enough to find a match if there is one. See {@link compileGlob}.
+ * are moved forward, which is enough to find a match if there is one. See {@link compileGitignorePattern}.
  *
  * This module does not depend on Node.js or on other modules.
  */
 
-export type GlobOptions = {
+export type GitignorePatternOptions = {
     /**
      * The text is a path: `*`, `?`, and a character class do not match `/`,
      * and `**` between slashes matches any number of directories.
@@ -109,7 +109,7 @@ const getPosixClassTable = (name: string, caseFold: boolean): Uint8Array | null 
 const parseClass = (
     pattern: string,
     start: number,
-    options: GlobOptions,
+    options: GitignorePatternOptions,
 ): { table: Uint8Array; end: number } | null => {
     const length = pattern.length;
     let index = start + 1;
@@ -191,7 +191,7 @@ const parseClass = (
 };
 
 /** A matcher of a compiled pattern */
-export type Glob = {
+export type GitignorePattern = {
     /**
      * Test the whole text. The text is converted by {@link toByteString}, and it is in lowercase if `caseFold` is true.
      */
@@ -224,7 +224,10 @@ const GLOBSTAR_DIRECTORIES = 5;
  *   can also match the bytes between the places, so the first place is enough.
  * - `**` is after a `/` of the pattern (or at its beginning), so the same is true for the parts between two `**`.
  */
-export const compileGlob = (rawPattern: string, options: GlobOptions): Glob | null => {
+export const compileGitignorePattern = (
+    rawPattern: string,
+    options: GitignorePatternOptions,
+): GitignorePattern | null => {
     const { pathname, caseFold } = options;
     const pattern = toByteString(rawPattern);
     const length = pattern.length;

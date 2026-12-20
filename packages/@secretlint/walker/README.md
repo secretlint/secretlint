@@ -65,7 +65,7 @@ A glob pattern that starts with `!` leaves out the files that the rest of it mat
 
 The syntax of a glob pattern is the one of [`path.matchesGlob()`](https://nodejs.org/docs/latest-v24.x/api/path.html#pathmatchesglobpath-pattern) of Node.js, with the two [differences](#differences-from-nodejs) below.
 Node.js matches with [minimatch](https://github.com/isaacs/minimatch) and describes the syntax in ["Glob patterns" of its `fs` documentation](https://github.com/nodejs/node/blob/main/doc/api/fs.md#glob-patterns).
-This package does not depend on minimatch or on `path.matchesGlob()`: it has its own matcher (`src/include-glob.ts`).
+This package does not depend on minimatch or on `path.matchesGlob()`: it has its own matcher (`src/glob-pattern.ts`).
 
 A pattern is read in these steps:
 
@@ -164,7 +164,7 @@ try {
 ### Tests against minimatch
 
 Node.js 22, 24 and 26 bundle minimatch 10.2.6 and call it with fixed options. This version is in `devDependencies`, only for the tests.
-`test/include-glob.test.ts` compares the matcher with it for random patterns and paths, with `dot` false and true, and with `path.matchesGlob()` of the Node.js that runs the tests.
+`test/glob-pattern.test.ts` compares the matcher with it for random patterns and paths, with `dot` false and true, and with `path.matchesGlob()` of the Node.js that runs the tests.
 
 ### Ignore rules
 

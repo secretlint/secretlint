@@ -10,7 +10,7 @@ import {
     type IgnoreChain,
 } from "./ignore-stack.js";
 import { isDynamicPattern, splitGlobRoot } from "./glob-root.js";
-import { compileIncludeGlob } from "./include-glob.js";
+import { compileGlobPattern } from "./glob-pattern.js";
 import { relativeFrom } from "./relative.js";
 
 /** Public options for {@link walk}. */
@@ -81,7 +81,7 @@ type CompiledMatcher = ((relPath: string) => boolean) | null;
 /**
  * Compile a list of glob patterns into a single matcher.
  *
- * The patterns are matched by `include-glob.ts`, not by the matcher of the ignore rules (`glob.ts`):
+ * The patterns are matched by `glob-pattern.ts`, not by the matcher of the ignore rules (`gitignore-pattern.ts`):
  * include patterns have the syntax of `path.matchesGlob()` of Node.js, such as brace expansion (`**\/*.{ts,js}`).
  * Ignore rules have the syntax of `.gitignore`, which has no braces, and the two are not unified.
  *
@@ -103,9 +103,9 @@ const compileMatcher = (patterns: readonly string[], dot: boolean): CompiledMatc
     const negatives: ((p: string) => boolean)[] = [];
     for (const pattern of patterns) {
         if (pattern.startsWith("!")) {
-            negatives.push(compileIncludeGlob(pattern.slice(1), { dot }));
+            negatives.push(compileGlobPattern(pattern.slice(1), { dot }));
         } else {
-            positives.push(compileIncludeGlob(pattern, { dot }));
+            positives.push(compileGlobPattern(pattern, { dot }));
         }
     }
     return (relPath) => {

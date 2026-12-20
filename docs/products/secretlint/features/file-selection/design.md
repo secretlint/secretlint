@@ -29,10 +29,10 @@ Symbolic links, and the lint of the chosen files.
 `groupPatterns()` of the walker decides it for each entry of `patterns`, in the order of the Requirements: `noGlob`, then `statSync()` of the entry, then a glob.
 An entry without a glob character (`*`, `?`, `[`, `]`, `{`, `}`, or `(` after one of `@+!`) is a path without the `statSync()`: as a glob it could match only the path itself, so the result is the same and one call is saved.
 
-The walker splits a glob into the directory to walk, which is the segments before the first one with a glob character, and the rest. The rest is compiled by `compileIncludeGlob()` of `include-glob.ts` and tested against the path of each file from that directory.
+The walker splits a glob into the directory to walk, which is the segments before the first one with a glob character, and the rest. The rest is compiled by `compileGlobPattern()` of `glob-pattern.ts` and tested against the path of each file from that directory.
 A glob that starts with `!` is compiled without the `!`, and a file that it matches is left out.
 
-### The globs are matched by `include-glob.ts`, in the way of minimatch
+### The globs are matched by `glob-pattern.ts`, in the way of minimatch
 
 `path.matchesGlob()` of Node.js matches with the minimatch that Node.js bundles (10.2.6 in Node.js 22, 24 and 26), with the options `windowsPathsNoEscape`, `nonegate`, `nocomment`, and `optimizationLevel: 2`. So the reference of the syntax is, in practice, minimatch with these options.
 
@@ -42,10 +42,10 @@ A glob that starts with `!` is compiled without the `!`, and a file that it matc
 - It compiles the pattern again for each call in Node.js 22, and it took 150 to 320 ms for the 22,390 paths of the vscode repository, where the walk takes about 50 ms. Node.js 24 keeps the compiled pattern and took 33 to 41 ms.
 - minimatch converts a segment into a regular expression, which can take exponential time (see [Time of a match of a glob](#time-of-a-match-of-a-glob)).
 
-`include-glob.ts` has no dependency, and it does not import Node.js or the other modules of the walker, so it can be used in other places later.
-The ignore rules are matched by `gitignore.ts` and `glob.ts`, which keep the meaning of Git and have no braces. The two are not merged: an option for braces in `glob.ts` would put the syntax of the command line into the matcher of Git, and a change for one syntax could change the other.
+`glob-pattern.ts` has no dependency, and it does not import Node.js or the other modules of the walker, so it can be used in other places later.
+The ignore rules are matched by `gitignore.ts` and `gitignore-pattern.ts`, which keep the meaning of Git and have no braces. The two are not merged: an option for braces in `gitignore-pattern.ts` would put the syntax of the command line into the matcher of Git, and a change for one syntax could change the other.
 
-`compileIncludeGlob(pattern, { dot })` reads a pattern in the same steps as minimatch, so that the results are the same also for patterns that are unusual:
+`compileGlobPattern(pattern, { dot })` reads a pattern in the same steps as minimatch, so that the results are the same also for patterns that are unusual:
 
 1. `\` is replaced with `/`.
 2. Braces are expanded into patterns, with the rules of the `brace-expansion` package that minimatch uses (for example, `${a,b}` and `{a}` are not expanded). The same patterns are used once.
@@ -66,7 +66,7 @@ The automaton is run in one of two ways:
 
 ### The globs are compared with minimatch in the tests
 
-`test/include-glob.test.ts` generates random patterns and random paths with a fixed seed, and checks that the results are the same as minimatch 10.2.6 with the options of Node.js, with `dot` false and true. minimatch is a devDependency for this purpose only, and its version is fixed to the one that Node.js bundles.
+`test/glob-pattern.test.ts` generates random patterns and random paths with a fixed seed, and checks that the results are the same as minimatch 10.2.6 with the options of Node.js, with `dot` false and true. minimatch is a devDependency for this purpose only, and its version is fixed to the one that Node.js bundles.
 The patterns are made of the syntax, of groups, and of syntax that is not closed or not valid. Patterns for which minimatch throws, and patterns over a limit, are not compared.
 A list of patterns is also compared with `path.matchesGlob()` of the Node.js that runs the tests, to find a change of Node.js.
 
@@ -81,7 +81,7 @@ The walker reads directories from the top, and tests each entry before it goes i
 
 ### The matcher has no dependency and follows Git
 
-The rules are matched by code in `@secretlint/walker` (`gitignore.ts` and `glob.ts`), not by a library.
+The rules are matched by code in `@secretlint/walker` (`gitignore.ts` and `gitignore-pattern.ts`), not by a library.
 The two modules do not import Node.js or the walker, so they can be used in other places later.
 
 The manual of Git leaves details to fnmatch(3), and libraries read them differently. The matcher takes what Git does as the answer:
@@ -113,7 +113,7 @@ The time of a test is at most in proportion to (the number of states of the patt
 - With the table, the deterministic automaton reads each character once.
 - Without the table, each character advances the active states once, and each `!(...)` adds one pass over each segment. A first version tested the content of a `!(...)` from each position separately, which took a time in proportion to the square of the length of a segment: 4 seconds for a name of 4000 characters. The pass from the end of the segment takes about a millisecond for the same name.
 
-The number of states is limited (see the Requirements: Limits), because some patterns need many: each `!(...)` has a copy of what follows it, so the size doubles with each `!(...)` in a row, and braces multiply the patterns. A pattern over a limit throws `GlobPatternError` before anything large is built. The error has a `code` for each limit, so a program does not test the text of the message. The limits in `include-glob.ts`:
+The number of states is limited (see the Requirements: Limits), because some patterns need many: each `!(...)` has a copy of what follows it, so the size doubles with each `!(...)` in a row, and braces multiply the patterns. A pattern over a limit throws `GlobPatternError` before anything large is built. The error has a `code` for each limit, so a program does not test the text of the message. The limits in `glob-pattern.ts`:
 
 | Limit | `code` | Value | Why |
 | ----- | ------ | ----- | --- |
@@ -132,7 +132,7 @@ A regular expression takes exponential time for some patterns: `*a*a*a*a*a*b` to
 
 On the 22,390 paths of the vscode repository (Node.js 22.23.5, median):
 
-| Pattern | minimatch 10.2.6 | `include-glob.ts` |
+| Pattern | minimatch 10.2.6 | `glob-pattern.ts` |
 | ------- | ---------------- | ----------------- |
 | `**/*.{js,ts}` | 10.7 ms | 8.7 ms |
 | `src/**/*.{ts,tsx,js}` | 10.5 ms | 6.5 ms |
@@ -188,7 +188,7 @@ sequenceDiagram
 
 - `walk({ cwd, patterns, ignoreFileNames, ignoreRules, ignoreCase, ... })` and `walkSync()` of `@secretlint/walker`. `ignoreFileNames` has the names of the ignore files that the walker looks up in each directory, and `ignoreRules` has sets of rules that are matched from `cwd`. The vocabulary has two words: an ignore file, and a rule, which is a line of one. `ignoreCase` is false by default in the library, like Git on a case-sensitive file system. The command always passes true.
 - `dot` of `walk()` is false by default in the library, like `path.matchesGlob()` of Node.js. The command always passes true.
-- `compileIncludeGlob(pattern, { dot })` returns a function that tests a relative path with `/`, and throws `GlobPatternError` for a pattern over a limit. It is internal to `@secretlint/walker`, and `GlobPatternError` is exported. The error has `code` (see [Time of a match of a glob](#time-of-a-match-of-a-glob)) and `pattern`.
+- `compileGlobPattern(pattern, { dot })` returns a function that tests a relative path with `/`, and throws `GlobPatternError` for a pattern over a limit. It is internal to `@secretlint/walker`, and `GlobPatternError` is exported. The error has `code` (see [Time of a match of a glob](#time-of-a-match-of-a-glob)) and `pattern`.
 - `compileGitignore(contents, { ignoreCase })` returns a matcher with `test(path)` for a path, and `forDirectory(dir)` and `testEntry(rules, name, isDirectory)` for the entries of a directory. It is internal to `@secretlint/walker`.
 
 ## External service integration
@@ -228,8 +228,8 @@ Its syntax has no description other than its code: some results depend on how it
 
 ### Use `path.matchesGlob()` or `fs.glob()` of Node.js
 
-It would need no code for the syntax. It was tried (pull request 1855) and not used: Node.js has no option for names that start with `.`, it is slow in Node.js 22, and the regular expressions of minimatch can take exponential time. See [The globs are matched by `include-glob.ts`, in the way of minimatch](#the-globs-are-matched-by-include-globts-in-the-way-of-minimatch).
-The development version of Node.js moves the matching into native code with a flag for `.` that the API does not give yet. If Node.js gives the option, and its time is bounded, `include-glob.ts` can be replaced by it, because the syntax is the same.
+It would need no code for the syntax. It was tried (pull request 1855) and not used: Node.js has no option for names that start with `.`, it is slow in Node.js 22, and the regular expressions of minimatch can take exponential time. See [The globs are matched by `glob-pattern.ts`, in the way of minimatch](#the-globs-are-matched-by-glob-patternts-in-the-way-of-minimatch).
+The development version of Node.js moves the matching into native code with a flag for `.` that the API does not give yet. If Node.js gives the option, and its time is bounded, `glob-pattern.ts` can be replaced by it, because the syntax is the same.
 
 ### Depend on minimatch
 
@@ -243,9 +243,9 @@ Only `*`, `?`, `**`, `[...]`, and `{a,b}`, which POSIX, EditorConfig, the Langua
 
 Bash has a manual, and it can be run as the reference in the tests, as Git is for the ignore rules. It is not installed on Windows by default, its results depend on options (`extglob`, `globstar`, `dotglob`), and `\` is its escape character, which is the path separator of Windows.
 
-### Add braces to `glob.ts`
+### Add braces to `gitignore-pattern.ts`
 
-`glob.ts` matches the rules of `.gitignore`, which have no braces. Adding braces to it, or an option for them, would mix the syntax of the command line into the matcher of Git. The syntaxes are kept in separate modules (see the Requirements: globs have braces, ignore rules do not).
+`gitignore-pattern.ts` matches the rules of `.gitignore`, which have no braces. Adding braces to it, or an option for them, would mix the syntax of the command line into the matcher of Git. The syntaxes are kept in separate modules (see the Requirements: globs have braces, ignore rules do not).
 
 ### Compile braces as alternatives in the automaton
 

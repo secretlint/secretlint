@@ -17,7 +17,7 @@
  * - the `dot` option: when true, `*`, `?`, `[...]` and `**` also match a name that starts with `.`
  * - matching is case-sensitive on every platform
  *
- * This is not the syntax of the ignore rules (`glob.ts`), which is the one of `.gitignore`.
+ * This is not the syntax of the ignore rules (`gitignore-pattern.ts`), which is the one of `.gitignore`.
  *
  * # Time and memory
  *
@@ -1731,9 +1731,9 @@ const createLazyDfa = (automaton: Automaton, start: number, match: number): ((te
 };
 
 /** Tests a path. The path is relative, its separators are `/`, and it has no `.` or `..` segment. */
-export type IncludeGlob = (path: string) => boolean;
+export type GlobPattern = (path: string) => boolean;
 
-export type IncludeGlobOptions = {
+export type GlobPatternOptions = {
     /**
      * Whether `*`, `?`, `[...]` and `**` match a name that starts with `.`.
      * false is what `path.matchesGlob()` of Node.js does. Default: false
@@ -1745,7 +1745,7 @@ export type IncludeGlobOptions = {
  * Compile a glob pattern into a function that tests a path.
  * Throws {@link GlobPatternError} if the pattern is over a limit.
  */
-export const compileIncludeGlob = (rawPattern: string, options: IncludeGlobOptions = {}): IncludeGlob => {
+export const compileGlobPattern = (rawPattern: string, options: GlobPatternOptions = {}): GlobPattern => {
     const dot = options.dot === true;
     if (rawPattern.length > MAX_PATTERN_LENGTH) {
         throw new GlobPatternError(

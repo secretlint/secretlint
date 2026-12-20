@@ -29,10 +29,10 @@ Requirementsと同じく、globと無視ルールだけを扱います。
 walkerの`groupPatterns()`が、`patterns`の要素ごとにRequirementsの順番で決めます。`noGlob`、その要素の`statSync()`、globの順です。
 globの文字（`*`、`?`、`[`、`]`、`{`、`}`と、`@+!`のどれかの後の`(`）がない要素は、`statSync()`をせずにパスとします。globとして読んでもそのパス自身にしか一致しないので、結果は同じで、呼び出しが一回減ります。
 
-walkerはglobを、歩くディレクトリと残りの部分に分けます。歩くディレクトリは、globの文字がある最初のセグメントより前のセグメントです。残りの部分は`include-glob.ts`の`compileIncludeGlob()`でコンパイルし、そのディレクトリからの各ファイルのパスを調べます。
+walkerはglobを、歩くディレクトリと残りの部分に分けます。歩くディレクトリは、globの文字がある最初のセグメントより前のセグメントです。残りの部分は`glob-pattern.ts`の`compileGlobPattern()`でコンパイルし、そのディレクトリからの各ファイルのパスを調べます。
 `!`で始まるglobは`!`を除いてコンパイルし、一致したファイルを対象から外します。
 
-### globは`include-glob.ts`で、minimatchと同じ手順で照合する
+### globは`glob-pattern.ts`で、minimatchと同じ手順で照合する
 
 Node.jsの`path.matchesGlob()`は、Node.jsに同梱されたminimatch（Node.js 22、24、26では10.2.6）で照合します。オプションは`windowsPathsNoEscape`、`nonegate`、`nocomment`、`optimizationLevel: 2`です。そのため、書き方の基準は、実際にはこのオプションを付けたminimatchです。
 
@@ -42,10 +42,10 @@ Node.jsの`path.matchesGlob()`は、Node.jsに同梱されたminimatch（Node.js
 - Node.js 22では呼び出しのたびにパターンをコンパイルし直します。vscodeリポジトリの22,390個のパスで150から320ミリ秒かかりました。同じリポジトリのwalkは約50ミリ秒です。Node.js 24はコンパイルしたパターンを保持し、33から41ミリ秒でした。
 - minimatchはセグメントを正規表現に変換します。正規表現は指数的な時間がかかることがあります（[globの照合にかかる時間](#globの照合にかかる時間)を参照）。
 
-`include-glob.ts`は依存を持たず、Node.jsやwalkerのほかのモジュールをimportしないので、あとで別の場所でも使えます。
-無視ルールは、Gitの意味を保ち波括弧のない`gitignore.ts`と`glob.ts`で照合します。二つはまとめません。`glob.ts`に波括弧のオプションを足すと、コマンドラインの書き方がGitの照合に入り込み、一方の書き方の変更がもう一方を変えうるためです。
+`glob-pattern.ts`は依存を持たず、Node.jsやwalkerのほかのモジュールをimportしないので、あとで別の場所でも使えます。
+無視ルールは、Gitの意味を保ち波括弧のない`gitignore.ts`と`gitignore-pattern.ts`で照合します。二つはまとめません。`gitignore-pattern.ts`に波括弧のオプションを足すと、コマンドラインの書き方がGitの照合に入り込み、一方の書き方の変更がもう一方を変えうるためです。
 
-`compileIncludeGlob(pattern, { dot })`は、minimatchと同じ手順でパターンを読みます。変わったパターンでも結果を同じにするためです。
+`compileGlobPattern(pattern, { dot })`は、minimatchと同じ手順でパターンを読みます。変わったパターンでも結果を同じにするためです。
 
 1. `\`を`/`に置き換えます。
 2. minimatchが使う`brace-expansion`パッケージのルールで、波括弧をパターンに展開します（たとえば`${a,b}`と`{a}`は展開しません）。同じパターンは一度だけ使います。
@@ -66,7 +66,7 @@ Node.jsの`path.matchesGlob()`は、Node.jsに同梱されたminimatch（Node.js
 
 ### テストでglobをminimatchと突き合わせる
 
-`test/include-glob.test.ts`は、固定したシードでランダムなパターンとランダムなパスを作り、`dot`がfalseのときとtrueのときに、結果がNode.jsのオプションを付けたminimatch 10.2.6と同じことを確かめます。minimatchはこのためだけのdevDependencyで、バージョンはNode.jsが同梱しているものに固定します。
+`test/glob-pattern.test.ts`は、固定したシードでランダムなパターンとランダムなパスを作り、`dot`がfalseのときとtrueのときに、結果がNode.jsのオプションを付けたminimatch 10.2.6と同じことを確かめます。minimatchはこのためだけのdevDependencyで、バージョンはNode.jsが同梱しているものに固定します。
 パターンは、書き方、グループ、閉じていない記法や無効な記法から作ります。minimatchが例外を投げるパターンと、上限を超えるパターンは比べません。
 パターンの一覧を、テストを実行しているNode.jsの`path.matchesGlob()`とも比べます。Node.jsの変更に気づくためです。
 
@@ -81,7 +81,7 @@ walkerはディレクトリを上から読み、ディレクトリに入る前�
 
 ### 照合は依存を持たず、Gitに合わせる
 
-ルールの照合は、ライブラリではなく`@secretlint/walker`の中のコード（`gitignore.ts`と`glob.ts`）で行います。
+ルールの照合は、ライブラリではなく`@secretlint/walker`の中のコード（`gitignore.ts`と`gitignore-pattern.ts`）で行います。
 この二つのモジュールはNode.jsもwalkerもimportしないので、あとでほかの場所でも使えます。
 
 Gitのマニュアルは細部をfnmatch(3)に任せており、ライブラリによって解釈が違います。照合はGitの実際の挙動を正解とします。
@@ -113,7 +113,7 @@ Gitのマニュアルは細部をfnmatch(3)に任せており、ライブラリ�
 - 表を使う方法では、決定性オートマトンが各文字を一度だけ読みます。
 - 表を使わない方法では、一文字ごとに有効な状態を一度進め、`!(...)`一つにつきセグメントごとに一回の走査が加わります。最初の版は`!(...)`の中身を位置ごとに別々に調べていたので、セグメントの長さの2乗に比例する時間がかかり、4000文字の名前で4秒かかりました。セグメントの末尾からの走査では、同じ名前で約1ミリ秒です。
 
-パターンによっては状態が多く必要になるので、状態の数に上限を設けます（Requirementsの「上限」を参照）。`!(...)`は後に続くものの複製を持つので、`!(...)`が一つ続くごとに大きさが2倍になります。また、波括弧はパターンの数を掛け算で増やします。上限を超えるパターンは、大きなものを作る前に`GlobPatternError`を投げます。エラーは上限ごとの`code`を持つので、プログラムはメッセージの文字列を調べずに済みます。`include-glob.ts`の上限は次のとおりです。
+パターンによっては状態が多く必要になるので、状態の数に上限を設けます（Requirementsの「上限」を参照）。`!(...)`は後に続くものの複製を持つので、`!(...)`が一つ続くごとに大きさが2倍になります。また、波括弧はパターンの数を掛け算で増やします。上限を超えるパターンは、大きなものを作る前に`GlobPatternError`を投げます。エラーは上限ごとの`code`を持つので、プログラムはメッセージの文字列を調べずに済みます。`glob-pattern.ts`の上限は次のとおりです。
 
 | 上限 | `code` | 値 | 理由 |
 | ---- | ------ | -- | ---- |
@@ -132,7 +132,7 @@ Gitのマニュアルは細部をfnmatch(3)に任せており、ライブラリ�
 
 vscodeリポジトリの22,390個のパスでの結果です（Node.js 22.23.5、中央値）。
 
-| パターン | minimatch 10.2.6 | `include-glob.ts` |
+| パターン | minimatch 10.2.6 | `glob-pattern.ts` |
 | -------- | ---------------- | ----------------- |
 | `**/*.{js,ts}` | 10.7 ms | 8.7 ms |
 | `src/**/*.{ts,tsx,js}` | 10.5 ms | 6.5 ms |
@@ -188,7 +188,7 @@ sequenceDiagram
 
 - `@secretlint/walker`の`walk({ cwd, patterns, ignoreFileNames, ignoreRules, ignoreCase, ... })`と`walkSync()`。`ignoreFileNames`はwalkerが各ディレクトリで探す無視ファイルの名前で、`ignoreRules`は`cwd`から照合するルールの組です。語彙は、無視ファイルと、その1行であるルールの二つです。ライブラリとしての`ignoreCase`の既定はfalseで、大文字小文字を区別するファイルシステムでのGitと同じです。コマンドは常にtrueを渡します。
 - `walk()`の`dot`は、ライブラリとしての既定がfalseで、Node.jsの`path.matchesGlob()`と同じです。コマンドは常にtrueを渡します。
-- `compileIncludeGlob(pattern, { dot })`は、`/`区切りの相対パスを調べる関数を返し、上限を超えるパターンには`GlobPatternError`を投げます。`@secretlint/walker`の内部のAPIで、`GlobPatternError`はexportします。エラーは`code`（[globの照合にかかる時間](#globの照合にかかる時間)を参照）と`pattern`を持ちます。
+- `compileGlobPattern(pattern, { dot })`は、`/`区切りの相対パスを調べる関数を返し、上限を超えるパターンには`GlobPatternError`を投げます。`@secretlint/walker`の内部のAPIで、`GlobPatternError`はexportします。エラーは`code`（[globの照合にかかる時間](#globの照合にかかる時間)を参照）と`pattern`を持ちます。
 - `compileGitignore(contents, { ignoreCase })`は照合を返します。パスには`test(path)`、ディレクトリのエントリには`forDirectory(dir)`と`testEntry(rules, name, isDirectory)`を使います。`@secretlint/walker`の内部のAPIです。
 
 ## 外部サービスとの連携方式
@@ -228,8 +228,8 @@ picomatchは依存を持たないので、パッケージの数が減る効果�
 
 ### Node.jsの`path.matchesGlob()`や`fs.glob()`を使う
 
-書き方のためのコードが要りません。試しましたが（プルリクエスト1855）、採用しませんでした。Node.jsには`.`で始まる名前のためのオプションがなく、Node.js 22では遅く、minimatchの正規表現は指数的な時間がかかることがあります。[globは`include-glob.ts`で、minimatchと同じ手順で照合する](#globはinclude-globtsでminimatchと同じ手順で照合する)を参照してください。
-開発中のNode.jsは照合をネイティブのコードに移していて、そこには`.`のためのフラグがありますが、APIからはまだ渡せません。Node.jsがそのオプションを公開し、時間に上限があるなら、書き方が同じなので、`include-glob.ts`をそれに置き換えられます。
+書き方のためのコードが要りません。試しましたが（プルリクエスト1855）、採用しませんでした。Node.jsには`.`で始まる名前のためのオプションがなく、Node.js 22では遅く、minimatchの正規表現は指数的な時間がかかることがあります。[globは`glob-pattern.ts`で、minimatchと同じ手順で照合する](#globはglob-patterntsでminimatchと同じ手順で照合する)を参照してください。
+開発中のNode.jsは照合をネイティブのコードに移していて、そこには`.`のためのフラグがありますが、APIからはまだ渡せません。Node.jsがそのオプションを公開し、時間に上限があるなら、書き方が同じなので、`glob-pattern.ts`をそれに置き換えられます。
 
 ### minimatchに依存する
 
@@ -243,9 +243,9 @@ POSIX、EditorConfig、Language Server Protocol、Bashが一致している`*`�
 
 Bashにはマニュアルがあり、無視ルールでのGitと同じように、テストで基準として実行できます。ただし、Windowsには既定で入っておらず、結果はオプション（`extglob`、`globstar`、`dotglob`）に左右されます。また、`\`はBashのエスケープの文字で、Windowsのパスの区切りと重なります。
 
-### `glob.ts`に波括弧を足す
+### `gitignore-pattern.ts`に波括弧を足す
 
-`glob.ts`は波括弧のない`.gitignore`のルールを照合します。波括弧やそのオプションを足すと、コマンドラインの書き方がGitの照合に混ざります。書き方ごとにモジュールを分けます（Requirementsの「globには波括弧があり、無視ルールにはない」を参照）。
+`gitignore-pattern.ts`は波括弧のない`.gitignore`のルールを照合します。波括弧やそのオプションを足すと、コマンドラインの書き方がGitの照合に混ざります。書き方ごとにモジュールを分けます（Requirementsの「globには波括弧があり、無視ルールにはない」を参照）。
 
 ### 波括弧をオートマトンの中の候補としてコンパイルする
 
