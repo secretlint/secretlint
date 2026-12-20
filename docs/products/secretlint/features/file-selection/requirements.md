@@ -222,6 +222,8 @@ Each argument is read in this order:
 
 An argument can not say by itself whether it is a path or a glob: `app/(group)/page.tsx` and `[abc].ts` are valid as both. So the file system decides, and `--no-glob` is for a path that does not exist yet. The syntax of a glob has no way to write "these characters are a name", and it does not need one because of this order.
 
+An argument is a path as on any command line: a relative one is from the working directory, and one that starts with `/` (or `C:/`) is from the root of the file system, so `/*.md` chooses the `.md` files in `/`. A leading `/` of an ignore rule means something else: it anchors the rule to the directory of its ignore file, as in Git (see [Ignore files by rules](#ignore-files-by-rules)). An argument is typed into a shell, and an ignore rule is a line of a `.gitignore`, so each follows the meaning of its own place.
+
 ##### The reference of the syntax
 
 The syntax of a glob is the one of `path.matchesGlob()` of Node.js.

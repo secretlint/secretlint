@@ -63,6 +63,11 @@ An entry that starts with `!`, and that is not an existing path, is an exclusion
 
 The walker walks from the directory that a glob pattern names before its first glob character: `src/**/*.ts` walks only `src`. Braces are expanded before that, so `{src,test}/**/*.ts` walks only `src` and `test`.
 
+A leading `/` means different things in `patterns` and in ignore rules:
+
+- An entry of `patterns` is a path as on a command line: a relative one is from `cwd`, and one that starts with `/` (or `C:/`) is from the root of the file system. `/*.md` selects the `.md` files in `/`, as `fs.glob()` of Node.js does.
+- An ignore rule means what it means in Git: a rule that starts with `/` is anchored to the directory of its ignore file, and a rule of `ignoreRules` to `cwd`. `/dist` in a `.gitignore` leaves out only `dist` next to that `.gitignore`.
+
 ### Syntax
 
 The syntax of a glob pattern is the one of [`path.matchesGlob()`](https://nodejs.org/docs/latest-v24.x/api/path.html#pathmatchesglobpath-pattern) of Node.js, with the two [differences](#differences-from-nodejs) below.
