@@ -67,7 +67,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     messages,
     meta: {
         id: "@secretlint/secretlint-rule-nuntiq",
-        recommended: false,
+        recommended: true,
         type: "scanner",
         supportedContentTypes: ["text"],
         docs: {

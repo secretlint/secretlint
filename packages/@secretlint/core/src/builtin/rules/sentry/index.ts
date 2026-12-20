@@ -53,7 +53,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     messages,
     meta: {
         id: "@secretlint/secretlint-rule-sentry",
-        recommended: false,
+        recommended: true,
         type: "scanner",
         supportedContentTypes: ["text"],
         docs: {

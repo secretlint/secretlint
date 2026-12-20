@@ -20,7 +20,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     messages,
     meta: {
         id: "@secretlint/secretlint-rule-postman",
-        recommended: false,
+        recommended: true,
         type: "scanner",
         supportedContentTypes: ["text"],
         docs: {

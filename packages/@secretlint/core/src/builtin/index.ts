@@ -121,17 +121,6 @@ export const recommendedRules: readonly SecretLintRuleCreator<unknown>[] = [
     ruleFigma,
     ruleCloudflare,
     ruleTailscale,
-    ruleFilterComments,
-];
-
-/**
- * Rules of `@secretlint/secretlint-rule-preset-canary`.
- * A new rule is added here first, and is added to `recommendedRules` at a major release.
- */
-/**
- * Built-in rules that are only in the canary preset, not in the recommended preset yet.
- */
-const canaryOnlyRules: readonly SecretLintRuleCreator<unknown>[] = [
     ruleDigitalocean,
     ruleDoppler,
     ruleNuntiq,
@@ -142,8 +131,18 @@ const canaryOnlyRules: readonly SecretLintRuleCreator<unknown>[] = [
     ruleSentry,
     ruleSupabase,
     ruleTelegram,
+    ruleFilterComments,
 ];
 
+/**
+ * Built-in rules that are only in the canary preset, not in the recommended preset yet.
+ * A new rule is added here first, and is moved to `recommendedRules` at a major release.
+ */
+const canaryOnlyRules: readonly SecretLintRuleCreator<unknown>[] = [];
+
+/**
+ * Rules of `@secretlint/secretlint-rule-preset-canary`.
+ */
 export const canaryRules: readonly SecretLintRuleCreator<unknown>[] = [
     // The filter rule is the last rule of the recommended preset, and stays the last rule.
     ...recommendedRules.filter((rule) => rule !== ruleFilterComments),

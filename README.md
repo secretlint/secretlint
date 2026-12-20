@@ -479,10 +479,6 @@ These rules are in [@secretlint/secretlint-rule-preset-recommend](./docs/rules/p
 - [@secretlint/secretlint-rule-tailscale](./docs/rules/tailscale.md)
 - [@secretlint/secretlint-rule-huggingface](./docs/rules/huggingface.md)
 - [@secretlint/secretlint-rule-notion](./docs/rules/notion.md)
-- [@secretlint/secretlint-rule-filter-comments](./docs/rules/filter-comments.md)
-
-These rules are in [@secretlint/secretlint-rule-preset-canary](./docs/rules/preset-canary.md), and are not in the recommended preset yet. They run when the configuration file has the canary preset or lists their rule id.
-
 - [@secretlint/secretlint-rule-digitalocean](./docs/rules/digitalocean.md)
 - [@secretlint/secretlint-rule-doppler](./docs/rules/doppler.md)
 - [@secretlint/secretlint-rule-nuntiq](./docs/rules/nuntiq.md)
@@ -493,6 +489,7 @@ These rules are in [@secretlint/secretlint-rule-preset-canary](./docs/rules/pres
 - [@secretlint/secretlint-rule-sentry](./docs/rules/sentry.md)
 - [@secretlint/secretlint-rule-supabase](./docs/rules/supabase.md)
 - [@secretlint/secretlint-rule-telegram](./docs/rules/telegram.md)
+- [@secretlint/secretlint-rule-filter-comments](./docs/rules/filter-comments.md)
 
 These rules are not in a preset. They run only when the configuration file lists their rule id.
 
