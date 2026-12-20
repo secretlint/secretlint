@@ -22,7 +22,8 @@ The lint of the chosen files.
 
 ## Implementation approach
 
-`searchFiles()` of the `secretlint` package calls `walk()` of `@secretlint/walker` with the built-in rules, the names of the ignore files, and `ignoreCase: true`.
+`searchFiles()` of the `secretlint` package calls `walk()` of `@secretlint/walker` with the built-in rules, `skipDirectoryNames: [".git", "node_modules"]`, the names of the ignore files, and `ignoreCase: true`.
+`skipDirectoryNames` is checked by name: the walk does not enter a directory with one of the names, and a group of patterns, or a path given directly, is dropped when a directory on its path from `cwd` (without `..`) has one. It is a separate option from `ignoreRules`, whose rules keep the meaning of a `.gitignore` and are matched from `cwd`.
 
 ### An argument is a path or a glob
 

@@ -17,7 +17,7 @@ const files = await walk({
     cwd: process.cwd(),
     patterns: ["**/*.{ts,js}"],
     ignoreFileNames: [".gitignore"],
-    ignoreRules: [["**/.git", "**/node_modules"]],
+    skipDirectoryNames: [".git", "node_modules"],
 });
 ```
 
@@ -30,7 +30,8 @@ const files = await walk({
 | `cwd` | `string` | (required) | Absolute or relative starting directory |
 | `patterns` | `string[]` | `undefined` | [Glob patterns](#glob-patterns) and/or static paths. Omit to walk all of `cwd`. Throws [`GlobPatternError`](#limits) for a pattern over a limit. |
 | `ignoreFileNames` | `string[]` | `[]` | Names of ignore files that the walker looks up in each directory (e.g. `[".gitignore"]`). The rules of a file apply to its directory and below. The files in `cwd` and below are read; the files in a directory outside `cwd`, such as `../shared/` of the pattern `../shared/**`, are not. The files of each name decide by themselves: a path is ignored if the files of any name ignore it, and `!` includes again only what the files of the same name ignore. |
-| `ignoreRules` | `string[][]` | `[]` | Sets of ignore rules that are given directly and matched from `cwd` (e.g. `[["**/.git", "**/node_modules"]]`, or the lines of an ignore file that the caller read). A rule is a line of an ignore file. Each set decides by itself, so `!` in an ignore file or in another set does not include again what a set ignores. |
+| `ignoreRules` | `string[][]` | `[]` | Sets of ignore rules that are given directly and matched from `cwd` (e.g. `[["*.log", "/dist"]]`, or the lines of an ignore file that the caller read). A rule is a line of an ignore file. Each set decides by itself, so `!` in an ignore file or in another set does not include again what a set ignores. The rules do not reach a path outside `cwd`, such as `../shared/a.log`; use `skipDirectoryNames` for directories that must be skipped everywhere. |
+| `skipDirectoryNames` | `string[]` | `[]` | Names of directories that are never searched, at any depth (e.g. `[".git", "node_modules"]`). A name is checked wherever the directory is: below `cwd`, outside `cwd` (`../shared/node_modules`), and on the path of an entry of `patterns` (`node_modules/a.js` selects nothing). `cwd` and the directories above it are not checked. The names follow `ignoreCase`. |
 | `ignoreCase` | `boolean` | `false` | Match ignore rules without regard to the case of A-Z, like Git with `core.ignoreCase=true` (the setting of Git on a case-insensitive file system). |
 | `dot` | `boolean` | `false` | Whether `*`, `?`, `[...]` and `**` in `patterns` match a name that starts with `.`. `false` is what `path.matchesGlob()` of Node.js does. See [Glob patterns](#glob-patterns). |
 | `noGlob` | `boolean` | `false` | Treat all `patterns` as literal paths. |

@@ -175,3 +175,26 @@ describe("searchFiles - ignoreFilePath", () => {
         expect(result).toEqual({ ok: true, items: [] });
     });
 });
+
+describe("searchFiles - .git and node_modules", () => {
+    let root: string;
+    beforeAll(async () => {
+        // root/app (cwd), root/shared/{src/a.txt,node_modules/dep/b.txt,.git/c.txt}
+        root = await mkdtemp(path.join(os.tmpdir(), "secretlint-skip-directories-"));
+        for (const file of ["app/x.txt", "shared/src/a.txt", "shared/node_modules/dep/b.txt", "shared/.git/c.txt"]) {
+            await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+            await writeFile(path.join(root, file), "x");
+        }
+    });
+    afterAll(async () => {
+        await rm(root, { recursive: true, force: true });
+    });
+
+    it("are skipped also when a glob or a path goes outside cwd", async () => {
+        const cwd = path.join(root, "app");
+        const rel = (items: string[]) => items.map((item) => path.relative(root, item).replaceAll("\\", "/")).sort();
+        expect(rel((await searchFiles(["../shared/**/*"], { cwd })).items)).toEqual(["shared/src/a.txt"]);
+        const direct = await searchFiles(["../shared/node_modules/dep/b.txt", "../shared/.git/c.txt"], { cwd });
+        expect(direct.items).toEqual([]);
+    });
+});

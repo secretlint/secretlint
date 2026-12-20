@@ -201,7 +201,7 @@ A file that is ignored is not linted even if you give its path to Secretlint.
 
 Secretlint always ignores these files and directories:
 
-- `.git` and `node_modules` directories
+- `.git` and `node_modules` directories, at any depth. They are skipped also when a glob or a path goes outside the working directory, such as `../shared/**/*`, and a file in them is not linted even if you give its path
 - The configuration files: `.secretlintrc`, and `.secretlintrc.json`, `.yaml`, `.yml`, `.js`, `.cjs`, and `.ts`
 - Files whose names start with `.secretlintignore`
 

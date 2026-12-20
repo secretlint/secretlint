@@ -190,6 +190,12 @@ Scenario: When a `.gitignore` has `!` for a directory that a built-in rule ignor
 - When: The developer runs `secretlint "**/*"`.
 - Then: `node_modules/pkg/index.js` is not linted.
 
+Scenario: When a glob goes outside the working directory, `node_modules` there is skipped
+
+- Given: The working directory is `app/`, and `shared/src/a.js` and `shared/node_modules/pkg/index.js` exist beside it.
+- When: The developer runs `secretlint "../shared/**/*"` in `app/`.
+- Then: `shared/src/a.js` is linted, and `shared/node_modules/pkg/index.js` is not.
+
 Scenario: When the developer wants to lint the files that `.gitignore` ignores, the developer turns off `.gitignore`
 
 - Given: `.gitignore` has the rule `dist/`, and `dist/app.js` has a secret.
@@ -334,7 +340,7 @@ A path below a link, such as `link/file.txt`, finds nothing, so the command fail
 
 ##### The sources of ignore rules
 
-- **Built-in rules:** `.git` and `node_modules` directories, the configuration files of Secretlint (`.secretlintrc` and its `.json`, `.yaml`, `.yml`, `.js`, `.cjs`, and `.ts` forms), and files whose names start with `.secretlintignore`. They are always ignored.
+- **Built-in rules:** `.git` and `node_modules` directories at any depth, the configuration files of Secretlint (`.secretlintrc` and its `.json`, `.yaml`, `.yml`, `.js`, `.cjs`, and `.ts` forms), and files whose names start with `.secretlintignore`. They are always ignored.
 - **`.secretlintignore`:** Read in every directory, like `.gitignore`.
 - **The file given by `--secretlintignore`:** Read in addition to the other ignore files. A relative path is resolved from the working directory, and the rules are matched from the working directory, like the file of `core.excludesFile` in Git. The API (`runSecretLint()` and `searchFiles()` with `ignoreFilePath`) works the same.
 - **`.gitignore`:** Used by default. `--no-gitignore` turns it off.
@@ -359,7 +365,8 @@ So a rule that starts with `!` includes a path again only for its own source: `!
 This leaves out every file that one of the sources leaves out (the principle "Reduce false positives"). A `!` in `.gitignore` is written so that Git tracks a file, not so that Secretlint lints it.
 To lint the files that `.gitignore` ignores, the developer turns off `.gitignore` with `--no-gitignore`. Decided by the maintainer.
 
-The built-in rules and the given file are matched from the working directory.
+The given file and the built-in rules for files are matched from the working directory.
+`.git` and `node_modules` are names of directories, not rules from the working directory: a directory with one of these names is skipped wherever it is, also outside the working directory (`secretlint "../shared/**/*"` skips `../shared/node_modules`), and a path given directly in such a directory is not linted. The working directory and the directories above it are not checked, so the command can run inside `node_modules/some-package`. These names say what a directory is, not where it is, and a rule from the working directory does not reach a directory outside it. There is no option to lint them: a dependency or the inside of a Git repository is not a file of the project, and other tools such as Ruff and Biome skip them by name too.
 
 ##### The case of letters
 

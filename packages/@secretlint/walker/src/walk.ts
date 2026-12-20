@@ -10,6 +10,7 @@ import {
     type DirIgnoreState,
     type IgnoreChain,
 } from "./ignore-stack.js";
+import { foldName } from "./gitignore.js";
 import { isDynamicPattern, simplifyBelowRoot, splitGlobRoot } from "./glob-root.js";
 import { compileGlobStepper, expandBraces, GlobPatternError, type GlobStepper } from "./glob-pattern.js";
 import {
@@ -37,11 +38,20 @@ export type WalkOptions = {
     ignoreFileNames?: string[];
     /**
      * Sets of ignore rules that are given directly and matched from `cwd`
-     * (e.g. `[["**\/.git", "**\/node_modules"], linesOfAFileThatTheUserGave]`).
+     * (e.g. `[["*.log"], linesOfAFileThatTheUserGave]`). They do not reach a path outside `cwd`:
+     * use `skipDirectoryNames` for directories such as `node_modules` that are skipped everywhere.
      * A rule is a line of an ignore file. Each set decides by itself:
      * `!` includes again only what the same set ignores.
      */
     ignoreRules?: string[][];
+    /**
+     * Names of directories that are never searched, at any depth (e.g. `[".git", "node_modules"]`).
+     * Unlike `ignoreRules`, which are matched from `cwd`, a name is checked wherever the directory is:
+     * below `cwd`, outside `cwd` (`../shared/node_modules`), and in a path given in `patterns`
+     * (`node_modules/a.js` selects nothing). The directories from `cwd` up are not checked.
+     * The names follow `ignoreCase`.
+     */
+    skipDirectoryNames?: string[];
     /**
      * Match the ignore rules case-insensitively, like `core.ignoreCase` of Git.
      * Git sets it to true for a repository on a case-insensitive file system.
@@ -336,6 +346,8 @@ const presentIgnoreNames = (entries: readonly Dirent[], ignoreFiles: readonly st
  * stay slim instead of passing 5+ positional arguments.
  */
 type WalkContext = {
+    /** {@link WalkOptions.skipDirectoryNames} folded by `ignoreCase`, and whether the names are folded */
+    skipDirectories: SkipDirectories;
     /** Names of ignore files (e.g. `.gitignore`) loaded at every directory inside `cwd`. */
     ignoreFiles: readonly string[];
     /**
@@ -516,6 +528,33 @@ const resolveEntryKind = (
  * `vendor/` excludes a `vendor → /shared/lib` symlink without us having
  * to consult `/shared/lib`'s rules). Cycles are detected via realpath.
  */
+/** The names of {@link WalkOptions.skipDirectoryNames} */
+type SkipDirectories = { readonly names: ReadonlySet<string>; readonly ignoreCase: boolean };
+
+const isSkippedDirectory = (skip: SkipDirectories, name: string): boolean =>
+    skip.names.size > 0 && skip.names.has(foldName(name, skip.ignoreCase));
+
+/**
+ * Whether a directory on the path from `cwd` to `absPath` has a name of `skip`.
+ * `..` of a path outside `cwd` is not a name, and the directories from `cwd` up are not checked.
+ * `includeSelf`: `absPath` is a directory, and its own name is checked too.
+ */
+const isBelowSkippedDirectory = (
+    skip: SkipDirectories,
+    cwd: string,
+    absPath: string,
+    includeSelf: boolean,
+): boolean => {
+    if (skip.names.size === 0) return false;
+    const names = path.relative(cwd, absPath).split(path.sep);
+    const end = includeSelf ? names.length : names.length - 1;
+    for (let index = 0; index < end; index++) {
+        const name = names[index] as string;
+        if (name !== "" && name !== ".." && isSkippedDirectory(skip, name)) return true;
+    }
+    return false;
+};
+
 const processEntries = (root: DirectoryFrame, ctx: WalkContext): void => {
     // The directories from `root` to the one that is being walked.
     // It is a list and not a recursive call, so a very deep tree does not overflow the call stack.
@@ -532,6 +571,7 @@ const processEntries = (root: DirectoryFrame, ctx: WalkContext): void => {
         if (resolved === null) continue;
         const isDir = resolved.kind === "dir";
         // Ignore evaluation always uses the symlink's path, never the resolved target.
+        if (isDir && isSkippedDirectory(ctx.skipDirectories, entry.name)) continue;
         if (isIgnoredInDir(frame.state, entry.name, isDir)) continue;
         if (isDir) {
             if (resolved.isSymlink) {
@@ -579,6 +619,7 @@ const handleStaticPath = (options: {
     isExcluded: boolean;
     /** See {@link WalkContext.cwd} */
     cwd: string;
+    skipDirectories: SkipDirectories;
 }): void => {
     const { absPath, parentChain, ignoreFiles, results, followSymlinks, listSymlinks, visitedRealPaths } = options;
     // `stat` resolves symlinks. With followSymlinks, a path that points at a
@@ -598,9 +639,11 @@ const handleStaticPath = (options: {
         // to the cascade, so we don't descend into e.g. `node_modules`
         // when the caller asked us to walk it directly.
         if (isIgnoredByChain(parentChain, absPath, true)) return;
+        if (isBelowSkippedDirectory(options.skipDirectories, options.cwd, absPath, true)) return;
         walkSubdir(absPath, parentChain, null, {
             ignoreFiles,
             cwd: options.cwd,
+            skipDirectories: options.skipDirectories,
             patternRoot: absPath,
             matcher: options.matcher,
             results,
@@ -611,6 +654,7 @@ const handleStaticPath = (options: {
     } else if (info.isFile()) {
         if (isIgnoredByChain(parentChain, absPath, false)) return;
         if (options.isExcluded) return;
+        if (isBelowSkippedDirectory(options.skipDirectories, options.cwd, absPath, false)) return;
         results.push(toPosix(absPath));
     }
 };
@@ -626,6 +670,10 @@ export const walkSync = (options: WalkOptions): string[] => {
     const ignoreFiles = options.ignoreFileNames ?? [];
     const ignoreRules = options.ignoreRules ?? [];
     const rootChain = createRootIgnore(cwd, ignoreRules[0] ?? [], options.ignoreCase === true, ignoreRules.slice(1));
+    const skipDirectories: SkipDirectories = {
+        names: new Set((options.skipDirectoryNames ?? []).map((name) => foldName(name, options.ignoreCase === true))),
+        ignoreCase: options.ignoreCase === true,
+    };
     const results: string[] = [];
     const followSymlinks = options.followSymlinks !== false;
     const listSymlinks = !followSymlinks && options.listSymlinks === true;
@@ -656,7 +704,11 @@ export const walkSync = (options: WalkOptions): string[] => {
                         targetDir: path.dirname(group.rootDir),
                         ignoreFiles,
                     });
-                    if (!isIgnoredByChain(parentChain, group.rootDir, false) && !isExcluded(linkFromCwd)) {
+                    if (
+                        !isIgnoredByChain(parentChain, group.rootDir, false) &&
+                        !isExcluded(linkFromCwd) &&
+                        !isBelowSkippedDirectory(skipDirectories, cwd, group.rootDir, false)
+                    ) {
                         results.push(toPosix(group.rootDir));
                     }
                 }
@@ -683,12 +735,14 @@ export const walkSync = (options: WalkOptions): string[] => {
                 matcher: createFileMatcher(null, exclusionPatterns, cwd, group.rootDir),
                 isExcluded: isExcluded(fileFromCwd),
                 cwd,
+                skipDirectories,
             });
             continue;
         }
         // The directory of a glob pattern can be a file, as `README.md` of `{src,README.md}/**`,
         // or it can be below a file. Then the pattern matches nothing.
         if (globPatterns.length > 0 && literalEntries.length === 0 && !isDirectory(group.rootDir)) continue;
+        if (isBelowSkippedDirectory(skipDirectories, cwd, group.rootDir, true)) continue;
         const seededChain = seedAncestorIgnore({
             rootIg: rootChain,
             cwd,
@@ -711,6 +765,7 @@ export const walkSync = (options: WalkOptions): string[] => {
         walkSeeded(group.rootDir, seededChain, {
             ignoreFiles,
             cwd,
+            skipDirectories,
             patternRoot: group.rootDir,
             matcher,
             results,

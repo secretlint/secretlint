@@ -310,7 +310,7 @@ Secretlint walks the file system the same way Git does, honouring nested `.gitig
 
 `.secretlintignore` works the same way as `.gitignore` and is consulted in addition. A file is skipped when any of these sources ignores it:
 
-- Built-in ignores: `.git`, `node_modules`, and the `.secretlintrc*` family.
+- Built-in ignores: `.git` and `node_modules` directories at any depth (also outside the working directory), and the `.secretlintrc*` family.
 - `.secretlintignore` in each directory (cascaded).
 - Each directory's `.gitignore` (cascaded).
 - The file given by `--secretlintignore`.

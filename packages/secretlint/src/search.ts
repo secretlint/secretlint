@@ -12,9 +12,12 @@ const debug = debug0("secretlint");
 // Ignore rules (gitignore semantics) do not expand braces, so the
 // `.secretlintrc.{json,yaml,yml,js,cjs,ts}` variants are listed individually
 // rather than as a single brace pattern.
+/**
+ * Directories that are never searched, at any depth, also outside `cwd` and in a path given directly.
+ * They are names and not rules from `cwd`, so `../shared/node_modules` is skipped too.
+ */
+const SKIP_DIRECTORY_NAMES = [".git", "node_modules"];
 const DEFAULT_IGNORE_PATTERNS = [
-    "**/.git",
-    "**/node_modules",
     "**/.secretlintrc",
     "**/.secretlintrc.json",
     "**/.secretlintrc.yaml",
@@ -101,6 +104,7 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
         patterns,
         ignoreFileNames,
         ignoreRules,
+        skipDirectoryNames: SKIP_DIRECTORY_NAMES,
         noGlob: options.noGlob,
         // A secret is often in a dotfile such as `.env`, so `**/*` selects dotfiles too
         dot: true,
@@ -116,7 +120,7 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
      * If the result is empty because every match was filtered out by an
      * ignore file or was a skipped symlink, suppress the "not found target
      * file" error. The fallback walk drops the file-based cascade (`ignoreFileNames: []`) but
-     * keeps DEFAULT_IGNORE_PATTERNS so we never descend into `.git/` or
+     * keeps SKIP_DIRECTORY_NAMES and DEFAULT_IGNORE_PATTERNS so we never descend into `.git/` or
      * `node_modules/` just to answer this diagnostic question.
      */
     const itemsWithoutIgnore = await walk({
@@ -124,6 +128,7 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
         patterns,
         ignoreFileNames: [],
         ignoreRules: [DEFAULT_IGNORE_PATTERNS],
+        skipDirectoryNames: SKIP_DIRECTORY_NAMES,
         noGlob: options.noGlob,
         // A secret is often in a dotfile such as `.env`, so `**/*` selects dotfiles too
         dot: true,

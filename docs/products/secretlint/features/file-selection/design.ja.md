@@ -22,7 +22,8 @@ Requirementsと同じく、globと無視ルールだけを扱います。
 
 ## 実装方針
 
-`secretlint`パッケージの`searchFiles()`が、組み込みのルール、無視ファイルの名前、`ignoreCase: true`を渡して`@secretlint/walker`の`walk()`を呼びます。
+`secretlint`パッケージの`searchFiles()`が、組み込みのルール、`skipDirectoryNames: [".git", "node_modules"]`、無視ファイルの名前、`ignoreCase: true`を渡して`@secretlint/walker`の`walk()`を呼びます。
+`skipDirectoryNames`は名前で判定します。walkはその名前のディレクトリに入らず、パターンのグループや直接渡したパスは、cwdからのパス（`..`を除く）にその名前のディレクトリがあれば落とします。これは`ignoreRules`とは別のオプションです。`ignoreRules`のルールは`.gitignore`の意味のまま、cwdから照合します。
 
 ### 引数はパスかglobである
 
