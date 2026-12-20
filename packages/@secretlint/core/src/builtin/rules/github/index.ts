@@ -17,7 +17,7 @@ export type Options = {
     allows?: string[];
     /**
      * Validate the CRC32 checksum of classic 40-character tokens (ghp_, gho_, ghu_, ghs_, ghr_ with a Base62 body).
-     * Matches with an invalid checksum are not reported. Disabled by default.
+     * Matches with an invalid checksum are not reported. Enabled by default; set `false` to report them.
      **/
     checkChecksum?: boolean;
 };
@@ -72,7 +72,7 @@ const reportGitHubToken: SecretLintRulePattern<Options>["report"] = (match, cont
     if (!typeName) {
         throw new Error("Unknown type:" + typeName);
     }
-    if (context.options.checkChecksum && !validChecksum(match.text)) {
+    if (context.options.checkChecksum !== false && !validChecksum(match.text)) {
         return;
     }
     const allowedResults = matchPatterns(match.text, context.options.allows ?? []);

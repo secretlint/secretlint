@@ -21,7 +21,7 @@ const randomEntropy = (): string => {
     }
     return entropy;
 };
-const count = async (content: string, options: Options = { checkChecksum: true }): Promise<number> => {
+const count = async (content: string, options: Options = {}): Promise<number> => {
     const result = await lintSource({
         source: { filePath: "/test.txt", content, contentType: "text" },
         options: { config: { rules: [{ id: rule.meta.id, rule, options }] } },
@@ -29,7 +29,7 @@ const count = async (content: string, options: Options = { checkChecksum: true }
     return result.messages.length;
 };
 
-describe("github: checkChecksum", () => {
+describe("github: checksum", () => {
     it("reports classic tokens whose checksum is valid, for every prefix", async () => {
         for (const prefix of ["ghp", "gho", "ghu", "ghs", "ghr"]) {
             for (let i = 0; i < 20; i++) {
@@ -52,10 +52,13 @@ describe("github: checkChecksum", () => {
         }
         assert.strictEqual(await count(`ghp_1${entropy.slice(1)}2C8GjS`), 0);
     });
-    it("reports tokens with an invalid checksum when the option is not enabled", async () => {
+    it("checks the checksum by default", async () => {
         const token = "ghp_" + "0".repeat(36);
-        assert.strictEqual(await count(token, {}), 1);
-        assert.strictEqual(await count(token, { checkChecksum: false }), 1);
+        assert.strictEqual(await count(token, {}), 0);
+        assert.strictEqual(await count(token, { checkChecksum: true }), 0);
+    });
+    it("reports tokens with an invalid checksum when checkChecksum is false", async () => {
+        assert.strictEqual(await count("ghp_" + "0".repeat(36), { checkChecksum: false }), 1);
     });
     it("does not check the checksum of tokens outside the classic Base62 format", async () => {
         assert.strictEqual(await count("ghp_" + "_".repeat(36)), 1);
@@ -63,6 +66,6 @@ describe("github: checkChecksum", () => {
     });
     it("applies allows to tokens with a valid checksum", async () => {
         const token = "ghp_" + "0".repeat(30) + "2C8GjS";
-        assert.strictEqual(await count(token, { checkChecksum: true, allows: [token] }), 0);
+        assert.strictEqual(await count(token, { allows: [token] }), 0);
     });
 });
