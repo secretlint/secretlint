@@ -1,3 +1,4 @@
+import { lstatSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { walk } from "@secretlint/walker";
@@ -70,6 +71,22 @@ export type SearchFilesOptions = {
 };
 
 /**
+ * Whether `pattern` is an existing path from `cwd` that has a directory of SKIP_DIRECTORY_NAMES on its way.
+ * As in the walker, `..` and the directories from `cwd` up are not names that are checked.
+ */
+const isExistingPathInSkippedDirectory = (pattern: string, cwd: string): boolean => {
+    const absPath = path.resolve(cwd, pattern);
+    const names = path.relative(path.resolve(cwd), absPath).split(path.sep);
+    if (!names.some((name) => SKIP_DIRECTORY_NAMES.includes(name.toLowerCase()))) return false;
+    try {
+        lstatSync(absPath);
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+/**
  * Search files matching the given patterns under `options.cwd`.
  * Always skips SKIP_DIRECTORY_NAMES and SKIP_FILE_NAMES. When `respectGitignore` is true
  * (default), nested `.gitignore` files are respected with Git semantics.
@@ -116,16 +133,20 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
     /**
      * If the result is empty because every match was filtered out by an
      * ignore file or was a skipped symlink, suppress the "not found target
-     * file" error. The fallback walk drops the ignore files, the given ignore file, and
-     * SKIP_DIRECTORY_NAMES, so a path in `.git/` or `node_modules/` that exists is not "not found".
-     * It keeps SKIP_FILE_NAMES: a pattern that selects only config files is "not found".
+     * file" error. The fallback walk drops the ignore files and the given ignore file.
+     * It keeps SKIP_DIRECTORY_NAMES, so it does not read `.git/` or `node_modules/`, and SKIP_FILE_NAMES:
+     * a pattern that selects only config files is "not found".
+     * A path in `.git/` or `node_modules/` that is given directly and exists is not "not found" either.
      */
+    if (patterns.some((pattern) => isExistingPathInSkippedDirectory(pattern, options.cwd))) {
+        return { ok: true, items: [] as string[] };
+    }
     const itemsWithoutIgnore = await walk({
         cwd: options.cwd,
         patterns,
         ignoreFileNames: [],
+        skipDirectoryNames: SKIP_DIRECTORY_NAMES,
         skipFileNames: SKIP_FILE_NAMES,
-        // No skipDirectoryNames: this walk runs only when nothing was selected, so entering those directories costs nothing otherwise
         noGlob: options.noGlob,
         // A secret is often in a dotfile such as `.env`, so `**/*` selects dotfiles too
         dot: true,

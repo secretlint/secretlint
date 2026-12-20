@@ -12,12 +12,12 @@ Install with [npm](https://www.npmjs.com/):
 
     Usage
       $ secretlint [file|glob*]
- 
+
     Note
       Glob patterns have the syntax of path.matchesGlob() of Node.js,
       and * and ** match dotfiles too: * ? ** [abc] {a,b} {1..3} @(a|b) !(a|b)
       https://github.com/secretlint/secretlint#glob-patterns
- 
+
     Options
       --init             setup config file. Create .secretlintrc.json file from your package.json
       --format           [String] formatter name. Default: "stylish". Available Formatter: ${getFormatterList()
@@ -40,7 +40,7 @@ Install with [npm](https://www.npmjs.com/):
 
     Experimental Options
       --locale            [String] locale tag for translating message. Default: en
- 
+
     Examples
       # Scan a single file
       $ secretlint ./README.md
@@ -72,21 +72,21 @@ Install with [npm](https://www.npmjs.com/):
 
     Exit Status
       Secretlint exits with the following values:
-    
-      - 0: 
-        - Linting succeeded, no errors found. 
-        - Found lint error but --output is specified.
-      - 1: 
-        - Linting failed, errors found.
-      - 2: 
-        - Unexpected error occurred, fatal error.
 
+      - 0:
+        - Linting succeeded, no errors found.
+        - Found lint error but --output is specified.
+      - 1:
+        - Linting failed, errors found.
+      - 2:
+        - Unexpected error occurred, fatal error.
 
 ## MessageIDs
 
 Config problems are reported as messages for the config file, like lint results.
 
 ### EMPTY_RULES
+
 > No rules are configured. secretlint does not detect any secrets. Add rules to "rules" in the config file.
 
 Severity: `warning`

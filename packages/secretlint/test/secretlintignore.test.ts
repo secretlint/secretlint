@@ -210,6 +210,8 @@ describe("searchFiles - .git, node_modules, and the config files", () => {
         // The paths exist, so they are skipped, not "not found"
         expect(direct.ok).toBe(true);
         expect((await searchFiles(["../shared/node_modules/missing.txt"], { cwd })).ok).toBe(false);
+        // A glob does not read them to decide "not found", as before
+        expect((await searchFiles(["../shared/node_modules/**/*"], { cwd })).ok).toBe(false);
     });
 
     it("skip the config files also when their path is given", async () => {
