@@ -315,7 +315,7 @@ Secretlint walks the file system the same way Git does, honouring nested `.gitig
 - Each directory's `.gitignore` (cascaded).
 - The file given by `--secretlintignore`.
 
-Each source works like a `.gitignore`:
+Each ignore file works like a `.gitignore`:
 
 - A rule is relative to the directory of its file. For `--secretlintignore`, that is the working directory.
 - A `!` rule brings back a file only from the same source.
