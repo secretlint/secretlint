@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797756203263,
+  "lastUpdate": 1797758129585,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -63536,6 +63536,44 @@ window.BENCHMARK_DATA = {
             "range": "±1.17%",
             "unit": "ops/sec",
             "extra": "16 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "azu@users.noreply.github.com",
+            "name": "azu",
+            "username": "azu"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c3a1bf27df450037422820a8f8852c9ba269705d",
+          "message": "perf(walker): read each name once for globs and ignore rules (#1863)\n\n<!-- claude-projects-attribution: {\"github_login\":\"azu\"} -->\n_Requested by **azu** · [project\nthread](https://claude.ai/code/project/chan_01ChfsKF1sN6vYsJMPZ7PuDt?thread=cmsg_01ChfsKF1sN6vYsJMPZ7PuDt79EcsyAW8d8wMRtBj5DVB8)_\n\n## Summary\n\nThe walker read the path from the top again for each directory and file:\n`createDirIgnoreState()` recomputed the relative path and the path rules\nof every ignore level for each directory, and the glob matcher tested\nthe whole relative path of each file. This PR makes the walker read each\nname once.\n\nEach result has one way to be computed, from the parent and one name:\n\n- **Ignore rules**: `Gitignore.forSubdirectory(parentRules, name)` picks\nthe rules of a directory from its parent's rules. Each rule with `/`\nkeeps how many segments before the first `**` have matched, so e.g.\n`src/vs/base/browser/...` is dropped as soon as a name differs.\n`forDirectory(relDir)` (the start directory, and `test()`) reads the\nnames of the path with `forSubdirectory()`; the old full-path\ncalculation is removed.\n- **Ignore state**: `createSubdirIgnoreState()` builds a directory's\nlevels from its parent's. A level that starts below the start directory\n(e.g. the levels at `cwd` for a glob such as `../*/**`) is kept aside\nand added in its directory. Levels are ordered by source and depth, as\nbefore.\n- **File matching**: `file-matcher.ts` is one matcher for the include\npatterns, the exclusions (`!`) and a directory given as a path. Each\ndirectory keeps the states of the patterns (from `compileGlobStepper()`,\nthe lazy DFA of `glob-pattern.ts` read in parts), and a file is tested\nwith its name only. When no include pattern can match below a directory,\nthe walker does not read it. A pattern that the table can not run\n(nested `!(...)`, too many states) tests the whole path inside the\nmatcher.\n- `isIgnoredInDir()` no longer creates a closure per entry.\n\nNo public API or result changes. The Design of file selection (en + ja)\ndescribes the new approach.\n\n## Before / after\n\nvscode (21,739 files, 4,738 directories, 33 `.gitignore`), Node.js 24, 4\nvCPU, CLI options (`ignoreCase`, `dot`, built-in ignore rules,\n`.gitignore` + `.secretlintignore`). Base = `main` (b23f6aa).\n\nOne `walkSync()` per process (what the CLI does), median of 15,\nalternating base/new:\n\n| Pattern | base | this PR |\n| ------- | ---- | ------- |\n| (none) | 72.5 ms | 58.7 ms |\n| `**/*.{js,ts}` | 84.5 ms | 67.0 ms |\n| `src/**/*.ts` | 62.0 ms | 56.2 ms (glob change only) |\n\nRepeated in one process (warm JIT), median of 30:\n\n| Pattern | base | this PR |\n| ------- | ---- | ------- |\n| (none) | 50–54 ms | 40–44 ms |\n| `**/*.{js,ts}` | 60–65 ms | 45–46 ms |\n| `src/**/*.ts` | 38–40 ms | 27–28 ms |\n\nFor reference, a bare `readdirSync` loop over the same tree takes about\n33 ms (one shot) / 28 ms (warm), so most of what remains is `readdir`\nitself and creating `Dirent` objects.\n\n`secretlint --profile` on vscode, `search-files` phase, median of 15:\n`**/*` 71.7 → 60.6 ms, `**/*.{js,ts}` 86.0 → 69.0 ms. The JSON results\nof the CLI are identical.\n\n## Tests\n\n- New unit test: reading paths in parts with the stepper gives the same\nresult as `compileGlobPattern()` for 3,000 random patterns (basic, group\nand broken syntax), with `dot` false and true.\n- `forDirectory()` now goes through `forSubdirectory()`, so the existing\n`git check-ignore` fixtures in `test/gitignore.test.ts` test the\nper-name algorithm.\n- New walk test: a glob that starts above `cwd` (`../*/**`) still\napplies the rules anchored at `cwd` (`ignoreRules`, ignore files of\n`cwd`) when the walk reaches it (found by Devin Review).\n- Outside the suite, `walkSync()` of `main` and of this PR returned the\nsame files for 312 cases (vscode, secretlint, textlint × 26 patterns ×\n`dot` × `ignoreCase`) for about 30,000 random trees with random nested\nignore files and rules (including multiple patterns, exclusions, a path\nmixed with a glob, and a nested `!(...)` pattern), and for 8,000 random\nwalks that start above `cwd`.\n\nhttps://claude.ai/code/session_01TSdrAEW9gv9L6Y9JWGLFJz\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n\n---------\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+          "timestamp": "2026-12-20T09:14:37Z",
+          "tree_id": "e6ecf5f07c0315cb26da829356c4f4252b57789a",
+          "url": "https://github.com/secretlint/secretlint/commit/c3a1bf27df450037422820a8f8852c9ba269705d"
+        },
+        "date": 1797758126762,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 9.17,
+            "range": "±1.03%",
+            "unit": "ops/sec",
+            "extra": "27 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 7.86,
+            "range": "±1.24%",
+            "unit": "ops/sec",
+            "extra": "24 samples"
           }
         ]
       }
