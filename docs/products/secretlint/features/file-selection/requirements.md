@@ -19,10 +19,10 @@ The syntax of the globs follows a rule of its own, written in [The reference of 
 - The sources of ignore rules: the built-in rules, `.secretlintignore`, the ignore file given by `--secretlintignore`, and `.gitignore` files
 - The meaning of an ignore rule
 - The case of letters in ignore rules
+- Symbolic links
 
 ### Out of scope
 
-- Symbolic links. They are not written yet.
 - The content type of a chosen file, and the lint of it. They belong to [Secret scanning](../secret-scanning/requirements.md).
 - Suppressing a report inside a file that is linted. It belongs to the features "Ignoring by comment" and [Configuration loading](../config-loading/requirements.md).
 
@@ -280,6 +280,39 @@ A `[`, `{`, or `(` that is not closed is the characters themselves, as for Node.
 
 Node.js throws a `SyntaxError` for a few globs, such as a named class next to `-` (`[[:alpha:]-]`). Secretlint reads them by the rules of the syntax and does not fail.
 
+### Do not follow symbolic links
+
+**Overview:** The target of a symbolic link is not linted.
+
+**Input:** The paths and globs of the user, and the symbolic links in the directories.
+
+**Output:** The files to lint, none of which is reached through a symbolic link below the working directory.
+
+#### Applicable conditions
+
+A symbolic link in a project can point outside the project, for example to the home directory. A file reached through it is not a file of the project, so a report on it is a false positive, and reading it is not what the developer asked for.
+
+The rule is the same wherever the link comes from:
+
+- A link found in a directory, as with `secretlint "**/*"`: it is skipped, a link to a file and a link to a directory alike.
+- A link written as a path, as with `secretlint link`: its target is not linted.
+- A path below a link, as with `secretlint link/file.txt`: the file is not linted.
+- A link at the start of a glob, as with `secretlint "link/**/*"`: nothing below the link is linted. With `{link,src}/**/*`, only `src` is searched.
+
+To lint the target, the developer passes its real path or runs the command in that directory.
+
+The working directory and the directories above it are not checked: the developer chose that place. A path outside the working directory, such as `../other/file.txt`, is checked only itself.
+
+#### Exceptional behavior
+
+##### Only symbolic links match
+
+When the arguments find only symbolic links, the command does not fail with "no file found": the links exist, and they are left out on purpose. No file is linted.
+
+##### A path below a symbolic link
+
+A path below a link, such as `link/file.txt`, finds nothing, so the command fails as for a path that does not exist.
+
 ### Ignore files by rules
 
 **Overview:** A file that an ignore rule matches is not linted.
@@ -363,6 +396,8 @@ A repository can have files whose names are chosen by someone whom the user does
 
 - The time of a match grows at most in proportion to the length of the path, for any glob and any path. A glob is not converted into a regular expression of JavaScript, whose matching can take a time that grows exponentially with the length of a name (ReDoS).
 - The time and the memory of reading a glob are limited by the [Limits](#limits).
+
+A symbolic link can be written by someone whom the user does not trust, and it can point at any file that the user can read. Its target is never read, also when an argument names the link, so a link in a repository can not make the command print a part of a file outside the repository.
 
 An ignore file can be written by someone whom the user does not trust, for example in a pull request. A rule in it can exclude files, but it must not make the command hang.
 

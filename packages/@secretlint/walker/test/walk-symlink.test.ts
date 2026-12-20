@@ -60,6 +60,37 @@ describe.skipIf(!canSymlink)("walk - symlinks", () => {
         expect(r).not.toContain("linked/in-real.ts");
     });
 
+    const rel = (results: string[]) => results.map((p) => path.relative(dir, p).replaceAll("\\", "/")).sort();
+
+    it("follows a symlink named in a pattern by default", async () => {
+        expect(rel(await walk({ cwd: dir, patterns: ["linked"] }))).toEqual(["linked/in-real.ts"]);
+        expect(rel(await walk({ cwd: dir, patterns: ["linked/**"] }))).toEqual(["linked/in-real.ts"]);
+    });
+
+    it("does not follow a symlink named in a pattern when followSymlinks is false", async () => {
+        for (const pattern of ["linked", "linked/in-real.ts", "linked/**", "linked/*.ts", "{linked,nothing}/**"]) {
+            const results = await walk({ cwd: dir, patterns: [pattern], followSymlinks: false });
+            expect({ pattern, results: rel(results) }).toEqual({ pattern, results: [] });
+        }
+        const both = await walk({ cwd: dir, patterns: ["{linked,real}/**"], followSymlinks: false });
+        expect(rel(both)).toEqual(["real/in-real.ts"]);
+    });
+
+    it("lists a symlink named as a path with listSymlinks, and nothing below it", async () => {
+        const options = { cwd: dir, followSymlinks: false, listSymlinks: true };
+        expect(rel(await walk({ ...options, patterns: ["linked"] }))).toEqual(["linked"]);
+        expect(rel(await walk({ ...options, patterns: ["linked/in-real.ts"] }))).toEqual([]);
+        expect(rel(await walk({ ...options, patterns: ["linked/**"] }))).toEqual([]);
+        expect(rel(await walk({ ...options, patterns: ["linked", "!linked"] }))).toEqual([]);
+    });
+
+    it("does not look at the directories above cwd", async () => {
+        // cwd itself is reached through a symlink
+        const cwd = path.join(dir, "linked");
+        const results = await walk({ cwd, patterns: ["*.ts"], followSymlinks: false });
+        expect(results.map((p) => path.basename(p))).toEqual(["in-real.ts"]);
+    });
+
     it("ignores listSymlinks when followSymlinks is true", async () => {
         const results = await walk({ cwd: dir, listSymlinks: true });
         const r = results.map((p) => path.relative(dir, p).replaceAll("\\", "/")).sort();

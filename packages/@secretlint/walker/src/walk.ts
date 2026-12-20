@@ -1,4 +1,4 @@
-import { readdirSync, realpathSync, statSync, type Dirent } from "node:fs";
+import { lstatSync, readdirSync, realpathSync, statSync, type Dirent } from "node:fs";
 import path from "node:path";
 import {
     createDirIgnoreState,
@@ -257,6 +257,35 @@ const isDirectory = (absPath: string): boolean => {
     }
 };
 
+const isSymlink = (absPath: string): boolean => {
+    try {
+        return lstatSync(absPath).isSymbolicLink();
+    } catch {
+        return false;
+    }
+};
+
+/**
+ * Where a path named in the patterns goes through a symbolic link.
+ * "self": the path itself is a link. "ancestor": a directory between `cwd` and the path is a link.
+ * The directories from `cwd` up to the root are not looked at: `cwd` is the place the user chose.
+ * A path outside `cwd` is looked at only itself.
+ */
+const symlinkOnPath = (cwd: string, absPath: string): "self" | "ancestor" | null => {
+    const fromCwd = path.relative(cwd, absPath);
+    if (fromCwd === "") return null;
+    if (fromCwd.startsWith("..") || path.isAbsolute(fromCwd)) {
+        return isSymlink(absPath) ? "self" : null;
+    }
+    const names = fromCwd.split(path.sep);
+    let current = cwd;
+    for (let i = 0; i < names.length; i++) {
+        current = path.join(current, names[i]);
+        if (isSymlink(current)) return i === names.length - 1 ? "self" : "ancestor";
+    }
+    return null;
+};
+
 const safeReaddir = (absDir: string): Dirent[] | null => {
     try {
         return readdirSync(absDir, { withFileTypes: true });
@@ -500,10 +529,9 @@ const handleStaticPath = (options: {
     isExcluded: boolean;
 }): void => {
     const { absPath, parentChain, ignoreFiles, results, followSymlinks, listSymlinks, visitedRealPaths } = options;
-    // `stat` resolves symlinks. A literal user-supplied path is treated
-    // permissively: if it points at a directory (real or via symlink) we
-    // walk it. The ignore check uses absPath (the user's literal input),
-    // never the resolved target.
+    // `stat` resolves symlinks. With followSymlinks, a path that points at a
+    // directory through a link is walked. Without it, walkSync does not call
+    // this function for a link. The ignore check uses absPath, never the resolved target.
     let info;
     try {
         info = statSync(absPath);
@@ -561,6 +589,29 @@ export const walkSync = (options: WalkOptions): string[] => {
         const globPatterns = group.matchPatterns.filter((p) => p !== "");
         // The glob patterns are compiled also when they are not needed, so a pattern over a limit is always an error
         const globMatcher = compileMatcher(globPatterns, group.sources, dot);
+        // Without followSymlinks, a link named in a pattern is handled as a link found in a directory:
+        // it is not followed. `listSymlinks` lists the link itself when it is named as a path.
+        if (!followSymlinks) {
+            const linked = symlinkOnPath(cwd, group.rootDir);
+            if (linked !== null) {
+                if (linked === "self" && listSymlinks && literalEntries.length > 0) {
+                    const linkFromCwd = toPosix(path.relative(cwd, group.rootDir));
+                    const parentChain = seedAncestorIgnore({
+                        rootIg: rootChain,
+                        cwd,
+                        targetDir: path.dirname(group.rootDir),
+                        ignoreFiles,
+                    });
+                    if (
+                        !isIgnoredByChain(parentChain, group.rootDir, false) &&
+                        !exclusionMatchers.some((exclusion) => exclusion(linkFromCwd))
+                    ) {
+                        results.push(toPosix(group.rootDir));
+                    }
+                }
+                continue;
+            }
+        }
         if (literalEntries.length > 0 && globPatterns.length === 0) {
             const parentDir = path.dirname(group.rootDir);
             const seededChain = seedAncestorIgnore({
@@ -585,7 +636,7 @@ export const walkSync = (options: WalkOptions): string[] => {
         }
         // The directory of a glob pattern can be a file, as `README.md` of `{src,README.md}/**`,
         // or it can be below a file. Then the pattern matches nothing.
-        if (group.rootDir !== toPosix(cwd) && literalEntries.length === 0 && !isDirectory(group.rootDir)) continue;
+        if (globPatterns.length > 0 && literalEntries.length === 0 && !isDirectory(group.rootDir)) continue;
         const seededChain = seedAncestorIgnore({
             rootIg: rootChain,
             cwd,

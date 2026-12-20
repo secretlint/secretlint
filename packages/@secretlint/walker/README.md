@@ -34,8 +34,8 @@ const files = await walk({
 | `ignoreCase` | `boolean` | `false` | Match ignore rules without regard to the case of A-Z, like Git with `core.ignoreCase=true` (the setting of Git on a case-insensitive file system). |
 | `dot` | `boolean` | `false` | Whether `*`, `?`, `[...]` and `**` in `patterns` match a name that starts with `.`. `false` is what `path.matchesGlob()` of Node.js does. See [Glob patterns](#glob-patterns). |
 | `noGlob` | `boolean` | `false` | Treat all `patterns` as literal paths. |
-| `followSymlinks` | `boolean` | `true` | Descend into directory symlinks during search. Cascade ignore rules still see the symlink path, never the resolved target. Cycles are broken via `realpath`. |
-| `listSymlinks` | `boolean` | `false` | Only when `followSymlinks` is `false`: return symlink entries by their own path, like regular files, without resolving or reading the target. |
+| `followSymlinks` | `boolean` | `true` | Follow symlinks: the ones found in a directory, and the ones named in `patterns` (a path, a directory of a path, or the directory at the start of a glob pattern). With `false`, none of them is followed; the directories from `cwd` up to the root are not checked. Cascade ignore rules still see the symlink path, never the resolved target. Cycles are broken via `realpath`. |
+| `listSymlinks` | `boolean` | `false` | Only when `followSymlinks` is `false`: return symlink entries by their own path, like regular files, without resolving or reading the target. A symlink named as a path in `patterns` is returned in the same way. |
 
 Returns absolute paths with POSIX-form separators.
 
@@ -179,6 +179,7 @@ Ignore rules (`ignoreRules` and the contents of the files of `ignoreFileNames`) 
 - A rule that Git can not parse, such as an unclosed `[`, matches nothing.
 - When a directory matches an ignore rule, the walker does not call `readdir` on it (subtree pruning).
 - Directory symlinks are followed by default (`followSymlinks: true`). The symlink's path — not the resolved target — drives ignore matching, and `realpath` is used to detect cycles.
+- With `followSymlinks: false`, a symlink is never followed, wherever it comes from. `**/*` skips the link `src`, and so do the patterns `src`, `src/a.txt`, `src/**`, and `{src,lib}/**` (only `lib` is walked). A path outside `cwd` is checked only itself, and `cwd` and the directories above it are not checked.
 - `ENOENT` / `EACCES` during `readdir` / `stat` / ignore-file reads are tolerated; other I/O errors are thrown.
 
 ## Tests against Git

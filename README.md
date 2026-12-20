@@ -343,10 +343,10 @@ project/
 
 `.secretlintignore*` and `.secretlintrc*` files themselves are never scanned.
 
-Symlinks found while walking are not followed, like Prettier, gitleaks, and ripgrep. This prevents a symlink inside the project from pulling in files outside the working directory. To scan a symlink's target, pass the symlink path explicitly:
+Symlinks are not followed. This prevents a symlink inside the project from pulling in files outside the working directory. It is the same for a symlink found while walking and for a symlink written in an argument: `secretlint "**/*"`, `secretlint link`, `secretlint link/file.txt`, and `secretlint "link/**/*"` all leave the target of `link` alone. To scan the target, pass its real path, or run secretlint in that directory:
 
 ```
-secretlint "path/to/link/**/*"
+secretlint "path/to/target/**/*"
 ```
 
 To scan files that are gitignored — for example, a `.env` file in a project where `.env` is gitignored — pass `--no-gitignore`:
@@ -359,7 +359,7 @@ secretlint --no-gitignore "**/*"
 > - `.gitignore` is now respected by default. Previously, secretlint scanned all matching files regardless of `.gitignore`. Pass `--no-gitignore` to restore the previous behaviour.
 > - The file arguments have the syntax of [Glob patterns](#glob-patterns) (brace expansion, `**`, character classes, …). The cascaded ignore stack (`.gitignore`, `.secretlintignore`, and the built-in ignore list) follows standard `.gitignore` semantics, which does NOT support brace expansion — write `**/.cache` rather than `**/{cache,tmp}` for ignore patterns.
 > - An argument that is the path of an existing file or directory is used as that path, even if the name has glob characters (`[`, `(`, `{`, `?`). Any other argument is a glob pattern. See [Glob patterns](#glob-patterns). Pass `--no-glob` to treat every argument as a path.
-> - Symlinks (both files and directories) found while walking are not followed. Pass the symlink path explicitly (e.g. `secretlint "path/to/link/**/*"`) to scan its target.
+> - Symlinks (both files and directories) are not followed, also when the symlink is written in an argument. Pass the real path to scan the target.
 
 ### Glob patterns
 

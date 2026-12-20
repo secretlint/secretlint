@@ -18,7 +18,7 @@ The format of `.gitignore` in the [Git manual](https://git-scm.com/docs/gitignor
 
 ### Outside this document
 
-Symbolic links, and the lint of the chosen files.
+The lint of the chosen files.
 
 ## Implementation approach
 
@@ -33,6 +33,12 @@ The walker splits a glob into the directory to walk, which is the segments befor
 Braces are expanded before the split when the patterns that they expand to start in different directories: `{src,test}/**/*.ts` walks only `src` and `test`, and `src/{../test,lib}/**` selects files of `test` as for Node.js. When they start in the same directory, the glob is compiled as one pattern, which is one automaton.
 An exclusion is compiled without the `!` and tested against the path from the working directory, so it applies to every directory that is walked, and to a path that is given directly.
 Every glob is compiled, also when a directory in the arguments already selects the same files, so a glob over a limit is always an error.
+
+### A symbolic link named in an argument is checked before the walk
+
+The walker has the option `followSymlinks`, and the CLI passes `false`. The walk reads a directory with the types of its entries, so a link found there costs nothing to skip. A path named in an argument, and the directory at the start of a glob, are not found by the walk, so `walkSync()` checks them first: it calls `lstat` on each name from the working directory down to the path. When one of them is a link, the path or the glob finds nothing. This costs one `lstat` for each directory level of each argument, not for each file.
+
+The search that tells "no file found" from "all files are ignored" passes `listSymlinks: true`. Then a link named as a path is returned as its own path, without reading the target, so an argument that names only a link is not "no file found".
 
 ### The globs are matched by `glob-pattern.ts`, in the way of minimatch
 

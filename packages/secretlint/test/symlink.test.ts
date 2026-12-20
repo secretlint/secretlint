@@ -56,10 +56,27 @@ describe.skipIf(!canSymlink)("searchFiles - symlinks", () => {
         expect(relative(items)).toEqual(["real/in-real.txt", "top.txt"]);
     });
 
-    it("still scans a symlink passed explicitly as a pattern", async () => {
-        const { ok, items } = await searchFiles(["file-link.txt"], { cwd });
-        expect(ok).toBe(true);
-        expect(relative(items)).toEqual(["file-link.txt"]);
+    it("does not follow a symlink named as a path", async () => {
+        for (const pattern of ["file-link.txt", "dir-link", "inner-link"]) {
+            const { ok, items } = await searchFiles([pattern], { cwd });
+            // The link is found, so it is not "not found". Its target is not read.
+            expect({ pattern, ok, items }).toEqual({ pattern, ok: true, items: [] });
+        }
+    });
+
+    it("does not find a path below a symlink", async () => {
+        const { ok, items } = await searchFiles(["dir-link/secret.txt"], { cwd });
+        expect({ ok, items }).toEqual({ ok: false, items: [] });
+    });
+
+    it("does not follow a symlink at the start of a glob pattern", async () => {
+        for (const pattern of ["dir-link/**", "inner-link/*.txt", "{dir-link,real}/**"]) {
+            const { items } = await searchFiles([pattern], { cwd });
+            expect({ pattern, items: relative(items) }).toEqual({
+                pattern,
+                items: pattern.includes("real") ? ["real/in-real.txt"] : [],
+            });
+        }
     });
 
     it("does not fail when a pattern matches only symlinks", async () => {
