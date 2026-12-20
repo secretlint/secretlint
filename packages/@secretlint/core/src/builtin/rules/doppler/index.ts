@@ -45,7 +45,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     messages,
     meta: {
         id: "@secretlint/secretlint-rule-doppler",
-        recommended: false,
+        recommended: true,
         type: "scanner",
         supportedContentTypes: ["text"],
         docs: {

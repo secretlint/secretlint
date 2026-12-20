@@ -413,7 +413,7 @@ Secretlintは、代わりにガードなしでパターンを実行すること�
 
 ##### recommendプリセット
 
-`@secretlint/secretlint-rule-preset-recommend`には、`@secretlint/secretlint-rule-filter-comments`を含む28個のルールが入っています。
+`@secretlint/secretlint-rule-preset-recommend`には、`@secretlint/secretlint-rule-filter-comments`を含む38個のルールが入っています。
 recommendプリセットにルールを追加すると、Secretlintが初期設定で報告するエラーが増えるため、追加はメジャーリリースで行います。
 
 ##### canaryプリセット
