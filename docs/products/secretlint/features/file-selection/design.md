@@ -18,32 +18,57 @@ The format of `.gitignore` in the [Git manual](https://git-scm.com/docs/gitignor
 
 ### Outside this document
 
-How a glob is split into a directory to walk and the rest, symbolic links, and the lint of the chosen files.
+Symbolic links, and the lint of the chosen files.
 
 ## Implementation approach
 
 `searchFiles()` of the `secretlint` package calls `walk()` of `@secretlint/walker` with the built-in rules, the names of the ignore files, and `ignoreCase: true`.
 
-### The globs of the user are matched by `include-glob.ts`
+### An argument is a path or a glob
 
-The walker splits a glob into the directory to walk and the rest, and tests the path of each file from that directory with `compileIncludeGlob()` of `include-glob.ts`.
-The module has no dependency, and it does not import Node.js or the other modules of the walker, so it can be used in other places later.
+`groupPatterns()` of the walker decides it for each entry of `patterns`, in the order of the Requirements: `noGlob`, then `statSync()` of the entry, then a glob.
+An entry without a glob character (`*`, `?`, `[`, `]`, `{`, `}`, or `(` after one of `@+!`) is a path without the `statSync()`: as a glob it could match only the path itself, so the result is the same and one call is saved.
+
+The walker splits a glob into the directory to walk, which is the segments before the first one with a glob character, and the rest. The rest is compiled by `compileIncludeGlob()` of `include-glob.ts` and tested against the path of each file from that directory.
+A glob that starts with `!` is compiled without the `!`, and a file that it matches is left out.
+
+### The globs are matched by `include-glob.ts`, in the way of minimatch
+
+`path.matchesGlob()` of Node.js matches with the minimatch that Node.js bundles (10.2.6 in Node.js 22, 24 and 26), with the options `windowsPathsNoEscape`, `nonegate`, `nocomment`, and `optimizationLevel: 2`. So the reference of the syntax is, in practice, minimatch with these options.
+
+`path.matchesGlob()` itself is not used:
+
+- It has no option for names that start with `.`. (A walker that used it had to replace the `.` at the start of each segment of the pattern and of the path with another character.)
+- It compiles the pattern again for each call in Node.js 22, and it took 150 to 320 ms for the 22,390 paths of the vscode repository, where the walk takes about 50 ms. Node.js 24 keeps the compiled pattern and took 33 to 41 ms.
+- minimatch converts a segment into a regular expression, which can take exponential time (see [Time of a match of a glob](#time-of-a-match-of-a-glob)).
+
+`include-glob.ts` has no dependency, and it does not import Node.js or the other modules of the walker, so it can be used in other places later.
 The ignore rules are matched by `gitignore.ts` and `glob.ts`, which keep the meaning of Git and have no braces. The two are not merged: an option for braces in `glob.ts` would put the syntax of the command line into the matcher of Git, and a change for one syntax could change the other.
 
-`compileIncludeGlob()` parses a pattern into parts (characters, `?`, classes, `*`, `**`, and groups for braces and extglobs), and compiles them into a nondeterministic automaton (a Thompson NFA):
+`compileIncludeGlob(pattern, { dot })` reads a pattern in the same steps as minimatch, so that the results are the same also for patterns that are unusual:
 
-- Braces are groups of alternatives in the automaton, not expanded into many patterns, so `{a,b}{a,b}{a,b}...` does not make the number of patterns grow exponentially. A range such as `{1..10}` is expanded into its members, up to 10,000.
-- `**` as a whole segment becomes "any characters" with the `/` next to it: `**/` matches nothing or characters that end with `/`, and `/**` at the end matches nothing or `/` and characters. The details of picomatch, such as `**` in braces and `**` before `{`, follow the results of picomatch, which the tests check.
-- The automaton is run as a deterministic automaton that is built while paths are tested (a lazy DFA). A state of it is a set of the states of the NFA, and characters that all states treat in the same way share a column of the table. A test reads each character of a path once and looks up one cell of the table.
-- `!(...)` can not be expressed by such an automaton. A pattern with it is run on the NFA directly: at each position, the alternatives are run on the rest of the name, and the positions that they do not reach are where the part after `!(...)` starts.
-- When the deterministic automaton would have more than 2,000 states, the test runs on the NFA directly, so the memory stays small for any pattern.
+1. `\` is replaced with `/`.
+2. Braces are expanded into patterns, with the rules of the `brace-expansion` package that minimatch uses (for example, `${a,b}` and `{a}` are not expanded). The same patterns are used once.
+3. Each pattern is split at `/` and made simpler as minimatch does: empty segments and `.` in the middle are removed, `name/..` is removed, and `**` after `**` is removed. A pattern that still has an empty segment, `.`, or `..` is dropped, because the paths that the walker tests never have them.
+4. Each segment is parsed into the same tree as the `AST` of minimatch: text, and groups (`@(`, `?(`, `*(`, `+(`, `!(`) with alternatives. A group that is the only content of an alternative is merged into the group around it, and what follows a `!(...)` in the segment is copied into its alternatives, as minimatch does. Where a `.` at the start of a segment is not matched depends on the places of the parts in this tree, so the tree is built in the same way.
+5. The tree is converted into an expression, where minimatch makes the source of a regular expression: characters, one character other than `/`, a class, a sequence, alternatives, a repetition, "the next character is not `.`", "the segment ends here", and "this does not match from here" for `!(...)`.
 
-A path that is the same as the pattern matches it, and `./` at the start of a pattern is removed, as in picomatch.
+The expressions of the segments are compiled into one nondeterministic automaton (a Thompson NFA) for the whole path:
 
-### The globs are compared with picomatch in the tests
+- A segment is followed by `/` and the next segment. `**` in the middle is "any number of segments, each followed by `/`", and `**` at the end is "one segment or more". A segment that `**` passes can not start with `.` when `dot` is false.
+- The patterns that the braces expand to are alternatives at the start of the automaton.
+- "The next character is not `.`" and "the segment ends here" are states that look at the next character without reading it.
 
-`test/include-glob.test.ts` generates random patterns from the syntax and random paths with a fixed seed, and checks that the results are the same as picomatch, which is a devDependency for this purpose only.
-The cases in which Secretlint follows Bash instead of picomatch (see the Requirements) are tested one by one, and the tokens that picomatch reads in its own way (`?` after an extglob, `**` next to an extglob, `***`) are left out of the random patterns.
+The automaton is run in one of two ways:
+
+- **Without `!(...)`:** as a deterministic automaton that is built while paths are tested (a lazy DFA). A state of it is a set of the states of the NFA, and characters that all states treat in the same way share a column of the table. A test reads each character of a path once and looks up one cell of the table. When the table would have more than 2000 states, the test goes on with the second way, so the memory stays small for any pattern.
+- **With `!(...)`:** all the states that can be active are advanced together for each character. When a `!(...)` is reached, its content is tested for all positions of the current segment in one pass that goes from the end of the segment to its start: a state "reaches the end" at a position if it can read the character there and its next state reaches the end at the next position. The result is kept for the segment, so each `!(...)` costs one pass for each segment.
+
+### The globs are compared with minimatch in the tests
+
+`test/include-glob.test.ts` generates random patterns and random paths with a fixed seed, and checks that the results are the same as minimatch 10.2.6 with the options of Node.js, with `dot` false and true. minimatch is a devDependency for this purpose only, and its version is fixed to the one that Node.js bundles.
+The patterns are made of the syntax, of groups, and of syntax that is not closed or not valid. Patterns for which minimatch throws, and patterns over a limit, are not compared.
+A list of patterns is also compared with `path.matchesGlob()` of the Node.js that runs the tests, to find a change of Node.js.
 
 ### The ignore file given by `--secretlintignore`
 
@@ -83,11 +108,39 @@ With `ignoreCase`, the name of an entry is converted to lowercase once, and all 
 
 ### Time of a match of a glob
 
-The time of a test is in proportion to the length of the path for a pattern without `!(...)`, because the deterministic automaton reads each character once.
-With `!(...)`, it is at most (length of a name)² × (number of states).
-picomatch builds a regular expression, and a backtracking engine takes exponential time for some patterns: `*a*a*a*a*a*b` took 5 seconds for a name of 100 characters of `a` with picomatch 4.0.7, and the walker returns in about a millisecond, including the compile.
+The time of a test is at most in proportion to (the number of states of the pattern) × (the length of the path), for any pattern and any path:
 
-The matcher is slower than the regular expressions of picomatch for a long path: on the 22,390 paths of the vscode repository (69 characters on average), a pattern such as `**/*.{js,ts}` takes about 8 ms where picomatch takes about 5 ms. The walk of the same repository takes about 60 ms, and the difference is within its variation.
+- Without `!(...)`, the deterministic automaton reads each character once.
+- With `!(...)`, each character advances the active states once, and each `!(...)` adds one pass over each segment. A first version tested the content of a `!(...)` from each position separately, which took a time in proportion to the square of the length of a segment: 4 seconds for a name of 4000 characters. The pass from the end of the segment takes about a millisecond for the same name.
+
+The number of states is limited (see the Requirements: Limits), because some patterns need many: each `!(...)` has a copy of what follows it, so the size doubles with each `!(...)` in a row, and braces multiply the patterns. A pattern over a limit throws `IncludeGlobError` before anything large is built. The limits in `include-glob.ts`:
+
+| Limit | Value | Why |
+| ----- | ----- | --- |
+| Length of a pattern | 4096 | Longer than a path can be on most systems |
+| Patterns from braces | 1024 | minimatch stops at 100,000 without an error |
+| Depth of braces | 32 | The expansion calls itself for each depth |
+| Depth of `(...)` | 16 | The parser calls itself for each depth. Groups deeper than 3 that are not merged are text, as in minimatch |
+| `!(...)` in a segment, with copies | 32 | The copies double with each `!(...)` in a row |
+| States | 50,000, and 5000 with `!(...)` | With `!(...)` the time of a test grows with the number of states |
+
+Parts of the parser that scan forward are written so that they do not scan the same text many times: a `[` that is not closed is remembered, so 4000 of them do not each scan the rest of the pattern.
+
+Measured on a pattern of random syntax and paths of 3000 characters (4000 patterns): the slowest test took 56 ms.
+A regular expression takes exponential time for some patterns: `*a*a*a*a*a*b` took 5 seconds for a name of 100 characters of `a` with picomatch 4.0.7, and the walker returns in about a millisecond, including the compile.
+
+On the 22,390 paths of the vscode repository (Node.js 22.23.5, median):
+
+| Pattern | minimatch 10.2.6 | `include-glob.ts` |
+| ------- | ---------------- | ----------------- |
+| `**/*.{js,ts}` | 10.7 ms | 8.7 ms |
+| `src/**/*.{ts,tsx,js}` | 10.5 ms | 6.5 ms |
+| `**/{src,test}/**/*.ts` | 10.5 ms | 9.2 ms |
+| `**/*.{json,md,yml,yaml,txt}` | 15.6 ms | 9.2 ms |
+| `**/*.@(js\|ts)` | 10.5 ms | 9.2 ms |
+| `**/!(*.min).js` | 9.1 ms | 155 ms |
+
+A pattern with `!(...)` is slower than minimatch, because it does not use the table. The walk of the same repository takes about 50 ms.
 
 ### Time of a match of an ignore rule
 
@@ -133,7 +186,8 @@ sequenceDiagram
 ## APIs and interfaces
 
 - `walk({ cwd, patterns, ignoreFiles, extraIgnorePatterns, ignoreCase, ... })` and `walkSync()` of `@secretlint/walker`. `ignoreCase` is false by default in the library, like Git on a case-sensitive file system. The command always passes true.
-- `compileIncludeGlob(pattern)` returns a function that tests a relative path with `/`. It is internal to `@secretlint/walker`.
+- `dot` of `walk()` is false by default in the library, like `path.matchesGlob()` of Node.js. The command always passes true.
+- `compileIncludeGlob(pattern, { dot })` returns a function that tests a relative path with `/`, and throws `IncludeGlobError` for a pattern over a limit. It is internal to `@secretlint/walker`, and `IncludeGlobError` is exported.
 - `compileGitignore(contents, { ignoreCase })` returns a matcher with `test(path)` for a path, and `forDirectory(dir)` and `testEntry(rules, name, isDirectory)` for the entries of a directory. It is internal to `@secretlint/walker`.
 
 ## External service integration
@@ -156,27 +210,53 @@ None in addition to the Requirements.
 
 `@secretlint/walker` no longer depends on the `ignore` package (node-ignore) or on `picomatch`. It has no dependency.
 
+The syntax of the globs changes from the one of picomatch to the one of Node.js, so the change is released in a major version. What changes for a user of the command:
+
+- `src/**` no longer matches `src` itself, and `**` that is not a whole segment is `*`.
+- `[param]` in a glob is only a class. It no longer matches the directory `[param]`. A path that exists is still linted as a path.
+- `\` is a path separator and no longer an escape character.
+- `{a}` and `${a,b}` are the characters themselves.
+- A glob over a limit is an error.
+
 ## Alternatives considered
 
 ### Keep picomatch for the globs
 
 picomatch has no dependency, so the gain in the number of packages is small. It was replaced so that the walker has no dependency, and so that a glob can not take exponential time for a file name in a repository.
+Its syntax has no description other than its code: some results depend on how it builds a regular expression, such as `[!a]` that matches `!` or `a`, and `@(a|b)?` that matches `a`.
+
+### Use `path.matchesGlob()` or `fs.glob()` of Node.js
+
+It would need no code for the syntax. It was tried (pull request 1855) and not used: Node.js has no option for names that start with `.`, it is slow in Node.js 22, and the regular expressions of minimatch can take exponential time. See [The globs are matched by `include-glob.ts`, in the way of minimatch](#the-globs-are-matched-by-include-globts-in-the-way-of-minimatch).
+The development version of Node.js moves the matching into native code with a flag for `.` that the API does not give yet. If Node.js gives the option, and its time is bounded, `include-glob.ts` can be replaced by it, because the syntax is the same.
+
+### Depend on minimatch
+
+It gives the results of Node.js with the `dot` option. It converts a segment into a regular expression, and it would be a dependency again (two packages, with `brace-expansion`).
+
+### A syntax of Secretlint's own, with only what the tools have in common
+
+Only `*`, `?`, `**`, `[...]`, and `{a,b}`, which POSIX, EditorConfig, the Language Server Protocol, and Bash agree on, and everything else as characters. It is small, but it is one more syntax, and it has no reference that a user can try. The maintainer chose the syntax of Node.js (2026-12-20).
+
+### Follow Bash
+
+Bash has a manual, and it can be run as the reference in the tests, as Git is for the ignore rules. It is not installed on Windows by default, its results depend on options (`extglob`, `globstar`, `dotglob`), and `\` is its escape character, which is the path separator of Windows.
 
 ### Add braces to `glob.ts`
 
 `glob.ts` matches the rules of `.gitignore`, which have no braces. Adding braces to it, or an option for them, would mix the syntax of the command line into the matcher of Git. The syntaxes are kept in separate modules (see the Requirements: globs have braces, ignore rules do not).
 
-### Expand braces into patterns and match each with `glob.ts`
+### Compile braces as alternatives in the automaton
 
-Most tools expand braces first. The number of patterns grows exponentially with the number of braces, and `glob.ts` differs from picomatch in other points: it matches bytes of UTF-8, and an unclosed `[` matches nothing.
+It does not multiply the patterns: `{a,b}{a,b}{a,b}...` stays small. Node.js expands braces first, before anything else is read, so `[{a,b}]` is `[a]` and `[b]`, and `{*,**}/a` has a `**` that is a whole segment. Alternatives in the automaton can not give these results, so braces are expanded, with a limit on the number of patterns.
 
 ### Translate a glob into a regular expression
 
-It is what picomatch does, and the regular expressions of V8 are fast. A backtracking engine takes exponential time for some patterns and long names, and a repository can have names that someone whom the user does not trust chose.
+It is what minimatch and picomatch do, and the regular expressions of V8 are fast. A backtracking engine takes exponential time for some patterns and long names, and a repository can have names that someone whom the user does not trust chose.
 
-### Follow every result of picomatch
+### Make `!(...)` a part of the deterministic automaton
 
-Some results of picomatch depend on how it builds a regular expression, such as `[!a]` that matches `!` and `@(a|b)?` that matches `a`. Copying them would mean copying the regular expressions, and the cases are listed in the Requirements instead.
+`!(...)` depends on the rest of the segment, which a table that reads one character at a time does not know. The results of the pass from the end of the segment could be given to the table as a part of its input, which would make a pattern with `!(...)` about as fast as the others. It is not done, because `!(...)` is rare and the code would be larger.
 
 ### Keep node-ignore for the rules that the fast path does not support
 

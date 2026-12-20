@@ -11,9 +11,11 @@ This document is written for the parts of the feature that changes needed: the s
 
 The behavior of ignore rules follows two development principles of the Product: "Reduce false positives" and "Ignore rules mean the same as in Git". A case that is not written in this document is decided from them too. Today the two differ in one point, the case of letters.
 
+The syntax of the globs follows a rule of its own, written in [The reference of the syntax](#the-reference-of-the-syntax): it is the syntax of Node.js, and each difference from it has a reason that is written here.
+
 ### Scope
 
-- The syntax of the globs that the user gives as the files to lint
+- The syntax of the globs that the user gives as the files to lint, and how an argument is read as a path or a glob
 - The sources of ignore rules: the built-in rules, `.secretlintignore`, the ignore file given by `--secretlintignore`, and `.gitignore` files
 - The meaning of an ignore rule
 - The case of letters in ignore rules
@@ -38,17 +40,35 @@ Scenario: When a glob has braces, each alternative is matched
 - When: The developer runs `secretlint "src/**/*.{js,ts}"`.
 - Then: `src/a.js` and `src/b.ts` are linted, and `src/c.css` is not.
 
-Scenario: When a glob was accepted by Secretlint 14.1.0, it chooses the same files
+Scenario: When a glob is valid for Node.js, it chooses the files that Node.js matches, and dotfiles
 
-- Given: A repository, and a glob that the documented syntax covers and that has no case listed in [Differences from picomatch](#differences-from-picomatch).
+- Given: A repository, and a glob that `path.matchesGlob()` of Node.js accepts.
 - When: The developer runs `secretlint` with the glob.
-- Then: The linted files are the same as with Secretlint 14.1.0.
+- Then: A file whose path has no name that starts with `.` is linted if and only if `path.matchesGlob()` of Node.js on Linux matches its path.
+
+Scenario: When a glob has only wildcards, dotfiles are linted too
+
+- Given: A repository has `.env`, `.github/workflows/ci.yml`, and `src/a.js`.
+- When: The developer runs `secretlint "**/*"`.
+- Then: All three files are linted.
+
+Scenario: When a path with glob characters exists, it is linted as a path
+
+- Given: A repository has `app/[param]/page.tsx`.
+- When: The developer runs `secretlint "app/[param]/page.tsx"`.
+- Then: `app/[param]/page.tsx` is linted.
 
 Scenario: When a file has a long name, the match of a glob does not take long
 
 - Given: A repository has a file whose name is 200 characters of `a`, and the developer gives the glob `*a*a*a*a*a*b`.
 - When: The developer runs `secretlint "*a*a*a*a*a*b"`.
 - Then: The command ends in about the same time as with `*b`.
+
+Scenario: When a glob is over a limit, the command fails with the reason
+
+- Given: The glob `{1..100000}.txt`, whose braces expand to 100,000 patterns.
+- When: The developer runs `secretlint "{1..100000}.txt"`.
+- Then: The command fails, and the error names the glob and says that its braces expand to more than 1024 patterns.
 
 ### Leave out the files that Git ignores
 
@@ -186,19 +206,48 @@ None for this part of the feature.
 
 #### Applicable conditions
 
-##### The syntax
+##### Path or glob
 
-The syntax is the one that Secretlint accepted before this change, when it used picomatch with `{ dot: true }`, so that the globs of the users choose the same files (the principle "Semantic Versioning"):
+Each argument is read in this order:
 
-- `*` and `?` match characters except `/`, and `**` as a whole segment matches any number of directories, including none.
-- `[...]` matches one character of a class, with ranges, negation by `!` or `^`, and POSIX classes such as `[:digit:]`. A class without a range or other characters that are special in a regular expression, such as `[param]`, also matches its text, so a glob can name a route directory such as `[param]`.
-- `{a,b}` matches one of the alternatives, and the alternatives can have wildcards and braces. `{1..3}` and `{a..c}` match the members of a range.
-- `@(a|b)`, `?(a|b)`, `*(a|b)`, `+(a|b)`, and `!(a|b)` are the extglobs of Bash.
-- The wildcards match a name that starts with `.`, so `**/*` matches every file.
-- A glob that starts with `!` leaves out the files that the rest of it matches.
-- The case of letters is not ignored.
+1. With `--no-glob`, every argument is a path.
+2. An argument that is the path of an existing file or directory is that path, even when its name has glob characters such as `[` or `(`. A directory chooses all files in it.
+3. Any other argument is a glob.
 
-The README describes the syntax in Secretlint's own words, with examples, so that users do not need the documentation of a library that Secretlint does not use.
+An argument can not say by itself whether it is a path or a glob: `app/(group)/page.tsx` and `[abc].ts` are valid as both. So the file system decides, and `--no-glob` is for a path that does not exist yet. The syntax of a glob has no way to write "these characters are a name", and it does not need one because of this order.
+
+##### The reference of the syntax
+
+The syntax of a glob is the one of `path.matchesGlob()` of Node.js.
+
+No standard defines the glob syntax that tools use: POSIX defines only `*`, `?`, and `[...]`, and each shell and library adds its own. A syntax of Secretlint's own would be one more that users have to learn, and a library that Secretlint does not use would be a reference that can change without a reason for Secretlint.
+Node.js is what Secretlint runs on, its documentation describes the syntax, and a user can try a glob with `node -e`. So the rule is:
+
+- A glob means what it means for `path.matchesGlob()` of Node.js.
+- A difference needs a reason that comes from what Secretlint is for, and it is listed in [Differences from Node.js](#differences-from-nodejs).
+
+Decided by the maintainer (2026-12-20). Before, Secretlint followed picomatch, the library that it used.
+
+The syntax, as Node.js defines it:
+
+- `\` is a path separator, on every platform. There is no escape character.
+- `{a,b}` is expanded to each member, and `{1..3}` and `{a..c}` to each member of the sequence, before anything else is read.
+- A glob is split at `/`. `**` as a whole segment matches any number of directories, including none. At the end of a glob it needs one name or more, so `src/**` does not match `src`.
+- In a segment, `*` matches any characters, `?` one character, and `[...]` one character of a class, with ranges, negation by `!` or `^`, and named classes such as `[:digit:]`.
+- `@(a|b)`, `?(a|b)`, `*(a|b)`, `+(a|b)`, and `!(a|b)` match one, none or one, any number, one or more, or none of the alternatives.
+- What is not this syntax is the characters themselves: `(` without one of `@?*+!` before it, braces without `,` or a sequence, and syntax that is not closed.
+
+A glob that starts with `!` leaves out the files that the rest of it matches. This is not a part of the syntax of Node.js: Secretlint reads the `!` before the glob.
+
+The README of `@secretlint/walker` describes the syntax in full, in Secretlint's own words and with examples. The README of Secretlint has the part that a user of the command needs.
+
+##### Differences from Node.js
+
+- **Names that start with `.` are matched.** For Node.js, `*`, `?`, `[...]`, and `**` do not match a name that starts with `.`, as in a shell, and Node.js has no option to change it. For Secretlint they match, so `**/*` chooses `.env` and the files in `.github/`. A secret is often in such a file, and a linter of secrets that skips them by default would miss what it is for. The files that should be left out are left out by the ignore rules.
+- **The case of letters is not ignored.** Node.js ignores it on Windows and macOS. Secretlint does not ignore it on any platform, so a glob chooses the same files on the machine of a developer and in CI. (For ignore rules the case is ignored on every platform, for the principle "Reduce false positives".)
+- **A glob over a limit is an error.** See [Limits](#limits).
+
+`@secretlint/walker` has the first difference as an option (`dot`), whose default is what Node.js does, and Secretlint turns it on. So another tool can use the walker with the syntax of Node.js as it is.
 
 ##### Globs have braces, ignore rules do not
 
@@ -206,28 +255,30 @@ A glob on the command line is written side by side with other arguments on one l
 An ignore file has one rule on each line, so it does not need braces, and Git does not support them. Ignore rules keep the meaning of Git (the principle "Ignore rules mean the same as in Git"), so they have no braces.
 The two syntaxes are matched separately, and a change to one does not change the other. Decided by the maintainer (2026-12-09).
 
-##### Differences from picomatch
+##### Limits
 
-picomatch reads some patterns as regular expressions, and the results of such patterns were not what the syntax means.
-For them, Secretlint follows Bash:
+The time of a match grows only in proportion to the length of the path, for any glob (see [Security considerations](#security-considerations)). A glob is also limited in what it can make Secretlint build:
 
-- `[!a]` matches a character other than `a`. picomatch matched `!` or `a`.
-- A range of more than one character, such as `{1..10}` or `{01..03}`, matches its members. picomatch matched one character of a class (`[1-10]`), or the text itself.
-- `!(a)` matches any name except `a`. In the middle of a pattern, picomatch tested only the start of the name.
-- `(` and `)` without one of `@?*+!` before them match themselves, so a glob can name a route group of Next.js such as `app/(group)/**/*`. picomatch read them as a group of a regular expression.
+- The length of a glob: 4096 characters
+- The patterns that the braces of a glob expand to: 1024
+- The depth of braces in braces, and of `(...)` in `(...)`
+- The number of `!(...)` in a segment, and the size of what the glob is compiled into
 
-picomatch also gives results that depend on the way it builds a regular expression in a few other cases, such as `?` just after an extglob (`@(a|b)?` matched `a`), `**` just before or after an extglob other than `@(`, and three or more `*` in a row. They are not kept.
+The values are large enough for a glob that a person writes, and small enough that reading a glob at a limit takes a fraction of a second.
 
 #### Exceptional behavior
 
+##### A glob over a limit
+
+The command fails, and the error names the glob and the limit. The glob is not cut and not skipped: linting fewer files than the developer asked for, without a sign, could hide a secret.
+
 ##### A glob that is not complete
 
-A `[` or `{` that is not closed, and a brace without `,` or a range (`{a}`), match themselves.
-A range of more than 10,000 members matches itself.
+A `[`, `{`, or `(` that is not closed is the characters themselves, as for Node.js.
 
-##### A path that exists
+##### A glob for which Node.js throws
 
-A path that exists on the disk is linted as it is, even when its name has glob characters such as `[` or `(`. `--no-glob` treats every argument as a path.
+Node.js throws a `SyntaxError` for a few globs, such as a named class next to `-` (`[[:alpha:]-]`). Secretlint reads them by the rules of the syntax and does not fail.
 
 ### Ignore files by rules
 
@@ -308,7 +359,10 @@ None. Git is not run: Secretlint reads the ignore files itself, so it works wher
 
 ## Security considerations
 
-A repository can have files whose names are chosen by someone whom the user does not trust. The match of a glob must not take a long time for any name, so the time of a match grows only in proportion to the length of the path for a glob.
+A repository can have files whose names are chosen by someone whom the user does not trust, and a glob can come from a configuration that someone else wrote. Neither a name nor a glob must make the command hang or run out of memory:
+
+- The time of a match grows at most in proportion to the length of the path, for any glob and any path. A glob is not converted into a regular expression of JavaScript, whose matching can take a time that grows exponentially with the length of a name (ReDoS).
+- The time and the memory of reading a glob are limited by the [Limits](#limits).
 
 An ignore file can be written by someone whom the user does not trust, for example in a pull request. A rule in it can exclude files, but it must not make the command hang.
 

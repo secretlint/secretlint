@@ -72,7 +72,7 @@ describe.skipIf(!hasGit || process.platform === "win32")("walk and Git", () => {
                     { cwd: repository },
                 );
                 const expected = listed.stdout.toString().split("\0").filter(Boolean).sort();
-                const actual = walkSync({ cwd: repository, patterns: ["**/*"], ignoreFiles: [".gitignore"] })
+                const actual = walkSync({ cwd: repository, patterns: ["**/*"], dot: true, ignoreFiles: [".gitignore"] })
                     .map((file) => path.relative(repository, file).replaceAll("\\", "/"))
                     // Git never lists its own directory
                     .filter((file) => !file.startsWith(".git/"))

@@ -22,6 +22,7 @@ catalog:
   "istextorbinary": "^9.5.0"
   "js-yaml": "^5.5.0"
   "lint-staged": "^16.4.0"
+  "minimatch": "10.2.6"
   "node-sarif-builder": "^4.1.0"
   "picomatch": "^4.0.7"
   oxfmt: "^0.79.0"

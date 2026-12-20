@@ -50,8 +50,7 @@
     },
     "devDependencies": {
         "@types/node": "catalog:",
-        "@types/picomatch": "catalog:",
-        "picomatch": "catalog:",
+        "minimatch": "catalog:",
         "typescript": "catalog:",
         "vitest": "catalog:"
     },

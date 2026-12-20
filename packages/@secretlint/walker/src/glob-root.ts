@@ -1,4 +1,5 @@
-const DYNAMIC_RE = /[*?[\]{}]/;
+// `*`, `?`, `[`, `]`, `{`, `}`, and the start of `@(...)`, `+(...)` and `!(...)`
+const DYNAMIC_RE = /[*?[\]{}]|[@+!]\(/;
 
 export const isDynamicPattern = (pattern: string): boolean => {
     return DYNAMIC_RE.test(pattern);

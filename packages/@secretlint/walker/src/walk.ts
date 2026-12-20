@@ -45,6 +45,13 @@ export type WalkOptions = {
      */
     ignoreCase?: boolean;
     /**
+     * Whether `*`, `?`, `[...]` and `**` in `patterns` match a name that starts with `.`,
+     * such as `.env` and `.github/`. A pattern that names the dot itself, such as `.*` or
+     * `**\/.env`, matches it with any value.
+     * false is what `path.matchesGlob()` of Node.js does. Default: false
+     */
+    dot?: boolean;
+    /**
      * Treat every entry in `patterns` as a literal path, even when it
      * contains glob special characters such as `[`, `(`, `{`, `?`.
      */
@@ -79,32 +86,30 @@ type CompiledMatcher = ((relPath: string) => boolean) | null;
  * Compile a list of glob patterns into a single matcher.
  *
  * The patterns are matched by `include-glob.ts`, not by the matcher of the ignore rules (`glob.ts`):
- * include patterns have the syntax of picomatch with `{ dot: true }`, which the walker used before,
- * such as brace expansion (`**\/*.{ts,js}`), and `**\/*` matches dotfiles too.
+ * include patterns have the syntax of `path.matchesGlob()` of Node.js, such as brace expansion (`**\/*.{ts,js}`).
  * Ignore rules have the syntax of `.gitignore`, which has no braces, and the two are not unified.
  *
- * Negation patterns (those starting with `!`) are split out and applied
- * separately, mirroring micromatch's semantics: a path is included when
- * any positive pattern matches AND no negation pattern matches. When the
- * input is negation-only the positive check degenerates to "everything",
- * so `["!**\/*.log"]` matches every non-log file.
+ * A pattern that starts with `!` excludes the paths that the rest of it matches:
+ * a path is included when any other pattern matches and no `!` pattern matches.
+ * When all patterns start with `!`, every path that none of them matches is included,
+ * so `["!**\/*.log"]` matches every file that is not a log.
  *
  * Returns `null` when there are no patterns so the caller can skip the
  * matcher call entirely on the hot path.
  */
-// Patterns that match every file path, so the matcher can be skipped.
+// Patterns that match every file path when `dot` is true, so the matcher can be skipped.
 const MATCH_ALL_PATTERNS = new Set(["**", "**/*"]);
 
-const compileMatcher = (patterns: readonly string[]): CompiledMatcher => {
+const compileMatcher = (patterns: readonly string[], dot: boolean): CompiledMatcher => {
     if (patterns.length === 0) return null;
-    if (patterns.every((pattern) => MATCH_ALL_PATTERNS.has(pattern))) return null;
+    if (dot && patterns.every((pattern) => MATCH_ALL_PATTERNS.has(pattern))) return null;
     const positives: ((p: string) => boolean)[] = [];
     const negatives: ((p: string) => boolean)[] = [];
     for (const pattern of patterns) {
         if (pattern.startsWith("!")) {
-            negatives.push(compileIncludeGlob(pattern.slice(1)));
+            negatives.push(compileIncludeGlob(pattern.slice(1), { dot }));
         } else {
-            positives.push(compileIncludeGlob(pattern));
+            positives.push(compileIncludeGlob(pattern, { dot }));
         }
     }
     return (relPath) => {
@@ -513,7 +518,7 @@ export const walkSync = (options: WalkOptions): string[] => {
         // (= match every file). Without this, a call like
         // `walk({ patterns: ["src", "src/**/*.ini"] })` would silently
         // drop `src/c.ts` because only the glob ran.
-        const matcher = literalEntries.length > 0 ? null : compileMatcher(globPatterns);
+        const matcher = literalEntries.length > 0 ? null : compileMatcher(globPatterns, options.dot === true);
         walkSeeded(group.rootDir, seededChain, {
             ignoreFiles,
             patternRoot: group.rootDir,

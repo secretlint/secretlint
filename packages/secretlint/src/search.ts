@@ -101,6 +101,8 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
         extraIgnorePatterns: DEFAULT_IGNORE_PATTERNS,
         extraIgnoreSources,
         noGlob: options.noGlob,
+        // A secret is often in a dotfile such as `.env`, so `**/*` selects dotfiles too
+        dot: true,
         followSymlinks: false,
         ignoreCase: IGNORE_CASE,
     });
@@ -122,6 +124,8 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
         ignoreFiles: [],
         extraIgnorePatterns: DEFAULT_IGNORE_PATTERNS,
         noGlob: options.noGlob,
+        // A secret is often in a dotfile such as `.env`, so `**/*` selects dotfiles too
+        dot: true,
         followSymlinks: false,
         ignoreCase: IGNORE_CASE,
         // Count skipped symlinks as matches without reading their targets,

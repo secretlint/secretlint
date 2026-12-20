@@ -1,460 +1,1047 @@
 /**
- * Compile an include pattern (a glob that the user gives to choose files) into a matcher for a relative path.
+ * Glob patterns that select the files to walk, such as the file arguments of the secretlint CLI.
  *
- * The syntax is the one that picomatch accepts with `{ dot: true }`, which the walker used before:
- * - `*` matches any characters except `/`, and `?` matches one character except `/`.
- * - `**` as a whole segment matches any number of directories, including none. Elsewhere it is the same as `*`.
- * - `[...]` matches one character of a class: ranges, `!` or `^` for negation, and `[:alpha:]` and other POSIX classes.
- *   A class does not match `/`. A class without a range or other special characters, such as `[param]`, also matches its text, as in picomatch.
- * - `{a,b}` matches one of the alternatives, and the alternatives can have braces and wildcards.
- *   `{1..10}`, `{a..e}`, and `{1..10..2}` match the members of a range, as in Bash.
- *   A brace without `,` or a range (`{a}`) and a brace that is not closed match themselves.
- * - `@(a|b)`, `?(a|b)`, `*(a|b)`, and `+(a|b)` match one, zero or one, any number, and one or more of the alternatives.
- *   `!(a|b)` matches any characters except `/` that are not one of the alternatives.
- * - `\` escapes the next character.
- * - `.` at the start of a name is matched by the wildcards, like picomatch with `{ dot: true }`.
- * - A path that is the same as the pattern matches it, and `./` at the start of the pattern is removed, as in picomatch.
+ * # Syntax
  *
- * A character is a UTF-16 code unit, and the case of letters is not folded, as in picomatch.
+ * The syntax is the one of `path.matchesGlob()` of Node.js, which is the one of minimatch
+ * with the options Node.js gives it. See "Glob patterns" in the README of this package.
  *
- * The matcher does not use a regular expression. It simulates the states of the pattern for each character
- * of the path at the same time (a Thompson NFA), so the time of a test is at most
- * (length of the path) × (number of states), without `!(...)`, for any pattern.
+ * - `\` is a path separator, not an escape character
+ * - `{a,b}`, `{1..3}` and `{a..e}` are expanded first, before anything else is read
+ * - a pattern is split at `/`. `**` as a whole segment matches any number of segments
+ * - in a segment: `*`, `?`, `[abc]`, `[a-z]`, `[!abc]`, `[^abc]`, `[[:alpha:]]`,
+ *   and `?(a|b)`, `*(a|b)`, `+(a|b)`, `@(a|b)`, `!(a|b)`
  *
- * This module does not depend on Node.js or on other modules.
+ * There are two differences from Node.js:
+ *
+ * - the `dot` option: when true, `*`, `?`, `[...]` and `**` also match a name that starts with `.`
+ * - matching is case-sensitive on every platform
+ *
+ * This is not the syntax of the ignore rules (`glob.ts`), which is the one of `.gitignore`.
+ *
+ * # Time and memory
+ *
+ * A pattern is not converted into a regular expression, because a regular expression of JavaScript
+ * tries the ways to match one after another, which can take a time that grows exponentially
+ * with the length of the path (ReDoS).
+ * The pattern is compiled into states (an NFA), and all the states that can be active are advanced together,
+ * one character of the path at a time. The time of a test is at most (states of the pattern) x (length of the path).
+ * `!(...)` is tested from each position where it can start, once per position,
+ * so it adds at most a factor of the length of a path segment.
+ *
+ * What a pattern can make the matcher build is limited too: the length of a pattern, the number of patterns
+ * that braces expand to, the depth of `(...)`, and the number of states. A pattern over a limit is an error.
  */
 
-/** A part of a parsed pattern */
-type Node =
-    | { readonly type: "char"; readonly code: number }
-    /** `?` */
-    | { readonly type: "any" }
-    /** `[...]` */
-    | { readonly type: "class"; readonly test: (code: number) => boolean }
-    /** `*`: any characters except `/` */
-    | { readonly type: "star" }
-    /** `**` as the whole pattern or a whole alternative: any characters */
-    | { readonly type: "globstar" }
-    /** `**` and the `/` after it: nothing, or any characters that end with `/` */
-    | { readonly type: "globstarDirectories" }
-    /** `/` and `**` at the end: nothing, or `/` and any characters */
-    | { readonly type: "globstarContents" }
-    /** Braces and `@()` (min 1, max 1), `?()` (0, 1), `*()` (0, many), and `+()` (1, many) */
-    | {
-          readonly type: "group";
-          readonly alternatives: readonly Sequence[];
-          readonly optional: boolean;
-          readonly repeat: boolean;
-      }
-    /** `!(...)` */
-    | { readonly type: "not"; readonly alternatives: readonly Sequence[] };
-type Sequence = Node[];
+/** A pattern over a limit, or one that can not be a glob pattern */
+export class IncludeGlobError extends Error {
+    constructor(message: string, pattern: string) {
+        const shown = pattern.length > 80 ? `${pattern.slice(0, 80)}...` : pattern;
+        super(`Invalid glob pattern "${shown}": ${message}`);
+        this.name = "IncludeGlobError";
+    }
+}
+
+/** The largest number of characters of a pattern */
+export const MAX_PATTERN_LENGTH = 4096;
+/** The largest number of patterns that the braces of a pattern expand to */
+export const MAX_BRACE_EXPANSIONS = 1024;
+/** The largest number of characters of all patterns that the braces of a pattern expand to */
+const MAX_EXPANDED_LENGTH = 262_144;
+/** The largest depth of braces in braces */
+const MAX_BRACE_DEPTH = 32;
+/** `(...)` in `(...)` deeper than this is not an extglob, as in minimatch (`maxExtglobRecursion`) */
+const EXTGLOB_DEPTH = 2;
+/** The largest depth of `(...)`, including the ones minimatch merges into the outer one */
+const MAX_GROUP_DEPTH = 16;
+/** The largest number of `!(...)` in a segment, counted after what follows each is copied into it (1, 3, 7, 15 for 1, 2, 3, 4 in a row) */
+const MAX_NEGATIONS = 32;
+/** The largest number of states of a pattern */
+const MAX_STATES = 50_000;
+/**
+ * The largest number of states of a pattern with `!(...)`.
+ * Such a pattern is run with all active states for each character, without the table of the fast matcher,
+ * so the number of states is what the time of a test grows with.
+ */
+const MAX_STATES_WITH_NEGATION = 5000;
 
 const SLASH = 47;
+const DOT = 46;
 
-const isUpper = (c: number): boolean => c >= 65 && c <= 90;
-const isLower = (c: number): boolean => c >= 97 && c <= 122;
-const isDigit = (c: number): boolean => c >= 48 && c <= 57;
-const isAlpha = (c: number): boolean => isUpper(c) || isLower(c);
-const isGraph = (c: number): boolean => c >= 33 && c <= 126;
+// Stand-ins for `{` and `}` that are not braces, while braces are expanded. A pattern can not have them.
+const LITERAL_OPEN = "\u0001";
+const LITERAL_CLOSE = "\u0000";
 
-/** The classes of `[[:name:]]`. They are for ASCII, like the C locale. */
-const POSIX_CLASSES: Record<string, (c: number) => boolean> = {
-    alnum: (c) => isAlpha(c) || isDigit(c),
-    alpha: (c) => isAlpha(c),
-    ascii: (c) => c < 128,
-    blank: (c) => c === 32 || c === 9,
-    cntrl: (c) => c < 32 || c === 127,
-    digit: (c) => isDigit(c),
-    graph: (c) => isGraph(c),
-    lower: (c) => isLower(c),
-    print: (c) => c >= 32 && c <= 126,
-    punct: (c) => isGraph(c) && !isAlpha(c) && !isDigit(c),
-    space: (c) => c === 32 || (c >= 9 && c <= 13),
-    upper: (c) => isUpper(c),
-    word: (c) => isAlpha(c) || isDigit(c) || c === 95,
-    xdigit: (c) => isDigit(c) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102),
+// ---------------------------------------------------------------------------------------------
+// Brace expansion. The rules are the ones of the `brace-expansion` package, which minimatch uses.
+// ---------------------------------------------------------------------------------------------
+
+/** The first `{` with its `}`, as the `balanced-match` package finds it */
+const findBraces = (text: string): { pre: string; body: string; post: string } | null => {
+    let openIndex = text.indexOf("{");
+    let closeIndex = text.indexOf("}", openIndex + 1);
+    if (openIndex < 0 || closeIndex <= 0) return null;
+    const opens: number[] = [];
+    let left = text.length;
+    let right = -1;
+    let result: [number, number] | null = null;
+    let index = openIndex;
+    while (index >= 0 && result === null) {
+        if (index === openIndex) {
+            opens.push(index);
+            openIndex = text.indexOf("{", index + 1);
+        } else if (opens.length === 1) {
+            result = [opens.pop() as number, closeIndex];
+        } else {
+            const open = opens.pop();
+            if (open !== undefined && open < left) {
+                left = open;
+                right = closeIndex;
+            }
+            closeIndex = text.indexOf("}", index + 1);
+        }
+        index = openIndex < closeIndex && openIndex >= 0 ? openIndex : closeIndex;
+    }
+    if (result === null && opens.length > 0 && right >= 0) result = [left, right];
+    if (result === null) return null;
+    return {
+        pre: text.slice(0, result[0]),
+        body: text.slice(result[0] + 1, result[1]),
+        post: text.slice(result[1] + 1),
+    };
 };
 
-/**
- * Parse a character class that starts at `pattern[start]` (`[`).
- * Returns null if the class is not closed or has an unknown `[:name:]`: then `[` matches itself.
- */
-const parseClass = (pattern: string, start: number): { test: (code: number) => boolean; end: number } | null => {
-    const length = pattern.length;
-    let index = start + 1;
-    const negated = pattern[index] === "!" || pattern[index] === "^";
-    if (negated) index++;
-    const singles = new Set<number>();
-    const ranges: [number, number][] = [];
-    const posixClasses: ((c: number) => boolean)[] = [];
-    // `]` just after `[` or `[!` is a member of the class
-    let isFirst = true;
+/** Split at the `,` that are not in braces */
+const splitCommaParts = (text: string): string[] => {
+    const parts: string[] = [];
+    let rest = text;
+    let carry: string | null = null;
     for (;;) {
-        if (index >= length) return null;
-        let code = pattern.charCodeAt(index);
-        if (code === 93 /* ] */ && !isFirst) break;
-        isFirst = false;
-        if (code === 91 /* [ */ && pattern[index + 1] === ":") {
-            const close = pattern.indexOf(":]", index + 2);
-            if (close !== -1) {
-                const name = pattern.slice(index + 2, close);
-                const posixClass = Object.hasOwn(POSIX_CLASSES, name) ? POSIX_CLASSES[name] : undefined;
-                if (posixClass === undefined) return null;
-                posixClasses.push(posixClass);
-                index = close + 2;
-                continue;
+        if (rest === "") {
+            if (carry === null) parts.push("");
+            else parts.push(carry);
+            return parts;
+        }
+        const found = findBraces(rest);
+        const pieces = (found === null ? rest : found.pre).split(",");
+        if (carry !== null) pieces[0] = carry + (pieces[0] as string);
+        if (found === null) {
+            parts.push(...pieces);
+            return parts;
+        }
+        const last = `${pieces.pop() as string}{${found.body}}`;
+        parts.push(...pieces);
+        if (found.post.length === 0) {
+            parts.push(last);
+            return parts;
+        }
+        carry = last;
+        rest = found.post;
+    }
+};
+
+const NUMERIC_SEQUENCE_RE = /^-?\d+\.\.-?\d+(?:\.\.-?\d+)?$/;
+const ALPHA_SEQUENCE_RE = /^[a-zA-Z]\.\.[a-zA-Z](?:\.\.-?\d+)?$/;
+const PADDED_RE = /^-?0\d/;
+// `{a},b}`: the first `}` is not a brace
+const COMMA_AFTER_RE = /,(?!,).*\}/;
+
+const toNumber = (text: string): number =>
+    Number.isNaN(Number(text)) ? text.charCodeAt(0) : Number.parseInt(text, 10);
+
+type Expansion = { pattern: string; count: number; length: number };
+
+const expandSequence = (body: string, isAlpha: boolean, expansion: Expansion): string[] => {
+    const parts = body.split("..");
+    const first = parts[0] as string;
+    const second = parts[1] as string;
+    const from = toNumber(first);
+    const to = toNumber(second);
+    const width = Math.max(first.length, second.length);
+    let step = parts[2] === undefined ? 1 : Math.max(Math.abs(toNumber(parts[2])), 1);
+    const isReverse = to < from;
+    if (isReverse) step = -step;
+    const isPadded = parts.some((part) => PADDED_RE.test(part));
+    if (Math.floor(Math.abs(to - from) / Math.abs(step)) + 1 > MAX_BRACE_EXPANSIONS) {
+        throw new IncludeGlobError(`braces expand to more than ${MAX_BRACE_EXPANSIONS} patterns`, expansion.pattern);
+    }
+    const values: string[] = [];
+    for (let value = from; isReverse ? value >= to : value <= to; value += step) {
+        if (isAlpha) {
+            const character = String.fromCharCode(value);
+            values.push(character === "\\" ? "" : character);
+            continue;
+        }
+        let text = String(value);
+        if (isPadded) {
+            const need = width - text.length;
+            if (need > 0) {
+                const zeros = "0".repeat(need);
+                text = value < 0 ? `-${zeros}${text.slice(1)}` : zeros + text;
             }
         }
-        if (code === 92 /* \ */) {
-            index++;
-            if (index >= length) return null;
-            code = pattern.charCodeAt(index);
-        }
-        index++;
-        // A range such as `a-z`. `-` before `]` is a member of the class
-        if (pattern[index] === "-" && index + 1 < length && pattern[index + 1] !== "]") {
-            index++;
-            let high = pattern.charCodeAt(index);
-            if (high === 92 /* \ */) {
-                index++;
-                if (index >= length) return null;
-                high = pattern.charCodeAt(index);
+        values.push(text);
+    }
+    return values;
+};
+
+const combine = (
+    prefixes: readonly string[],
+    middle: string,
+    values: readonly string[],
+    dropEmpties: boolean,
+    expansion: Expansion,
+): string[] => {
+    const out: string[] = [];
+    for (const prefix of prefixes) {
+        for (const value of values) {
+            const text = prefix + middle + value;
+            if (dropEmpties && text === "") continue;
+            expansion.count++;
+            expansion.length += text.length;
+            if (expansion.count > MAX_BRACE_EXPANSIONS * 8 || expansion.length > MAX_EXPANDED_LENGTH * 8) {
+                throw new IncludeGlobError(
+                    `braces expand to more than ${MAX_BRACE_EXPANSIONS} patterns`,
+                    expansion.pattern,
+                );
             }
-            index++;
-            ranges.push([code, high]);
-        } else {
-            singles.add(code);
+            out.push(text);
         }
     }
-    const isMember = (code: number): boolean => {
-        if (singles.has(code)) return true;
-        for (const [low, high] of ranges) {
-            if (code >= low && code <= high) return true;
+    return out;
+};
+
+const expandBraceText = (input: string, isTopLevel: boolean, depth: number, expansion: Expansion): string[] => {
+    if (depth > MAX_BRACE_DEPTH) {
+        throw new IncludeGlobError(`braces are nested deeper than ${MAX_BRACE_DEPTH}`, expansion.pattern);
+    }
+    let text = input;
+    let isTop = isTopLevel;
+    let prefixes: string[] = [""];
+    let dropEmpties = false;
+    let isFirstGroup = true;
+    for (;;) {
+        const found = findBraces(text);
+        if (found === null) return combine(prefixes, text, [""], dropEmpties, expansion);
+        const { pre, body, post } = found;
+        if (pre.endsWith("$")) {
+            // `${...}` is not expanded
+            prefixes = combine(prefixes, `${pre}{${body}}`, [""], dropEmpties && post.length === 0, expansion);
+            isFirstGroup = false;
+            if (post.length === 0) break;
+            text = post;
+            continue;
         }
-        for (const posixClass of posixClasses) {
-            if (posixClass(code)) return true;
+        const isNumeric = NUMERIC_SEQUENCE_RE.test(body);
+        const isAlpha = ALPHA_SEQUENCE_RE.test(body);
+        const isSequence = isNumeric || isAlpha;
+        if (!isSequence && !body.includes(",")) {
+            if (COMMA_AFTER_RE.test(post)) {
+                text = `${pre}{${body}${LITERAL_CLOSE}${post}`;
+                isTop = true;
+                continue;
+            }
+            return combine(prefixes, `${pre}{${body}}${post}`, [""], dropEmpties, expansion);
+        }
+        if (isFirstGroup) {
+            dropEmpties = isTop && !isSequence;
+            isFirstGroup = false;
+        }
+        let values: string[];
+        if (isSequence) {
+            values = expandSequence(body, isAlpha, expansion);
+        } else {
+            let members = splitCommaParts(body);
+            if (members.length === 1) {
+                // `x{{a,b}}y` is `x{a}y` and `x{b}y`
+                members = expandBraceText(members[0] as string, false, depth + 1, expansion).map(
+                    (member) => `{${member}}`,
+                );
+                if (members.length === 1) {
+                    prefixes = combine(
+                        prefixes,
+                        pre + (members[0] as string),
+                        [""],
+                        dropEmpties && post.length === 0,
+                        expansion,
+                    );
+                    if (post.length === 0) break;
+                    text = post;
+                    continue;
+                }
+            }
+            values = [];
+            for (const member of members) values.push(...expandBraceText(member, false, depth + 1, expansion));
+        }
+        prefixes = combine(prefixes, pre, values, dropEmpties && post.length === 0, expansion);
+        if (post.length === 0) break;
+        text = post;
+    }
+    return prefixes;
+};
+
+// A pattern has braces to expand only if it has `{`, then no other `{`, then `}`
+const HAS_BRACES_RE = /\{[^{\n\r\u2028\u2029]*\}/;
+
+/** The patterns that the braces of `pattern` expand to, without duplicates */
+const expandBraces = (pattern: string): string[] => {
+    if (!HAS_BRACES_RE.test(pattern)) return [pattern];
+    const expansion: Expansion = { pattern, count: 0, length: 0 };
+    // A pattern that starts with `{}` keeps these two characters
+    const text = pattern.startsWith("{}") ? `${LITERAL_OPEN}${LITERAL_CLOSE}${pattern.slice(2)}` : pattern;
+    const expanded = expandBraceText(text, true, 0, expansion).map((item) =>
+        item.replaceAll(LITERAL_OPEN, "{").replaceAll(LITERAL_CLOSE, "}"),
+    );
+    const unique = [...new Set(expanded)];
+    let length = 0;
+    for (const item of unique) length += item.length;
+    if (unique.length > MAX_BRACE_EXPANSIONS || length > MAX_EXPANDED_LENGTH) {
+        throw new IncludeGlobError(`braces expand to more than ${MAX_BRACE_EXPANSIONS} patterns`, pattern);
+    }
+    return unique;
+};
+
+// ---------------------------------------------------------------------------------------------
+// The segments of a pattern
+// ---------------------------------------------------------------------------------------------
+
+const GLOBSTAR = "**";
+
+/**
+ * Split a pattern at `/` and make it simpler, as minimatch does with `optimizationLevel: 2`:
+ * empty segments and `.` in the middle are removed, `<name>/..` is removed, and `**` after `**` is removed.
+ */
+const splitPattern = (pattern: string): string[] => {
+    const parts = pattern.split(/\/+/);
+    let isChanged = true;
+    while (isChanged) {
+        isChanged = false;
+        for (let index = 0; index < parts.length - 1; index++) {
+            if (parts[index] === GLOBSTAR && parts[index + 1] === GLOBSTAR) {
+                parts.splice(index + 1, 1);
+                index--;
+                isChanged = true;
+            }
+        }
+        for (let index = 1; index < parts.length - 1; index++) {
+            const part = parts[index];
+            if (index === 1 && part === "" && parts[0] === "") continue;
+            if (part === "." || part === "") {
+                parts.splice(index, 1);
+                index--;
+                isChanged = true;
+            }
+        }
+        if (parts[0] === "." && parts.length === 2 && (parts[1] === "." || parts[1] === "")) {
+            parts.pop();
+            isChanged = true;
+        }
+        let dotDot = 0;
+        while ((dotDot = parts.indexOf("..", dotDot + 1)) !== -1) {
+            const previous = parts[dotDot - 1];
+            if (
+                previous !== undefined &&
+                previous !== "" &&
+                previous !== "." &&
+                previous !== ".." &&
+                previous !== GLOBSTAR
+            ) {
+                isChanged = true;
+                const needDot = dotDot === 1 && parts[dotDot + 1] === GLOBSTAR;
+                parts.splice(dotDot - 1, 2, ...(needDot ? ["."] : []));
+                if (parts.length === 0) parts.push("");
+                dotDot -= 2;
+            }
+        }
+    }
+    return parts;
+};
+
+// ---------------------------------------------------------------------------------------------
+// A segment as a tree. It is built in the same way as the `AST` of minimatch,
+// because where `.` is allowed depends on how minimatch numbers the parts.
+// ---------------------------------------------------------------------------------------------
+
+type GroupType = "!" | "?" | "+" | "*" | "@";
+const GROUP_TYPES: ReadonlySet<string> = new Set(["!", "?", "+", "*", "@"]);
+
+type Tree = {
+    /** null: a sequence of text and groups. Otherwise a group, and `parts` are its alternatives */
+    type: GroupType | null;
+    parts: (string | Tree)[];
+    parent: Tree | null;
+    /** The number of parts that the parent had when this was made */
+    parentIndex: number;
+    /** `!()` */
+    isEmptyGroup: boolean;
+};
+
+type TreeContext = {
+    pattern: string;
+    /** The `!(...)` in the order they were made */
+    negations: Tree[];
+    isFilled: boolean;
+    nodeCount: number;
+};
+
+const createTree = (type: GroupType | null, parent: Tree | null, context: TreeContext): Tree => {
+    context.nodeCount++;
+    if (context.nodeCount > MAX_STATES) {
+        throw new IncludeGlobError("the pattern is too complex", context.pattern);
+    }
+    const tree: Tree = {
+        type,
+        parts: [],
+        parent,
+        parentIndex: parent === null ? 0 : parent.parts.length,
+        isEmptyGroup: false,
+    };
+    if (type === "!" && !context.isFilled) context.negations.push(tree);
+    return tree;
+};
+
+const pushPart = (tree: Tree, part: string | Tree): void => {
+    if (part !== "") tree.parts.push(part);
+};
+
+// Which groups are merged into the group around them. A group that is merged does not count for the depth.
+const ADOPTION: Record<GroupType, readonly string[]> = {
+    "!": ["@"],
+    "?": ["?", "@"],
+    "@": ["@"],
+    "*": ["*", "+", "?", "@"],
+    "+": ["+", "@"],
+};
+const ADOPTION_WITH_EMPTY: Partial<Record<GroupType, readonly string[]>> = {
+    "!": ["?"],
+    "@": ["?"],
+    "+": ["?", "*"],
+};
+const ADOPTION_ANY: Record<GroupType, readonly string[]> = {
+    "!": ["?", "@"],
+    "?": ["?", "@"],
+    "@": ["?", "@"],
+    "*": ["*", "+", "?", "@"],
+    "+": ["+", "@", "?", "*"],
+};
+const USURP: Partial<Record<GroupType, Partial<Record<GroupType, GroupType>>>> = {
+    "!": { "!": "@" },
+    "?": { "*": "*", "+": "*" },
+    "@": { "!": "!", "?": "?", "@": "@", "*": "*", "+": "+" },
+    "+": { "?": "*", "*": "*" },
+};
+
+/** Read `text` from `position` into `tree`. Returns the position after what was read. */
+const parseTree = (
+    text: string,
+    tree: Tree,
+    position: number,
+    groupDepth: number,
+    realDepth: number,
+    context: TreeContext,
+): number => {
+    if (realDepth > MAX_GROUP_DEPTH) {
+        throw new IncludeGlobError(`(...) is nested deeper than ${MAX_GROUP_DEPTH}`, context.pattern);
+    }
+    let isInClass = false;
+    let classStart = -1;
+    let isNegatedClass = false;
+    let collected = "";
+    /** Read a character of a `[...]`. Returns true if the character was a part of it. */
+    const readClassCharacter = (character: string, next: number): boolean => {
+        if (isInClass) {
+            if (next === classStart + 1) {
+                if (character === "^" || character === "!") isNegatedClass = true;
+            } else if (character === "]" && !(next === classStart + 2 && isNegatedClass)) {
+                isInClass = false;
+            }
+            return true;
+        }
+        if (character === "[") {
+            isInClass = true;
+            classStart = next;
+            isNegatedClass = false;
+            return true;
         }
         return false;
     };
-    // A class does not match `/`
-    const test = (code: number): boolean => code !== SLASH && isMember(code) !== negated;
-    return { test, end: index + 1 };
-};
-
-/** The largest number of members of a range such as `{1..100}`. A larger range matches itself. */
-const MAX_RANGE_MEMBERS = 10_000;
-
-/**
- * Expand a range in braces (the text between them), as Bash does: `1..10`, `-3..3`, `01..10`, `1..10..2`, `a..e`.
- * Returns null if the text is not a range.
- */
-const expandRange = (text: string): string[] | null => {
-    const numeric = /^(-?\d+)\.\.(-?\d+)(?:\.\.(-?\d+))?$/.exec(text);
-    if (numeric !== null) {
-        const [, startText = "", endText = "", stepText] = numeric;
-        const start = Number(startText);
-        const end = Number(endText);
-        const step = Math.abs(stepText === undefined ? 1 : Number(stepText)) || 1;
-        if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return null;
-        if (Math.floor(Math.abs(end - start) / step) + 1 > MAX_RANGE_MEMBERS) return null;
-        // `01..10` gives `01`, `02`, ..., as Bash does when an end starts with 0
-        const isPadded = (value: string): boolean => /^-?0\d/.test(value);
-        const width = isPadded(startText) || isPadded(endText) ? Math.max(startText.length, endText.length) : 0;
-        const members: string[] = [];
-        const direction = start <= end ? 1 : -1;
-        for (let value = start; direction === 1 ? value <= end : value >= end; value += step * direction) {
-            const digits = String(Math.abs(value));
-            const sign = value < 0 ? "-" : "";
-            members.push(sign + digits.padStart(width - sign.length, "0"));
-        }
-        return members;
-    }
-    const alphabetic = /^([A-Za-z])\.\.([A-Za-z])(?:\.\.(-?\d+))?$/.exec(text);
-    if (alphabetic !== null) {
-        const [, startText = "", endText = "", stepText] = alphabetic;
-        const start = startText.charCodeAt(0);
-        const end = endText.charCodeAt(0);
-        const step = Math.abs(stepText === undefined ? 1 : Number(stepText)) || 1;
-        const members: string[] = [];
-        const direction = start <= end ? 1 : -1;
-        for (let code = start; direction === 1 ? code <= end : code >= end; code += step * direction) {
-            members.push(String.fromCharCode(code));
-        }
-        return members;
-    }
-    return null;
-};
-
-/** The content of a class that picomatch also matches as text: no character that is special in a regular expression */
-const LITERAL_CLASS_RE = /^[^-*+?.^${}(|)[\]\\]+$/;
-
-const EXTGLOB_CHARACTERS = new Set(["@", "?", "*", "+", "!"]);
-
-/**
- * Find the pairs of braces and of the parentheses of `@(`, `?(`, `*(`, `+(`, and `!(`.
- * Other parentheses are paired too, but they are not in the map.
- * Returns a map from the index of an opening character to the index of its closing one.
- * Escaped characters and the characters in a class are skipped. An opening character without a closing one is not in the map.
- */
-const findPairs = (pattern: string): Map<number, number> => {
-    /** Call `visit` with the index of each character that is not escaped and not in a class */
-    const scan = (visit: (character: string, index: number) => void): void => {
-        let index = 0;
-        while (index < pattern.length) {
-            const character = pattern[index] as string;
-            if (character === "\\") {
-                index += 2;
+    if (tree.type === null) {
+        let index = position;
+        while (index < text.length) {
+            const character = text.charAt(index++);
+            if (readClassCharacter(character, index)) {
+                collected += character;
                 continue;
             }
-            if (character === "[") {
-                const parsed = parseClass(pattern, index);
-                if (parsed !== null) {
-                    index = parsed.end;
-                    continue;
+            if (GROUP_TYPES.has(character) && text.charAt(index) === "(" && groupDepth <= EXTGLOB_DEPTH) {
+                pushPart(tree, collected);
+                collected = "";
+                const group = createTree(character as GroupType, tree, context);
+                index = parseTree(text, group, index, groupDepth + 1, realDepth + 1, context);
+                pushPart(tree, group);
+                continue;
+            }
+            collected += character;
+        }
+        pushPart(tree, collected);
+        return index;
+    }
+    let index = position + 1;
+    let alternative = createTree(null, tree, context);
+    const alternatives: Tree[] = [];
+    while (index < text.length) {
+        const character = text.charAt(index++);
+        if (readClassCharacter(character, index)) {
+            collected += character;
+            continue;
+        }
+        if (GROUP_TYPES.has(character) && text.charAt(index) === "(") {
+            const canAdopt = ADOPTION_ANY[tree.type as GroupType].includes(character);
+            if (groupDepth <= EXTGLOB_DEPTH || canAdopt) {
+                pushPart(alternative, collected);
+                collected = "";
+                const group = createTree(character as GroupType, alternative, context);
+                pushPart(alternative, group);
+                index = parseTree(text, group, index, groupDepth + (canAdopt ? 0 : 1), realDepth + 1, context);
+                continue;
+            }
+        }
+        if (character === "|") {
+            pushPart(alternative, collected);
+            collected = "";
+            alternatives.push(alternative);
+            alternative = createTree(null, tree, context);
+            continue;
+        }
+        if (character === ")") {
+            if (collected === "" && tree.parts.length === 0) tree.isEmptyGroup = true;
+            pushPart(alternative, collected);
+            for (const item of alternatives) pushPart(tree, item);
+            pushPart(tree, alternative);
+            return index;
+        }
+        collected += character;
+    }
+    // Not closed: the rest of the segment is text
+    tree.type = null;
+    tree.parts = [text.slice(position - 1)];
+    return index;
+};
+
+const grandchildGroup = (tree: Tree, child: string | Tree | undefined): Tree | null => {
+    if (child === undefined || typeof child === "string") return null;
+    if (child.type !== null || child.parts.length !== 1 || tree.type === null) return null;
+    const grandchild = child.parts[0];
+    if (grandchild === undefined || typeof grandchild === "string" || grandchild.type === null) return null;
+    return grandchild;
+};
+
+const adopt = (tree: Tree, grandchild: Tree, index: number): void => {
+    tree.parts.splice(index, 1, ...grandchild.parts);
+    for (const part of grandchild.parts) {
+        if (typeof part !== "string") part.parent = tree;
+    }
+};
+
+/** Merge a group that is the only content of an alternative into the group around it, as minimatch does */
+const flattenTree = (tree: Tree, context: TreeContext): void => {
+    if (tree.type === null) {
+        for (const part of tree.parts) {
+            if (typeof part !== "string") flattenTree(part, context);
+        }
+        return;
+    }
+    let iterations = 0;
+    let isDone = false;
+    do {
+        isDone = true;
+        for (let index = 0; index < tree.parts.length; index++) {
+            const child = tree.parts[index];
+            if (child === undefined || typeof child === "string") continue;
+            flattenTree(child, context);
+            const grandchild = grandchildGroup(tree, child);
+            if (grandchild === null) continue;
+            const type = tree.type as GroupType;
+            const grandchildType = grandchild.type as GroupType;
+            if (ADOPTION[type].includes(grandchildType)) {
+                isDone = false;
+                adopt(tree, grandchild, index);
+            } else if (ADOPTION_WITH_EMPTY[type]?.includes(grandchildType)) {
+                isDone = false;
+                const blank = createTree(null, grandchild, context);
+                blank.parts.push("");
+                grandchild.parts.push(blank);
+                adopt(tree, grandchild, index);
+            } else if (tree.parts.length === 1 && USURP[type]?.[grandchildType] !== undefined) {
+                tree.parts = grandchild.parts;
+                for (const part of tree.parts) {
+                    if (typeof part !== "string") part.parent = tree;
+                }
+                tree.type = USURP[type][grandchildType] as GroupType;
+                tree.isEmptyGroup = false;
+            }
+        }
+    } while (!isDone && ++iterations < 10);
+};
+
+const cloneTree = (tree: Tree, parent: Tree, context: TreeContext): Tree => {
+    const copy = createTree(tree.type, parent, context);
+    for (const part of tree.parts) copyInto(copy, part, context);
+    return copy;
+};
+
+const copyInto = (tree: Tree, part: string | Tree, context: TreeContext): void => {
+    pushPart(tree, typeof part === "string" ? part : cloneTree(part, tree, context));
+};
+
+/**
+ * `!(a)` must know what follows it: `!(a)b` does not match `ab`, so `a` followed by `b` is what must not match.
+ * Copy what follows each `!(...)` in the segment into its alternatives.
+ */
+const fillNegations = (context: TreeContext): void => {
+    context.isFilled = true;
+    let negation: Tree | undefined;
+    while ((negation = context.negations.pop()) !== undefined) {
+        if (negation.type !== "!") continue;
+        let current: Tree = negation;
+        let parent = current.parent;
+        while (parent !== null) {
+            for (let index = current.parentIndex + 1; parent.type === null && index < parent.parts.length; index++) {
+                for (const alternative of negation.parts) {
+                    if (typeof alternative === "string") continue;
+                    copyInto(alternative, parent.parts[index] as string | Tree, context);
                 }
             }
-            visit(character, index);
-            index++;
+            current = parent;
+            parent = current.parent;
         }
+    }
+};
+
+/** Whether `tree` is at the start of the segment. A name that starts with `.` is checked there. */
+const isStart = (tree: Tree): boolean => {
+    const parent = tree.parent;
+    if (parent === null) return true;
+    if (!isStart(parent)) return false;
+    if (tree.parentIndex === 0) return true;
+    for (let index = 0; index < tree.parentIndex; index++) {
+        const part = parent.parts[index];
+        if (part === undefined || typeof part === "string" || part.type !== "!") return false;
+    }
+    return true;
+};
+
+/** Whether `tree` is at the end of the segment */
+const isEnd = (tree: Tree): boolean => {
+    const parent = tree.parent;
+    if (parent === null) return true;
+    if (parent.type === "!") return true;
+    if (!isEnd(parent)) return false;
+    if (tree.type === null) return true;
+    return tree.parentIndex === parent.parts.length - 1;
+};
+
+// ---------------------------------------------------------------------------------------------
+// A segment as an expression
+// ---------------------------------------------------------------------------------------------
+
+type Expression =
+    | { kind: "char"; code: number }
+    /** One character other than `/` */
+    | { kind: "any" }
+    | { kind: "class"; test: (code: number) => boolean }
+    | { kind: "never" }
+    | { kind: "sequence"; items: Expression[] }
+    | { kind: "alternatives"; items: Expression[] }
+    | { kind: "repeat"; item: Expression; min: 0 | 1; isMany: boolean }
+    /** The next character is not `.` */
+    | { kind: "notDot" }
+    /** The next character is `/` or the end of the path */
+    | { kind: "segmentEnd" }
+    /** `item` does not match from here */
+    | { kind: "not"; item: Expression };
+
+const EMPTY: Expression = { kind: "sequence", items: [] };
+const ANY: Expression = { kind: "any" };
+const NOT_DOT: Expression = { kind: "notDot" };
+
+const isEmptyExpression = (expression: Expression): boolean =>
+    expression.kind === "sequence" && expression.items.length === 0;
+
+const unicodeTest = (source: string): ((code: number) => boolean) => {
+    const regexp = new RegExp(`^[${source}]$`, "u");
+    return (code) => regexp.test(String.fromCharCode(code));
+};
+
+// The named classes of minimatch. The third value is true if the class is all characters but the listed ones.
+const POSIX_CLASSES: Record<string, [test: (code: number) => boolean, isNegative: boolean]> = {
+    "[:alnum:]": [unicodeTest("\\p{L}\\p{Nl}\\p{Nd}"), false],
+    "[:alpha:]": [unicodeTest("\\p{L}\\p{Nl}"), false],
+    "[:ascii:]": [(code) => code <= 0x7f, false],
+    "[:blank:]": [unicodeTest("\\p{Zs}\\t"), false],
+    "[:cntrl:]": [unicodeTest("\\p{Cc}"), false],
+    "[:digit:]": [unicodeTest("\\p{Nd}"), false],
+    "[:graph:]": [unicodeTest("\\p{Z}\\p{C}"), true],
+    "[:lower:]": [unicodeTest("\\p{Ll}"), false],
+    "[:print:]": [unicodeTest("\\p{C}"), false],
+    "[:punct:]": [unicodeTest("\\p{P}"), false],
+    "[:space:]": [unicodeTest("\\p{Z}\\t\\r\\n\\v\\f"), false],
+    "[:upper:]": [unicodeTest("\\p{Lu}"), false],
+    "[:word:]": [unicodeTest("\\p{L}\\p{Nl}\\p{Nd}\\p{Pc}"), false],
+    "[:xdigit:]": [
+        (code) => (code >= 48 && code <= 57) || (code >= 65 && code <= 70) || (code >= 97 && code <= 102),
+        false,
+    ],
+};
+const POSIX_CLASS_NAMES = Object.keys(POSIX_CLASSES);
+
+type ParsedClass = {
+    expression: Expression;
+    /** The number of characters read. 0: the `[` is not the start of a class */
+    consumed: number;
+    /** Whether the regular expression of minimatch for it starts with `[` */
+    startsWithBracket: boolean;
+};
+
+/**
+ * The places of a text from where the scan of a class reaches the end of the text without a `]` that closes it.
+ * A scan that comes to such a place stops, so many `[` that are not closed do not each scan the rest of the text.
+ */
+type UnclosedPlaces = { marks: Uint8Array | null };
+
+/** Read `[...]` at `position`, as `parseClass` of minimatch does */
+const parseClass = (text: string, position: number, unclosed: UnclosedPlaces): ParsedClass => {
+    const ranges: [from: number, to: number][] = [];
+    const positives: ((code: number) => boolean)[] = [];
+    const negatives: ((code: number) => boolean)[] = [];
+    const rest = text.length - position;
+    let index = position + 1;
+    let hasStarted = false;
+    let isNegated = false;
+    let endPosition = position;
+    let rangeStart = -1;
+    let memberCount = 0;
+    let singleMember = -1;
+    // Without a `]` after the first character, the class is not closed
+    if (text.indexOf("]", position + 2) === -1) return { expression: EMPTY, consumed: 0, startsWithBracket: false };
+    const visited: number[] = [];
+    scan: while (index < text.length) {
+        if (hasStarted) {
+            // What follows depends only on the place and on whether a range is open
+            const place = index * 2 + (rangeStart === -1 ? 0 : 1);
+            if (unclosed.marks !== null && unclosed.marks[place] === 1) {
+                endPosition = -1;
+                break;
+            }
+            visited.push(place);
+        }
+        const code = text.charCodeAt(index);
+        const character = text.charAt(index);
+        if ((character === "!" || character === "^") && index === position + 1) {
+            isNegated = true;
+            index++;
+            continue;
+        }
+        if (character === "]" && hasStarted) {
+            endPosition = index + 1;
+            break;
+        }
+        hasStarted = true;
+        if (character === "[" && text.charCodeAt(index + 1) === 58) {
+            for (const name of POSIX_CLASS_NAMES) {
+                if (!text.startsWith(name, index)) continue;
+                if (rangeStart !== -1) {
+                    return { expression: { kind: "never" }, consumed: rest, startsWithBracket: false };
+                }
+                index += name.length;
+                const [test, isNegative] = POSIX_CLASSES[name] as [(code: number) => boolean, boolean];
+                (isNegative ? negatives : positives).push(test);
+                continue scan;
+            }
+        }
+        if (rangeStart !== -1) {
+            if (code >= rangeStart) {
+                ranges.push([rangeStart, code]);
+                memberCount += code === rangeStart ? 1 : 2;
+                singleMember = code;
+            }
+            rangeStart = -1;
+            index++;
+            continue;
+        }
+        if (text.startsWith("-]", index + 1)) {
+            ranges.push([code, code], [45, 45]);
+            memberCount += 2;
+            index += 2;
+            continue;
+        }
+        if (text.startsWith("-", index + 1)) {
+            rangeStart = code;
+            index += 2;
+            continue;
+        }
+        ranges.push([code, code]);
+        memberCount++;
+        singleMember = code;
+        index++;
+    }
+    if (endPosition < index) {
+        unclosed.marks ??= new Uint8Array(text.length * 2 + 2);
+        for (const place of visited) unclosed.marks[place] = 1;
+        return { expression: EMPTY, consumed: 0, startsWithBracket: false };
+    }
+    const consumed = endPosition - position;
+    const hasRanges = ranges.length > 0 || positives.length > 0;
+    if (!hasRanges && negatives.length === 0) {
+        return { expression: { kind: "never" }, consumed: rest, startsWithBracket: false };
+    }
+    // `[a]` is the character `a`. Line ends are not, because `.` of a regular expression does not match them.
+    if (
+        negatives.length === 0 &&
+        positives.length === 0 &&
+        ranges.length === 1 &&
+        memberCount === 1 &&
+        !isNegated &&
+        singleMember !== 10 &&
+        singleMember !== 13 &&
+        singleMember !== 0x2028 &&
+        singleMember !== 0x2029
+    ) {
+        return { expression: { kind: "char", code: singleMember }, consumed, startsWithBracket: false };
+    }
+    const inRanges = (code: number): boolean => {
+        for (const range of ranges) {
+            if (code >= range[0] && code <= range[1]) return true;
+        }
+        for (const test of positives) {
+            if (test(code)) return true;
+        }
+        return false;
     };
-    // The braces first, so that a `{` that is not closed does not hide the `)` of an extglob: `@(draft{|src)`
-    const pairs = new Map<number, number>();
-    const braces: number[] = [];
-    scan((character, index) => {
-        if (character === "{") {
-            braces.push(index);
-        } else if (character === "}") {
-            const openIndex = braces.pop();
-            if (openIndex !== undefined) pairs.set(openIndex, index);
+    const inNegatives = (code: number): boolean => {
+        for (const test of negatives) {
+            if (test(code)) return true;
         }
-    });
-    const closingBraces = new Map<number, number>();
-    for (const [openIndex, closeIndex] of pairs) closingBraces.set(closeIndex, openIndex);
-    // Then the parentheses, in the paired braces.
-    // A `(` without an extglob character is pushed too, so that its `)` does not close an extglob:
-    // `@((group)|test)`. It is not recorded as a pair, and it matches itself.
-    const stack: number[] = [];
-    scan((character, index) => {
-        if (character === "(" || (character === "{" && pairs.has(index))) {
-            stack.push(index);
-        } else if (character === ")") {
-            // Only the `(` on the top closes: a `)` in braces does not close a `(` before the braces
-            const openIndex = stack[stack.length - 1];
-            if (openIndex !== undefined && pattern[openIndex] === "(") {
-                stack.pop();
-                if (openIndex > 0 && EXTGLOB_CHARACTERS.has(pattern[openIndex - 1] as string)) {
-                    pairs.set(openIndex, index);
-                }
-            }
-        } else if (character === "}") {
-            const openIndex = closingBraces.get(index);
-            if (openIndex !== undefined) {
-                // The `(` after the `{` are not closed
-                stack.length = stack.lastIndexOf(openIndex);
-            }
-        }
-    });
-    return pairs;
+        return false;
+    };
+    let test: (code: number) => boolean;
+    if (hasRanges && negatives.length > 0) {
+        test = isNegated
+            ? (code) => !inRanges(code) || inNegatives(code)
+            : (code) => inRanges(code) || !inNegatives(code);
+    } else if (hasRanges) {
+        test = isNegated ? (code) => !inRanges(code) : inRanges;
+    } else {
+        test = isNegated ? inNegatives : (code) => !inNegatives(code);
+    }
+    return {
+        expression: { kind: "class", test: (code) => code !== SLASH && test(code) },
+        consumed,
+        startsWithBracket: !(hasRanges && negatives.length > 0),
+    };
 };
 
+const ALL_STARS_RE = /^\*+$/;
+
 /**
- * Parse `pattern[start..end)`.
- * `separator` is the character that separates the alternatives of the group that the part is in:
- * none for the whole pattern, `,` for braces, and `|` for `@(...)` and the others.
+ * The expression of text without groups: `*`, `?`, `[...]` and other characters.
+ * `startsWithMagic` is true if the text starts with `*`, `?` or a class: a name that starts with `.` does not match it.
  */
-const parseAlternatives = (
-    pattern: string,
-    pairs: ReadonlyMap<number, number>,
-    start: number,
-    end: number,
-    separator: "," | "|" | undefined,
-): Sequence[] => {
-    const alternatives: Sequence[] = [];
-    let sequence: Sequence = [];
-    let sequenceStart = start;
-    let index = start;
-    // `**` is special only between the boundaries of a segment: `/`, and the start and the end of the pattern.
-    // In braces, the start and the end of an alternative are boundaries too, as in picomatch.
-    // In `@(...)` and the others, they are not.
-    const isAfterBoundary = (at: number): boolean =>
-        at === sequenceStart ? separator !== "|" : pattern[at - 1] === "/";
-    const isBeforeBoundary = (at: number): boolean =>
-        at === end || pattern[at] === separator ? separator !== "|" : pattern[at] === "/";
-    while (index < end) {
-        const character = pattern[index] as string;
-        const code = pattern.charCodeAt(index);
-        if (character === separator) {
-            alternatives.push(sequence);
-            sequence = [];
-            index++;
-            sequenceStart = index;
+const textToExpression = (text: string, isNotEmpty: boolean): { items: Expression[]; startsWithMagic: boolean } => {
+    const items: Expression[] = [];
+    let startsWithMagic = false;
+    let isInStars = false;
+    const unclosed: UnclosedPlaces = { marks: null };
+    for (let index = 0; index < text.length; index++) {
+        const character = text.charAt(index);
+        if (character === "*") {
+            if (isInStars) continue;
+            isInStars = true;
+            if (index === 0) startsWithMagic = true;
+            items.push({ kind: "repeat", item: ANY, min: isNotEmpty && ALL_STARS_RE.test(text) ? 1 : 0, isMany: true });
             continue;
         }
-        if (character === "\\") {
-            if (index + 1 < end) {
-                sequence.push({ type: "char", code: pattern.charCodeAt(index + 1) });
-                index += 2;
-            } else {
-                sequence.push({ type: "char", code });
-                index++;
-            }
-            continue;
-        }
-        if (EXTGLOB_CHARACTERS.has(character) && pattern[index + 1] === "(") {
-            const close = pairs.get(index + 1);
-            if (close !== undefined && close < end) {
-                const inner = parseAlternatives(pattern, pairs, index + 2, close, "|");
-                if (character === "!") {
-                    sequence.push({ type: "not", alternatives: inner });
-                } else {
-                    sequence.push({
-                        type: "group",
-                        alternatives: inner,
-                        optional: character === "?" || character === "*",
-                        repeat: character === "*" || character === "+",
-                    });
-                }
-                index = close + 1;
-                continue;
-            }
-        }
-        if (character === "{") {
-            const close = pairs.get(index);
-            if (close !== undefined && close < end) {
-                const inner = parseAlternatives(pattern, pairs, index + 1, close, ",");
-                const range = inner.length === 1 ? expandRange(pattern.slice(index + 1, close)) : null;
-                if (inner.length > 1 || range !== null) {
-                    const alternativesOfGroup =
-                        range === null
-                            ? inner
-                            : range.map((member) =>
-                                  Array.from(member, (c): Node => ({ type: "char", code: c.charCodeAt(0) })),
-                              );
-                    sequence.push({ type: "group", alternatives: alternativesOfGroup, optional: false, repeat: false });
-                    index = close + 1;
-                    continue;
-                }
-                // `{a}` matches `{a}`. The part between the braces keeps its wildcards
-                sequence.push({ type: "char", code });
-                sequence.push(...(inner[0] as Sequence));
-                sequence.push({ type: "char", code: pattern.charCodeAt(close) });
-                index = close + 1;
-                continue;
-            }
-        }
+        isInStars = false;
         if (character === "[") {
-            const parsed = parseClass(pattern, index);
-            if (parsed !== null && parsed.end <= end) {
-                const content = pattern.slice(index + 1, parsed.end - 1);
-                if (LITERAL_CLASS_RE.test(content)) {
-                    // picomatch also matches the text of a class without range or other special characters,
-                    // so `[param]` matches the directory `[param]` of a route as well as one of `p`, `a`, `r`, and `m`
-                    const literal: Node[] = [];
-                    for (let at = index; at < parsed.end; at++)
-                        literal.push({ type: "char", code: pattern.charCodeAt(at) });
-                    sequence.push({
-                        type: "group",
-                        alternatives: [[{ type: "class", test: parsed.test }], literal],
-                        optional: false,
-                        repeat: false,
-                    });
-                } else {
-                    sequence.push({ type: "class", test: parsed.test });
-                }
-                index = parsed.end;
+            const parsed = parseClass(text, index, unclosed);
+            if (parsed.consumed > 0) {
+                if (index === 0) startsWithMagic = parsed.startsWithBracket;
+                items.push(parsed.expression);
+                index += parsed.consumed - 1;
                 continue;
             }
         }
         if (character === "?") {
-            sequence.push({ type: "any" });
-            index++;
+            if (index === 0) startsWithMagic = true;
+            items.push(ANY);
             continue;
         }
-        if (character === "*") {
-            const starStart = index;
-            while (index < end && pattern[index] === "*" && pattern[index + 1] !== "(") index++;
-            if (index === starStart) {
-                // `*(` without a closing parenthesis
-                index++;
-                sequence.push({ type: "star" });
-                continue;
-            }
-            const isBeforeGroup =
-                index < end && (pattern[index] === "{" || (pattern[index] === "@" && pattern[index + 1] === "("));
-            if (index - starStart === 2 && isAfterBoundary(starStart) && isBeforeGroup) {
-                // picomatch matches any characters, `/` too, with `**` before a brace or `@(`: `**{a,b}` matches `x/a`.
-                // It does not do it before `+(` and the other extglobs.
-                sequence.push({ type: "globstar" });
-                continue;
-            }
-            if (index - starStart !== 2 || !isAfterBoundary(starStart) || !isBeforeBoundary(index)) {
-                // `**` that is not a whole segment, and three or more `*`, are the same as `*`, as in picomatch
-                sequence.push({ type: "star" });
-                continue;
-            }
-            const isInBraces = separator === ",";
-            // `**/**` is the same as `**`
-            while (sequence[sequence.length - 1]?.type === "globstarDirectories") sequence.pop();
-            if (index < end && pattern[index] === "/" && !(isInBraces && starStart === sequenceStart)) {
-                // `**/` also matches no directory. In braces, picomatch does it only after `/`: `{**/a,b}` does not match `a`
-                sequence.push({ type: "globstarDirectories" });
-                index++;
-                continue;
-            }
-            const previous = sequence[sequence.length - 1];
-            const beforePrevious = sequence[sequence.length - 2];
-            if (
-                !isInBraces &&
-                previous !== undefined &&
-                previous.type === "char" &&
-                previous.code === SLASH &&
-                beforePrevious?.type !== "star"
-            ) {
-                // `/**` at the end also matches the directory itself, as in picomatch.
-                // picomatch does not do it after `*` (`a/*/**` does not match `a/b`), nor in braces.
-                sequence.pop();
-                sequence.push({ type: "globstarContents" });
-            } else {
-                sequence.push({ type: "globstar" });
-            }
-            continue;
-        }
-        sequence.push({ type: "char", code });
-        index++;
+        items.push({ kind: "char", code: text.charCodeAt(index) });
     }
-    alternatives.push(sequence);
-    return alternatives;
+    return { items, startsWithMagic };
 };
 
-// The kinds of the states of the automaton
-/** Matches the character `argument[state]` */
-const S_CHAR = 0;
-/** Matches any character except `/` */
-const S_ANY = 1;
-/** Matches any character */
-const S_ANY_WITH_SLASH = 2;
-/** Matches a character of the class `classes[argument[state]]` */
-const S_CLASS = 3;
-/** Goes to `next[state]` and `next2[state]` without a character */
-const S_SPLIT = 4;
-/** `!(...)`: the sub-automaton `argument[state]` must not match the characters it skips */
-const S_NOT = 5;
-/** The end of the pattern */
-const S_MATCH = 6;
+type ExpressionContext = {
+    pattern: string;
+    dot: boolean;
+    /** The number of `!(...)` in the segment */
+    negationCount: number;
+    /** Set when a check for `.` at the start was added */
+    hasDotCheck: boolean;
+};
 
-/** The states of a compiled pattern, in parallel arrays */
+const treeText = (tree: Tree): string =>
+    tree.type === null
+        ? tree.parts.map((part) => (typeof part === "string" ? part : treeText(part))).join("")
+        : `${tree.type}(${tree.parts.map((part) => (typeof part === "string" ? part : treeText(part))).join("|")})`;
+
+const literalExpression = (text: string): Expression => ({
+    kind: "sequence",
+    items: Array.from({ length: text.length }, (_, index) => ({ kind: "char", code: text.charCodeAt(index) })),
+});
+
+/**
+ * The expression of a tree, as `toRegExpSource` of minimatch makes its regular expression.
+ * `allowDot` is true for the second and later rounds of `*(...)` and `+(...)`, where `.` is not at the start.
+ */
+const treeToExpression = (tree: Tree, allowDot: boolean | undefined, context: ExpressionContext): Expression => {
+    const dot = allowDot ?? context.dot;
+    if (tree.type === null) {
+        const isNotEmpty = isStart(tree) && isEnd(tree) && tree.parts.every((part) => typeof part === "string");
+        const items: Expression[] = [];
+        let startsWithMagic = false;
+        tree.parts.forEach((part, index) => {
+            if (typeof part === "string") {
+                const converted = textToExpression(part, isNotEmpty);
+                if (index === 0) startsWithMagic = converted.startsWithMagic;
+                items.push(...converted.items);
+            } else {
+                items.push(treeToExpression(part, allowDot, context));
+            }
+        });
+        const first = tree.parts[0];
+        if (
+            typeof first === "string" &&
+            isStart(tree) &&
+            !(tree.parts.length === 1 && (first === "." || first === "..")) &&
+            !dot &&
+            allowDot !== true &&
+            startsWithMagic
+        ) {
+            context.hasDotCheck = true;
+            items.unshift(NOT_DOT);
+        }
+        if (tree.parent?.type === "!") items.push({ kind: "segmentEnd" });
+        return { kind: "sequence", items };
+    }
+    const isWhole = isStart(tree) && isEnd(tree);
+    const alternativesOf = (dotAllowed: boolean): Expression[] => {
+        const alternatives = tree.parts.map((part) => treeToExpression(part as Tree, dotAllowed, context));
+        return isWhole ? alternatives.filter((item) => !isEmptyExpression(item)) : alternatives;
+    };
+    const toBody = (alternatives: Expression[]): Expression =>
+        alternatives.length === 0
+            ? EMPTY
+            : alternatives.length === 1
+              ? (alternatives[0] as Expression)
+              : { kind: "alternatives", items: alternatives };
+    const hadDotCheck = context.hasDotCheck;
+    context.hasDotCheck = false;
+    const alternatives = alternativesOf(dot);
+    const bodyHasDotCheck = context.hasDotCheck;
+    context.hasDotCheck = hadDotCheck || bodyHasDotCheck;
+    let body = toBody(alternatives);
+    if (
+        isWhole &&
+        tree.type !== "!" &&
+        (alternatives.length === 0 || (alternatives.length === 1 && isEmptyExpression(body)))
+    ) {
+        // A group without content that is the whole segment is its text, such as `@()`
+        return literalExpression(treeText(tree));
+    }
+    const isRepeated = tree.type === "*" || tree.type === "+";
+    let hasDotAllowedRounds = false;
+    if (isRepeated && allowDot !== true && !dot && bodyHasDotCheck) {
+        // The first round can not start with `.`, the later rounds can
+        hasDotAllowedRounds = true;
+        const later = toBody(alternativesOf(true));
+        body = { kind: "sequence", items: [body, { kind: "repeat", item: later, min: 0, isMany: true }] };
+    }
+    switch (tree.type) {
+        case "!": {
+            const isDotChecked = isStart(tree) && !dot;
+            if (isDotChecked && (tree.isEmptyGroup || allowDot !== true)) context.hasDotCheck = true;
+            if (tree.isEmptyGroup) {
+                const some: Expression = { kind: "repeat", item: ANY, min: 1, isMany: true };
+                return isDotChecked ? { kind: "sequence", items: [NOT_DOT, some] } : some;
+            }
+            context.negationCount++;
+            if (context.negationCount > MAX_NEGATIONS) {
+                throw new IncludeGlobError("a segment has too many !(...)", context.pattern);
+            }
+            const items: Expression[] = [{ kind: "not", item: body }];
+            if (isDotChecked && allowDot !== true) items.push(NOT_DOT);
+            items.push({ kind: "repeat", item: ANY, min: 0, isMany: true });
+            return { kind: "sequence", items };
+        }
+        case "@":
+            return body;
+        case "?":
+            return { kind: "repeat", item: body, min: 0, isMany: false };
+        case "+":
+            return hasDotAllowedRounds ? body : { kind: "repeat", item: body, min: 1, isMany: true };
+        default:
+            return hasDotAllowedRounds
+                ? { kind: "repeat", item: body, min: 0, isMany: false }
+                : { kind: "repeat", item: body, min: 0, isMany: true };
+    }
+};
+
+/** The expression of one segment of a pattern */
+const segmentToExpression = (segment: string, dot: boolean, pattern: string): Expression => {
+    const context: TreeContext = { pattern, negations: [], isFilled: false, nodeCount: 0 };
+    const root = createTree(null, null, context);
+    parseTree(segment, root, 0, 0, 0, context);
+    flattenTree(root, context);
+    fillNegations(context);
+    return treeToExpression(root, undefined, { pattern, dot, negationCount: 0, hasDotCheck: false });
+};
+
+// ---------------------------------------------------------------------------------------------
+// The automaton
+// ---------------------------------------------------------------------------------------------
+
+/** Reads the character in `argument` */
+const S_CHAR = 0;
+/** Reads one character other than `/` */
+const S_ANY = 1;
+/** Reads one character that the class `argument` accepts */
+const S_CLASS = 2;
+/** Goes to `next` and to `next2` without a character */
+const S_SPLIT = 3;
+/** Goes to `next` if the next character is not `.` */
+const S_NOT_DOT = 4;
+/** Goes to `next` if the next character is `/` or the path ends */
+const S_SEGMENT_END = 5;
+/** Goes to `next` if the states from `argument` do not reach the state `next2` from here */
+const S_NOT = 6;
+/** The pattern, or the content of a `!(...)`, is matched */
+const S_MATCH = 7;
+
 type Automaton = {
+    pattern: string;
     kinds: number[];
     arguments_: number[];
     next: number[];
     next2: number[];
     classes: ((code: number) => boolean)[];
-    /** The start and the match state of each `!(...)` */
-    subAutomata: { start: number; match: number }[];
+    hasNot: boolean;
 };
 
 const addState = (automaton: Automaton, kind: number, argument = 0, next = -1, next2 = -1): number => {
+    if (automaton.kinds.length >= MAX_STATES) {
+        throw new IncludeGlobError("the pattern is too complex", automaton.pattern);
+    }
     automaton.kinds.push(kind);
     automaton.arguments_.push(argument);
     automaton.next.push(next);
@@ -462,235 +1049,402 @@ const addState = (automaton: Automaton, kind: number, argument = 0, next = -1, n
     return automaton.kinds.length - 1;
 };
 
-/** Compile the alternatives into states that go to `next` after a match. Returns the start state. */
-const compileAlternatives = (automaton: Automaton, alternatives: readonly Sequence[], next: number): number => {
-    let start = compileSequence(automaton, alternatives[alternatives.length - 1] as Sequence, next);
-    for (let index = alternatives.length - 2; index >= 0; index--) {
-        const alternative = compileSequence(automaton, alternatives[index] as Sequence, next);
-        start = addState(automaton, S_SPLIT, 0, alternative, start);
+/** Add the states of `expression`, which go to `next` after it. Returns the first state. */
+const compileExpression = (automaton: Automaton, expression: Expression, next: number): number => {
+    switch (expression.kind) {
+        case "char":
+            return addState(automaton, S_CHAR, expression.code, next);
+        case "any":
+            return addState(automaton, S_ANY, 0, next);
+        case "class":
+            automaton.classes.push(expression.test);
+            return addState(automaton, S_CLASS, automaton.classes.length - 1, next);
+        case "never":
+            // A class that accepts no character
+            automaton.classes.push(() => false);
+            return addState(automaton, S_CLASS, automaton.classes.length - 1, next);
+        case "sequence": {
+            let current = next;
+            for (let index = expression.items.length - 1; index >= 0; index--) {
+                current = compileExpression(automaton, expression.items[index] as Expression, current);
+            }
+            return current;
+        }
+        case "alternatives": {
+            let current = -1;
+            for (let index = expression.items.length - 1; index >= 0; index--) {
+                const start = compileExpression(automaton, expression.items[index] as Expression, next);
+                current = current === -1 ? start : addState(automaton, S_SPLIT, 0, start, current);
+            }
+            return current;
+        }
+        case "repeat": {
+            if (!expression.isMany) {
+                const start = compileExpression(automaton, expression.item, next);
+                return addState(automaton, S_SPLIT, 0, start, next);
+            }
+            const loop = addState(automaton, S_SPLIT, 0, -1, next);
+            const start = compileExpression(automaton, expression.item, loop);
+            automaton.next[loop] = start;
+            return expression.min === 1 ? start : loop;
+        }
+        case "notDot":
+            return addState(automaton, S_NOT_DOT, 0, next);
+        case "segmentEnd":
+            return addState(automaton, S_SEGMENT_END, 0, next);
+        case "not": {
+            automaton.hasNot = true;
+            const match = addState(automaton, S_MATCH);
+            const start = compileExpression(automaton, expression.item, match);
+            return addState(automaton, S_NOT, start, next, match);
+        }
     }
-    return start;
 };
 
-/** Compile the nodes from the end, so each state knows the state after it. Returns the start state. */
-const compileSequence = (automaton: Automaton, sequence: Sequence, next: number): number => {
-    let current = next;
-    for (let index = sequence.length - 1; index >= 0; index--) {
-        const node = sequence[index] as Node;
-        switch (node.type) {
-            case "char":
-                current = addState(automaton, S_CHAR, node.code, current);
-                break;
-            case "any":
-                current = addState(automaton, S_ANY, 0, current);
-                break;
-            case "class":
-                automaton.classes.push(node.test);
-                current = addState(automaton, S_CLASS, automaton.classes.length - 1, current);
-                break;
-            case "star":
-            case "globstar": {
+/** Add the states of the segments `parts` of a pattern, which go to `match` after them. Returns the first state. */
+const compileParts = (automaton: Automaton, parts: readonly string[], dot: boolean, match: number): number => {
+    /** A whole segment that `**` can pass */
+    const anySegment = (next: number): number => {
+        const loop = addState(automaton, S_SPLIT, 0, -1, next);
+        const more = addState(automaton, S_ANY, 0, loop);
+        automaton.next[loop] = more;
+        const first = addState(automaton, S_ANY, 0, loop);
+        return dot ? first : addState(automaton, S_NOT_DOT, 0, first);
+    };
+    let current = match;
+    for (let index = parts.length - 1; index >= 0; index--) {
+        const part = parts[index] as string;
+        const isLast = index === parts.length - 1;
+        if (part === GLOBSTAR) {
+            if (isLast) {
+                // One or more segments: SEGMENT ( "/" SEGMENT )*
                 const loop = addState(automaton, S_SPLIT, 0, -1, current);
-                const character = addState(automaton, node.type === "star" ? S_ANY : S_ANY_WITH_SLASH, 0, loop);
-                automaton.next[loop] = character;
-                current = loop;
-                break;
-            }
-            case "globstarDirectories": {
-                // nothing, or any characters and `/`
-                const slash = addState(automaton, S_CHAR, SLASH, current);
-                const loop = addState(automaton, S_SPLIT, 0, -1, slash);
-                const character = addState(automaton, S_ANY_WITH_SLASH, 0, loop);
-                automaton.next[loop] = character;
-                current = addState(automaton, S_SPLIT, 0, current, loop);
-                break;
-            }
-            case "globstarContents": {
-                // nothing, or `/` and any characters
+                const segment = anySegment(loop);
+                automaton.next[loop] = addState(automaton, S_CHAR, SLASH, segment);
+                current = segment;
+            } else {
+                // Zero or more segments: ( SEGMENT "/" )*
                 const loop = addState(automaton, S_SPLIT, 0, -1, current);
-                const character = addState(automaton, S_ANY_WITH_SLASH, 0, loop);
-                automaton.next[loop] = character;
                 const slash = addState(automaton, S_CHAR, SLASH, loop);
-                current = addState(automaton, S_SPLIT, 0, current, slash);
-                break;
+                automaton.next[loop] = anySegment(slash);
+                current = loop;
             }
-            case "group": {
-                if (node.repeat) {
-                    // The alternatives go back to `loop`, which can leave to `current`
-                    const loop = addState(automaton, S_SPLIT, 0, -1, current);
-                    const body = compileAlternatives(automaton, node.alternatives, loop);
-                    automaton.next[loop] = body;
-                    current = node.optional ? loop : body;
-                } else {
-                    const body = compileAlternatives(automaton, node.alternatives, current);
-                    current = node.optional ? addState(automaton, S_SPLIT, 0, body, current) : body;
-                }
-                break;
-            }
-            case "not": {
-                const match = addState(automaton, S_MATCH);
-                const start = compileAlternatives(automaton, node.alternatives, match);
-                automaton.subAutomata.push({ start, match });
-                current = addState(automaton, S_NOT, automaton.subAutomata.length - 1, current);
-                break;
-            }
+            continue;
         }
+        const next = isLast ? current : addState(automaton, S_CHAR, SLASH, current);
+        current = compileExpression(automaton, segmentToExpression(part, dot, automaton.pattern), next);
     }
     return current;
 };
 
+/** What is needed to test the content of one `!(...)`, an S_NOT state, from the end of a segment to its start */
+type NotProgram = {
+    /** The states of the content. A `!(...)` in it is one state: its own content is another program. */
+    states: number[];
+    /** For each state of `states`: its place in `states` of the state after it, or -1 */
+    nextIndex: Int32Array;
+    /** For each state of `states`: the places of the states that go to it without a character */
+    previous: number[][];
+    /** The places of the states that read a character */
+    readers: number[];
+    /** The S_NOT states in the content */
+    innerNots: number[];
+    /** The place of the state that ends the content. The content starts at place 0. */
+    matchIndex: number;
+};
+
+const createNotProgram = (automaton: Automaton, notState: number): NotProgram => {
+    const { kinds, arguments_, next, next2 } = automaton;
+    const states: number[] = [];
+    const indexOf = new Map<number, number>();
+    const stack = [arguments_[notState] as number];
+    while (stack.length > 0) {
+        const s = stack.pop() as number;
+        if (s < 0 || indexOf.has(s)) continue;
+        indexOf.set(s, states.length);
+        states.push(s);
+        if (kinds[s] === S_MATCH) continue;
+        stack.push(next[s] as number);
+        if (kinds[s] === S_SPLIT) stack.push(next2[s] as number);
+    }
+    const nextIndex = new Int32Array(states.length).fill(-1);
+    const previous: number[][] = states.map(() => []);
+    const readers: number[] = [];
+    const innerNots: number[] = [];
+    states.forEach((s, index) => {
+        const kind = kinds[s];
+        if (kind === S_MATCH) return;
+        const target = indexOf.get(next[s] as number) ?? -1;
+        nextIndex[index] = target;
+        if (kind === S_CHAR || kind === S_ANY || kind === S_CLASS) {
+            if (target !== -1) readers.push(index);
+            return;
+        }
+        if (kind === S_NOT) innerNots.push(s);
+        if (target !== -1) (previous[target] as number[]).push(index);
+        if (kind === S_SPLIT) {
+            const target2 = indexOf.get(next2[s] as number) ?? -1;
+            if (target2 !== -1) (previous[target2] as number[]).push(index);
+        }
+    });
+    return {
+        states,
+        nextIndex,
+        previous,
+        readers,
+        innerNots,
+        matchIndex: indexOf.get(next2[notState] as number) ?? -1,
+    };
+};
+
 /**
- * Run the automaton from `start` on `text[from..to)`.
- * Returns the positions where the state `match` is reached, as a list of flags indexed by position - `from`.
- * With `stopAtSlash`, the run stops before the first `/` after `from`.
+ * Make a function that runs the automaton on a whole path, with all the states that can be active at once.
+ * The memory that a run needs is made once and used again for each path.
  */
-const run = (
-    automaton: Automaton,
-    start: number,
-    match: number,
-    text: string,
-    from: number,
-    to: number,
-): Uint8Array => {
-    const { kinds, arguments_, next, next2, classes, subAutomata } = automaton;
+const createRunner = (automaton: Automaton, start: number, match: number): ((text: string) => boolean) => {
+    const { kinds, arguments_, next, next2, classes } = automaton;
     const stateCount = kinds.length;
-    const reached = new Uint8Array(to - from + 1);
-    // The states to process at each position. A `!(...)` adds states at a later position.
-    const later = new Map<number, number[]>();
-    // The position at which each state was added to the current list, to add it once
-    const addedAt = new Int32Array(stateCount).fill(-1);
-    let current: number[] = [];
-    let following: number[] = [];
+    // A state is in the list that is being made if its mark is `mark`
+    const addedAt = new Int32Array(stateCount);
+    let mark = 0;
+    let current = new Int32Array(stateCount);
+    let following = new Int32Array(stateCount);
+    let followingLength = 0;
     const stack: number[] = [];
-    /** Add `state` and the states after it without a character to `list`, at `position` */
-    const addClosure = (list: number[], state: number, position: number): void => {
-        stack.push(state);
-        while (stack.length > 0) {
-            const s = stack.pop() as number;
-            if (s < 0 || addedAt[s] === position) continue;
-            addedAt[s] = position;
-            const kind = kinds[s] as number;
-            if (kind === S_SPLIT) {
-                // `next2` is pushed first, so `next` is processed first
-                stack.push(next2[s] as number, next[s] as number);
-            } else if (kind === S_MATCH) {
-                if (s === match) reached[position - from] = 1;
-            } else if (kind === S_NOT) {
-                // The characters until the next `/` that the alternatives do not match
-                let segmentEnd = text.indexOf("/", position);
-                if (segmentEnd === -1 || segmentEnd > to) segmentEnd = to;
-                const sub = subAutomata[arguments_[s] as number] as { start: number; match: number };
-                const subReached = run(automaton, sub.start, sub.match, text, position, segmentEnd);
-                for (let end = position; end <= segmentEnd; end++) {
-                    if (subReached[end - position] === 1) continue;
-                    if (end === position) {
-                        stack.push(next[s] as number);
-                    } else {
-                        let list = later.get(end);
-                        if (list === undefined) {
-                            list = [];
-                            later.set(end, list);
-                        }
-                        list.push(next[s] as number);
+    let text = "";
+    let length = 0;
+    let isMatched = false;
+    // The segment of the path that the tables of `!(...)` were made for
+    let segmentStart = 0;
+    let segmentEnd = -1;
+
+    type NotMemory = {
+        program: NotProgram;
+        reaches: Uint8Array;
+        reachesAfter: Uint8Array;
+        /** Whether the content matches from each position of the segment. It is made longer when needed. */
+        table: Uint8Array;
+        /** The start of the segment that `table` is for, or -1 */
+        tableFor: number;
+    };
+    const notMemories = new Map<number, NotMemory>();
+    const work: number[] = [];
+
+    /**
+     * Whether the content of the `!(...)` of `notState` matches from each position of the current segment.
+     * It is computed from the end of the segment to its start, for all positions in one pass,
+     * so the time is (states of the content) x (length of the segment), not the square of the length.
+     */
+    const notTable = (notState: number): Uint8Array => {
+        let memory = notMemories.get(notState);
+        if (memory === undefined) {
+            const program = createNotProgram(automaton, notState);
+            memory = {
+                program,
+                reaches: new Uint8Array(program.states.length),
+                reachesAfter: new Uint8Array(program.states.length),
+                table: new Uint8Array(64),
+                tableFor: -1,
+            };
+            notMemories.set(notState, memory);
+        }
+        if (memory.tableFor === segmentStart) return memory.table;
+        const from = segmentStart;
+        const to = segmentEnd;
+        if (memory.table.length < to - from + 1) memory.table = new Uint8Array((to - from + 1) * 2);
+        const { states, nextIndex, previous, readers, matchIndex } = memory.program;
+        const table = memory.table;
+        let reaches = memory.reaches;
+        let reachesAfter = memory.reachesAfter;
+        // A `!(...)` in the content is needed for the same segment: make it first
+        for (const inner of memory.program.innerNots) notTable(inner);
+        for (let position = to; position >= from; position--) {
+            const code = position < to ? text.charCodeAt(position) : -1;
+            reaches.fill(0);
+            if (matchIndex !== -1) {
+                reaches[matchIndex] = 1;
+                work.push(matchIndex);
+            }
+            if (position < to) {
+                for (const index of readers) {
+                    if (reachesAfter[nextIndex[index] as number] === 0) continue;
+                    const s = states[index] as number;
+                    const kind = kinds[s];
+                    const isAccepted =
+                        kind === S_CHAR
+                            ? code === arguments_[s]
+                            : kind === S_ANY
+                              ? true
+                              : (classes[arguments_[s] as number] as (code: number) => boolean)(code);
+                    if (isAccepted) {
+                        reaches[index] = 1;
+                        work.push(index);
                     }
                 }
-            } else {
-                list.push(s);
+            }
+            while (work.length > 0) {
+                const target = work.pop() as number;
+                for (const index of previous[target] as number[]) {
+                    if (reaches[index] === 1) continue;
+                    const s = states[index] as number;
+                    const kind = kinds[s];
+                    const isPassed =
+                        kind === S_SPLIT
+                            ? true
+                            : kind === S_NOT_DOT
+                              ? code !== DOT
+                              : kind === S_SEGMENT_END
+                                ? position === to
+                                : (notMemories.get(s) as NotMemory).table[position - from] === 0;
+                    if (isPassed) {
+                        reaches[index] = 1;
+                        work.push(index);
+                    }
+                }
+            }
+            table[position - from] = reaches[0] as number;
+            const swap = reachesAfter;
+            reachesAfter = reaches;
+            reaches = swap;
+        }
+        memory.tableFor = from;
+        return table;
+    };
+
+    const addClosure = (first: number, position: number): void => {
+        const code = position < length ? text.charCodeAt(position) : -1;
+        stack.push(first);
+        while (stack.length > 0) {
+            const s = stack.pop() as number;
+            if (s < 0 || addedAt[s] === mark) continue;
+            addedAt[s] = mark;
+            switch (kinds[s]) {
+                case S_SPLIT:
+                    stack.push(next2[s] as number, next[s] as number);
+                    break;
+                case S_NOT_DOT:
+                    if (code !== DOT) stack.push(next[s] as number);
+                    break;
+                case S_SEGMENT_END:
+                    if (code === -1 || code === SLASH) stack.push(next[s] as number);
+                    break;
+                case S_NOT: {
+                    if (segmentEnd < position) {
+                        segmentStart = text.lastIndexOf("/", position - 1) + 1;
+                        segmentEnd = text.indexOf("/", position);
+                        if (segmentEnd === -1) segmentEnd = length;
+                    }
+                    if (notTable(s)[position - segmentStart] === 0) stack.push(next[s] as number);
+                    break;
+                }
+                case S_MATCH:
+                    if (s === match && position === length) isMatched = true;
+                    break;
+                default:
+                    following[followingLength++] = s;
             }
         }
     };
-    addClosure(current, start, from);
-    for (let position = from; position < to; position++) {
-        const code = text.charCodeAt(position);
-        following = [];
-        const nextPosition = position + 1;
-        for (const s of current) {
-            const kind = kinds[s] as number;
-            const matched =
-                kind === S_CHAR
-                    ? code === arguments_[s]
-                    : kind === S_ANY
-                      ? code !== SLASH
-                      : kind === S_ANY_WITH_SLASH
-                        ? true
-                        : (classes[arguments_[s] as number] as (code: number) => boolean)(code);
-            if (matched) addClosure(following, next[s] as number, nextPosition);
+
+    return (path) => {
+        text = path;
+        length = path.length;
+        isMatched = false;
+        segmentStart = 0;
+        segmentEnd = -1;
+        for (const memory of notMemories.values()) memory.tableFor = -1;
+        if (mark > 2_000_000_000) {
+            addedAt.fill(0);
+            mark = 0;
         }
-        const added = later.get(nextPosition);
-        if (added !== undefined) {
-            later.delete(nextPosition);
-            for (const s of added) addClosure(following, s, nextPosition);
+        mark++;
+        followingLength = 0;
+        addClosure(start, 0);
+        for (let position = 0; position < length; position++) {
+            const currentLength = followingLength;
+            if (currentLength === 0) return false;
+            const swap = current;
+            current = following;
+            following = swap;
+            followingLength = 0;
+            mark++;
+            const code = path.charCodeAt(position);
+            for (let index = 0; index < currentLength; index++) {
+                const s = current[index] as number;
+                const kind = kinds[s];
+                const isAccepted =
+                    kind === S_CHAR
+                        ? code === arguments_[s]
+                        : kind === S_ANY
+                          ? code !== SLASH
+                          : (classes[arguments_[s] as number] as (code: number) => boolean)(code);
+                if (isAccepted) addClosure(next[s] as number, position + 1);
+            }
         }
-        current = following;
-        if (current.length === 0 && later.size === 0) break;
-    }
-    return reached;
+        return isMatched;
+    };
 };
 
 /** The largest number of states of the deterministic automaton. A pattern that needs more is run by {@link run}. */
-const MAX_DFA_STATES = 2_000;
+const MAX_DFA_STATES = 2000;
 
 /**
  * A deterministic automaton that is built while paths are tested (a lazy DFA).
  * A state of it is a set of the states of the automaton that can be active at the same time,
  * so a test reads each character of a path once, with one lookup in a table.
  * Characters that all states treat in the same way have the same number (an alphabet class).
- * Returns null if the pattern has `!(...)`, which the deterministic automaton can not express.
+ * A pattern with `!(...)` is not run this way.
  */
-const createLazyDfa = (automaton: Automaton, start: number, match: number): ((text: string) => boolean) | null => {
+const createLazyDfa = (automaton: Automaton, start: number, match: number): ((text: string) => boolean) => {
     const { kinds, arguments_, next, next2, classes } = automaton;
-    if (automaton.subAutomata.length > 0) return null;
-    // The states that read a character
     const readers: number[] = [];
     for (let s = 0; s < kinds.length; s++) {
         const kind = kinds[s];
-        if (kind === S_CHAR || kind === S_ANY || kind === S_ANY_WITH_SLASH || kind === S_CLASS) readers.push(s);
+        if (kind === S_CHAR || kind === S_ANY || kind === S_CLASS) readers.push(s);
     }
+    const readerIndex = new Int32Array(kinds.length).fill(-1);
+    readers.forEach((s, index) => {
+        readerIndex[s] = index;
+    });
     const accepts = (s: number, code: number): boolean => {
         const kind = kinds[s];
         return kind === S_CHAR
             ? code === arguments_[s]
             : kind === S_ANY
               ? code !== SLASH
-              : kind === S_ANY_WITH_SLASH
-                ? true
-                : (classes[arguments_[s] as number] as (code: number) => boolean)(code);
+              : (classes[arguments_[s] as number] as (code: number) => boolean)(code);
     };
-    // The alphabet class of a character: characters that the same readers accept have the same class
+    // The alphabet class of a character: the readers that accept it, and whether it is `.` or `/`
     const classBySignature = new Map<string, number>();
     const signatures: Uint8Array[] = [];
+    const classCodes: number[] = [];
     const classOf = (code: number): number => {
         const signature = new Uint8Array(readers.length);
-        let key = "";
+        let key = code === DOT ? "." : code === SLASH ? "/" : "";
         for (let index = 0; index < readers.length; index++) {
-            const accepted = accepts(readers[index] as number, code);
-            signature[index] = accepted ? 1 : 0;
-            key += accepted ? "1" : "0";
+            const isAccepted = accepts(readers[index] as number, code);
+            signature[index] = isAccepted ? 1 : 0;
+            key += isAccepted ? "1" : "0";
         }
         let classId = classBySignature.get(key);
         if (classId === undefined) {
             classId = signatures.length;
             classBySignature.set(key, classId);
             signatures.push(signature);
+            classCodes.push(code);
         }
         return classId;
     };
     const asciiClasses = new Int32Array(128);
     for (let code = 0; code < 128; code++) asciiClasses[code] = classOf(code);
     const otherClasses = new Map<number, number>();
-    const readerIndex = new Int32Array(kinds.length).fill(-1);
-    readers.forEach((s, index) => {
-        readerIndex[s] = index;
-    });
 
-    // The states of the deterministic automaton: the readers in each, and whether the pattern is matched
-    const dfaReaders: number[][] = [];
-    const dfaIsMatch: number[] = [];
-    // A state without readers can not read more characters
-    const dfaIsDead: number[] = [];
+    // A state of the deterministic automaton is the states that are reached after a character,
+    // before the checks of the next character (S_NOT_DOT, S_SEGMENT_END) are made.
+    const dfaStates: number[][] = [];
     const dfaByKey = new Map<string, number>();
-    // The transitions: `table[dfaState * width + classId]`. -1 is not computed yet.
-    // The table is made larger when a state or a class of a non-ASCII character is added.
+    /** Whether the pattern is matched if the path ends in the state. -1 is not computed yet. */
+    const dfaIsMatch: number[] = [];
     let width = 0;
     let table = new Int32Array(0);
     const resize = (stateCount: number, classCount: number): void => {
@@ -707,53 +1461,77 @@ const createLazyDfa = (automaton: Automaton, start: number, match: number): ((te
     const addedAt = new Int32Array(kinds.length).fill(-1);
     let closureId = 0;
     const stack: number[] = [];
-    /** The state of the deterministic automaton for the states in `starts` and the states after them without a character */
+    /** The states after `starts` without a character and without a check of the next character */
     const stateOf = (starts: readonly number[]): number => {
         closureId++;
         const found: number[] = [];
-        let isMatch = false;
         for (const first of starts) {
             stack.push(first);
             while (stack.length > 0) {
                 const s = stack.pop() as number;
                 if (s < 0 || addedAt[s] === closureId) continue;
                 addedAt[s] = closureId;
-                const kind = kinds[s];
-                if (kind === S_SPLIT) {
-                    stack.push(next2[s] as number, next[s] as number);
-                } else if (kind === S_MATCH) {
-                    if (s === match) isMatch = true;
-                } else {
-                    found.push(s);
-                }
+                if (kinds[s] === S_SPLIT) stack.push(next2[s] as number, next[s] as number);
+                else found.push(s);
             }
         }
         found.sort((a, b) => a - b);
-        const key = `${isMatch ? 1 : 0}:${found.join(",")}`;
+        const key = found.join(",");
         let id = dfaByKey.get(key);
         if (id === undefined) {
-            id = dfaReaders.length;
+            id = dfaStates.length;
             dfaByKey.set(key, id);
-            dfaReaders.push(found);
-            dfaIsMatch.push(isMatch ? 1 : 0);
-            dfaIsDead.push(found.length === 0 ? 1 : 0);
-            resize(dfaReaders.length, signatures.length);
+            dfaStates.push(found);
+            dfaIsMatch.push(-1);
+            resize(dfaStates.length, signatures.length);
         }
         return id;
     };
-    const startState = stateOf([start]);
+    /** The readers of a state, and whether it matches, when the next character is `code` (-1: the end) */
+    const resolve = (state: number, code: number): { readers: number[]; isMatch: boolean } => {
+        closureId++;
+        const found: number[] = [];
+        let isMatch = false;
+        for (const first of dfaStates[state] as number[]) {
+            stack.push(first);
+            while (stack.length > 0) {
+                const s = stack.pop() as number;
+                if (s < 0 || addedAt[s] === closureId) continue;
+                addedAt[s] = closureId;
+                switch (kinds[s]) {
+                    case S_SPLIT:
+                        stack.push(next2[s] as number, next[s] as number);
+                        break;
+                    case S_NOT_DOT:
+                        if (code !== DOT) stack.push(next[s] as number);
+                        break;
+                    case S_SEGMENT_END:
+                        if (code === -1 || code === SLASH) stack.push(next[s] as number);
+                        break;
+                    case S_MATCH:
+                        if (s === match) isMatch = true;
+                        break;
+                    default:
+                        found.push(s);
+                }
+            }
+        }
+        return { readers: found, isMatch };
+    };
     const transition = (state: number, classId: number): number => {
         const signature = signatures[classId] as Uint8Array;
         const targets: number[] = [];
-        for (const s of dfaReaders[state] as number[]) {
+        for (const s of resolve(state, classCodes[classId] as number).readers) {
             if (signature[readerIndex[s] as number] === 1) targets.push(next[s] as number);
         }
         return stateOf(targets);
     };
+    const startState = stateOf([start]);
+    let runner: ((text: string) => boolean) | null = null;
+
     return (text) => {
         let state = startState;
         const length = text.length;
-        // Local copies, which are faster than the variables of the closure. They change only when a transition is added
         let currentTable = table;
         let currentWidth = width;
         for (let position = 0; position < length; position++) {
@@ -771,42 +1549,84 @@ const createLazyDfa = (automaton: Automaton, start: number, match: number): ((te
             }
             let nextState = classId < currentWidth ? (currentTable[state * currentWidth + classId] as number) : -1;
             if (nextState === -1) {
-                if (dfaReaders.length >= MAX_DFA_STATES) {
-                    return run(automaton, start, match, text, 0, length)[length] === 1;
+                if (dfaStates.length >= MAX_DFA_STATES) {
+                    runner ??= createRunner(automaton, start, match);
+                    return runner(text);
                 }
-                resize(dfaReaders.length, signatures.length);
+                resize(dfaStates.length, signatures.length);
                 nextState = transition(state, classId);
                 table[state * width + classId] = nextState;
                 currentTable = table;
                 currentWidth = width;
             }
             state = nextState;
-            // No more characters can be read: the pattern matches only if this is the last one
-            if (dfaIsDead[state] === 1) return position === length - 1 && dfaIsMatch[state] === 1;
+            // No state is active: no more characters can be read
+            if ((dfaStates[state] as number[]).length === 0) return false;
         }
-        return dfaIsMatch[state] === 1;
+        let isMatch = dfaIsMatch[state] as number;
+        if (isMatch === -1) {
+            isMatch = resolve(state, -1).isMatch ? 1 : 0;
+            dfaIsMatch[state] = isMatch;
+        }
+        return isMatch === 1;
     };
 };
 
-/** A matcher of an include pattern */
+/** Tests a path. The path is relative, its separators are `/`, and it has no `.` or `..` segment. */
 export type IncludeGlob = (path: string) => boolean;
 
+export type IncludeGlobOptions = {
+    /**
+     * Whether `*`, `?`, `[...]` and `**` match a name that starts with `.`.
+     * false is what `path.matchesGlob()` of Node.js does. Default: false
+     */
+    dot?: boolean;
+};
+
 /**
- * Compile an include pattern into a matcher for a relative path with `/` as the separator.
- * See the comment of this module for the syntax.
+ * Compile a glob pattern into a function that tests a path.
+ * Throws {@link IncludeGlobError} if the pattern is over a limit.
  */
-export const compileIncludeGlob = (pattern: string): IncludeGlob => {
-    // `./` at the start is removed, as in picomatch. The paths are relative and do not start with it
-    let body = pattern;
-    while (body.startsWith("./")) body = body.slice(2);
-    const pairs = findPairs(body);
-    const alternatives = parseAlternatives(body, pairs, 0, body.length, undefined);
-    const automaton: Automaton = { kinds: [], arguments_: [], next: [], next2: [], classes: [], subAutomata: [] };
-    const match = addState(automaton, S_MATCH);
-    const start = compileAlternatives(automaton, alternatives, match);
-    const dfa = createLazyDfa(automaton, start, match);
-    if (dfa !== null) {
-        return (path) => path === pattern || dfa(path);
+export const compileIncludeGlob = (rawPattern: string, options: IncludeGlobOptions = {}): IncludeGlob => {
+    const dot = options.dot === true;
+    if (rawPattern.length > MAX_PATTERN_LENGTH) {
+        throw new IncludeGlobError(`the pattern is longer than ${MAX_PATTERN_LENGTH} characters`, rawPattern);
     }
-    return (path) => path === pattern || run(automaton, start, match, path, 0, path.length)[path.length] === 1;
+    if (rawPattern.includes(LITERAL_OPEN) || rawPattern.includes(LITERAL_CLOSE)) {
+        throw new IncludeGlobError("the pattern has a control character", rawPattern);
+    }
+    // `\` is a separator, as with `windowsPathsNoEscape` of minimatch
+    const pattern = rawPattern.replaceAll("\\", "/");
+    if (pattern === "") return (path) => path === "";
+
+    const automaton: Automaton = {
+        pattern: rawPattern,
+        kinds: [],
+        arguments_: [],
+        next: [],
+        next2: [],
+        classes: [],
+        hasNot: false,
+    };
+    const match = addState(automaton, S_MATCH);
+    let start = -1;
+    const seen = new Set<string>();
+    for (const expanded of expandBraces(pattern)) {
+        const parts = splitPattern(expanded);
+        // An empty segment, `.` and `..` are never in a path that is tested
+        if (parts.some((part) => part === "" || part === "." || part === "..")) continue;
+        const key = parts.join("/");
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const first = compileParts(automaton, parts, dot, match);
+        start = start === -1 ? first : addState(automaton, S_SPLIT, 0, first, start);
+    }
+    if (start === -1) return () => false;
+    if (automaton.hasNot) {
+        if (automaton.kinds.length > MAX_STATES_WITH_NEGATION) {
+            throw new IncludeGlobError("the pattern is too complex", rawPattern);
+        }
+        return createRunner(automaton, start, match);
+    }
+    return createLazyDfa(automaton, start, match);
 };

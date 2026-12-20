@@ -27,24 +27,51 @@ describe("walk - glob feature support", () => {
         expect(r).not.toContain("src/style.css");
     });
 
-    it("brace expansion still walks into dotfile directories under **", async () => {
+    it("with `dot: true`, brace expansion still walks into dotfile directories under **", async () => {
         const results = await walk({
             cwd: fixtureDir,
             patterns: ["**/*.{ts,js}"],
+            dot: true,
         });
         // The hidden directory is descended into, and inner.ts matches the brace.
         expect(rel(results)).toContain("src/.hidden/inner.ts");
     });
 
-    it("`**/*` includes top-level dotfiles", async () => {
+    it("with `dot: true`, `**/*` includes dotfiles and the files of dot directories", async () => {
         const results = await walk({
             cwd: fixtureDir,
             patterns: ["**/*"],
+            dot: true,
         });
         const r = rel(results);
         expect(r).toContain(".dotfile");
         expect(r).toContain("src/.env");
         expect(r).toContain("src/.hidden/inner.ts");
+    });
+
+    it("without `dot`, `**/*` does not include dotfiles, as `path.matchesGlob()` of Node.js", async () => {
+        const results = await walk({
+            cwd: fixtureDir,
+            patterns: ["**/*"],
+        });
+        expect(rel(results)).toEqual(["src/lib.js", "src/main.ts", "src/style.css"]);
+    });
+
+    it("without `dot`, a pattern that names the `.` includes dotfiles", async () => {
+        expect(rel(await walk({ cwd: fixtureDir, patterns: ["**/.env"] }))).toEqual(["src/.env"]);
+        expect(rel(await walk({ cwd: fixtureDir, patterns: [".*"] }))).toEqual([".dotfile"]);
+        expect(rel(await walk({ cwd: fixtureDir, patterns: ["src/.hidden/*"] }))).toEqual(["src/.hidden/inner.ts"]);
+    });
+
+    it("without patterns, and for a path that exists, dotfiles are included with any `dot`", async () => {
+        expect(rel(await walk({ cwd: fixtureDir }))).toContain("src/.env");
+        expect(rel(await walk({ cwd: fixtureDir, patterns: ["src"] }))).toContain("src/.env");
+    });
+
+    it("throws for a pattern over a limit", async () => {
+        await expect(walk({ cwd: fixtureDir, patterns: ["{1..100000}.ts"] })).rejects.toThrow(
+            'Invalid glob pattern "{1..100000}.ts": braces expand to more than 1024 patterns',
+        );
     });
 
     it("multiple brace-expanded patterns combine via union", async () => {

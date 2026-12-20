@@ -14,7 +14,8 @@ Install with [npm](https://www.npmjs.com/):
       $ secretlint [file|glob*]
  
     Note
-      Glob patterns: * ? ** [abc] {a,b} {1..3} @(a|b) and more
+      Glob patterns have the syntax of path.matchesGlob() of Node.js,
+      and * and ** match dotfiles too: * ? ** [abc] {a,b} {1..3} @(a|b) !(a|b)
       https://github.com/secretlint/secretlint#glob-patterns
  
     Options
