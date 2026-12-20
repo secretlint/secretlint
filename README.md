@@ -315,7 +315,13 @@ Secretlint walks the file system the same way Git does, honouring nested `.gitig
 - Each directory's `.gitignore` (cascaded).
 - The file given by `--secretlintignore`.
 
-Each source is evaluated on its own with `.gitignore` semantics, and the results are combined. As in Git, a rule with a leading `/` is anchored to the directory of its ignore file (to the working directory for the file given by `--secretlintignore`): `/dist` in `sub/.secretlintignore` ignores `sub/dist`, but not `sub/a/dist`. See [the example in Configuring Secretlint](docs/configuration.md#secretlintignore) for which files each rule ignores. A `!` rule only re-includes what the same source ignores: for example, `!a.txt` in `.gitignore` does not bring back `a.txt` when `.secretlintignore` ignores it. To scan files that `.gitignore` ignores, pass `--no-gitignore`. The rules of ignore files do not reach a path outside the working directory, such as `../shared/a.log` of `secretlint "../shared/**/*"`; only the built-in ignores are skipped there.
+Each source works like a `.gitignore`:
+
+- A rule is relative to the directory of its file. For `--secretlintignore`, that is the working directory.
+- A `!` rule brings back a file only from the same source.
+- Outside the working directory (`secretlint "../shared/**/*"`), only the built-in ignores apply.
+
+To scan files that `.gitignore` ignores, pass `--no-gitignore`. See [the examples in Configuring Secretlint](docs/configuration.md#secretlintignore).
 
 #### `--secretlintignore`
 
