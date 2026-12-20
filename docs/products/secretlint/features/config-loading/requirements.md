@@ -178,12 +178,15 @@ None. This feature is a step of every lint, and no metric has been defined for i
 
 In the current directory, Secretlint looks for these, in this order, and uses the first one that it can read:
 
-1. `.secretlintrc.cjs`, `.secretlintrc.js`, `.secretlintrc.json`, `.secretlintrc.yaml`, `.secretlintrc.yml`
+1. `.secretlintrc.json`, `.secretlintrc.yaml`, `.secretlintrc.yml`, `.secretlintrc.js`, `.secretlintrc.cjs`, `.secretlintrc.ts`
 2. `.secretlintrc`, read as JSON, YAML, or JavaScript
 3. The `secretlint` field of `package.json`
 
 If none is found, it looks in the parent directory in the same way, up to the root of the file system.
 Configurations of different directories are not merged.
+
+`.secretlintrc.js` is read as CommonJS or as ES Modules, following the `type` field of the nearest `package.json`, like other `.js` files of Node.js. `.secretlintrc.cjs` is always CommonJS, and `.secretlintrc.ts` is TypeScript that Node.js can run by removing its types.
+`.secretlintrc.cjs` is searched so that a CommonJS configuration in a package with `"type": "module"` is not skipped. A skipped configuration file would not be noticed, because Secretlint would run with the default configuration instead.
 
 ##### `--secretlintrc`
 

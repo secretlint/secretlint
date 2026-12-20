@@ -325,7 +325,7 @@ Node.jsは、名前付きのクラスの隣に`-`がある（`[[:alpha:]-]`）�
 
 ##### 無視ルールの出どころ
 
-- **組み込みのルール:** `.git`と`node_modules`のディレクトリ、Secretlintの設定ファイル（`.secretlintrc`と、その`.json`、`.yaml`、`.yml`、`.js`の形）、名前が`.secretlintignore`で始まるファイル。これらは常に無視します。
+- **組み込みのルール:** `.git`と`node_modules`のディレクトリ、Secretlintの設定ファイル（`.secretlintrc`と、その`.json`、`.yaml`、`.yml`、`.js`、`.cjs`、`.ts`の形）、名前が`.secretlintignore`で始まるファイル。これらは常に無視します。
 - **`.secretlintignore`:** `.gitignore`と同じように各ディレクトリで読みます。
 - **`--secretlintignore`で渡したファイル:** ほかの無視ファイルに加えて読みます。相対パスは作業ディレクトリから解決し、ルールはGitの`core.excludesFile`のファイルと同じように作業ディレクトリから照合します。API（`ignoreFilePath`を渡した`runSecretLint()`と`searchFiles()`）も同じです。
 - **`.gitignore`:** 既定で使います。`--no-gitignore`で無効にできます。

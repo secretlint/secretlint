@@ -178,12 +178,15 @@ Scenario: ルールのパッケージがインストールされていないと�
 
 Secretlintはカレントディレクトリで次のものをこの順に探し、最初に読めたものを使います。
 
-1. `.secretlintrc.cjs`、`.secretlintrc.js`、`.secretlintrc.json`、`.secretlintrc.yaml`、`.secretlintrc.yml`
+1. `.secretlintrc.json`、`.secretlintrc.yaml`、`.secretlintrc.yml`、`.secretlintrc.js`、`.secretlintrc.cjs`、`.secretlintrc.ts`
 2. `.secretlintrc`（JSON、YAML、JavaScriptとして読む）
 3. `package.json`の`secretlint`フィールド
 
 どれも見つからなければ、親ディレクトリで同じように探し、ファイルシステムのルートまで続けます。
 別々のディレクトリの設定はマージしません。
+
+`.secretlintrc.js`は、Node.jsのほかの`.js`ファイルと同じく、最も近い`package.json`の`type`フィールドに従ってCommonJSかES Modulesとして読みます。`.secretlintrc.cjs`は常にCommonJSで、`.secretlintrc.ts`はNode.jsが型を取り除いて実行できるTypeScriptです。
+`.secretlintrc.cjs`を探すのは、`"type": "module"`のパッケージにあるCommonJSの設定を読み飛ばさないためです。設定ファイルを読み飛ばすと、Secretlintは代わりに既定の設定で動くため、読み飛ばしたことに気づけません。
 
 ##### `--secretlintrc`
 
