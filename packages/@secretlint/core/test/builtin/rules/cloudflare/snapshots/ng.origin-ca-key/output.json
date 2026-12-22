@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.origin-ca-key/input.txt",
+    "messages": [
+        {
+            "message": "found Cloudflare Origin CA Key: v1.0-3d8ad72471ce1b68b5025fac-3d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5",
+            "range": [
+                17,
+                193
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-cloudflare",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 17
+                },
+                "end": {
+                    "line": 1,
+                    "column": 193
+                }
+            },
+            "severity": "error",
+            "messageId": "CLOUDFLARE_ORIGIN_CA_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/cloudflare.md#CLOUDFLARE_ORIGIN_CA_KEY",
+            "data": {
+                "TOKEN": "v1.0-3d8ad72471ce1b68b5025fac-3d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5"
+            }
+        },
+        {
+            "message": "found Cloudflare Origin CA Key: v1.0-3d8ad72471ce1b68b5025fac-3d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5",
+            "range": [
+                219,
+                395
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-cloudflare",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 25
+                },
+                "end": {
+                    "line": 2,
+                    "column": 201
+                }
+            },
+            "severity": "error",
+            "messageId": "CLOUDFLARE_ORIGIN_CA_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/cloudflare.md#CLOUDFLARE_ORIGIN_CA_KEY",
+            "data": {
+                "TOKEN": "v1.0-3d8ad72471ce1b68b5025fac-3d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5"
+            }
+        }
+    ],
+    "sourceContent": "CF_ORIGIN_CA_KEY=v1.0-3d8ad72471ce1b68b5025fac-3d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5\nX-Auth-User-Service-Key: v1.0-3d8ad72471ce1b68b5025fac-3d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5\n",
+    "sourceContentType": "text"
+}

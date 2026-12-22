@@ -6,6 +6,10 @@ export const messages = {
         en: (props: { TOKEN: string }) => `found Docker Personal Access Token: ${props.TOKEN}`,
         ja: (props: { TOKEN: string }) => `Docker Personal Access Token: ${props.TOKEN} がみつかりました`,
     },
+    DOCKER_ORGANIZATION_ACCESS_TOKEN: {
+        en: (props: { TOKEN: string }) => `found Docker Organization Access Token: ${props.TOKEN}`,
+        ja: (props: { TOKEN: string }) => `Docker Organization Access Token: ${props.TOKEN} がみつかりました`,
+    },
 };
 
 export type Options = {
@@ -46,6 +50,26 @@ export const creator: SecretLintRuleCreator<Options> = {
                     message: t("DOCKER_PERSONAL_ACCESS_TOKEN", {
                         TOKEN: match.text,
                     }),
+                    range: match.range,
+                });
+            },
+        },
+        {
+            // Docker Organization Access Token
+            // Prefix: dckr_oat_ followed by 27 to 32 alphanumeric, underscore, or hyphen characters
+            // The example in the Docker Hub API reference and docker/portcullis have 27 characters, and other scanners expect 32 characters.
+            // https://docs.docker.com/reference/api/hub/latest/
+            // https://github.com/docker/portcullis/blob/main/rules.go
+            pattern: /(?<!\p{L})dckr_oat_[a-zA-Z0-9_-]{27,32}(?![a-zA-Z0-9_-])/gu,
+            keywords: ["dckr_oat_"],
+            scope: "line",
+            report(match, context) {
+                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("DOCKER_ORGANIZATION_ACCESS_TOKEN", { TOKEN: match.text }),
                     range: match.range,
                 });
             },

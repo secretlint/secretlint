@@ -14,6 +14,10 @@ export const messages = {
         en: (props: { TOKEN: string }) => `found Cloudflare Account API Token: ${props.TOKEN}`,
         ja: (props: { TOKEN: string }) => `Cloudflare Account API Tokenが見つかりました: ${props.TOKEN}`,
     },
+    CLOUDFLARE_ORIGIN_CA_KEY: {
+        en: (props: { TOKEN: string }) => `found Cloudflare Origin CA Key: ${props.TOKEN}`,
+        ja: (props: { TOKEN: string }) => `Cloudflare Origin CA Keyが見つかりました: ${props.TOKEN}`,
+    },
 };
 
 export type Options = {
@@ -67,6 +71,27 @@ export const creator: SecretLintRuleCreator<Options> = {
                     message: t(messageIdMap[prefix], {
                         TOKEN: match.text,
                     }),
+                    range: match.range,
+                });
+            },
+        },
+        {
+            // Cloudflare Origin CA Key: "v1.0-" + 24 hex characters + "-" + 146 hex characters.
+            // The official document says that the key always starts with "v1.0-".
+            // The lengths are the same as the ones of Gitleaks.
+            // https://developers.cloudflare.com/fundamentals/api/get-started/ca-keys/
+            // https://github.com/gitleaks/gitleaks/blob/master/cmd/generate/config/rules/cloudflare.go
+            pattern: /(?<![\p{L}\p{N}_])v1\.0-[a-f0-9]{24}-[a-f0-9]{146}(?![A-Za-z0-9_-])/gu,
+            // "v1.0-" is also a part of a version such as "v1.0-beta".
+            keywords: [{ keyword: "v1.0-", after: "[a-f0-9]{24,}" }],
+            scope: "line",
+            report(match, context) {
+                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("CLOUDFLARE_ORIGIN_CA_KEY", { TOKEN: match.text }),
                     range: match.range,
                 });
             },

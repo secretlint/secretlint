@@ -43,6 +43,22 @@ You should encrypt it before using or inject via environment variables
 > Keep it secret, keep it safe. Your webhook URL contains a secret. Don't share it online, including via public version control repositories. Slack actively searches out and revokes leaked secrets.
 > -- https://api.slack.com/messaging/webhooks
 
+### SLACK_ROTATION_TOKEN
+> found Slack token with rotation: {{TOKEN}}
+
+Disallow writing the tokens of an app that uses token rotation, and app configuration tokens.
+An access token starts with `xoxe.xoxb-1-` or `xoxe.xoxp-1-`, and a refresh token starts with `xoxe-1-`.
+
+- [Using token rotation | Slack](https://docs.slack.dev/authentication/using-token-rotation)
+
+### SLACK_WORKFLOW_WEBHOOK
+> found Slack workflow webhook: {{URL}}
+
+Disallow writing the URL of a webhook that starts a workflow: `https://hooks.slack.com/triggers/...`, or `https://hooks.slack.com/workflows/...` of the older Workflow Builder.
+
+> Be sure to keep your request URL secure, as anyone with the link will have the ability to start your workflow.
+> -- https://slack.com/help/articles/360041352714
+
 ## Options
 
 - `allows: string[]`
