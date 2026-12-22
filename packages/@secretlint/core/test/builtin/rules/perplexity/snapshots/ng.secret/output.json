@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Perplexity API key: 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",
+            "range": [
+                19,
+                72
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-perplexity",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 19
+                },
+                "end": {
+                    "line": 1,
+                    "column": 72
+                }
+            },
+            "severity": "error",
+            "messageId": "PERPLEXITY_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/perplexity.md#PERPLEXITY_API_KEY",
+            "data": {
+                "TOKEN": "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"
+            }
+        }
+    ],
+    "sourceContent": "PERPLEXITY_API_KEY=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\n",
+    "sourceContentType": "text"
+}

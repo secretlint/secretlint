@@ -1,0 +1,6 @@
+{
+    "filePath": "[SNAPSHOT]/ok.valid/input.txt",
+    "messages": [],
+    "sourceContent": "napi_create_function\nnapi_get_value_string_utf8\nNEON_API_KEY=napi_xxxxxxxxxxxx\nnapi_3t0i5r68rlki9nioz9c29re0fh0utriwrx8ilbi0n9oq9320r506hrukr9wixzi\nnapi_3t0i5r68rlki9nioz9c29re0fh0utriwrx8ilbi0n9oq9320r506hrukr9wixzicb\n",
+    "sourceContentType": "text"
+}

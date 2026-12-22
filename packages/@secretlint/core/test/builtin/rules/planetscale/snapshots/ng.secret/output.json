@@ -1,0 +1,82 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found PlanetScale token: pscale_tkn_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG",
+            "range": [
+                26,
+                80
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-planetscale",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 26
+                },
+                "end": {
+                    "line": 1,
+                    "column": 80
+                }
+            },
+            "severity": "error",
+            "messageId": "PLANETSCALE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/planetscale.md#PLANETSCALE_TOKEN",
+            "data": {
+                "TOKEN": "pscale_tkn_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG"
+            }
+        },
+        {
+            "message": "found PlanetScale token: pscale_pw_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG",
+            "range": [
+                94,
+                147
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-planetscale",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 13
+                },
+                "end": {
+                    "line": 2,
+                    "column": 66
+                }
+            },
+            "severity": "error",
+            "messageId": "PLANETSCALE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/planetscale.md#PLANETSCALE_TOKEN",
+            "data": {
+                "TOKEN": "pscale_pw_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG"
+            }
+        },
+        {
+            "message": "found PlanetScale token: pscale_oauth_DfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy",
+            "range": [
+                175,
+                231
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-planetscale",
+            "loc": {
+                "start": {
+                    "line": 3,
+                    "column": 1
+                },
+                "end": {
+                    "line": 3,
+                    "column": 57
+                }
+            },
+            "severity": "error",
+            "messageId": "PLANETSCALE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/planetscale.md#PLANETSCALE_TOKEN",
+            "data": {
+                "TOKEN": "pscale_oauth_DfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy"
+            }
+        }
+    ],
+    "sourceContent": "PLANETSCALE_SERVICE_TOKEN=pscale_tkn_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG\nmysql://user:pscale_pw_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG@aws.connect.psdb.cloud/db\n\"pscale_oauth_DfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy\"\n",
+    "sourceContentType": "text"
+}

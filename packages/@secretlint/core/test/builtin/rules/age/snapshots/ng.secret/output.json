@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found age secret key: AGE-SECRET-KEY-1RAC6DHZ5H3VWPTKGT9QZ4L2ULE5KFN7SNDG2A8JY8PU73MXCM4SJ906V0F",
+            "range": [
+                0,
+                74
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-age",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 0
+                },
+                "end": {
+                    "line": 1,
+                    "column": 74
+                }
+            },
+            "severity": "error",
+            "messageId": "AGE_SECRET_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/age.md#AGE_SECRET_KEY",
+            "data": {
+                "TOKEN": "AGE-SECRET-KEY-1RAC6DHZ5H3VWPTKGT9QZ4L2ULE5KFN7SNDG2A8JY8PU73MXCM4SJ906V0F"
+            }
+        },
+        {
+            "message": "found age secret key: AGE-SECRET-KEY-PQ-1RAC6DHZ5H3VWPTKGT9QZ4L2ULE5KFN7SNDG2A8JY8PU73MXCM4SJ906V0F",
+            "range": [
+                75,
+                152
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-age",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 0
+                },
+                "end": {
+                    "line": 2,
+                    "column": 77
+                }
+            },
+            "severity": "error",
+            "messageId": "AGE_SECRET_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/age.md#AGE_SECRET_KEY",
+            "data": {
+                "TOKEN": "AGE-SECRET-KEY-PQ-1RAC6DHZ5H3VWPTKGT9QZ4L2ULE5KFN7SNDG2A8JY8PU73MXCM4SJ906V0F"
+            }
+        }
+    ],
+    "sourceContent": "AGE-SECRET-KEY-1RAC6DHZ5H3VWPTKGT9QZ4L2ULE5KFN7SNDG2A8JY8PU73MXCM4SJ906V0F\nAGE-SECRET-KEY-PQ-1RAC6DHZ5H3VWPTKGT9QZ4L2ULE5KFN7SNDG2A8JY8PU73MXCM4SJ906V0F\n",
+    "sourceContentType": "text"
+}

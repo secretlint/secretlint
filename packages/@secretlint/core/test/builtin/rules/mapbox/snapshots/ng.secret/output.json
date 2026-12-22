@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Mapbox secret access token: sk.eyJ1IjoiDfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14W.DfjF9HXC8WLGvLXtMue1cx",
+            "range": [
+                23,
+                117
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-mapbox",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 23
+                },
+                "end": {
+                    "line": 1,
+                    "column": 117
+                }
+            },
+            "severity": "error",
+            "messageId": "MAPBOX_SECRET_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/mapbox.md#MAPBOX_SECRET_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "sk.eyJ1IjoiDfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14W.DfjF9HXC8WLGvLXtMue1cx"
+            }
+        }
+    ],
+    "sourceContent": "MAPBOX_DOWNLOADS_TOKEN=sk.eyJ1IjoiDfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14W.DfjF9HXC8WLGvLXtMue1cx\n",
+    "sourceContentType": "text"
+}

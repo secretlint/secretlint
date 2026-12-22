@@ -1,0 +1,50 @@
+import type { SecretLintRuleCreator } from "@secretlint/types";
+import { matchPatterns } from "@textlint/regexp-string-matcher";
+
+export const messages = {
+    POLAR_ACCESS_TOKEN: {
+        en: (props: { TOKEN: string }) => `found Polar access token: ${props.TOKEN}`,
+        ja: (props: { TOKEN: string }) => `Polarのアクセストークン: ${props.TOKEN} がみつかりました`,
+    },
+};
+
+export type Options = {
+    /**
+     * Define allow pattern written by RegExp-like strings
+     * See https://github.com/textlint/regexp-string-matcher#regexp-like-string
+     **/
+    allows?: string[];
+};
+
+export const creator: SecretLintRuleCreator<Options> = {
+    messages,
+    meta: {
+        id: "@secretlint/secretlint-rule-polar",
+        recommended: false,
+        type: "scanner",
+        supportedContentTypes: ["text"],
+        docs: {
+            url: "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/polar.md",
+        },
+    },
+    patterns: [
+        {
+            // Polar organization access tokens ("polar_oat_") and personal access tokens ("polar_pat_"): 37 random characters + 6 characters of the checksum.
+            // https://docs.polar.sh/integrate/oat
+            // https://github.com/polarsource/polar/blob/main/server/polar/kit/crypto.py
+            pattern: /(?<![\p{L}\p{N}_])polar_[op]at_[A-Za-z0-9]{43}(?![\p{L}\p{N}_])/gu,
+            keywords: ["polar_oat_", "polar_pat_"],
+            scope: "line",
+            report(match, context) {
+                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("POLAR_ACCESS_TOKEN", { TOKEN: match.text }),
+                    range: match.range,
+                });
+            },
+        },
+    ],
+};
