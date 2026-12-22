@@ -164,6 +164,20 @@ No built-in rule declares a guarded keyword at first. The keywords of the built-
 
 `keywords` of an entry of the options of `@secretlint/secretlint-rule-pattern` gets the same items, for the patterns that a user writes. `src/builtin/rules/pattern/user-patterns.ts` passes them to the patterns of the plan, so they are read by the same code. When an entry has no `keywords`, the keywords that `extractKeywords()` takes from the regular expression have no guard. It does not use a run shorter than 3 characters, so a pattern with a short prefix gets a keyword only if the user writes one.
 
+### Choosing a secret for a built-in rule
+
+The conditions are in the [Requirements](requirements.md#which-secrets-a-built-in-rule-detects). They are checked in this order, so that a secret that cannot have a rule is dropped before the pattern is measured.
+
+1. **Source of the format.** Look for the prefix and the length in the documentation of the service, then in its source code. When neither has it, look for the secret in [the data of the GitHub documentation](https://github.com/github/docs/blob/main/src/secret-scanning/data/pattern-docs/fpt/public-docs.yml): `hasPushProtection: true` means that GitHub blocks it. This data has no regular expression, so the length comes from other scanners, and the pull request says so.
+2. **Whether it is a secret.** Read in the documentation what the value is for. A key for a browser or an application, such as `pk_live_`, and an identifier, such as the `SK` SID of Twilio, are dropped.
+3. **Distinct format.** Write the pattern without the name of the service. When other services use the same prefix, or the pattern needs a word near the value, the secret is dropped.
+4. **False positives.** Add the rule to the canary preset, and run `pnpm run compare` with the sets up to `huge`. The comparison uses the canary preset, so each new finding comes from the new rule. Read each finding: a finding that is not in the correct format of the secret is a false positive, and the pattern is made narrower or the rule is not added.
+5. **Speed.** Read the run time and the pattern work in the same comparison. When the keyword is short or common, add a guard, and compare again.
+
+The pull request of the rule has the source of the format and the result of the comparison.
+
+The review for about every ten rules uses `--profile` and the same comparison. It looks at the costs that grow with the number of rules, such as the creation of the regular expressions at startup and keywords that share a prefix.
+
 ### The built-in table and the presets
 
 `@secretlint/core/builtin` exports the lists `builtinRules`, `recommendedRules`, and `canaryRules`, the presets `presetRecommend` and `presetCanary`, and `getBuiltinRule(id)`, which returns the rule or preset for a full rule id, or `undefined`.
