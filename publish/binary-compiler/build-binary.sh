@@ -7,7 +7,8 @@ set -euo pipefail
 
 distDir="dist"
 binaryName="secretlint"
-secretlintVersion=$(jq -r .version ../../package.json)
+# jq for Windows can end a line with CRLF
+secretlintVersion=$(jq -r .version ../../package.json | tr -d '\r')
 platform=$(bash platform.sh)
 rm -rf $distDir
 

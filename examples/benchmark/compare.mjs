@@ -84,7 +84,7 @@ const parseOptions = () => {
             [
                 "Usage: pnpm run compare [options]",
                 "",
-                "  --base <ref>        base Git ref or commit (default: origin/master, else master)",
+                "  --base <ref>        base Git ref or commit (default: origin/main, else main)",
                 `  --set <names>       sets separated by commas: ${SET_NAMES.join(",")} (default: all)`,
                 "  --target <name>     what runs the lint: node (the npm package) or binary (the single-executable binary,",
                 "                      which needs Bun). Default: node",
@@ -128,7 +128,7 @@ const parseOptions = () => {
 };
 
 const resolveBase = (ref) => {
-    const candidates = ref ? [ref] : ["origin/master", "master"];
+    const candidates = ref ? [ref] : ["origin/main", "main"];
     for (const candidate of candidates) {
         const commit = tryGit(["rev-parse", "--verify", "--quiet", `${candidate}^{commit}`]);
         if (commit) {
@@ -398,7 +398,9 @@ const measureTime = (baseDir, headDir, target, set, runs, tmpDir) => {
         `hyperfine for the set ${set.name}`,
         "hyperfine",
         [
-            "--ignore-failure",
+            // without a shell, hyperfine splits a command by the quotes in the same way on every platform
+            "--shell",
+            "none",
             "--warmup",
             "1",
             "--runs",

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-CURRENT_VERSION=$(jq -r .version ../../package.json)
+# jq for Windows can end a line with CRLF
+CURRENT_VERSION=$(jq -r .version ../../package.json | tr -d '\r')
 PLATFORM=$(bash platform.sh)
 EXE=""
 if [[ "$PLATFORM" == windows-* ]]; then
@@ -221,7 +222,7 @@ echo "✅ Autoload check passed"
 
 # Verify the bundled formatter
 echo "hello" > input.txt
-SARIF_VERSION=$(./secretlint input.txt --format @secretlint/secretlint-formatter-sarif | jq -r .version)
+SARIF_VERSION=$(./secretlint input.txt --format @secretlint/secretlint-formatter-sarif | jq -r .version | tr -d '\r')
 if [ "$SARIF_VERSION" != "2.1.0" ]; then
     echo "❌ The SARIF formatter did not output SARIF (version: $SARIF_VERSION)"
     exit 1

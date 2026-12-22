@@ -116,9 +116,10 @@ const scanToOutput = (
     outputStart: number,
     lastOffset: Int32Array,
 ): number => {
-    const length = bytes.length | 0;
+    // The length and the index stay numbers: `| 0` makes them negative for an input of 2 GiB or more
+    const length = bytes.length;
     let offset = startOffset | 0;
-    let i = start | 0;
+    let i = start;
     for (; i < length; i++) {
         offset = (table[(offset + (classes[bytes[i] as number] as number)) | 0] as number) | 0;
         if (offset >= outputStart) {

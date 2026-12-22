@@ -35,13 +35,13 @@
 
 スクリプトの主な流れは次のとおりである。
 
-1. **ビルド。** headは作業ツリーである。スクリプトは、`--no-build`がなければ作業ツリーで`pnpm run build`を実行する。baseはコミットである。スクリプトは`--base`（既定は`origin/master`、リモートのブランチがなければ`master`）をコミットに解決し、キャッシュディレクトリに`git worktree add`でそのコミットのdetachedなworktreeを作る。そこで`pnpm install --frozen-lockfile`と`pnpm run build`を実行する。ビルド済みの同じコミットのworktreeは再利用する。
+1. **ビルド。** headは作業ツリーである。スクリプトは、`--no-build`がなければ作業ツリーで`pnpm run build`を実行する。baseはコミットである。スクリプトは`--base`（既定は`origin/main`、リモートのブランチがなければ`main`）をコミットに解決し、キャッシュディレクトリに`git worktree add`でそのコミットのdetachedなworktreeを作る。そこで`pnpm install --frozen-lockfile`と`pnpm run build`を実行する。ビルド済みの同じコミットのworktreeは再利用する。
    `--target binary`の場合、スクリプトは各ビルドの`publish/binary-compiler`で`bun run build-binary`も実行し、以降の手順では`node`とCLIの代わりに、そのプラットフォームの実行ファイルを実行する。baseの実行ファイルはworktreeと一緒に残す。
 2. **セット。** tinyのセットはheadの`examples/benchmark/targets`にある1つの`README.md`である。smallのセットはheadの`examples/benchmark/targets`である。他のセットでは、スクリプトはキャッシュディレクトリにディレクトリを作り、`git init`、`git fetch --depth 1 <url> <commit>`、`git checkout FETCH_HEAD`を実行し、チェックアウトが終わったら目印のファイルを書く。目印のあるディレクトリは再利用するので、セットのダウンロードは1回で済む。`--set`はカンマ区切りでセットを選ぶ。既定はすべてのセットである。
 3. **検査の実行。** スクリプトは、セットとビルドの組ごとに、セットのディレクトリでビルドのCLIを1回実行する。
    `node <build>/packages/secretlint/bin/secretlint.js "**/*" --secretlintrc <head>/examples/benchmark/.secretlintrc.json --profile --format json --output <tmp>/results.json`
    `--profile`を指定すると標準出力はJSONのプロファイルになり、`--output`には検査結果が書かれるので、1回の実行で両方を得られる。プロファイルの行テストの数は比べない。ワーカースレッドがあると、どのスレッドがどのファイルを読むかで変わるからである（vscodeでの計測: 同じビルドの2回の実行で18,993と18,955）。パターンの実行回数とマッチ数は毎回同じである。両方のビルドがheadの設定ファイルを使い、各ビルドはcanaryプリセットを自身のルールに解決する。
-4. **実行時間。** `hyperfine`が`PATH`にある場合、スクリプトはセットのディレクトリで、`--profile`なしの検査の2つのコマンド（`--format json --output /dev/null`）で`hyperfine --ignore-failure --warmup 1 --runs <n> --export-json <tmp>/time.json`を実行する。先にbaseをすべて実行し、次にheadをすべて実行する。検査がシークレットを見つけると終了ステータスは1になるので、`--ignore-failure`が必要である。コマンドの引数はそれぞれシェル向けにクォートするので、globはそのままSecretlintに渡り、空白を含むパスも動く。既定の実行回数はtinyが30、smallとmediumが10、largeが5、hugeが3で、`--runs`で上書きできる。
+4. **実行時間。** `hyperfine`が`PATH`にある場合、スクリプトはセットのディレクトリで、`--profile`なしの検査の2つのコマンド（`--format json --output /dev/null`）で`hyperfine --shell none --warmup 1 --runs <n> --export-json <tmp>/time.json`を実行する。先にbaseをすべて実行し、次にheadをすべて実行する。`--output`を付けると、検査がシークレットを見つけても終了ステータスは0になる。そのため、0以外は失敗であり、比較を止める。hyperfineはシェルを使わずにコマンドを実行するので、同じクォートがどのプラットフォームでも動く。コマンドの引数はそれぞれクォートするので、globはそのままSecretlintに渡り、空白を含むパスも動く。既定の実行回数はtinyが30、smallとmediumが10、largeが5、hugeが3で、`--runs`で上書きできる。
 5. **違い。** スクリプトは2つのプロファイルと2つの検査結果を比べ（データモデルを参照）、標準出力にMarkdownを、`--json <path>`（既定は現在のディレクトリの`compare-result.json`）にJSONを書く。
 
 ビルドの失敗、セットのダウンロードの失敗、終了ステータス2で終わる検査の実行があった場合、スクリプトはビルドまたはセットの名前を示すメッセージとともに終了ステータス2で止まる。このとき出力は書かない。`hyperfine`が見つからない場合、実行時間の節は測っていないことを示し、終了ステータスは0である。
@@ -131,7 +131,7 @@ base、head、各セットのコミットは、GitHubのコミットへのリン
 pnpm run compare [--base <ref>] [--target node|binary] [--set tiny,small,medium,large,huge] [--runs <n>] [--json <path>] [--cache-dir <dir>] [--no-build]
 ```
 
-- `--base`: Gitのrefまたはコミット。既定は`origin/master`、なければ`master`。
+- `--base`: Gitのrefまたはコミット。既定は`origin/main`、なければ`main`。
 - `--target`: 検査を実行するもの。`node`はnpmパッケージ、`binary`は単一実行ファイルで、後者にはBunが必要である。既定は`node`。
 - `--set`: セット。既定はすべて。
 - `--runs`: すべてのセットで、hyperfineがコマンドごとに実行する回数。

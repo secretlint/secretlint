@@ -4,7 +4,7 @@
 
 ## About this document
 
-The change comparison runs two builds of Secretlint, the base (such as `master`) and the head (a pull request), on the same files, and shows the differences: the work of each pattern, the findings, and the run time.
+The change comparison runs two builds of Secretlint, the base (such as `main`) and the head (a pull request), on the same files, and shows the differences: the work of each pattern, the findings, and the run time.
 It lets the author, an AI agent, and a reviewer notice a large change from a new rule or a changed rule before the change is merged.
 One script does the comparison. A developer and an AI agent run it locally, and CI runs the same script for each pull request and puts its output in the job summary.
 The parent Product is [Secretlint](../../product.md). The numbers of a run come from [Performance profile](../performance-profile/requirements.md).
@@ -19,7 +19,7 @@ The parent Product is [Secretlint](../../product.md). The numbers of a run come 
 
 - Deciding if a change is acceptable. The comparison shows differences; a person decides.
 - Failing CI because of a difference. CI shows the result and does not fail on it.
-- A comment on the pull request and a history of results on `master`. They can be added later on top of the output of this feature.
+- A comment on the pull request and a history of results on `main`. They can be added later on top of the output of this feature.
 - Measuring the run time many times by Secretlint itself. A benchmark tool such as hyperfine does it.
 - The existing benchmark of `master` (`benchmark.yml`).
 
@@ -27,13 +27,13 @@ The parent Product is [Secretlint](../../product.md). The numbers of a run come 
 
 ### See what a rule change does before opening a pull request
 
-As an author of a rule or an AI agent that changes a rule, I want one command that compares my branch with `master` so that I can put the differences in the description of the pull request.
+As an author of a rule or an AI agent that changes a rule, I want one command that compares my branch with `main` so that I can put the differences in the description of the pull request.
 
 **Acceptance criteria:**
 
 Scenario: When the head adds a pattern, the output shows the work of the new pattern
 
-- Given: The head adds a rule with a pattern that `master` does not have, and the base is `master`.
+- Given: The head adds a rule with a pattern that `main` does not have, and the base is `main`.
 - When: The author runs the comparison script with the small set of files.
 - Then: The Markdown output has a row for the new pattern with its number of runs and matches in the base (none) and in the head.
 
@@ -119,7 +119,7 @@ None. No metric is defined for this feature.
 
 **Overview:** Builds or uses two builds of Secretlint, runs both on the same set of files, and writes the differences.
 
-**Input:** The base (a Git ref, `master` by default), the head (the working tree by default), the target (the npm package by default, or the binary), and the set of files.
+**Input:** The base (a Git ref, `main` by default), the head (the working tree by default), the target (the npm package by default, or the binary), and the set of files.
 
 **Output:** Markdown on the standard output, and JSON in a file.
 
