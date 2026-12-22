@@ -12,7 +12,8 @@ jobs:
   gate:
     name: automerge-gate/all-passed # must match the required check in the ruleset
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The gate waits for all other checks. A macOS job can wait 15 minutes for a runner and then run for 10 minutes.
+    timeout-minutes: 30
     permissions:
       checks: read
       pull-requests: read
