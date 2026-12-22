@@ -164,6 +164,18 @@ No built-in rule declares a guarded keyword at first. The keywords of the built-
 
 `keywords` of an entry of the options of `@secretlint/secretlint-rule-pattern` gets the same items, for the patterns that a user writes. `src/builtin/rules/pattern/user-patterns.ts` passes them to the patterns of the plan, so they are read by the same code. When an entry has no `keywords`, the keywords that `extractKeywords()` takes from the regular expression have no guard. It does not use a run shorter than 3 characters, so a pattern with a short prefix gets a keyword only if the user writes one.
 
+### Finding candidates for built-in rules
+
+Candidates come from issues and pull requests, and from the rules of other scanners. The rules of other scanners are used to find candidates, not to decide: a pattern is not copied because another scanner has it.
+
+1. Get the latest rules of the scanners, and the data of the GitHub documentation that is described in the next section. gitleaks and Betterleaks have them in a TOML file in `config/`, Nosey Parker, Titus, and Kingfisher in YAML files, and TruffleHog in the Go code of `pkg/detectors/`.
+2. Keep the patterns with a fixed prefix or another fixed string in the value. This drops the patterns that need the name of the service near the value, which are most of the detectors of TruffleHog.
+3. Put the same prefix of several scanners together, and remove the prefixes that a built-in rule already detects. Compare by prefix, not by service: a service that has a rule can have other formats that the rule misses, such as `gldt-` of GitLab next to `glpat-`.
+4. List all candidates that are left, also the ones of services that are not well known. How widely a service is used decides the order, so a candidate is not dropped for it.
+5. Check each candidate with the steps of the next section, and write the result and the reason in the list, also for a candidate that is not added. The same candidate is then not examined again without a new reason.
+
+This is repeated before a major release, because the rules that were added in the meantime become a part of the recommended preset there.
+
 ### Choosing a secret for a built-in rule
 
 The conditions are in the [Requirements](requirements.md#which-secrets-a-built-in-rule-detects). They are checked in this order, so that a secret that cannot have a rule is dropped before the pattern is measured.
