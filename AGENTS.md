@@ -172,7 +172,7 @@ export const creator: SecretLintRuleCreator<Options> = {
 - **Length ranges**: follow the official documentation of the secret; otherwise align with gitleaks/TruffleHog. Keep them as narrow as possible
 - **ReDoS**: limit repetition (`{1,1000}` instead of `+`)
 - **Validate matches** when possible (Base64, magic bytes, checksums)
-- **No generic rules**: secretlint prefers fewer false positives. A rule needs a distinct format of the secret, not a keyword near a random string (such as `password=...`)
+- **No generic rules**: secretlint prefers fewer false positives. A rule needs a distinct format of the secret, not a keyword near a random string (such as `password=...`). Before adding a rule, check [the conditions for a built-in rule](docs/products/secretlint/features/rules-and-presets/requirements.md#which-secrets-a-built-in-rule-detects)
 
 ### Step 3: Write Tests
 

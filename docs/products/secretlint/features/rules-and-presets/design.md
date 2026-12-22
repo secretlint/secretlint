@@ -164,6 +164,43 @@ No built-in rule declares a guarded keyword at first. The keywords of the built-
 
 `keywords` of an entry of the options of `@secretlint/secretlint-rule-pattern` gets the same items, for the patterns that a user writes. `src/builtin/rules/pattern/user-patterns.ts` passes them to the patterns of the plan, so they are read by the same code. When an entry has no `keywords`, the keywords that `extractKeywords()` takes from the regular expression have no guard. It does not use a run shorter than 3 characters, so a pattern with a short prefix gets a keyword only if the user writes one.
 
+### Finding candidates for built-in rules
+
+Candidates come from issues and pull requests, and from the rules of other scanners. The rules of other scanners are used to find candidates, not to decide: a pattern is not copied because another scanner has it.
+
+The scanners to read are:
+
+| Scanner | Rules | Use |
+| --- | --- | --- |
+| [Kingfisher](https://github.com/mongodb/kingfisher) | YAML files | Read first. It has the most fixed prefixes, and includes most rules of Betterleaks |
+| [Titus](https://github.com/praetorian-inc/titus) | YAML files | Adds the rules of Nosey Parker, and older formats |
+| [TruffleHog](https://github.com/trufflesecurity/trufflehog) | Go code in `pkg/detectors/` | Has many services that the others do not have. Its license is AGPL-3.0, so its code and patterns are not copied |
+| [gitleaks](https://github.com/gitleaks/gitleaks) | `config/gitleaks.toml` | Used to check the length of a format, not to find candidates |
+
+In a comparison of six scanners, the first three had nearly all fixed prefixes. [Betterleaks](https://github.com/betterleaks/betterleaks) and [Nosey Parker](https://github.com/praetorian-inc/noseyparker) had none that the others did not have, so they are not read.
+
+1. Get the latest rules of the scanners to read, and the data of the GitHub documentation that is described in the next section.
+2. Keep the patterns with a fixed prefix or another fixed string in the value. This drops the patterns that need the name of the service near the value, which are most of the detectors of TruffleHog.
+3. Put the same prefix of several scanners together, and remove the prefixes that a built-in rule already detects. Compare by prefix, not by service: a service that has a rule can have other formats that the rule misses, such as `gldt-` of GitLab next to `glpat-`.
+4. List all candidates that are left, also the ones of services that are not well known. How widely a service is used decides the order, so a candidate is not dropped for it.
+5. Check each candidate with the steps of the next section, and write the result and the reason in the list, also for a candidate that is not added. The same candidate is then not examined again without a new reason.
+
+This is repeated before a major release, because the rules that were added in the meantime become a part of the recommended preset there.
+
+### Choosing a secret for a built-in rule
+
+The conditions are in the [Requirements](requirements.md#which-secrets-a-built-in-rule-detects). They are checked in this order, so that a secret that cannot have a rule is dropped before the pattern is measured.
+
+1. **Source of the format.** Look for the prefix and the length in the documentation of the service, then in its source code. When neither has it, look for the secret in [the data of the GitHub documentation](https://github.com/github/docs/blob/main/src/secret-scanning/data/pattern-docs/fpt/public-docs.yml): `hasPushProtection: true` means that GitHub blocks it. This data has no regular expression, so the length comes from other scanners, and the pull request says so.
+2. **Whether it is a secret.** Read in the documentation what the value is for. A key for a browser or an application, such as `pk_live_`, and an identifier, such as the `SK` SID of Twilio, are dropped.
+3. **Distinct format.** Write the pattern without the name of the service. When other services use the same prefix, or the pattern needs a word near the value, the secret is dropped.
+4. **False positives.** Add the rule to the canary preset, and run `pnpm run compare` with the sets up to `huge`. The comparison uses the canary preset, so each new finding comes from the new rule. Read each finding: a finding that is not in the correct format of the secret is a false positive, and the pattern is made narrower or the rule is not added.
+5. **Speed.** Read the run time and the pattern work in the same comparison. When the keyword is short or common, add a guard, and compare again.
+
+The pull request of the rule has the source of the format and the result of the comparison.
+
+The review for about every ten rules uses `--profile` and the same comparison. It looks at the costs that grow with the number of rules, such as the creation of the regular expressions at startup and keywords that share a prefix.
+
 ### The built-in table and the presets
 
 `@secretlint/core/builtin` exports the lists `builtinRules`, `recommendedRules`, and `canaryRules`, the presets `presetRecommend` and `presetCanary`, and `getBuiltinRule(id)`, which returns the rule or preset for a full rule id, or `undefined`.

@@ -445,6 +445,26 @@ When a rule id is registered twice, for example by a preset and by its own entry
 
 #### Applicable conditions
 
+##### Which secrets a built-in rule detects
+
+A secret gets a built-in rule, or a new format in an existing rule, only when it meets all of these conditions:
+
+- **It has a distinct format.** The value alone tells that it is the secret, for example with a fixed prefix. A rule does not depend on the name of the service or a word such as `password` near the value.
+- **It has no false positives.** The pattern reports nothing wrong in large public repositories. A value in the correct format that is written for tests is not a false positive.
+- **Its format has a source.** The source is the documentation or the source code of the service, or the list of the patterns that [GitHub push protection](https://docs.github.com/en/code-security/reference/secret-security/supported-secret-scanning-patterns) blocks. A format that is not public and changes, such as the token of a Discord bot, is not added. The number of other scanners that detect the secret is not a source, because scanners copy patterns from each other.
+- **It is a secret.** A key that is meant to be public, or an identifier that gives no access, is not reported.
+
+Secrets of widely used services are added first. The damage of a leak is considered as a part of this, not as a separate condition. A service with few users can also have a rule when its secret meets the conditions.
+Whether the format is still issued can help to decide the order, but it is not a reason to add or reject a rule.
+
+##### Speed
+
+Adding a rule does not make the lint slower. The speed is not a condition for choosing a secret: it is a part of implementing the rule.
+
+- The lint is measured before and after the rule is added, with [Change comparison](../change-comparison/requirements.md). When it gets slower, the change also includes an optimization.
+- A keyword with a short or common prefix has a guard. See [Keywords with a guard](#keywords-with-a-guard).
+- Each time about ten rules are added, the lint is reviewed for an optimization that the larger number of rules makes possible, even when it did not get slower.
+
 ##### Registration
 
 A new built-in rule is registered as a built-in rule and added to the canary preset. Adding it to the recommended preset is done in a major release.

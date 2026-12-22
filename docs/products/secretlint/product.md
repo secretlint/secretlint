@@ -136,6 +136,8 @@ Not decided yet. See [Open questions](#open-questions).
 ## Development principles
 
 - **Reduce false positives.** A rule reports a value only when it is likely to be a secret, and validates matches when possible. Secretlint is a linting tool that developers keep running, not a scanner that lists every candidate: when reporting less and finding more conflict, it chooses fewer false positives. A report in a file that the user excluded is also a false positive, so when an ignore rule can be read in two ways, the reading that ignores more files is taken.
+- **Choose secrets by their format, not by the number of rules.** Secretlint adds a rule only for a real secret whose format is distinct and known from a reliable source, and starts with widely used services. The number of rules of other scanners is not a goal.
+- **Stay fast as rules are added.** Adding a rule does not make the lint slower. When the number of rules grows, Secretlint looks for an optimization that the larger number makes possible.
 - **Ignore rules mean the same as in Git.** A user writes `.gitignore` for Git, and `.secretlintignore` has the same syntax. The reference is what Git itself does with a rule, not what a library does. Where this differs from reducing false positives, reducing false positives wins.
 - **Opt-in instead of opt-out, except for the recommend preset.** Only the rules that are needed are enabled. The recommend preset, which is designed for few false positives, runs when there is no configuration file.
 - **Integrate with the development workflow.** Secretlint works on the developer's machine, in a pre-commit hook, in CI, and as a command run by AI agents.
