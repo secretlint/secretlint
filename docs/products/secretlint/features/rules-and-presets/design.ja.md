@@ -168,7 +168,18 @@ planにないパターンは、キーワードを探す処理に登録されま�
 
 候補は、issueやプルリクエストと、ほかのスキャナーのルールから見つけます。ほかのスキャナーのルールは候補を見つけるために使い、採用の判断には使いません。ほかのスキャナーにあるという理由でパターンを写すことはしません。
 
-1. 各スキャナーの最新のルールと、次の節で説明するGitHubのドキュメントのデータを取得します。ルールは、gitleaksとBetterleaksでは`config/`のTOMLファイル、Nosey Parker、Titus、KingfisherではYAMLファイル、TruffleHogでは`pkg/detectors/`のGoのコードにあります。
+参考にするスキャナーは次のとおりです。
+
+| スキャナー | ルールの場所 | 使い方 |
+| --- | --- | --- |
+| [Kingfisher](https://github.com/mongodb/kingfisher) | YAMLファイル | 最初に読みます。固定の接頭辞が最も多く、Betterleaksのルールの多くを含みます |
+| [Titus](https://github.com/praetorian-inc/titus) | YAMLファイル | Nosey Parkerのルールと、古い形式を補います |
+| [TruffleHog](https://github.com/trufflesecurity/trufflehog) | `pkg/detectors/`のGoのコード | ほかにないサービスが多くあります。ライセンスがAGPL-3.0なので、コードやパターンは写しません |
+| [gitleaks](https://github.com/gitleaks/gitleaks) | `config/gitleaks.toml` | 候補を見つけるためではなく、形式の長さを確かめるために使います |
+
+6つのスキャナーを比べたところ、固定の接頭辞のほぼすべてが最初の3つにありました。[Betterleaks](https://github.com/betterleaks/betterleaks)と[Nosey Parker](https://github.com/praetorian-inc/noseyparker)には、ほかにない接頭辞がなかったので、読む対象にしません。
+
+1. 参考にするスキャナーの最新のルールと、次の節で説明するGitHubのドキュメントのデータを取得します。
 2. 値の中に固定の接頭辞や固定の文字列があるパターンだけを残します。値の近くにサービス名が必要なパターンは、ここで外れます。TruffleHogの検出器の多くがこれに当たります。
 3. 複数のスキャナーにある同じ接頭辞をまとめ、組み込みルールがすでに検出する接頭辞を除きます。サービスごとではなく接頭辞ごとに比べます。GitLabの`glpat-`に対する`gldt-`のように、ルールのあるサービスにも、そのルールが見逃す形式があるためです。
 4. 残った候補を、あまり知られていないサービスのものも含めて、すべて一覧にします。広く使われているかどうかは順番を決めるもので、候補を外す理由にはしません。

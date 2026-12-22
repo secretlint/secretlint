@@ -168,7 +168,18 @@ No built-in rule declares a guarded keyword at first. The keywords of the built-
 
 Candidates come from issues and pull requests, and from the rules of other scanners. The rules of other scanners are used to find candidates, not to decide: a pattern is not copied because another scanner has it.
 
-1. Get the latest rules of the scanners, and the data of the GitHub documentation that is described in the next section. gitleaks and Betterleaks have them in a TOML file in `config/`, Nosey Parker, Titus, and Kingfisher in YAML files, and TruffleHog in the Go code of `pkg/detectors/`.
+The scanners to read are:
+
+| Scanner | Rules | Use |
+| --- | --- | --- |
+| [Kingfisher](https://github.com/mongodb/kingfisher) | YAML files | Read first. It has the most fixed prefixes, and includes most rules of Betterleaks |
+| [Titus](https://github.com/praetorian-inc/titus) | YAML files | Adds the rules of Nosey Parker, and older formats |
+| [TruffleHog](https://github.com/trufflesecurity/trufflehog) | Go code in `pkg/detectors/` | Has many services that the others do not have. Its license is AGPL-3.0, so its code and patterns are not copied |
+| [gitleaks](https://github.com/gitleaks/gitleaks) | `config/gitleaks.toml` | Used to check the length of a format, not to find candidates |
+
+In a comparison of six scanners, the first three had nearly all fixed prefixes. [Betterleaks](https://github.com/betterleaks/betterleaks) and [Nosey Parker](https://github.com/praetorian-inc/noseyparker) had none that the others did not have, so they are not read.
+
+1. Get the latest rules of the scanners to read, and the data of the GitHub documentation that is described in the next section.
 2. Keep the patterns with a fixed prefix or another fixed string in the value. This drops the patterns that need the name of the service near the value, which are most of the detectors of TruffleHog.
 3. Put the same prefix of several scanners together, and remove the prefixes that a built-in rule already detects. Compare by prefix, not by service: a service that has a rule can have other formats that the rule misses, such as `gldt-` of GitLab next to `glpat-`.
 4. List all candidates that are left, also the ones of services that are not well known. How widely a service is used decides the order, so a candidate is not dropped for it.
