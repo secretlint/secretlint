@@ -26,6 +26,7 @@ import { createKeywordScanPlan, type KeywordScanPlan } from "./keyword-scan.js";
 import type { AllowMessage } from "./messages/filter-message-id.js";
 import { creator as rulePattern, type Options as RulePatternOptions } from "./builtin/rules/pattern/index.js";
 import { compileUserPatterns } from "./builtin/rules/pattern/user-patterns.js";
+import { lazy } from "./helper/lazy.js";
 
 const debug = debug0("@secretlint/core");
 
@@ -44,13 +45,19 @@ export type PlanPattern = {
      */
     readonly index: number;
     /**
-     * A copy of the pattern with the "g" flag, for `String#matchAll`. `matchAll` does not change it.
+     * Return a copy of the pattern with the "g" flag, for `String#matchAll`. `matchAll` does not change it.
+     * The copy is created at the first call, because most patterns never run.
      */
-    readonly regex: RegExp;
+    readonly getRegex: () => RegExp;
     /**
-     * A copy of the pattern without the "g" and "y" flags, for `RegExp#test`. `test` does not change it.
+     * Return a copy of the pattern without the "g" and "y" flags, for `RegExp#test`. `test` does not change it.
+     * The copy is created at the first call.
      */
-    readonly tester: RegExp;
+    readonly getTester: () => RegExp;
+    /**
+     * The pattern as the rule declares it
+     */
+    readonly source: RegExp;
     readonly scope: "line" | "file";
     /**
      * Indexes of the keywords in the matcher. undefined if the pattern runs for all content.
@@ -104,8 +111,8 @@ export type PlanKeyword = {
 };
 type CompiledPattern = {
     source: SecretLintRulePattern;
-    regex: RegExp;
-    tester: RegExp;
+    getRegex: () => RegExp;
+    getTester: () => RegExp;
     scope: "line" | "file";
     keywords: PlanKeyword[] | undefined;
     /**
@@ -244,12 +251,15 @@ ${error instanceof Error ? error.message : String(error)}`,
 export const toGlobalRegExp = (pattern: RegExp): RegExp => {
     return new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`);
 };
+const toStatelessFlags = (flags: string): string => {
+    return flags.replace(/[gy]/g, "");
+};
 /**
  * Return a copy of the regular expression without the "g" and "y" flags.
  * `test()` of the copy does not read or write `lastIndex`, so it has no state.
  */
 export const toStatelessRegExp = (pattern: RegExp): RegExp => {
-    return new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, ""));
+    return new RegExp(pattern.source, toStatelessFlags(pattern.flags));
 };
 
 /**
@@ -338,8 +348,8 @@ const compilePattern = (ruleId: string, pattern: SecretLintRulePattern<any>): Co
         keywords.every((keyword) => !keyword.keyword.includes("\n"));
     return {
         source: pattern,
-        regex: toGlobalRegExp(pattern.pattern),
-        tester: toStatelessRegExp(pattern.pattern),
+        getRegex: lazy(() => toGlobalRegExp(pattern.pattern)),
+        getTester: lazy(() => toStatelessRegExp(pattern.pattern)),
         scope: canUseLineScope ? "line" : "file",
         keywords,
         name: undefined,
@@ -610,8 +620,9 @@ const createView = (plan: LintPlan, contentType: ContentType): PlanView => {
                 // the id of the rule itself: the id of the config can be a short id such as "@secretlint/aws"
                 profileId: `${rule.descriptorRule.rule.meta.id}#${patternNumber} ${patternLabel}`,
                 index: patternIndexes.get(pattern) ?? -1,
-                regex: pattern.regex,
-                tester: pattern.tester,
+                source: pattern.source.pattern,
+                getRegex: pattern.getRegex,
+                getTester: pattern.getTester,
                 scope: pattern.scope,
                 keywordIndexes: toIndexes(pattern.keywords),
                 report: pattern.source.report,
@@ -655,8 +666,8 @@ const createView = (plan: LintPlan, contentType: ContentType): PlanView => {
                           linePatterns: keywordPatterns
                               .filter((pattern) => pattern.scope === "line")
                               .map((pattern) => ({
-                                  source: pattern.tester.source,
-                                  flags: pattern.tester.flags,
+                                  source: pattern.source.source,
+                                  flags: toStatelessFlags(pattern.source.flags),
                                   keywordIndexes: pattern.keywordIndexes as readonly number[],
                                   profileId: pattern.profileId,
                               })),

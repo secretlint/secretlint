@@ -103,8 +103,8 @@ const runPattern = (
     const profiling = secretLintProfiler.isEnabled;
     const startTime = profiling ? secretLintProfiler.now() : 0;
     let matchCount = 0;
-    // matchAll works on its own copy of the regular expression, so `pattern.regex` is never changed
-    for (const match of text.matchAll(pattern.regex)) {
+    // matchAll works on its own copy of the regular expression, so the regular expression of the pattern is never changed
+    for (const match of text.matchAll(pattern.getRegex())) {
         matchCount++;
         const matchedText = match[0];
         const startIndex = offset + match.index;
@@ -227,7 +227,7 @@ const checkBytes = (
         const startTime = secretLintProfiler.now();
         const matched = hasLineMatchInBytes(view, hits, bytes, contentStart, (pattern, line) => {
             const testStartTime = secretLintProfiler.now();
-            const lineMatched = pattern.tester.test(line);
+            const lineMatched = pattern.getTester().test(line);
             secretLintProfiler.record("@core>pattern-line-test", pattern.profileId, testStartTime);
             return lineMatched;
         });

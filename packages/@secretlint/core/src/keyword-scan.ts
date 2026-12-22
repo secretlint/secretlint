@@ -14,6 +14,7 @@
 import { createKeywordMatcher, getKeywordMatcher } from "./helper/keyword-matcher.js";
 import { formatGuardedKeyword, type KeywordGuard } from "./helper/keyword-guard.js";
 import { hasLineMatchInBytes, isKeywordFound } from "./helper/line-check.js";
+import { lazy } from "./helper/lazy.js";
 
 /**
  * What the keyword scan looks for. It is plain data, so it can be sent to a worker thread.
@@ -158,7 +159,8 @@ export const createKeywordScanner = (plan: KeywordScanPlan, options: { profile?:
     const ruleCheck = plan.ruleCheck;
     const linePatterns = ruleCheck.linePatterns.map((pattern) => {
         return {
-            tester: new RegExp(pattern.source, pattern.flags),
+            // Created at the first use, because most patterns are never tested
+            getTester: lazy(() => new RegExp(pattern.source, pattern.flags)),
             keywordIndexes: pattern.keywordIndexes,
             tests: { profileId: pattern.profileId, count: 0, duration: 0 },
         };
@@ -168,7 +170,7 @@ export const createKeywordScanner = (plan: KeywordScanPlan, options: { profile?:
     const test = options.profile
         ? (pattern: ScannerLinePattern, line: string): boolean => {
               const startTime = performance.now();
-              const matched = pattern.tester.test(line);
+              const matched = pattern.getTester().test(line);
               pattern.tests.count++;
               pattern.tests.duration += performance.now() - startTime;
               return matched;
