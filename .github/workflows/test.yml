@@ -75,7 +75,8 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        os: [ macos-latest, windows-latest, ubuntu-latest ]
+        # macos-latest (macOS 26) jobs were cancelled again and again because no runner was free
+        os: [ macos-15, windows-latest, ubuntu-latest ]
         node-version: [ 22, 24, 26 ]
     steps:
       - name: checkout
