@@ -497,6 +497,20 @@ These rules are in [@secretlint/secretlint-rule-preset-recommend](./docs/rules/p
 - [@secretlint/secretlint-rule-telegram](./docs/rules/telegram.md)
 - [@secretlint/secretlint-rule-filter-comments](./docs/rules/filter-comments.md)
 
+These rules are in [@secretlint/secretlint-rule-preset-canary](./docs/rules/preset-canary.md), and are not in the recommended preset yet. They run when the configuration file has the canary preset or lists their rule id.
+
+- [@secretlint/secretlint-rule-posthog](./docs/rules/posthog.md)
+- [@secretlint/secretlint-rule-mongodb-atlas](./docs/rules/mongodb-atlas.md)
+- [@secretlint/secretlint-rule-resend](./docs/rules/resend.md)
+- [@secretlint/secretlint-rule-langsmith](./docs/rules/langsmith.md)
+- [@secretlint/secretlint-rule-openrouter](./docs/rules/openrouter.md)
+- [@secretlint/secretlint-rule-xai](./docs/rules/xai.md)
+- [@secretlint/secretlint-rule-azure-key](./docs/rules/azure-key.md)
+- [@secretlint/secretlint-rule-terraform-cloud](./docs/rules/terraform-cloud.md)
+- [@secretlint/secretlint-rule-atlassian](./docs/rules/atlassian.md)
+- [@secretlint/secretlint-rule-heroku](./docs/rules/heroku.md)
+- [@secretlint/secretlint-rule-crates-io](./docs/rules/crates-io.md)
+
 These rules are not in a preset. They run only when the configuration file lists their rule id.
 
 - [@secretlint/secretlint-rule-azure](./docs/rules/azure.md)

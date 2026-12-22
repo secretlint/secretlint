@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found crates.io API token: cioDfq653uv7dGs6r9N0UtpRnMUPtQAbe5F",
+            "range": [
+                21,
+                56
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-crates-io",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 21
+                },
+                "end": {
+                    "line": 1,
+                    "column": 56
+                }
+            },
+            "severity": "error",
+            "messageId": "CRATES_IO_API_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/crates-io.md#CRATES_IO_API_TOKEN",
+            "data": {
+                "TOKEN": "cioDfq653uv7dGs6r9N0UtpRnMUPtQAbe5F"
+            }
+        },
+        {
+            "message": "found crates.io API token: cioDfq653uv7dGs6r9N0UtpRnMUPtQAbe5F",
+            "range": [
+                69,
+                104
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-crates-io",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 12
+                },
+                "end": {
+                    "line": 2,
+                    "column": 47
+                }
+            },
+            "severity": "error",
+            "messageId": "CRATES_IO_API_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/crates-io.md#CRATES_IO_API_TOKEN",
+            "data": {
+                "TOKEN": "cioDfq653uv7dGs6r9N0UtpRnMUPtQAbe5F"
+            }
+        }
+    ],
+    "sourceContent": "CARGO_REGISTRY_TOKEN=cioDfq653uv7dGs6r9N0UtpRnMUPtQAbe5F\ncargo login cioDfq653uv7dGs6r9N0UtpRnMUPtQAbe5F\n",
+    "sourceContentType": "text"
+}

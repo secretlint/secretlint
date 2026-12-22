@@ -1,0 +1,82 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Azure key: Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnJQQJ99AKACYeBjFXJ3w3AAABACOGDfq6",
+            "range": [
+                21,
+                105
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-azure-key",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 21
+                },
+                "end": {
+                    "line": 1,
+                    "column": 105
+                }
+            },
+            "severity": "error",
+            "messageId": "AZURE_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/azure-key.md#AZURE_KEY",
+            "data": {
+                "TOKEN": "Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnJQQJ99AKACYeBjFXJ3w3AAABACOGDfq6"
+            }
+        },
+        {
+            "message": "found Azure key: Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnJQQJ99BAACAAAAAAAAAAAAAAAZDODfq6",
+            "range": [
+                128,
+                212
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-azure-key",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 22
+                },
+                "end": {
+                    "line": 2,
+                    "column": 106
+                }
+            },
+            "severity": "error",
+            "messageId": "AZURE_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/azure-key.md#AZURE_KEY",
+            "data": {
+                "TOKEN": "Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnJQQJ99BAACAAAAAAAAAAAAAAAZDODfq6"
+            }
+        },
+        {
+            "message": "found Azure key: Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnJQQJ99AKACYeBjFXJ3w3AAABACOGDfq6aQ==",
+            "range": [
+                214,
+                302
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-azure-key",
+            "loc": {
+                "start": {
+                    "line": 3,
+                    "column": 0
+                },
+                "end": {
+                    "line": 3,
+                    "column": 88
+                }
+            },
+            "severity": "error",
+            "messageId": "AZURE_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/azure-key.md#AZURE_KEY",
+            "data": {
+                "TOKEN": "Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnJQQJ99AKACYeBjFXJ3w3AAABACOGDfq6aQ=="
+            }
+        }
+    ],
+    "sourceContent": "AZURE_OPENAI_API_KEY=Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnJQQJ99AKACYeBjFXJ3w3AAABACOGDfq6\nAZURE_DEVOPS_EXT_PAT=\"Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnJQQJ99BAACAAAAAAAAAAAAAAAZDODfq6\"\nDfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnJQQJ99AKACYeBjFXJ3w3AAABACOGDfq6aQ==\n",
+    "sourceContentType": "text"
+}

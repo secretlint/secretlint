@@ -36,6 +36,17 @@ import { creator as ruleRubygems } from "./rules/rubygems/index.js";
 import { creator as ruleSentry } from "./rules/sentry/index.js";
 import { creator as ruleSupabase } from "./rules/supabase/index.js";
 import { creator as ruleTelegram } from "./rules/telegram/index.js";
+import { creator as rulePosthog } from "./rules/posthog/index.js";
+import { creator as ruleMongodbAtlas } from "./rules/mongodb-atlas/index.js";
+import { creator as ruleResend } from "./rules/resend/index.js";
+import { creator as ruleLangsmith } from "./rules/langsmith/index.js";
+import { creator as ruleOpenrouter } from "./rules/openrouter/index.js";
+import { creator as ruleXai } from "./rules/xai/index.js";
+import { creator as ruleAzureKey } from "./rules/azure-key/index.js";
+import { creator as ruleTerraformCloud } from "./rules/terraform-cloud/index.js";
+import { creator as ruleAtlassian } from "./rules/atlassian/index.js";
+import { creator as ruleHeroku } from "./rules/heroku/index.js";
+import { creator as ruleCratesIo } from "./rules/crates-io/index.js";
 import { creator as ruleFilterComments } from "./rules/filter-comments/index.js";
 import { creator as ruleAzure } from "./rules/azure/index.js";
 import { creator as rulePattern } from "./rules/pattern/index.js";
@@ -88,6 +99,17 @@ export const builtinRules: readonly SecretLintRuleCreator<unknown>[] = [
     ruleFilterComments,
     ruleAzure,
     rulePattern,
+    rulePosthog,
+    ruleMongodbAtlas,
+    ruleResend,
+    ruleLangsmith,
+    ruleOpenrouter,
+    ruleXai,
+    ruleAzureKey,
+    ruleTerraformCloud,
+    ruleAtlassian,
+    ruleHeroku,
+    ruleCratesIo,
 ];
 
 /**
@@ -138,7 +160,19 @@ export const recommendedRules: readonly SecretLintRuleCreator<unknown>[] = [
  * Built-in rules that are only in the canary preset, not in the recommended preset yet.
  * A new rule is added here first, and is moved to `recommendedRules` at a major release.
  */
-const canaryOnlyRules: readonly SecretLintRuleCreator<unknown>[] = [];
+const canaryOnlyRules: readonly SecretLintRuleCreator<unknown>[] = [
+    rulePosthog,
+    ruleMongodbAtlas,
+    ruleResend,
+    ruleLangsmith,
+    ruleOpenrouter,
+    ruleXai,
+    ruleAzureKey,
+    ruleTerraformCloud,
+    ruleAtlassian,
+    ruleHeroku,
+    ruleCratesIo,
+];
 
 /**
  * Rules of `@secretlint/secretlint-rule-preset-canary`.
