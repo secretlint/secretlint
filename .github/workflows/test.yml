@@ -12,7 +12,7 @@ env:
   DO_NOT_TRACK: 1
 jobs:
   hadolint:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -21,7 +21,10 @@ jobs:
 
       - name: Install pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - run: brew install hadolint
+      # Homebrew is installed on the Ubuntu runner, but it is not on PATH
+      - run: |
+          /home/linuxbrew/.linuxbrew/bin/brew install hadolint
+          echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
       - run: hadolint ./Dockerfile
         working-directory: ./publish/docker
 
