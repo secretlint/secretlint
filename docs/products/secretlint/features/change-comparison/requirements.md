@@ -91,6 +91,24 @@ Scenario: When a larger set is selected, the script prepares the repository at a
 - When: The developer runs the comparison script with that set.
 - Then: The script downloads the repository at the commit that the script defines, and the next run uses the downloaded files without downloading them again.
 
+### Watch the startup, the memory, and the binary
+
+As a maintainer who releases the npm package and the single-executable binary, I want the comparison to show the time to start, the peak memory, and the size of the binary, so that a release does not become slower or larger without notice.
+
+**Acceptance criteria:**
+
+Scenario: When a pull request changes the code of the lint, the job summary has the npm package and the binary
+
+- Given: A pull request changes the code of the lint.
+- When: CI runs for the pull request.
+- Then: The job summary has a row of the tiny set and rows of the larger sets for the npm package and for the binary, with the run time and the peak memory of the base and the head. It has the size of the binary of the base and the head.
+
+Scenario: When the developer selects the binary, the script builds and compares the binaries
+
+- Given: Bun is on the machine.
+- When: The developer runs the comparison script with the binary as the target.
+- Then: The script builds the binary of the base and the head for the platform of the machine, and compares them in the same way as the npm package.
+
 ## KPIs
 
 None. No metric is defined for this feature.
@@ -101,7 +119,7 @@ None. No metric is defined for this feature.
 
 **Overview:** Builds or uses two builds of Secretlint, runs both on the same set of files, and writes the differences.
 
-**Input:** The base (a Git ref, `master` by default), the head (the working tree by default), and the set of files.
+**Input:** The base (a Git ref, `master` by default), the head (the working tree by default), the target (the npm package by default, or the binary), and the set of files.
 
 **Output:** Markdown on the standard output, and JSON in a file.
 
@@ -114,6 +132,8 @@ None. No metric is defined for this feature.
 | Work of each pattern | The profile of each build: how many times each pattern ran and matched | The same files give the same numbers in each run, so a difference is a change of the code, not noise. A new pattern with many runs and no matches shows that its keywords are too common |
 | Findings | The lint results of each build | A rule change that adds many findings is likely to add false positives. Secretlint prefers fewer false positives |
 | Run time | Each build runs several times on the same machine, one build after the other | It is the time that a user sees. It changes between runs, so only a large ratio is shown as a warning |
+| Startup and peak memory | The profile of each build | They show a change that the run time of a large set hides. They are values of one run, so they are shown without a mark |
+| Size of the binary | The files of the binaries, when the target is the binary | A user downloads the file |
 
 The output starts with what changed, so a reader sees at a glance whether anything changed, and then shows the details. It also shows the profile of the base and the head side by side in one place, so a reader can see where the time goes without running the profile again. The times of the profile come from one run, so they are shown for reading and do not decide what changed.
 
@@ -125,6 +145,7 @@ The sets are repositories at fixed commits, so the base and the head and two run
 
 | Set | Repository | Files |
 | --- | --- | --- |
+| tiny | One file of `examples/benchmark/targets`. The run time is almost only the time to start | 1 |
 | small | `examples/benchmark/targets` (in this repository) | about 600 |
 | medium | facebook/react | about 7,300 |
 | large | microsoft/vscode | about 21,000 |
@@ -161,7 +182,7 @@ The tool that measures the run time is not on the machine. The script compares t
 #### Applicable conditions
 
 The job runs the code of the pull request without any secret of the repository and with permission only to read the repository, so the code of a pull request from a fork can not get a secret or change the repository.
-The base is the base branch of the pull request. CI compares each set in its own job, so the sets run in parallel, and a set that can not run does not hide the results of the other sets. The job summary of each job has the comparison of its set.
+The base is the base branch of the pull request. CI compares the sets of the npm package in separate jobs, and the binary in one more job, so they run in parallel, and a set that can not run does not hide the results of the other sets. The job summary of each job has the comparison of its set.
 The job does not fail because of a difference. It fails only if the comparison can not run.
 
 #### Exceptional behavior
@@ -194,7 +215,7 @@ None is collected. The result has file paths and rule ids of public repositories
 - **GitHub Actions**
   - **Related user stories:** Notice a large change in a pull request from someone else; Read the comparison from an AI agent
   - **Reason for dependency:** It runs the comparison for each pull request and keeps the JSON output as an artifact
-  - **Contractual and usage decisions:** The job uses the hosted runners that the other checks of the repository use. The comparison runs two builds on four sets in four jobs, so it adds runner time to a pull request that changes the code of the lint
+  - **Contractual and usage decisions:** The job uses the hosted runners that the other checks of the repository use. The comparison runs two builds of the npm package in four jobs and of the binary in one job, so it adds runner time to a pull request that changes the code of the lint
 - **GitHub**
   - **Related user stories:** Notice a large change in a pull request from someone else; Measure on a large repository
   - **Reason for dependency:** The sets other than small are public repositories on GitHub, downloaded at their fixed commits

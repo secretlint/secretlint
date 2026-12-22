@@ -89,9 +89,25 @@ jobs:
         run: pnpm install
       - name: Test
         run: pnpm run ci
+  # The platforms are the same as publish-binary in release.yml
   binary-test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    name: "binary-test (${{ matrix.platform }})"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            runner: ubuntu-latest
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+          - platform: windows-x64
+            runner: windows-latest
+          - platform: darwin-arm64
+            runner: macos-15
+          - platform: darwin-x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -113,6 +129,7 @@ jobs:
         with:
           bun-version-file: "./publish/binary-compiler/.bun-version"
       - name: Test Binary
+        shell: bash
         run: bun run test:binary
         working-directory: ./publish/binary-compiler
 

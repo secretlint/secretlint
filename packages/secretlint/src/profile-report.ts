@@ -117,6 +117,15 @@ export type SecretLintProfileReport = {
      */
     total: number;
     /**
+     * The time from the start of the process to the start of the CLI in milliseconds:
+     * the runtime starts and loads the modules. It is not in `total`
+     */
+    startup: number;
+    /**
+     * The peak of the memory of the process in bytes (resident set size). It includes the worker threads
+     */
+    peakMemory: number;
+    /**
      * The number of the linted files
      */
     files: number;
@@ -168,9 +177,17 @@ const round = (ms: number): number => Math.round((ms + Number.EPSILON) * 100) / 
 const byDuration = <T extends { duration: number }>(a: T, b: T): number => b.duration - a.duration;
 
 /**
- * Create the report from the totals of the profiler
+ * What the profiler does not record: the values of the process
  */
-export const createProfileReport = (stats: readonly SecretLintProfilerStat[]): SecretLintProfileReport => {
+export type SecretLintProfileReportProcess = Pick<SecretLintProfileReport, "startup" | "peakMemory">;
+
+/**
+ * Create the report from the totals of the profiler and the values of the process
+ */
+export const createProfileReport = (
+    stats: readonly SecretLintProfilerStat[],
+    process: SecretLintProfileReportProcess,
+): SecretLintProfileReport => {
     const statsOfType = (type: SecretLintProfilerStatType): SecretLintProfilerStat[] => {
         return stats.filter((stat) => stat.type === type);
     };
@@ -269,6 +286,8 @@ export const createProfileReport = (stats: readonly SecretLintProfilerStat[]): S
     const fileCount = totalOf("@node>files").count;
     return {
         total: round(total),
+        startup: round(process.startup),
+        peakMemory: process.peakMemory,
         files: fileCount > 0 ? fileCount : files.length,
         phases,
         keywordScanThreads,
@@ -349,6 +368,7 @@ export const formatProfileReport = (
     const pathSeparator = options.pathSeparator ?? path.sep;
     const lines: string[] = [];
     lines.push(`secretlint profile: ${ms(report.total)}ms, ${report.files} files`);
+    lines.push(`startup: ${ms(report.startup)}ms, peak memory: ${(report.peakMemory / 1024 / 1024).toFixed(1)}MB`);
     lines.push("");
     lines.push(
         ...formatTable(

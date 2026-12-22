@@ -145,7 +145,7 @@ describe("--profile", () => {
         assert.strictEqual(result.exitStatus, 0);
         // the summary only: no lint results
         const output = result.stdout as string;
-        assert.match(output, /^secretlint profile: [\d.]+ms, 1 files\n/);
+        assert.match(output, /^secretlint profile: [\d.]+ms, 1 files\nstartup: [\d.]+ms, peak memory: [\d.]+MB\n/);
         // phases, rules, patterns, and files
         assert.match(output, /\n {2}@node>execute +[\d.]+ +[\d.]+ +1\n/);
         assert.match(output, /\n +[\d.]+ +1 {2}@secretlint\/secretlint-rule-/);
@@ -167,6 +167,8 @@ describe("--profile", () => {
         });
         const report = JSON.parse(result.stdout as string);
         assert.strictEqual(report.files, 1);
+        assert.ok(report.startup > 0);
+        assert.ok(report.peakMemory > 1024 * 1024);
         const lintResults = JSON.parse(fs.readFileSync(outputFilePath, "utf-8"));
         assert.ok(Array.isArray(lintResults));
     });
@@ -176,6 +178,8 @@ describe("--profile", () => {
         const report = JSON.parse(result.stdout as string);
         assert.deepStrictEqual(Object.keys(report), [
             "total",
+            "startup",
+            "peakMemory",
             "files",
             "phases",
             "keywordScanThreads",

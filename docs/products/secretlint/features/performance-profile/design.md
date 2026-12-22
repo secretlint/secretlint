@@ -86,8 +86,10 @@ A diagram is not needed. Each package records to the shared profiler, and the co
 
 A total is `{ type, id, count, duration, maxDuration }`. `id` is `undefined` for a type without a target. Times are in milliseconds.
 
-The summary is `{ total, files, phases, rules, patterns, slowestFiles }`:
+The summary is `{ total, startup, peakMemory, files, phases, rules, patterns, slowestFiles }`:
 
+- `startup`: `performance.now()` when the command starts, in milliseconds. Its origin is the start of the process
+- `peakMemory`: `process.resourceUsage().maxRSS` when the summary is created, in bytes. The profiler does not record these two: they are values of the process
 - `phases`: `{ name, depth, duration, percent, count }`
 - `rules`: `{ ruleId, duration, files }`
 - `patterns`: `{ ruleId, index, pattern, duration, runDuration, runs, matches, lineTestDuration, lineTests }`. `duration` is `runDuration + lineTestDuration`

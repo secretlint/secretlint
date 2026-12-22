@@ -259,6 +259,8 @@ export const run = async (
     // Profiling costs performance, so it is enabled only when --profile is specified
     // https://github.com/secretlint/secretlint/issues/1633
     secretLintProfiler.setEnabled(Boolean(flags.profile));
+    // performance.now() starts at the start of the process
+    const startup = performance.now();
     secretLintProfiler.mark({
         type: "secretlint>cli::start",
     });
@@ -286,7 +288,11 @@ export const run = async (
         secretLintProfiler.mark({
             type: "secretlint>cli::end",
         });
-        const report = createProfileReport(secretLintProfiler.getStats());
+        const report = createProfileReport(secretLintProfiler.getStats(), {
+            startup,
+            // maxRSS is in kilobytes
+            peakMemory: process.resourceUsage().maxRSS * 1024,
+        });
         return flags.format === "json"
             ? JSON.stringify(report, null, 4)
             : formatProfileReport(report, { cwd: flags.cwd });

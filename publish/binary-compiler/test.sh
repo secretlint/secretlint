@@ -1,29 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Get current architecture
-ARCH=$(uname -m)
-OS=$(uname -s | tr '[:upper:]' '[:lower:]')
 CURRENT_VERSION=$(jq -r .version ../../package.json)
-# Map architecture to the expected format
-case "$ARCH" in
-    x86_64)
-        ARCH="x64"
-        ;;
-    aarch64)
-        ARCH="arm64"
-        ;;
-    arm64)
-        ARCH="arm64"
-        ;;
-    *)
-        echo "Unsupported architecture: $ARCH"
-        exit 1
-        ;;
-esac
+PLATFORM=$(bash platform.sh)
+EXE=""
+if [[ "$PLATFORM" == windows-* ]]; then
+    EXE=".exe"
+fi
 
 TMP_DIR=$(mktemp -d)
 # move binary to tmp
-cp ./dist/secretlint-${CURRENT_VERSION}-${OS}-${ARCH} ${TMP_DIR}/secretlint
+cp "./dist/secretlint-${CURRENT_VERSION}-${PLATFORM}${EXE}" "${TMP_DIR}/secretlint${EXE}"
 cd ${TMP_DIR}
 # init
 ./secretlint --init
@@ -157,4 +143,87 @@ if ! grep -qE "keyword scan workers: [1-9]" worker-stderr.txt; then
 fi
 echo "✅ Keyword scan worker check passed"
 rm -rf many-files worker-stdout.txt worker-stderr.txt
-cd -
+
+# Verify that the binary loads code from the disk: rules in node_modules, and config files in JavaScript and TypeScript.
+# The rule package has "exports" and a dependency, as a published ESM rule has. The other one is CommonJS
+mkdir -p plugins/node_modules/secretlint-rule-esm/lib plugins/node_modules/secretlint-rule-cjs plugins/node_modules/message-dep
+cd plugins
+echo "hello" > input.txt
+echo '{ "name": "message-dep", "version": "1.0.0", "main": "index.js" }' > node_modules/message-dep/package.json
+echo 'exports.format = (name) => `found by ${name}`;' > node_modules/message-dep/index.js
+echo '{ "name": "secretlint-rule-esm", "version": "1.0.0", "type": "module", "exports": { ".": { "import": "./lib/index.js", "default": "./lib/index.js" } } }' > node_modules/secretlint-rule-esm/package.json
+cat > node_modules/secretlint-rule-esm/lib/index.js <<'EOF'
+import path from "node:path";
+import { format } from "message-dep";
+export const creator = {
+    meta: { id: "secretlint-rule-esm", recommended: false, type: "scanner", supportedContentTypes: ["text"] },
+    messages: { FOUND: { en: (props) => format(props.name) } },
+    create(context) {
+        const t = context.createTranslator(this.messages);
+        return {
+            file(source) {
+                if (path.basename(source.filePath) === "input.txt") {
+                    context.report({ message: t("FOUND", { name: "esm" }), range: [0, 5] });
+                }
+            },
+        };
+    },
+};
+EOF
+echo '{ "name": "secretlint-rule-cjs", "version": "1.0.0", "main": "index.js" }' > node_modules/secretlint-rule-cjs/package.json
+cat > node_modules/secretlint-rule-cjs/index.js <<'EOF'
+const { format } = require("message-dep");
+exports.creator = {
+    meta: { id: "secretlint-rule-cjs", recommended: false, type: "scanner", supportedContentTypes: ["text"] },
+    messages: { FOUND: { en: (props) => format(props.name) } },
+    create(context) {
+        const t = context.createTranslator(exports.creator.messages);
+        return {
+            file() {
+                context.report({ message: t("FOUND", { name: "cjs" }), range: [0, 5] });
+            },
+        };
+    },
+};
+EOF
+RULES='[{ id: "secretlint-rule-esm" }, { id: "secretlint-rule-cjs" }]'
+echo '{ "rules": [{ "id": "secretlint-rule-esm" }, { "id": "secretlint-rule-cjs" }] }' > config.json
+echo "module.exports = { rules: $RULES };" > config.cjs
+echo "const config: { rules: { id: string }[] } = { rules: $RULES }; export default config;" > config.ts
+for config in config.json config.cjs config.ts; do
+    set +e
+    PLUGIN_OUTPUT=$(../secretlint --secretlintrc "$config" --no-maskSecrets input.txt 2>&1)
+    PLUGIN_STATUS=$?
+    set -e
+    if [ "$PLUGIN_STATUS" -ne 1 ] || ! grep -q "found by esm" <<<"$PLUGIN_OUTPUT" || ! grep -q "found by cjs" <<<"$PLUGIN_OUTPUT"; then
+        echo "❌ The rules in node_modules did not run with $config (status: $PLUGIN_STATUS)"
+        echo "$PLUGIN_OUTPUT"
+        exit 1
+    fi
+done
+echo "✅ Rules in node_modules check passed"
+cd ..
+rm -rf plugins
+
+# Verify that the binary does not run code of the linted directory that no config names
+mkdir autoload
+echo 'preload = ["./preload.ts"]' > autoload/bunfig.toml
+echo 'console.log("PRELOADED");' > autoload/preload.ts
+echo 'DEBUG=*' > autoload/.env
+AUTOLOAD_OUTPUT=$(cd autoload && ../secretlint "**/*" 2>&1)
+if [ "$AUTOLOAD_OUTPUT" != "" ]; then
+    echo "❌ The binary read bunfig.toml or .env of the current directory"
+    echo "$AUTOLOAD_OUTPUT"
+    exit 1
+fi
+rm -rf autoload
+echo "✅ Autoload check passed"
+
+# Verify the bundled formatter
+echo "hello" > input.txt
+SARIF_VERSION=$(./secretlint input.txt --format @secretlint/secretlint-formatter-sarif | jq -r .version)
+if [ "$SARIF_VERSION" != "2.1.0" ]; then
+    echo "❌ The SARIF formatter did not output SARIF (version: $SARIF_VERSION)"
+    exit 1
+fi
+echo "✅ SARIF formatter check passed"

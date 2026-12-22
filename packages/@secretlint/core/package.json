@@ -18,6 +18,7 @@
     "type": "module",
     "exports": {
         ".": {
+            "aot": "./src/index.ts",
             "import": {
                 "types": "./module/index.d.ts",
                 "default": "./module/index.js"
@@ -25,6 +26,7 @@
             "default": "./module/index.js"
         },
         "./builtin": {
+            "aot": "./src/builtin/index.ts",
             "import": {
                 "types": "./module/builtin/index.d.ts",
                 "default": "./module/builtin/index.js"
@@ -32,6 +34,7 @@
             "default": "./module/builtin/index.js"
         },
         "./builtin/rules/*": {
+            "aot": "./src/builtin/rules/*/index.ts",
             "import": {
                 "types": "./module/builtin/rules/*/index.d.ts",
                 "default": "./module/builtin/rules/*/index.js"
@@ -39,6 +42,7 @@
             "default": "./module/builtin/rules/*/index.js"
         },
         "./keyword-scan": {
+            "aot": "./src/keyword-scan.ts",
             "import": {
                 "types": "./module/keyword-scan.d.ts",
                 "default": "./module/keyword-scan.js"
@@ -46,6 +50,7 @@
             "default": "./module/keyword-scan.js"
         },
         "./testing": {
+            "aot": "./src/testing/index.ts",
             "import": {
                 "types": "./module/testing/index.d.ts",
                 "default": "./module/testing/index.js"

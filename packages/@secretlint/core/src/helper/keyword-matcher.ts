@@ -99,6 +99,37 @@ export const normalizeKeyword = (keyword: unknown): string | undefined => {
 };
 
 /**
+ * Read bytes from `start` until the automaton gets to a state with an output, and return the index of that byte.
+ * It returns the length if no byte does. The offset of the last state is written to `lastOffset[0]`.
+ *
+ * Almost all of the time of a scan is in this loop, so it is a function of its own that calls nothing:
+ * a compiler then keeps the variables of the loop in registers.
+ * In the loop of `scanBytes()`, which calls other functions for a hit, `bun compile` wrote the state to the stack
+ * for each byte, and the scan took about 1.4 times as long. A JIT makes the same code from both.
+ */
+const scanToOutput = (
+    table: Int32Array,
+    classes: Uint8Array,
+    bytes: Uint8Array,
+    start: number,
+    startOffset: number,
+    outputStart: number,
+    lastOffset: Int32Array,
+): number => {
+    const length = bytes.length | 0;
+    let offset = startOffset | 0;
+    let i = start | 0;
+    for (; i < length; i++) {
+        offset = (table[(offset + (classes[bytes[i] as number] as number)) | 0] as number) | 0;
+        if (offset >= outputStart) {
+            break;
+        }
+    }
+    lastOffset[0] = offset;
+    return i;
+};
+
+/**
  * Create a matcher for the keywords.
  * Keywords should be lower-cased by {@link normalizeKeyword}.
  * If `guards[i]` is defined, `keywords[i]` is found only where the guard is met.
@@ -193,9 +224,9 @@ export const createKeywordMatcher = (
         newState[oldState] = state;
     });
     // Pre-multiply states by classCount to save a multiplication per character.
-    // A small table fits in the CPU cache, so use 16 bits per entry if possible.
-    const tableSize = stateCount * classCount;
-    const transitions = tableSize <= 0xffff ? new Uint16Array(tableSize) : new Int32Array(tableSize);
+    // The table has one type of array, and the loops add integers:
+    // a compiler without a JIT (bun compile) also makes a fast loop from this
+    const transitions = new Int32Array(stateCount * classCount);
     const outputs: number[][] = [];
     order.forEach((oldState, state) => {
         for (let cls = 0; cls < classCount; cls++) {
@@ -294,11 +325,17 @@ export const createKeywordMatcher = (
      * Write [state, index] of the hits to the buffer, and return the length of the written part
      */
     const scanBytes = (bytes: Uint8Array, start: number): number => {
+        // Local variables: the loop does not read the variables of the closure
+        const table = transitions;
+        const classes = charClass;
+        const outputStart = firstOutputOffset | 0;
+        const lastOffset = new Int32Array(1);
         let offset = 0;
         let written = 0;
         for (let i = start, length = bytes.length; i < length; i++) {
-            offset = transitions[offset + (charClass[bytes[i] as number] as number)] as number;
-            if (offset >= firstOutputOffset) {
+            i = scanToOutput(table, classes, bytes, i, offset, outputStart, lastOffset);
+            offset = lastOffset[0] as number;
+            if (offset >= outputStart) {
                 let id = offset / classCount;
                 if (hasGuards && needsCheck[id] === 1) {
                     id = checkGuards(bytes, id, i);
@@ -318,12 +355,15 @@ export const createKeywordMatcher = (
         return written;
     };
     const scanText = (text: string, start: number): number => {
+        const table = transitions;
+        const classes = charClass;
+        const outputStart = firstOutputOffset | 0;
         let offset = 0;
         let written = 0;
         for (let i = start, length = text.length; i < length; i++) {
             const code = text.charCodeAt(i);
-            offset = transitions[offset + (code < ASCII_SIZE ? (charClass[code] as number) : 0)] as number;
-            if (offset >= firstOutputOffset) {
+            offset = table[(offset + (code < ASCII_SIZE ? (classes[code] as number) : 0)) | 0] as number;
+            if (offset >= outputStart) {
                 let id = offset / classCount;
                 if (hasGuards && needsCheck[id] === 1) {
                     id = checkGuards(text, id, i);

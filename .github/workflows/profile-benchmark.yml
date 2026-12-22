@@ -1,6 +1,6 @@
 name: Profile and benchmark
 # Profile and benchmark the base and the head of a pull request on fixed sets of files,
-# One job runs for each set, and the summary job puts the results of all sets in one job summary.
+# One job runs for each set of the npm package and one for the single-executable binary, and the summary job puts the results of all sets in one job summary.
 # See docs/products/secretlint/features/change-comparison/
 #
 # This workflow runs the code of the pull request, including a pull request from a fork.
@@ -10,6 +10,7 @@ on:
     paths:
       - "packages/**"
       - "examples/benchmark/**"
+      - "publish/binary-compiler/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
@@ -25,13 +26,29 @@ env:
   DO_NOT_TRACK: 1
 jobs:
   compare:
-    name: "${{ matrix.set }}"
+    name: "${{ matrix.name }}"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        set: [small, medium, large, huge]
+        include:
+          # tiny is one file: it shows the time to start
+          - name: small
+            sets: tiny,small
+            target: node
+          - name: medium
+            sets: medium
+            target: node
+          - name: large
+            sets: large
+            target: node
+          - name: huge
+            sets: huge
+            target: node
+          - name: binary
+            sets: tiny,medium,large
+            target: binary
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,17 +63,24 @@ jobs:
           node-version-file: .node-version
       - name: Install hyperfine
         run: sudo apt-get update && sudo apt-get install -y hyperfine
+      - name: Setup Bun
+        if: matrix.target == 'binary'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: "./publish/binary-compiler/.bun-version"
       - name: Profile and benchmark the base and the head
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          SET: ${{ matrix.set }}
+          NAME: ${{ matrix.name }}
+          SETS: ${{ matrix.sets }}
+          TARGET: ${{ matrix.target }}
         # The Markdown goes to the log; the summary job puts all sets in the job summary
-        run: node examples/benchmark/compare.mjs --base "$BASE_SHA" --set "$SET" --json "compare-$SET.json"
+        run: node examples/benchmark/compare.mjs --base "$BASE_SHA" --target "$TARGET" --set "$SETS" --json "compare-$NAME.json"
       - name: Upload the result
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: profile-benchmark-${{ matrix.set }}
-          path: compare-${{ matrix.set }}.json
+          name: profile-benchmark-${{ matrix.name }}
+          path: compare-${{ matrix.name }}.json
           if-no-files-found: error
   summary:
     name: summary
@@ -93,9 +117,9 @@ jobs:
           fi
           node examples/benchmark/compare.mjs "${args[@]}" >> "$GITHUB_STEP_SUMMARY"
           missing=()
-          for set in small medium large huge; do
-            [ -f "results/compare-$set.json" ] || missing+=("$set")
+          for name in small medium large huge binary; do
+            [ -f "results/compare-$name.json" ] || missing+=("$name")
           done
           if [ "${#missing[@]}" -gt 0 ]; then
-            printf "\n⚠️ No result for: %s. See the jobs of these sets.\n" "${missing[*]}" >> "$GITHUB_STEP_SUMMARY"
+            printf "\n⚠️ No result for: %s. See these jobs.\n" "${missing[*]}" >> "$GITHUB_STEP_SUMMARY"
           fi

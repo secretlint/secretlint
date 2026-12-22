@@ -23,6 +23,15 @@ This binary includes the following rules:
 - The built-in rules of `@secretlint/core`: [@secretlint/secretlint-rule-preset-recommend](https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/preset-recommend.md), `@secretlint/secretlint-rule-preset-canary`, [@secretlint/secretlint-rule-pattern](https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/pattern.md), `@secretlint/secretlint-rule-azure`, and each rule of the presets by its id
 - [@secretlint/secretlint-formatter-sarif](https://www.npmjs.com/package/@secretlint/secretlint-formatter-sarif)
 
+## Custom rules and configuration files
+
+The binary loads custom rules, presets, and formatters from `node_modules` of the current directory or of a directory above it, and reads `.secretlintrc.js`, `.secretlintrc.cjs`, and `.secretlintrc.ts`.
+
+The binary is compiled ahead of time ([Bun AOT](https://bun.com/docs/compiler/aot)), and it has no JIT compiler.
+The code of a custom rule is interpreted, so a rule that loops over the characters of a file by itself is slower than with the npm package. Use the npm package if such a rule is too slow.
+
+The binary does not read `.env` and `bunfig.toml` of the current directory.
+
 ## CURRENT PROBLEM
 
 - Output binaries are not code-signed.
@@ -79,12 +88,20 @@ bun run build-binary
 ./dist/secretlint-<version>-<platform>-<arch> --help
 ```
 
+`build-binary` builds the binary of the platform that it runs on. Bun can not compile ahead of time for another platform, so the release workflow builds each binary on its own platform.
+
 ## Running tests
 
-Run --help and "**/*" check using current binary.
+Build the binary and check it: `--init`, `--help`, `"**/*"`, the worker thread, rules in `node_modules`, and so on.
 
 ```sh
-bun run test
+bun run test:binary
+```
+
+Compare the speed, the memory, and the size with `main` (in the root of the repository):
+
+```sh
+pnpm run compare --target binary --set tiny,medium,large
 ```
 
 ## Contributing

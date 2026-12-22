@@ -19,6 +19,7 @@
     "type": "module",
     "exports": {
         ".": {
+            "aot": "./src/index.ts",
             "import": {
                 "types": "./module/index.d.ts",
                 "default": "./module/index.js"
@@ -26,6 +27,7 @@
             "default": "./module/index.js"
         },
         "./keyword-scan-worker": {
+            "aot": "./src/keyword-scan-worker.ts",
             "import": {
                 "types": "./module/keyword-scan-worker.d.ts",
                 "default": "./module/keyword-scan-worker.js"

@@ -33,7 +33,7 @@ Scenario: When `--profile` is specified, the summary shows the time of each phas
 
 - Given: A directory has files to lint and a configuration.
 - When: The developer runs `secretlint "**/*" --profile`.
-- Then: The standard output has the summary and no lint results. The first line has the total time and the number of the linted files. The summary has a row for each phase with its total time, its percentage of the total time, and how many times it ran.
+- Then: The standard output has the summary and no lint results. The first line has the total time and the number of the linted files. The second line has the startup time and the peak memory. The summary has a row for each phase with its total time, its percentage of the total time, and how many times it ran.
 
 Scenario: When the number of files grows, the size of the summary does not grow
 
@@ -75,7 +75,7 @@ Scenario: When `--profile` and `--format json` are specified, the summary is JSO
 
 - Given: A directory has files to lint and a configuration.
 - When: The agent runs `secretlint "**/*" --profile --format json`.
-- Then: The standard output is one JSON object that has `total`, `files`, `phases`, `rules`, `patterns`, and `slowestFiles`. `rules` and `patterns` have every rule and pattern that ran, in the order of the time. `slowestFiles` has at most 10 files.
+- Then: The standard output is one JSON object that has `total`, `startup`, `peakMemory`, `files`, `phases`, `rules`, `patterns`, and `slowestFiles`. `rules` and `patterns` have every rule and pattern that ran, in the order of the time. `slowestFiles` has at most 10 files.
 
 Scenario: When `--profile` and `--output` are specified, the lint results go to the file and the summary to the standard output
 
@@ -135,6 +135,12 @@ With `--output`, the lint results are written to the file as without `--profile`
 | Files | A linted file | Time of the lint of the file, without reading it | 10 with the longest time | 10 with the longest time |
 
 A phase can run in another phase, and the summary shows it with the indent of the name (text) or with `depth` (JSON). The time of a phase includes the phases in it.
+
+##### Startup and memory
+
+The startup time is the time from the start of the process to the start of the command: the runtime starts and loads the modules. The total time does not include it.
+The peak memory is the largest resident set size of the process, with its worker threads.
+They have the same meaning in the npm package and in the single-executable binary, so the two can be compared.
 
 ##### Keywords with a guard
 

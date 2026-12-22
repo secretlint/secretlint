@@ -11,6 +11,7 @@ The parent Product is [Secretlint](../../product.md).
 ### Scope
 
 - The platforms of the binary and where it is published
+- Loading custom rules and configuration files from the disk
 - The rules and formatters that the binary has
 - `--init` and `--version` of the binary
 
@@ -57,6 +58,24 @@ Scenario: When the configuration uses a custom rule, loading fails
 - When: The maintainer runs the binary.
 - Then: The binary stops with an error that the rule module is not found.
 
+Scenario: When a custom rule is installed in `node_modules`, the binary uses it
+
+- Given: `.secretlintrc.json` lists a third-party rule, and `node_modules` of the current directory or of a directory above it has the package of the rule and its dependencies.
+- When: The maintainer runs the binary on a file that the rule reports.
+- Then: The binary reports the same problem as the npm package.
+
+Scenario: When the configuration is written in JavaScript or TypeScript, the binary reads it
+
+- Given: The configuration file is `.secretlintrc.js`, `.secretlintrc.cjs`, or `.secretlintrc.ts`.
+- When: The maintainer runs the binary.
+- Then: The binary lints with the rules of the configuration.
+
+Scenario: When the directory has a `.env` or a `bunfig.toml`, the binary does not read them
+
+- Given: The current directory has a `bunfig.toml` that preloads a script, and a `.env`.
+- When: The maintainer runs the binary to lint the directory.
+- Then: The script does not run, and the environment variables of the binary do not change.
+
 ### Output SARIF
 
 As a CI and repository maintainer, I want to output SARIF from the binary, so that code scanning tools can read the result.
@@ -97,6 +116,12 @@ The binary contains `@secretlint/secretlint-formatter-sarif` in the version of t
 ##### Other packages
 
 Custom rules, such as `@secretlint/secretlint-rule-no-dotenv` and third-party rules, are not in the binary.
+The binary loads them from `node_modules`, in the same way as the rules that a configuration names by a path. It loads custom formatters in the same way.
+
+##### Speed
+
+The binary starts faster than the npm package, and lints with the built-in rules as fast as the npm package or faster.
+The code of a custom rule is interpreted, so a custom rule that loops over the characters of a file by itself is slower than in the npm package. A rule that uses regular expressions does not have this difference.
 
 ##### Platforms
 
@@ -130,6 +155,7 @@ None.
 ## Security considerations
 
 The binaries are not code-signed. A user checks a download with the checksum file.
+The binary runs code of the linted repository only when the configuration names it: a configuration file in JavaScript or TypeScript, custom rules, and custom formatters.
 
 ## Open questions
 
