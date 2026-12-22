@@ -9,6 +9,8 @@ if [[ "$PLATFORM" == windows-* ]]; then
 fi
 
 TMP_DIR=$(mktemp -d)
+# A rule package as it is published to npm. It is not in the binary, and it is used in the test of rules in node_modules
+(cd ../../packages/@secretlint/secretlint-rule-no-dotenv && pnpm pack --pack-destination "$TMP_DIR" >/dev/null)
 # move binary to tmp
 cp "./dist/secretlint-${CURRENT_VERSION}-${PLATFORM}${EXE}" "${TMP_DIR}/secretlint${EXE}"
 cd ${TMP_DIR}
@@ -187,16 +189,19 @@ exports.creator = {
     },
 };
 EOF
-RULES='[{ id: "secretlint-rule-esm" }, { id: "secretlint-rule-cjs" }]'
-echo '{ "rules": [{ "id": "secretlint-rule-esm" }, { "id": "secretlint-rule-cjs" }] }' > config.json
+mkdir -p node_modules/@secretlint/secretlint-rule-no-dotenv
+tar -xzf ../secretlint-secretlint-rule-no-dotenv-*.tgz --strip-components=1 -C node_modules/@secretlint/secretlint-rule-no-dotenv
+echo "A=1" > .env
+RULES='[{ id: "secretlint-rule-esm" }, { id: "secretlint-rule-cjs" }, { id: "@secretlint/secretlint-rule-no-dotenv" }]'
+echo '{ "rules": [{ "id": "secretlint-rule-esm" }, { "id": "secretlint-rule-cjs" }, { "id": "@secretlint/secretlint-rule-no-dotenv" }] }' > config.json
 echo "module.exports = { rules: $RULES };" > config.cjs
 echo "const config: { rules: { id: string }[] } = { rules: $RULES }; export default config;" > config.ts
 for config in config.json config.cjs config.ts; do
     set +e
-    PLUGIN_OUTPUT=$(../secretlint --secretlintrc "$config" --no-maskSecrets input.txt 2>&1)
+    PLUGIN_OUTPUT=$(../secretlint --secretlintrc "$config" --no-maskSecrets input.txt .env 2>&1)
     PLUGIN_STATUS=$?
     set -e
-    if [ "$PLUGIN_STATUS" -ne 1 ] || ! grep -q "found by esm" <<<"$PLUGIN_OUTPUT" || ! grep -q "found by cjs" <<<"$PLUGIN_OUTPUT"; then
+    if [ "$PLUGIN_STATUS" -ne 1 ] || ! grep -q "found by esm" <<<"$PLUGIN_OUTPUT" || ! grep -q "found by cjs" <<<"$PLUGIN_OUTPUT" || ! grep -q "found .env file" <<<"$PLUGIN_OUTPUT"; then
         echo "❌ The rules in node_modules did not run with $config (status: $PLUGIN_STATUS)"
         echo "$PLUGIN_OUTPUT"
         exit 1

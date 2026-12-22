@@ -92,7 +92,7 @@ bun run build-binary
 
 ## Running tests
 
-Build the binary and check it: `--init`, `--help`, `"**/*"`, the worker thread, rules in `node_modules`, and so on.
+Build the binary and check it: `--init`, `--help`, `"**/*"`, the worker thread, rules in `node_modules` (including a rule packed as it is published to npm), and so on.
 
 ```sh
 bun run test:binary
