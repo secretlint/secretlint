@@ -75,8 +75,33 @@
             "data": {
                 "TOKEN": "phx_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoR"
             }
+        },
+        {
+            "message": "found PostHog personal API key: phx_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJE",
+            "range": [
+                185,
+                238
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-posthog",
+            "loc": {
+                "start": {
+                    "line": 4,
+                    "column": 0
+                },
+                "end": {
+                    "line": 4,
+                    "column": 53
+                }
+            },
+            "severity": "error",
+            "messageId": "POSTHOG_PERSONAL_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/posthog.md#POSTHOG_PERSONAL_API_KEY",
+            "data": {
+                "TOKEN": "phx_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJE"
+            }
         }
     ],
-    "sourceContent": "POSTHOG_PERSONAL_API_KEY=phx_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRu\n\"phx_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJ\"\n(phx_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoR)\n",
+    "sourceContent": "POSTHOG_PERSONAL_API_KEY=phx_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRu\n\"phx_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJ\"\n(phx_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoR)\nphx_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJE\n",
     "sourceContentType": "text"
 }

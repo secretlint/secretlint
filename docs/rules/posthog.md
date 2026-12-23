@@ -23,7 +23,7 @@ Via `.secretlintrc.json`
 
 ### POSTHOG_PERSONAL_API_KEY
 
-PostHog personal API key is detected. The key is `phx_` followed by 43 to 48 characters of `[A-Za-z0-9]`.
+PostHog personal API key is detected. The key is `phx_` followed by 43 to 49 characters of `[A-Za-z0-9]`.
 A project API key (`phc_`) is public, so this rule does not report it.
 
 **NG** examples:
