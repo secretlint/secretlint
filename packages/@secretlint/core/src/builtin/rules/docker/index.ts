@@ -36,7 +36,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Docker Personal Access Token
             // Prefix: dckr_pat_ followed by exactly 27 alphanumeric, underscore, or hyphen characters
             // Reference: https://docs.docker.com/security/access-tokens/
-            // Reference: https://github.com/trufflesecurity/trufflehog/blob/main/pkg/detectors/dockerhub/v2/dockerhub.go
+            // Reference: https://github.com/trufflesecurity/trufflehog/blob/569617c80dc8c8d805d229e3cf1ef3db4f930c5a/pkg/detectors/dockerhub/v2/dockerhub.go
             pattern: /(?<!\p{L})dckr_pat_[a-zA-Z0-9_-]{27}(?![a-zA-Z0-9_-])/gu,
             keywords: ["dckr_pat_"],
             scope: "line",

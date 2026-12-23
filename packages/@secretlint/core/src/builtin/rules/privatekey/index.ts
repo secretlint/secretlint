@@ -54,7 +54,7 @@ const PEM_CONTENT_PATTERN =
  * - RFC 3447: PKCS #1: RSA Cryptography Specifications v2.1
  *   https://datatracker.ietf.org/doc/html/rfc3447
  * - OpenSSH PROTOCOL.key
- *   https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.key
+ *   https://github.com/openssh/openssh-portable/blob/81a6355b175fc90f51e164728a111d925d8575c8/PROTOCOL.key
  *
  * @param base64Content - The Base64-encoded key content (without PEM headers)
  * @returns true if it's likely a real private key, false if it's a placeholder
