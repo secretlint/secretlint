@@ -26,10 +26,10 @@ Via `.secretlintrc.json`
 Heroku API key or OAuth access token is detected. The key is `HRKU-` followed by a UUID, or `HRKU-AA` followed by 58 characters of `[A-Za-z0-9_-]`.
 An older key that is only a UUID is not detected.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-HRKU-AA0000000000000000000000000000000000000000000000000000000000
+HRKU-AA****
 ```
 
 ## Options

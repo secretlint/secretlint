@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 crates.io API token is detected. The token is `cio` followed by 32 characters of `[A-Za-z0-9]`.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-cio00000000000000000000000000000000
+cio****
 ```
 
 ## Options

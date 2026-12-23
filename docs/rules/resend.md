@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 Resend API key is detected. The key is `re_`, 8 characters, `_`, and 24 characters of `[A-Za-z0-9]`.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-re_00000000_000000000000000000000000
+re_****_****
 ```
 
 ## Options

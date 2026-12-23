@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 OpenRouter API key is detected. The key is `sk-or-v1-` followed by 64 lowercase hexadecimal characters.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-sk-or-v1-0000000000000000000000000000000000000000000000000000000000000000
+sk-or-v1-****
 ```
 
 ## Options

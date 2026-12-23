@@ -27,10 +27,10 @@ A key of an Azure service, or an Azure DevOps personal access token, is detected
 The key is 84 characters of `[A-Za-z0-9]`, and has the signature `JQQJ99`, `JQQJ9D`, or `JQQJ9H` after 52 characters.
 Older keys without the signature are not detected.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-0000000000000000000000000000000000000000000000000000JQQJ99AAACAAAAAAAAAAAAAAAZDO0000
+****JQQJ99****
 ```
 
 ## Options

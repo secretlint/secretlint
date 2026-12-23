@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 xAI API key is detected. The key is `xai-` followed by 80 characters of `[A-Za-z0-9]`.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-xai-00000000000000000000000000000000000000000000000000000000000000000000000000000000
+xai-****
 ```
 
 ## Options

@@ -26,10 +26,10 @@ Via `.secretlintrc.json`
 MongoDB Atlas service account secret is detected. The secret is `mdb_sa_sk_` followed by 40 characters of `[A-Za-z0-9_-]`.
 The client ID (`mdb_sa_id_`) is not a secret, so this rule does not report it.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-mdb_sa_sk_0000000000000000000000000000000000000000
+mdb_sa_sk_****
 ```
 
 ## Options

@@ -25,20 +25,20 @@ Via `.secretlintrc.json`
 
 Atlassian API token of Jira, Confluence, Bitbucket, and so on is detected. The token is `ATATT3`, characters of `[A-Za-z0-9_-]`, `=`, and 8 uppercase hexadecimal characters.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-ATATT3xFfGF0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000=00000000
+ATATT3xFfGF****=****
 ```
 
 ### BITBUCKET_ACCESS_TOKEN
 
 Access token of a repository, a project, or a workspace of Bitbucket Cloud is detected. The token starts with `ATCTT3`, and has the same shape as an Atlassian API token.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-ATCTT3xFfGN0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000=00000000
+ATCTT3xFfGN****=****
 ```
 
 ## Options

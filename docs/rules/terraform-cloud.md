@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 API token of HCP Terraform (Terraform Cloud), Terraform Enterprise, or Vagrant Cloud is detected. The token is 14 characters of `[A-Za-z0-9]`, `.atlasv1.`, and 60 to 70 characters of `[A-Za-z0-9_-]`.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-00000000000000.atlasv1.0000000000000000000000000000000000000000000000000000000000000000000
+****.atlasv1.****
 ```
 
 ## Options

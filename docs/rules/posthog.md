@@ -26,10 +26,10 @@ Via `.secretlintrc.json`
 PostHog personal API key is detected. The key is `phx_` followed by 43 to 49 characters of `[A-Za-z0-9]`.
 A project API key (`phc_`) is public, so this rule does not report it.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-phx_00000000000000000000000000000000000000000000000
+phx_****
 ```
 
 ## Options

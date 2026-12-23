@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 LangSmith API key is detected. The key is `lsv2_pt_` (personal access token) or `lsv2_sk_` (service key), 32 hexadecimal characters, `_`, and 10 hexadecimal characters.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-lsv2_pt_00000000000000000000000000000000_0000000000
+lsv2_pt_****_****
 ```
 
 ## Options
