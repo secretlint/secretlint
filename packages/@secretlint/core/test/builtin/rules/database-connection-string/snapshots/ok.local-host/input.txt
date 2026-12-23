@@ -1,0 +1,11 @@
+# The local machine
+DATABASE_URL="postgresql://app:m42ploz2wd@localhost:5432/app"
+DATABASE_URL=postgres://app:m42ploz2wd@127.0.0.1:5432/app
+DATABASE_URL=postgres://app:m42ploz2wd@[::1]:5432/app
+DATABASE_URL=mysql://app:m42ploz2wd@host.docker.internal:3306/app
+connect('mongodb://app:m42ploz2wd@localhost:27017')
+DATABASE_URL=postgres://app:m42p@loz2wd@localhost:5432/app
+
+# A service of Docker Compose
+DATABASE_URL: postgresql://app:m42ploz2wd@db:5432/app
+MONGO_URI: mongodb://app:m42ploz2wd@mongo1:27017,mongo2:27017/app?replicaSet=rs0

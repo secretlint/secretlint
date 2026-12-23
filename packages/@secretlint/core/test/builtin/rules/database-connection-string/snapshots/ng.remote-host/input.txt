@@ -1,0 +1,8 @@
+# One of the hosts is not local
+MONGO_URI=mongodb://app:m42ploz2wd@localhost:27017,db.server.com:27017/app
+# A private network is not the local machine
+DATABASE_URL=postgres://app:m42ploz2wd@192.168.10.20:5432/app
+DATABASE_URL=postgres://app:m42ploz2wd@localhost.server.com:5432/app
+# A weak password is not a placeholder
+DATABASE_URL=postgres://app:postgres@db.server.com:5432/app
+DATABASE_URL=postgres://app:password123@db.server.com:5432/app

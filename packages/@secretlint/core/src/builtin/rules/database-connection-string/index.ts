@@ -26,11 +26,6 @@ export type Options = {
 
 // Common placeholder patterns that should be ignored to avoid false positives
 const BUILTIN_IGNORED_PATTERNS = [
-    "localhost",
-    "127.0.0.1",
-    "example.com",
-    "example.org",
-    "test.com",
     "password",
     "username",
     "secret",
@@ -69,6 +64,54 @@ function isVariableLikeString(str: string): boolean {
 }
 
 /**
+ * A placeholder in brackets, such as "[YOUR-PASSWORD]" and "<password>"
+ */
+const BRACKET_PLACEHOLDER_PATTERN = /^(?:\[[^\]]{1,100}\]|<[^>]{1,100}>)$/;
+/**
+ * A masked value, such as "***"
+ */
+const MASKED_PATTERN = /^[*•.]{3,}$/;
+/**
+ * A value that has only the words of a placeholder, such as "your_password", "db_password" and "changeme"
+ * No word is a series of other words, so that there is one way to match and no ReDoS.
+ */
+const PLACEHOLDER_WORDS_PATTERN =
+    /^(?:(?:your|my|the|some|new|db|database|test|dev|local|user|app|root|admin|postgres|mysql|mongo|example|sample|dummy|strong|secure|super|change|me|replace|with|insert|enter|here|password|passwd|pass|pwd|secret|placeholder)[-_]?)+$/i;
+/**
+ * A placeholder has at least one of these words. "postgres" and "test" alone can be a real weak password.
+ */
+const PLACEHOLDER_MAIN_WORD_PATTERN = /pass|pwd|secret|placeholder|your|changeme|change[-_]me/i;
+
+/**
+ * Check if the password is a placeholder in a document or an example
+ */
+function isPlaceholder(password: string): boolean {
+    return (
+        BRACKET_PLACEHOLDER_PATTERN.test(password) ||
+        MASKED_PATTERN.test(password) ||
+        (PLACEHOLDER_MAIN_WORD_PATTERN.test(password) && PLACEHOLDER_WORDS_PATTERN.test(password))
+    );
+}
+
+const LOOPBACK_HOST_PATTERN = /^(?:localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[::1\]|host\.docker\.internal)$/i;
+/**
+ * A host name without a dot, such as "db" of Docker Compose. It is resolved only in the local network.
+ */
+const SINGLE_LABEL_HOST_PATTERN = /^[a-z0-9_-]+$/i;
+
+/**
+ * Check if all hosts of the connection string are only for the local machine or the local network of containers.
+ * The match can have a character after the host, such as the closing quote of a string,
+ * and the rest of a password with "@" before the host.
+ */
+function isLocalHost(hosts: string): boolean {
+    return hosts.split(",").every((host) => {
+        const name = /^(?:\[[0-9a-f:.]+\]|[^:"'`,;)\]}<>\\]+)/i.exec(host.slice(host.lastIndexOf("@") + 1))?.[0] ?? "";
+        return LOOPBACK_HOST_PATTERN.test(name) || SINGLE_LABEL_HOST_PATTERN.test(name);
+    });
+}
+
+/**
  * Check if the username and password look like real credentials
  */
 function isLikelyRealCredential(username: string, password: string): boolean {
@@ -87,6 +130,12 @@ function isLikelyRealCredential(username: string, password: string): boolean {
         return false;
     }
 
+    // Skip a regular expression in source code that parses a connection string, such as "([^:]+):([^@]+)@"
+    if (username.includes("[^") || password.includes("[^")) return false;
+
+    // Skip if it is a placeholder in a document or an example
+    if (isPlaceholder(password)) return false;
+
     // Skip passwords that are too repetitive (same character repeated)
     if (/^(.)\1{3,}$/.test(password)) return false; // e.g., "aaaa", "1111", "xxxx"
 
@@ -97,12 +146,16 @@ const createReport = (messageId: keyof typeof messages): SecretLintRulePattern<O
     return (match, context) => {
         const username = match.groups?.username;
         const password = match.groups?.password;
+        const host = match.groups?.host;
 
         // Skip if no credentials found
         if (!username || !password) return;
 
         // Skip if the credentials look like an example
         if (!isLikelyRealCredential(username, password)) return;
+
+        // Skip a database that is only for the local machine or the containers: the password is useless outside of them
+        if (host && isLocalHost(host)) return;
 
         const allowedResults = matchPatterns(match.text, context.options.allows ?? []);
         if (allowedResults.length > 0) {

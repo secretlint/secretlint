@@ -93,6 +93,11 @@ This rule includes several mechanisms to prevent false positives:
 3. **Identical Credential Detection**: Skips credentials whose username and password are exactly the same
 4. **Repetitive Password Detection**: Skips passwords made by repeating the same character
 5. **Minimum Length**: Requires passwords to be at least 4 characters long to reduce noise
+6. **Bracket and Mask Detection**: Skips a password in brackets, such as `[YOUR-PASSWORD]` and `<password>`, and a masked password, such as `***`
+7. **Local Host Detection**: Skips a database of the local machine (`localhost`, `127.0.0.1`, `[::1]`, `0.0.0.0`, `host.docker.internal`), and a host name without a dot, such as the service name `db` of Docker Compose. The password is useful only inside that machine or network. If a connection string has many hosts, all of them must be local.
+8. **Regular Expression Detection**: Skips a regular expression that parses a connection string, such as `postgres://([^:]+):([^@]+)@`
+
+A private IP address and a name such as `db.internal` are reported, because many machines can connect to them.
 
 Example patterns that are **ignored**:
 ```
@@ -100,4 +105,6 @@ mongodb://username:password@localhost:27017/database
 mysql://user:${PASSWORD}@host:3306/db
 postgresql://{username}:{password}@host:5432/db
 postgresql://postgres:postgres@localhost:5432/db
+postgresql://postgres:[YOUR-PASSWORD]@db.abcdefghijklmnop.supabase.co:5432/postgres
+postgresql://app:s3cr3tPwd@db:5432/app
 ```
