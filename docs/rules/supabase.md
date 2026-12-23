@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 Supabase personal access token is detected. The token is `sbp_`, `sbp_oauth_`, or `sbp_v0_` followed by 40 lowercase hexadecimal characters.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-sbp_oauth_0000000000000000000000000000000000000000
+sbp_oauth_****
 ```
 
 ### SUPABASE_SECRET_KEY
@@ -37,10 +37,10 @@ Supabase secret key is detected. The key is `sb_secret_` followed by 31 characte
 A publishable key (`sb_publishable_`) is safe to share, so this rule does not report it.
 The secret key of the local development stack of Supabase CLI is the same for everyone, so this rule does not report it.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-sb_secret_0000000000000000000000000000000
+sb_secret_****
 ```
 
 ## Options
