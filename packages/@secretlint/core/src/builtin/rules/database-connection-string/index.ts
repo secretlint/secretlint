@@ -126,6 +126,11 @@ const HOST_OPTION_PATTERN = /(?:^|[&;])host(?:addr)?=/i;
 const CLOSING_QUOTE_PATTERN = /["'`](?=[,;:)\]}>\\]|$)/;
 
 /**
+ * The host before the port. A variable can have ":" in it, such as "${HOST:-db}:5432".
+ */
+const HOST_WITHOUT_PORT_PATTERN = /^(?:\{\{[^}]*\}\}|\$?\{[^}]*\}|\$\([^)]*\)|\$(?![{(])|[^:{$])+/;
+
+/**
  * Check if all hosts of the connection string are only for the local machine, the local network of containers,
  * an example, or a variable.
  * The match can have a character after the host, such as the closing quote of a string,
@@ -137,14 +142,15 @@ function isLocalOrPlaceholderHost(hosts: string, options: string): boolean {
     const ownOptions = options.split(CLOSING_QUOTE_PATTERN, 1)[0] ?? "";
     if (HOST_OPTION_PATTERN.test(ownOptions)) return false;
     // The match can go on after the closing quote of the URL, such as `db",` in a list of strings
-    const hostList = hosts.slice(hosts.lastIndexOf("@") + 1).split(CLOSING_QUOTE_PATTERN, 1)[0] ?? "";
+    const ownHosts = hosts.split(CLOSING_QUOTE_PATTERN, 1)[0] ?? "";
+    const hostList = ownHosts.slice(ownHosts.lastIndexOf("@") + 1);
     return (BRACKET_HOST_LIST_PATTERN.exec(hostList)?.[1] ?? hostList).split(",").every((host) => {
         const name = /^(?:\[[0-9a-f:.]+\]|[^:"'`,;)\]}<>\\]+)/i.exec(host)?.[0] ?? "";
         return (
             LOOPBACK_HOST_PATTERN.test(name) ||
             SINGLE_LABEL_HOST_PATTERN.test(name) ||
             RESERVED_DOMAIN_PATTERN.test(name) ||
-            isVariableLikeString(host)
+            isVariableLikeString(HOST_WITHOUT_PORT_PATTERN.exec(host)?.[0] ?? "")
         );
     });
 }

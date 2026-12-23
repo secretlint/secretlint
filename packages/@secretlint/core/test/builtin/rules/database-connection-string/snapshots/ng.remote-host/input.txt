@@ -20,3 +20,7 @@ urls = ["postgresql://app:m42ploz2wd@db.server.com", "postgresql://app:m42ploz2w
 MONGO_URI=mongodb://app:m42ploz2wd@db.example.com:27017,db.server.com:27017/app
 DATABASE_URL=postgres://app:m42ploz2wd@example.com.server.com:5432/app
 DATABASE_URL=postgres://app:m42ploz2wd@myexample.com:5432/app
+# Only the port is a variable
+DATABASE_URL="postgres://app:m42ploz2wd@db.server.com:${DB_PORT}/app"
+# The next field has an email address of an example
+{"DATABASE_URL":"postgres://app:m42ploz2wd@db.server.com","CONTACT":"user@example.org"}
