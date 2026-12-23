@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798038855558,
+  "lastUpdate": 1798041979675,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -63916,6 +63916,44 @@ window.BENCHMARK_DATA = {
             "range": "±0.98%",
             "unit": "ops/sec",
             "extra": "23 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "azu@users.noreply.github.com",
+            "name": "azu",
+            "username": "azu"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "93999f726b39f03885076b84011d9d286d637119",
+          "message": "feat(core): add eleven token rules to the canary preset (#1873)\n\n## What\n\nAdd 11 rules to the canary preset. They are not in the recommend preset,\nso users of recommend get no new findings.\n\n| Rule | Message | Source of the format |\n| --- | --- | --- |\n|\n[atlassian](https://github.com/secretlint/secretlint/blob/1b6497c7dfbdc6d215c6051c51e8cdf27eede25e/docs/rules/atlassian.md)\n| `ATLASSIAN_API_TOKEN`, `BITBUCKET_ACCESS_TOKEN` | [Atlassian Support:\nManage API tokens for your Atlassian\naccount](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/),\n[Bitbucket Support: Access\ntokens](https://support.atlassian.com/bitbucket-cloud/docs/access-tokens/),\n[GitHub Docs: Supported secret scanning\npatterns](https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns)\n|\n|\n[azure-key](https://github.com/secretlint/secretlint/blob/1b6497c7dfbdc6d215c6051c51e8cdf27eede25e/docs/rules/azure-key.md)\n| `AZURE_KEY` | [Microsoft Security Utilities: high confidence\npatterns](https://github.com/microsoft/security-utilities/blob/main/GeneratedRegexPatterns/HighConfidenceSecurityModels.json),\n[Azure DevOps: Use personal access\ntokens](https://learn.microsoft.com/en-us/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate)\n|\n|\n[crates-io](https://github.com/secretlint/secretlint/blob/1b6497c7dfbdc6d215c6051c51e8cdf27eede25e/docs/rules/crates-io.md)\n| `CRATES_IO_API_TOKEN` | [crates.io: generator of the\ntokens](https://github.com/rust-lang/crates.io/blob/main/crates/crates_io_database/src/utils/token.rs)\n|\n|\n[heroku](https://github.com/secretlint/secretlint/blob/1b6497c7dfbdc6d215c6051c51e8cdf27eede25e/docs/rules/heroku.md)\n| `HEROKU_API_KEY` | [Heroku Changelog: Heroku OAuth access tokens are\nnow prefixed](https://devcenter.heroku.com/changelog-items/2842),\n[GitHub Docs: Supported secret scanning\npatterns](https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns)\n|\n|\n[langsmith](https://github.com/secretlint/secretlint/blob/1b6497c7dfbdc6d215c6051c51e8cdf27eede25e/docs/rules/langsmith.md)\n| `LANGSMITH_API_KEY` |\n[LangSmith](https://www.langchain.com/langsmith), [LangSmith Docs:\nAdministration\noverview](https://docs.langchain.com/langsmith/administration-overview)\n|\n|\n[mongodb-atlas](https://github.com/secretlint/secretlint/blob/1b6497c7dfbdc6d215c6051c51e8cdf27eede25e/docs/rules/mongodb-atlas.md)\n| `MONGODB_ATLAS_SERVICE_ACCOUNT_SECRET` | [MongoDB\nAtlas](https://www.mongodb.com/atlas), [MongoDB Docs: Service accounts\noverview](https://www.mongodb.com/docs/atlas/api/service-accounts-overview/),\n[GitHub Docs: Supported secret scanning\npatterns](https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns)\n|\n|\n[openrouter](https://github.com/secretlint/secretlint/blob/1b6497c7dfbdc6d215c6051c51e8cdf27eede25e/docs/rules/openrouter.md)\n| `OPENROUTER_API_KEY` | [OpenRouter Docs:\nAuthentication](https://openrouter.ai/docs/api-reference/authentication)\n|\n|\n[posthog](https://github.com/secretlint/secretlint/blob/1b6497c7dfbdc6d215c6051c51e8cdf27eede25e/docs/rules/posthog.md)\n| `POSTHOG_PERSONAL_API_KEY` | [PostHog Docs: API\noverview](https://posthog.com/docs/api), [PostHog: generator of the\ntokens](https://github.com/PostHog/posthog/blob/master/posthog/models/utils.py)\n|\n|\n[resend](https://github.com/secretlint/secretlint/blob/1b6497c7dfbdc6d215c6051c51e8cdf27eede25e/docs/rules/resend.md)\n| `RESEND_API_KEY` | [Resend Docs: Send emails with\nNode.js](https://resend.com/docs/send-with-nodejs), [Resend Node.js SDK:\ntests of API\nkeys](https://github.com/resend/resend-node/blob/main/src/api-keys/api-keys.spec.ts)\n|\n|\n[terraform-cloud](https://github.com/secretlint/secretlint/blob/1b6497c7dfbdc6d215c6051c51e8cdf27eede25e/docs/rules/terraform-cloud.md)\n| `TERRAFORM_CLOUD_API_TOKEN` | [HCP\nTerraform](https://developer.hashicorp.com/terraform/cloud-docs), [HCP\nTerraform: User tokens\nAPI](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/user-tokens),\n[Vagrant Cloud\nAPI](https://developer.hashicorp.com/vagrant/vagrant-cloud/api/v1) |\n|\n[xai](https://github.com/secretlint/secretlint/blob/1b6497c7dfbdc6d215c6051c51e8cdf27eede25e/docs/rules/xai.md)\n| `XAI_API_KEY` | [xAI: sanitizer of secrets in Grok\nBuild](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-secrets/src/sanitizer.rs),\n[GitHub Docs: Supported secret scanning\npatterns](https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns)\n|\n\nGitHub's page in this list shows that GitHub detects the token, and is\nused where the service does not document the whole format.\n\n## How it was checked\n\n- 12 open source repositories (639,096 files): no findings.\n- 1,449 repositories of deployed applications: Resend 3 findings in 3\nrepositories, OpenRouter 4 in 1, and Azure 1 in 1. None of them was a\nclear false positive. The values were not used, so it is not known\nwhether they are valid.\n- The fixtures have made-up tokens only.\n\n## Speed\n\n[Profile and\nbenchmark](https://github.com/secretlint/secretlint/actions/runs/51205189230)\n(canary preset) does not change the findings. The CLI run time is 1.07x\n(small), 1.05x (medium), 1.00x (large), and 1.13x (huge).\nThe guard of the `re_` keyword (Resend) checks 380,492 places in the\nhuge set, so it was the suspect for the huge set.\n\nThe keyword scan was measured alone: 40 MB of the Linux source, CPU\ntime, the best of 25 scans in each of 6 processes, on a local machine.\n\n| Keywords | Best | Range of the 6 processes |\n| --- | --- | --- |\n| #1872 (105 keywords) | 74 ms | 74-91 ms |\n| #1873 (120 keywords) | 76 ms | 76-121 ms |\n| #1873 without `re_` (119 keywords) | 77 ms | 77-78 ms |\n| #1874 (154 keywords) | 75 ms | 75-103 ms |\n\nThe difference between the branches is smaller than the difference\nbetween two processes, and the scan is not faster without `re_`. So no\noptimization is added here. The setup of the rules: 69 rules take 6.5 ms\nwith #1871, and 38 rules took 10.1 ms before it.\n\nhttps://claude.ai/code/session_01TSdrAHaZBbREwS5RVrjVYR\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n\n---------\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+          "timestamp": "2026-12-23T16:04:59Z",
+          "tree_id": "cb4eea83e8e45aced7d589bb850384b41aec2923",
+          "url": "https://github.com/secretlint/secretlint/commit/93999f726b39f03885076b84011d9d286d637119"
+        },
+        "date": 1798041975510,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 8.2,
+            "range": "±0.66%",
+            "unit": "ops/sec",
+            "extra": "25 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 7,
+            "range": "±0.79%",
+            "unit": "ops/sec",
+            "extra": "22 samples"
           }
         ]
       }
