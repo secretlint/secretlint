@@ -31,7 +31,7 @@ export const creator: SecretLintRuleCreator<Options> = {
         {
             // Polar organization access tokens ("polar_oat_") and personal access tokens ("polar_pat_"): 37 random characters + 6 characters of the checksum.
             // https://docs.polar.sh/integrate/oat
-            // https://github.com/polarsource/polar/blob/main/server/polar/kit/crypto.py
+            // https://github.com/polarsource/polar/blob/c41d6cddcde94ef762f6f1d229c72467d2c4ac79/server/polar/kit/crypto.py
             pattern: /(?<![\p{L}\p{N}_])polar_[op]at_[A-Za-z0-9]{43}(?![\p{L}\p{N}_])/gu,
             keywords: ["polar_oat_", "polar_pat_"],
             scope: "line",

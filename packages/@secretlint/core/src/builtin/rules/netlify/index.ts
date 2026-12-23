@@ -32,7 +32,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Netlify tokens: "nfp_" (personal access token), "nfc_" (CLI), "nfo_" (OAuth), "nfu_" (user interface), or "nfb_" (build) + 36 characters.
             // The tests of the official CLI have "nfp_", and the published tokens have 40 characters in total.
             // https://docs.netlify.com/api-and-cli-guides/api-guides/get-started-with-api/
-            // https://github.com/netlify/cli/blob/main/tests/unit/commands/login/login.test.ts
+            // https://github.com/netlify/cli/blob/34fe1e88e763ebfd2e7b879b029e3af53014db45/tests/unit/commands/login/login.test.ts
             pattern: /(?<![\p{L}\p{N}_])nf[pcoub]_[A-Za-z0-9]{36}(?![\p{L}\p{N}_])/gu,
             keywords: ["nfp_", "nfc_", "nfo_", "nfu_", "nfb_"].map((keyword) => ({
                 keyword,
