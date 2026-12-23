@@ -9,6 +9,7 @@ import type {
 } from "@secretlint/types";
 import { createRawSource } from "@secretlint/source-creator";
 import { lintSource } from "../../src/index.js";
+import type { SecretLintTestCaseOptions } from "../../src/testing/index.js";
 import { presetCanary, presetRecommend } from "../../src/builtin/index.js";
 import { additionalRules } from "./additional-rules.js";
 
@@ -16,20 +17,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rulesDir = path.join(__dirname, "rules");
 const RULE_ID_PREFIX = "@secretlint/secretlint-rule-";
 
-const loadInputFileName = async (testCaseDir: string): Promise<string | undefined> => {
+const loadTestCaseOptions = async (testCaseDir: string): Promise<SecretLintTestCaseOptions> => {
     for (const fileName of ["options.json", "options.ts"]) {
         const filePath = path.join(testCaseDir, fileName);
         if (!fs.existsSync(filePath)) {
             continue;
         }
-        const options = fileName.endsWith(".json")
+        return fileName.endsWith(".json")
             ? JSON.parse(fs.readFileSync(filePath, "utf-8"))
             : (await import(pathToFileURL(filePath).href)).options;
-        if (options?.inputFilePath) {
-            return options.inputFilePath;
-        }
     }
-    return fs.readdirSync(testCaseDir).find((fileName) => fileName.startsWith("input"));
+    return {};
 };
 
 /**
@@ -64,7 +62,9 @@ describe.each(presets)("$meta.id", (preset: SecretLintRulePresetCreator) => {
             .map((dirent) => dirent.name);
         it.each(caseNames)("%s", async (caseName) => {
             const testCaseDir = path.join(snapshotsDir, caseName);
-            const inputFileName = await loadInputFileName(testCaseDir);
+            const { inputFilePath, locale } = await loadTestCaseOptions(testCaseDir);
+            const inputFileName =
+                inputFilePath ?? fs.readdirSync(testCaseDir).find((fileName) => fileName.startsWith("input"));
             if (!inputFileName) {
                 throw new Error(`Not found input file in ${testCaseDir}`);
             }
@@ -83,7 +83,7 @@ describe.each(presets)("$meta.id", (preset: SecretLintRulePresetCreator) => {
             };
             const result = await lintSource({
                 source: await createRawSource(path.join(testCaseDir, inputFileName)),
-                options: { config },
+                options: { config, locale },
             });
             const expected: { messages: SecretLintCoreResultMessage[] } = JSON.parse(
                 fs.readFileSync(path.join(testCaseDir, "output.json"), "utf-8"),
