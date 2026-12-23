@@ -1,0 +1,6 @@
+{
+    "filePath": "[SNAPSHOT]/ok.secret-key/input.txt",
+    "messages": [],
+    "sourceContent": "SUPABASE_PUBLISHABLE_KEY=sb_publishable_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5\nsb_secret_...\nsb_secret_xxx\nsb_secret_your_secret_key_here\nsb_secret_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5F\nmy_sb_secret_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5\nSUPABASE_SECRET_KEY=sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz\n",
+    "sourceContentType": "text"
+}

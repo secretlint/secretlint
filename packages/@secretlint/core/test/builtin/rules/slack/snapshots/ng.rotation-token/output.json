@@ -1,0 +1,107 @@
+{
+    "filePath": "[SNAPSHOT]/ng.rotation-token/input.txt",
+    "messages": [
+        {
+            "message": "found Slack token with rotation: xoxe.xoxp-1-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU7ixh0DrKjfGdCKEjF1SVw6NMKABPuY8N7ReGk95h3dkf9gSsvMXonkbcpKyZoYr4hAaW7U3A5a6sHLnxDCA12EkPzDyGV7b",
+            "range": [
+                13,
+                188
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-slack",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 13
+                },
+                "end": {
+                    "line": 1,
+                    "column": 188
+                }
+            },
+            "severity": "error",
+            "messageId": "SLACK_ROTATION_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/slack.md#SLACK_ROTATION_TOKEN",
+            "data": {
+                "TOKEN": "xoxe.xoxp-1-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU7ixh0DrKjfGdCKEjF1SVw6NMKABPuY8N7ReGk95h3dkf9gSsvMXonkbcpKyZoYr4hAaW7U3A5a6sHLnxDCA12EkPzDyGV7b"
+            }
+        },
+        {
+            "message": "found Slack token with rotation: xoxe.xoxb-1-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU7ixh0DrKjfGdCKEjF1SVw6NMKABPuY8N7ReGk95h3dkf9gSsvMXonkbcpKyZoYr4hAaW7U3A5a6sHLnxDCA12EkPzDyGV7b0wY",
+            "range": [
+                200,
+                378
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-slack",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 11
+                },
+                "end": {
+                    "line": 2,
+                    "column": 189
+                }
+            },
+            "severity": "error",
+            "messageId": "SLACK_ROTATION_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/slack.md#SLACK_ROTATION_TOKEN",
+            "data": {
+                "TOKEN": "xoxe.xoxb-1-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU7ixh0DrKjfGdCKEjF1SVw6NMKABPuY8N7ReGk95h3dkf9gSsvMXonkbcpKyZoYr4hAaW7U3A5a6sHLnxDCA12EkPzDyGV7b0wY"
+            }
+        },
+        {
+            "message": "found Slack token with rotation: xoxe-1-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU7ixh0DrKjfGdCKEjF1SVw6NMKABPuY8N7ReGk95h3dkf9gSsvMXonkbcpKyZoYr4hAaW7U3A5a6sHL",
+            "range": [
+                394,
+                547
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-slack",
+            "loc": {
+                "start": {
+                    "line": 3,
+                    "column": 14
+                },
+                "end": {
+                    "line": 3,
+                    "column": 167
+                }
+            },
+            "severity": "error",
+            "messageId": "SLACK_ROTATION_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/slack.md#SLACK_ROTATION_TOKEN",
+            "data": {
+                "TOKEN": "xoxe-1-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU7ixh0DrKjfGdCKEjF1SVw6NMKABPuY8N7ReGk95h3dkf9gSsvMXonkbcpKyZoYr4hAaW7U3A5a6sHL"
+            }
+        },
+        {
+            "message": "found Slack token with rotation: xoxe.xapp-1-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU7ixh0DrKjfGdCKEjF1SVw6NMKABPuY8N7ReGk95h3dkf9gSsvMXonkbcpKyZoYr4hAaW7U3A5a6sHLnxDCA12EkPzDyGV7b0wY",
+            "range": [
+                558,
+                736
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-slack",
+            "loc": {
+                "start": {
+                    "line": 4,
+                    "column": 10
+                },
+                "end": {
+                    "line": 4,
+                    "column": 188
+                }
+            },
+            "severity": "error",
+            "messageId": "SLACK_ROTATION_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/slack.md#SLACK_ROTATION_TOKEN",
+            "data": {
+                "TOKEN": "xoxe.xapp-1-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU7ixh0DrKjfGdCKEjF1SVw6NMKABPuY8N7ReGk95h3dkf9gSsvMXonkbcpKyZoYr4hAaW7U3A5a6sHLnxDCA12EkPzDyGV7b0wY"
+            }
+        }
+    ],
+    "sourceContent": "SLACK_ACCESS=xoxe.xoxp-1-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU7ixh0DrKjfGdCKEjF1SVw6NMKABPuY8N7ReGk95h3dkf9gSsvMXonkbcpKyZoYr4hAaW7U3A5a6sHLnxDCA12EkPzDyGV7b\nSLACK_BOT=\"xoxe.xoxb-1-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU7ixh0DrKjfGdCKEjF1SVw6NMKABPuY8N7ReGk95h3dkf9gSsvMXonkbcpKyZoYr4hAaW7U3A5a6sHLnxDCA12EkPzDyGV7b0wY\"\nSLACK_REFRESH=xoxe-1-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU7ixh0DrKjfGdCKEjF1SVw6NMKABPuY8N7ReGk95h3dkf9gSsvMXonkbcpKyZoYr4hAaW7U3A5a6sHL\nSLACK_APP=xoxe.xapp-1-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU7ixh0DrKjfGdCKEjF1SVw6NMKABPuY8N7ReGk95h3dkf9gSsvMXonkbcpKyZoYr4hAaW7U3A5a6sHLnxDCA12EkPzDyGV7b0wY\n",
+    "sourceContentType": "text"
+}

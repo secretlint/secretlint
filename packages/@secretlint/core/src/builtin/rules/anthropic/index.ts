@@ -6,6 +6,10 @@ export const messages = {
         en: (props: { KEY: string }) => `found Anthropic Claude API key: ${props.KEY}`,
         ja: (props: { KEY: string }) => `Anthropic Claude API キー: ${props.KEY} がみつかりました`,
     },
+    ANTHROPIC_ADMIN_API_KEY: {
+        en: (props: { KEY: string }) => `found Anthropic Admin API key: ${props.KEY}`,
+        ja: (props: { KEY: string }) => `Anthropic Admin API キー: ${props.KEY} がみつかりました`,
+    },
 };
 
 export type Options = {
@@ -51,6 +55,26 @@ export const creator: SecretLintRuleCreator<Options> = {
                     message: t("ANTHROPIC_API_KEY", {
                         KEY: match.text,
                     }),
+                    range: match.range,
+                });
+            },
+        },
+        {
+            // Anthropic Admin API keys: "sk-ant-admin01-" + 93 base64url characters + "AA".
+            // The official document only says that the key starts with "sk-ant-admin".
+            // The length is the same as the one of the API keys above, and GitHub secret scanning supports the key (anthropic_admin_api_key).
+            // https://platform.claude.com/docs/en/manage-claude/admin-api
+            // https://github.com/gitleaks/gitleaks/blob/master/cmd/generate/config/rules/anthropic.go
+            pattern: /(?<!\p{L})sk-ant-admin\d{2}-[A-Za-z0-9_-]{90,128}AA(?![A-Za-z0-9_-])/gu,
+            keywords: ["sk-ant-admin"],
+            scope: "line",
+            report(match, context) {
+                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("ANTHROPIC_ADMIN_API_KEY", { KEY: match.text }),
                     range: match.range,
                 });
             },

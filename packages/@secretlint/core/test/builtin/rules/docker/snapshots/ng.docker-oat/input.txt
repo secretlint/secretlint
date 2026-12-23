@@ -1,0 +1,2 @@
+DOCKER_TOKEN=dckr_oat_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5F
+docker login -u example -p dckr_oat_Dfq653uv7dGs6r9N0UtpRnMUPtQ

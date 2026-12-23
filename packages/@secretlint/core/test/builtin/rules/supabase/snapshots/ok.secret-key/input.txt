@@ -1,0 +1,7 @@
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5
+sb_secret_...
+sb_secret_xxx
+sb_secret_your_secret_key_here
+sb_secret_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5F
+my_sb_secret_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5
+SUPABASE_SECRET_KEY=sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz

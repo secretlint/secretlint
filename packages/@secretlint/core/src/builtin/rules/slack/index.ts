@@ -10,6 +10,14 @@ export const messages = {
         en: (props: { URL: string }) => `found Slack Incoming Webhook: ${props.URL}`,
         ja: (props: { TOKEN: string }) => `SlackのIncoming Webhooks: ${props.TOKEN} がみつかりました`,
     },
+    SLACK_ROTATION_TOKEN: {
+        en: (props: { TOKEN: string }) => `found Slack token with rotation: ${props.TOKEN}`,
+        ja: (props: { TOKEN: string }) => `Slackのローテーション用トークン: ${props.TOKEN} がみつかりました`,
+    },
+    SLACK_WORKFLOW_WEBHOOK: {
+        en: (props: { URL: string }) => `found Slack workflow webhook: ${props.URL}`,
+        ja: (props: { URL: string }) => `SlackのワークフローのWebhook: ${props.URL} がみつかりました`,
+    },
 };
 
 export type Options = {
@@ -87,6 +95,46 @@ export const creator: SecretLintRuleCreator<Options> = {
                     message: t("IncomingWebhook", {
                         URL: match.text,
                     }),
+                    range: match.range,
+                });
+            },
+        },
+        {
+            // Tokens of an app that uses token rotation, and app configuration tokens
+            // Access token strings begin with xoxe.xoxb-1-, xoxe.xoxp-1-, or xoxe.xapp-1-, and refresh token strings begin with xoxe-1-
+            // The official document does not show the length. The published examples have 143 to 166 characters after the version.
+            // https://docs.slack.dev/authentication/using-token-rotation
+            pattern: /(?<![\p{L}\p{N}_.-])xoxe(?:\.xox[bp]|\.xapp)?-\d-[a-zA-Z0-9]{140,180}(?![a-zA-Z0-9_-])/gu,
+            keywords: ["xoxe.xox", "xoxe.xapp-", "xoxe-"],
+            scope: "line",
+            report(match, context) {
+                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("SLACK_ROTATION_TOKEN", { TOKEN: match.text }),
+                    range: match.range,
+                });
+            },
+        },
+        {
+            // Webhooks that start a workflow
+            // "triggers" is the current form, and "workflows" is the form of the older Workflow Builder.
+            // Slack says "Be sure to keep your request URL secure, as anyone with the link will have the ability to start your workflow".
+            // https://slack.com/help/articles/360041352714
+            // https://docs.slack.dev/tools/deno-slack-sdk/guides/creating-webhook-triggers
+            pattern:
+                /https:\/\/hooks\.slack\.com\/(?:triggers\/[TE][A-Z0-9]{6,14}\/\d{10,20}\/[a-f0-9]{32}|workflows\/[TE][A-Z0-9]{6,14}\/A[A-Z0-9]{6,14}\/\d{6,20}\/[a-zA-Z0-9]{16,40})(?![a-zA-Z0-9])/g,
+            keywords: ["hooks.slack.com/triggers/", "hooks.slack.com/workflows/"],
+            scope: "line",
+            report(match, context) {
+                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("SLACK_WORKFLOW_WEBHOOK", { URL: match.text }),
                     range: match.range,
                 });
             },

@@ -6,6 +6,10 @@ export const messages = {
         en: (props: { TOKEN: string }) => `found Supabase personal access token: ${props.TOKEN}`,
         ja: (props: { TOKEN: string }) => `Supabaseパーソナルアクセストークン: ${props.TOKEN} がみつかりました`,
     },
+    SUPABASE_SECRET_KEY: {
+        en: (props: { TOKEN: string }) => `found Supabase secret key: ${props.TOKEN}`,
+        ja: (props: { TOKEN: string }) => `Supabaseシークレットキー: ${props.TOKEN} がみつかりました`,
+    },
 };
 
 export type Options = {
@@ -15,6 +19,14 @@ export type Options = {
      **/
     allows?: string[];
 };
+
+/**
+ * The secret key of the local development stack of Supabase CLI.
+ * It is the same for everyone and works only with the local stack, so it is not a secret.
+ * https://github.com/supabase/cli/blob/main/packages/stack/src/Defaults.ts
+ * The prefix is apart, so that secret scanners do not report this file.
+ */
+const LOCAL_SECRET_KEY = `sb_secret_${"N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz"}`;
 
 export const creator: SecretLintRuleCreator<Options> = {
     messages,
@@ -42,6 +54,27 @@ export const creator: SecretLintRuleCreator<Options> = {
                 const t = context.createTranslator(messages);
                 context.report({
                     message: t("SUPABASE_PERSONAL_ACCESS_TOKEN", { TOKEN: match.text }),
+                    range: match.range,
+                });
+            },
+        },
+        {
+            // Supabase secret keys: "sb_secret_" + 31 base64url characters.
+            // A publishable key ("sb_publishable_") is safe to share, so it is not reported.
+            // https://supabase.com/docs/guides/getting-started/api-keys
+            pattern: /(?<![\p{L}\p{N}_])sb_secret_[A-Za-z0-9_-]{31}(?![A-Za-z0-9_-])/gu,
+            keywords: ["sb_secret_"],
+            scope: "line",
+            report(match, context) {
+                if (match.text === LOCAL_SECRET_KEY) {
+                    return;
+                }
+                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("SUPABASE_SECRET_KEY", { TOKEN: match.text }),
                     range: match.range,
                 });
             },

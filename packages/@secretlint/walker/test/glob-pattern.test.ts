@@ -423,24 +423,18 @@ describe("compileGlobPattern", () => {
             "a,b}",
         ];
 
-        it("for `*`, `?`, `**`, classes and braces", () => {
-            for (const seed of [1, 2, 3]) {
-                expect(compareWithReference({ tokens: tokensOfBasicSyntax, seed, patterns: 3000 })).toEqual([]);
-            }
+        it.each([1, 2, 3])("for `*`, `?`, `**`, classes and braces (seed %i)", (seed) => {
+            expect(compareWithReference({ tokens: tokensOfBasicSyntax, seed, patterns: 3000 })).toEqual([]);
         });
 
-        it("for groups such as `@(a|b)` and `!(a)`", () => {
+        it.each([1, 2, 3])("for groups such as `@(a|b)` and `!(a)` (seed %i)", (seed) => {
             const tokens = [...tokensOfBasicSyntax, ...tokensOfGroups];
-            for (const seed of [1, 2, 3]) {
-                expect(compareWithReference({ tokens, seed, patterns: 3000 })).toEqual([]);
-            }
+            expect(compareWithReference({ tokens, seed, patterns: 3000 })).toEqual([]);
         });
 
-        it("for patterns with syntax that is not closed or not valid", () => {
+        it.each([1, 2, 3])("for patterns with syntax that is not closed or not valid (seed %i)", (seed) => {
             const tokens = [...tokensOfBasicSyntax, ...tokensOfGroups, ...tokensOfBrokenSyntax];
-            for (const seed of [1, 2, 3]) {
-                expect(compareWithReference({ tokens, seed, patterns: 3000 })).toEqual([]);
-            }
+            expect(compareWithReference({ tokens, seed, patterns: 3000 })).toEqual([]);
         });
 
         it("reads a path in parts with the same results, as the walker does", () => {

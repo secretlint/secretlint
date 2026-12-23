@@ -31,6 +31,12 @@ Anthropic Claude API key is detected.
 sk-ant-api03-R2D2C3P0BEEP_BOOP_BUZZ_WHIRR_CLICK_SPIN_TURN_JUMP_SKIP_HOP_DANCE_SING_PLAY_WORK_LEARN_GROW_LOVE_LIVEigAA
 ```
 
+### ANTHROPIC_ADMIN_API_KEY
+
+Anthropic Admin API key is detected. The key is `sk-ant-admin01-` and 95 characters that end with `AA`.
+
+- [Admin API | Claude Docs](https://platform.claude.com/docs/en/manage-claude/admin-api)
+
 ## Options
 
 - `allows: string[]`
