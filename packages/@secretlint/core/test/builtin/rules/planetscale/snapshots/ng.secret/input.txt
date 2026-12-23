@@ -1,3 +1,4 @@
 PLANETSCALE_SERVICE_TOKEN=pscale_tkn_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG
 mysql://user:pscale_pw_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG@aws.connect.psdb.cloud/db
 "pscale_oauth_DfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy"
+The token is pscale_tkn_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG.

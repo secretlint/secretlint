@@ -31,7 +31,7 @@ export const creator: SecretLintRuleCreator<Options> = {
         {
             // Dynatrace tokens: a prefix such as "dt0c01" or "dt0s02" + "." + 24 characters (public) + "." + 64 characters (secret).
             // https://docs.dynatrace.com/docs/manage/identity-access-management/access-tokens-and-oauth-clients/access-tokens
-            pattern: /(?<![\p{L}\p{N}_])dt0[a-z]\d{2}\.[A-Z0-9]{24}\.[A-Z0-9]{64}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<![\p{L}\p{N}_])dt0[cs]\d{2}\.[A-Z0-9]{24}\.[A-Z0-9]{64}(?![\p{L}\p{N}_])/gu,
             keywords: ["dt0c", "dt0s"],
             scope: "line",
             report(match, context) {

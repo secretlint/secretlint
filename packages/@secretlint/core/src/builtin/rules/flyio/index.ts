@@ -29,11 +29,11 @@ export const creator: SecretLintRuleCreator<Options> = {
     },
     patterns: [
         {
-            // Fly.io access tokens: "fm2_" + base64. "FlyV1 " and more tokens separated by "," can be before and after it.
+            // Fly.io access tokens: "fm2_" + base64. "FlyV1 " can be before it.
+            // More tokens can follow, separated by ",". Each token is one match, so `allows` for one token does not hide the others.
             // https://fly.io/docs/security/tokens/
             // https://github.com/superfly/macaroon/blob/main/macaroon.go
-            pattern:
-                /(?<![\p{L}\p{N}_])(?:FlyV1 )?fm2_[A-Za-z0-9+\/]{100,2000}={0,2}(?:,fm2_[A-Za-z0-9+\/]{100,2000}={0,2}){0,10}(?![A-Za-z0-9+\/])/gu,
+            pattern: /(?<![\p{L}\p{N}_])(?:FlyV1 )?fm2_[A-Za-z0-9+\/]{100,2000}={0,2}(?![A-Za-z0-9+\/])/gu,
             keywords: [{ keyword: "fm2_", after: "[A-Za-z0-9+/]{100,}" }],
             scope: "line",
             report(match, context) {

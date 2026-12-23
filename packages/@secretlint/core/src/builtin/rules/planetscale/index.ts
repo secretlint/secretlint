@@ -33,7 +33,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // The official source has the prefixes. The published values have 43 characters after the prefix.
             // https://github.com/planetscale/cli/blob/main/internal/config/config.go
             // https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns
-            pattern: /(?<![\p{L}\p{N}_])pscale_(?:tkn|oauth|pw)_[A-Za-z0-9_.-]{32,64}(?![A-Za-z0-9_-])/gu,
+            pattern: /(?<![\p{L}\p{N}_])pscale_(?:tkn|oauth|pw)_[A-Za-z0-9_.-]{31,63}[A-Za-z0-9_-](?![A-Za-z0-9_-])/gu,
             keywords: ["pscale_tkn_", "pscale_oauth_", "pscale_pw_"],
             scope: "line",
             report(match, context) {
