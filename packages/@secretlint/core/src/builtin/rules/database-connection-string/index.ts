@@ -100,13 +100,32 @@ const LOOPBACK_HOST_PATTERN = /^(?:localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[::
 const SINGLE_LABEL_HOST_PATTERN = /^[a-z0-9_-]+$/i;
 
 /**
+ * The limit of the `host` group in the patterns. A longer list of hosts is cut there.
+ */
+const MAX_HOST_LENGTH = 100;
+/**
+ * A list of hosts in brackets of MySQL Connector/J: "[localhost:3306,db:3306]". It is not an IPv6 address.
+ */
+const BRACKET_HOST_LIST_PATTERN = /^\[([^[\]]*[g-z,][^[\]]*)\]/i;
+/**
+ * libpq connects to the host of these options instead of the host before the path,
+ * such as "@localhost/db?host=/cloudsql/project:region:instance"
+ * https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING-URIS
+ */
+const HOST_OPTION_PATTERN = /(?:^|[&;])host(?:addr)?=/i;
+
+/**
  * Check if all hosts of the connection string are only for the local machine or the local network of containers.
  * The match can have a character after the host, such as the closing quote of a string,
  * and the rest of a password with "@" before the host.
  */
-function isLocalHost(hosts: string): boolean {
-    return hosts.split(",").every((host) => {
-        const name = /^(?:\[[0-9a-f:.]+\]|[^:"'`,;)\]}<>\\]+)/i.exec(host.slice(host.lastIndexOf("@") + 1))?.[0] ?? "";
+function isLocalHost(hosts: string, options: string): boolean {
+    // The rest of the hosts is unknown
+    if (hosts.length >= MAX_HOST_LENGTH) return false;
+    if (HOST_OPTION_PATTERN.test(options)) return false;
+    const hostList = hosts.slice(hosts.lastIndexOf("@") + 1);
+    return (BRACKET_HOST_LIST_PATTERN.exec(hostList)?.[1] ?? hostList).split(",").every((host) => {
+        const name = /^(?:\[[0-9a-f:.]+\]|[^:"'`,;)\]}<>\\]+)/i.exec(host)?.[0] ?? "";
         return LOOPBACK_HOST_PATTERN.test(name) || SINGLE_LABEL_HOST_PATTERN.test(name);
     });
 }
@@ -155,7 +174,7 @@ const createReport = (messageId: keyof typeof messages): SecretLintRulePattern<O
         if (!isLikelyRealCredential(username, password)) return;
 
         // Skip a database that is only for the local machine or the containers: the password is useless outside of them
-        if (host && isLocalHost(host)) return;
+        if (host && isLocalHost(host, match.groups?.options ?? "")) return;
 
         const allowedResults = matchPatterns(match.text, context.options.allows ?? []);
         if (allowedResults.length > 0) {

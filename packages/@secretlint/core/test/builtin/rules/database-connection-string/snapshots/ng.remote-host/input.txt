@@ -6,3 +6,9 @@ DATABASE_URL=postgres://app:m42ploz2wd@localhost.server.com:5432/app
 # A weak password is not a placeholder
 DATABASE_URL=postgres://app:postgres@db.server.com:5432/app
 DATABASE_URL=postgres://app:password123@db.server.com:5432/app
+# The option has the real host
+DATABASE_URL=postgresql://app:m42ploz2wd@localhost/app?host=/cloudsql/project:region:instance
+DATABASE_URL=postgresql://app:m42ploz2wd@localhost:5432/app?sslmode=require&hostaddr=192.168.10.20
+# A host of the list is not local
+DATABASE_URL=jdbc:mysql://app:m42ploz2wd@[localhost:3306,db.server.com:3306]/app
+MONGO_URI=mongodb://app:m42ploz2wd@mongo-replica-service-0:27017,mongo-replica-service-1:27017,mongo-replica-disaster-recovery-west-001.internal:27017/app

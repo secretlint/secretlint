@@ -1,6 +1,6 @@
 {
     "filePath": "[SNAPSHOT]/ok.local-host/input.txt",
     "messages": [],
-    "sourceContent": "# The local machine\nDATABASE_URL=\"postgresql://app:m42ploz2wd@localhost:5432/app\"\nDATABASE_URL=postgres://app:m42ploz2wd@127.0.0.1:5432/app\nDATABASE_URL=postgres://app:m42ploz2wd@[::1]:5432/app\nDATABASE_URL=mysql://app:m42ploz2wd@host.docker.internal:3306/app\nconnect('mongodb://app:m42ploz2wd@localhost:27017')\nDATABASE_URL=postgres://app:m42p@loz2wd@localhost:5432/app\n\n# A service of Docker Compose\nDATABASE_URL: postgresql://app:m42ploz2wd@db:5432/app\nMONGO_URI: mongodb://app:m42ploz2wd@mongo1:27017,mongo2:27017/app?replicaSet=rs0\n",
+    "sourceContent": "# The local machine\nDATABASE_URL=\"postgresql://app:m42ploz2wd@localhost:5432/app\"\nDATABASE_URL=postgres://app:m42ploz2wd@127.0.0.1:5432/app\nDATABASE_URL=postgres://app:m42ploz2wd@[::1]:5432/app\nDATABASE_URL=mysql://app:m42ploz2wd@host.docker.internal:3306/app\nconnect('mongodb://app:m42ploz2wd@localhost:27017')\nDATABASE_URL=postgres://app:m42p@loz2wd@localhost:5432/app\n\n# A service of Docker Compose\nDATABASE_URL: postgresql://app:m42ploz2wd@db:5432/app\nMONGO_URI: mongodb://app:m42ploz2wd@mongo1:27017,mongo2:27017/app?replicaSet=rs0\nDATABASE_URL=jdbc:mysql://app:m42ploz2wd@[localhost:3306,127.0.0.1:3307]/app\nDATABASE_URL=postgres://app:m42ploz2wd@localhost:5432/app?sslmode=disable\n",
     "sourceContentType": "text"
 }
