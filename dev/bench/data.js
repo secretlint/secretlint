@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797991917568,
+  "lastUpdate": 1798005893557,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -63840,6 +63840,44 @@ window.BENCHMARK_DATA = {
             "range": "±0.94%",
             "unit": "ops/sec",
             "extra": "22 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "azu@users.noreply.github.com",
+            "name": "azu",
+            "username": "azu"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "02409819e4fa17d9a45114c0f5f27075fdced492",
+          "message": "perf(core): create the regular expressions of a pattern at the first use (#1871)",
+          "timestamp": "2026-12-23T06:04:07Z",
+          "tree_id": "044eb72df8d0129c5da6fad1aa10bc23410e8d45",
+          "url": "https://github.com/secretlint/secretlint/commit/02409819e4fa17d9a45114c0f5f27075fdced492"
+        },
+        "date": 1798005890348,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 9.95,
+            "range": "±0.99%",
+            "unit": "ops/sec",
+            "extra": "29 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 8.29,
+            "range": "±0.87%",
+            "unit": "ops/sec",
+            "extra": "25 samples"
           }
         ]
       }
