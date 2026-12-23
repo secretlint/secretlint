@@ -47,7 +47,7 @@ You should encrypt it before using or inject via environment variables
 > found Slack token with rotation: {{TOKEN}}
 
 Disallow writing the tokens of an app that uses token rotation, and app configuration tokens.
-An access token starts with `xoxe.xoxb-1-` or `xoxe.xoxp-1-`, and a refresh token starts with `xoxe-1-`.
+An access token starts with `xoxe.xoxb-1-`, `xoxe.xoxp-1-`, or `xoxe.xapp-1-`, and a refresh token starts with `xoxe-1-`.
 
 - [Using token rotation | Slack](https://docs.slack.dev/authentication/using-token-rotation)
 
