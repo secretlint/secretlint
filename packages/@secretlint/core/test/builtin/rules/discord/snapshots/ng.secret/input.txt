@@ -1,0 +1,3 @@
+DISCORD_WEBHOOK=https://discord.com/api/webhooks/123456789012345678/DfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy_cv4-4KMgxsM1ZYWMQrvSJUiP
+https://discordapp.com/api/webhooks/1234567890123456789/Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU
+https://ptb.discord.com/api/v10/webhooks/123456789012345678/Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU

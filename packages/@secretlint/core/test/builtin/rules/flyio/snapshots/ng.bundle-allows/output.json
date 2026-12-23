@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.bundle-allows/input.txt",
+    "messages": [
+        {
+            "message": "found Fly.io access token: fm2_lJPEEN2hRikgeDJovg535YKOwoHEEBtqyti7HmgjKhPWhPDNXzrDtWh0dHBzOi8vYXBpLmZseS5pby92McQXj87ZH1OrbZi+xBOs0VeMoNbLMkP9VrHEIMR5YgPTvS6P7IK5oMfYWnPsgWm8p/z5ge/4wb7qtHjv",
+            "range": [
+                186,
+                350
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-flyio",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 186
+                },
+                "end": {
+                    "line": 1,
+                    "column": 350
+                }
+            },
+            "severity": "error",
+            "messageId": "FLYIO_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/flyio.md#FLYIO_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "fm2_lJPEEN2hRikgeDJovg535YKOwoHEEBtqyti7HmgjKhPWhPDNXzrDtWh0dHBzOi8vYXBpLmZseS5pby92McQXj87ZH1OrbZi+xBOs0VeMoNbLMkP9VrHEIMR5YgPTvS6P7IK5oMfYWnPsgWm8p/z5ge/4wb7qtHjv"
+            }
+        }
+    ],
+    "sourceContent": "FLY_API_TOKEN=\"FlyV1 fm2_lJPEEML0Q5Jg0iUnqTzwfmM1TivEEH0XuvtLBkniDtrsP9NnCyrDtWh0dHBzOi8vYXBpLmZseS5pby92McQX5waiAe+hbXEERJOEPAfbbWvH8PDY5n/EINayn4Jb/qyrbadxs31uwPnQVm3c+gyFU5lKFlNkcodl,fm2_lJPEEN2hRikgeDJovg535YKOwoHEEBtqyti7HmgjKhPWhPDNXzrDtWh0dHBzOi8vYXBpLmZseS5pby92McQXj87ZH1OrbZi+xBOs0VeMoNbLMkP9VrHEIMR5YgPTvS6P7IK5oMfYWnPsgWm8p/z5ge/4wb7qtHjv\"\n",
+    "sourceContentType": "text"
+}

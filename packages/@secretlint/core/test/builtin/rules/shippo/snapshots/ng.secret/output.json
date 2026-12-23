@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Shippo API key: shippo_live_3d8ad72471ce1b68b5025facf94693e03d8ad724",
+            "range": [
+                15,
+                67
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-shippo",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 15
+                },
+                "end": {
+                    "line": 1,
+                    "column": 67
+                }
+            },
+            "severity": "error",
+            "messageId": "SHIPPO_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/shippo.md#SHIPPO_API_KEY",
+            "data": {
+                "TOKEN": "shippo_live_3d8ad72471ce1b68b5025facf94693e03d8ad724"
+            }
+        },
+        {
+            "message": "found Shippo API key: shippo_test_3d8ad72471ce1b68b5025facf94693e03d8ad724",
+            "range": [
+                83,
+                135
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-shippo",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 15
+                },
+                "end": {
+                    "line": 2,
+                    "column": 67
+                }
+            },
+            "severity": "error",
+            "messageId": "SHIPPO_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/shippo.md#SHIPPO_API_KEY",
+            "data": {
+                "TOKEN": "shippo_test_3d8ad72471ce1b68b5025facf94693e03d8ad724"
+            }
+        }
+    ],
+    "sourceContent": "SHIPPO_API_KEY=shippo_live_3d8ad72471ce1b68b5025facf94693e03d8ad724\nSHIPPO_API_KEY=shippo_test_3d8ad72471ce1b68b5025facf94693e03d8ad724\n",
+    "sourceContentType": "text"
+}
