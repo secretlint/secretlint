@@ -21,7 +21,7 @@
 
 ## 実装方針
 
-実行ファイルは、`secretlint`のCLIを、Bunであらかじめ機械語にコンパイルして（AOT）1つにまとめた実行ファイルです。SARIFのフォーマッターを`node_modules`ではなく実行ファイルから提供するために、resolverのフックを使います。組み込みルールは`@secretlint/core`に含まれており、BunはCLIの一部として`@secretlint/core`をバンドルします。
+実行ファイルは、`secretlint`のCLIをBunで1つにまとめた実行ファイルです。LinuxとWindows向けはあらかじめ機械語にコンパイルし（AOT）、macOS向けはJITコンパイラーを使います。SARIFのフォーマッターを`node_modules`ではなく実行ファイルから提供するために、resolverのフックを使います。組み込みルールは`@secretlint/core`に含まれており、BunはCLIの一部として`@secretlint/core`をバンドルします。
 ソースは`publish/binary-compiler/`にあります。
 
 ### エントリーポイント
@@ -50,15 +50,20 @@ Bunは、ビルド済みのJavaScriptを読むよりも、TypeScriptのソース
 
 ### ディスクから読み込むコード
 
+AOTの実行ファイルには、次のフラグを付けます。
+
 `--aot-allow-code-from-disk`を付けると、実行ファイルはJavaScriptやTypeScriptの設定ファイル、カスタムルール、カスタムのフォーマッターを読み込めます。AOTの実行ファイルにはJITコンパイラーがないため、Bunはこれらのコードをインタープリターで実行します。
 `--root ../..`は、リポジトリのルートを指定します。指定しないと、バンドルしたパッケージがルートの外になり、`node_modules`のパッケージを解決する起点のパスが正しくなりません。
 
+macOS向けのJITの実行ファイルには、`--compile-autoload-package-json`、`--no-compile-autoload-dotenv`、`--no-compile-autoload-bunfig`を付けます。これで、実行時に読むファイルがAOTの実行ファイルと同じになります。`node_modules`のパッケージを見つけるために`package.json`は読みますが、`.env`と`bunfig.toml`は読みません。`--root`は付けません。付けると、JITの実行ファイルがワーカースレッドを見つけられないためです。
+
 ### ビルドとリリース
 
-BunはAOTでほかのプラットフォーム向けにコンパイルできないため、`build-binary.sh`は、実行した環境のプラットフォーム向けの実行ファイルをビルドします。
-リリースワークフローの`publish-binary`ジョブは、`linux-x64`、`linux-arm64`、`windows-x64`、`darwin-x64`、`darwin-arm64`のそれぞれのマシンで動きます。npmパッケージの公開後に、実行ファイルをビルドしてテストします。
+BunはAOTでほかのプラットフォーム向けにコンパイルできないため、`build-binary.sh`は、実行した環境のプラットフォーム向けの実行ファイルをビルドします。`--no-aot`を付けると、JITの実行ファイルを、ほかのプラットフォーム向けにもビルドします。
+リリースワークフローの`publish-binary`ジョブは、npmパッケージの公開後に、実行ファイルをビルドしてテストします。`linux-x64`、`linux-arm64`、`windows-x64`は、それぞれのマシンで動きます。`darwin-x64`と`darwin-arm64`は、もう1台のLinuxのマシンで`--no-aot`を付けてクロスコンパイルします。そのため、リリースもプルリクエストもmacOSのランナーを待ちません。
+macOS向けの実行ファイルは、Linuxでは動きません。そこで`test:binary:darwin`は、先に同じフラグでLinux向けの実行ファイルをビルドして`test.sh`で確認し、そのあとでmacOS向けの実行ファイルをビルドします。macOS向けの実行ファイルそのものを動かすワークフローはありません。
 `create-release`ジョブは、実行ファイルを集め、5つすべてがあることを確かめ、`secretlint-<version>-sha256sum.txt`を書き出して、GitHubのリリースにアップロードします。
-テストワークフローの`binary-test`ジョブは、プルリクエストごとに、同じプラットフォームで実行ファイルをビルドしてテストします。
+テストワークフローの`binary-test`ジョブは、プルリクエストごとに、同じ構成のマシンで実行ファイルをビルドしてテストします。
 `test.sh`は、`--init`、設定ファイルがすでにある場合と`--cwd`を付けた場合の`--init`、`--version`、`--help`、`**/*`のlint、ワーカースレッド、`node_modules`にあるルールとJSON・JavaScript・TypeScriptの設定の組み合わせ、SARIFのフォーマッター、および`mask-result`フォーマッターの大きな出力が最後まで書き出されることを確認します。
 
 ## アーキテクチャ・シーケンス図
@@ -109,8 +114,12 @@ CLIと同じです。`--init`は作業ディレクトリにファイルを1つ�
 
 ### `--aot`を付けない`bun build --compile`
 
-以前の設計です。1台のマシンですべてのプラットフォーム向けにビルドでき、JITコンパイラーがカスタムルールのコードを速くします。AOTを選んだのは、実行ファイルの大きさが約半分になり、起動が約5倍速くなり、大きなリポジトリのlintも速くなるためです。
-JITの実行ファイルは、`--compile-autoload-package-json`を付けないと実行時に`package.json`を読まないため、`node_modules`のカスタムルールを読み込めませんでした。また、現在のディレクトリの`.env`と`bunfig.toml`を読み込んでいました。`bunfig.toml`はスクリプトを実行できます。
+以前はすべてのプラットフォームでこの設計を使っていました。macOS向けには今も使っています。1台のマシンですべてのプラットフォーム向けにビルドでき、JITコンパイラーがカスタムルールのコードを速くします。LinuxとWindowsでAOTを選んだのは、実行ファイルの大きさが約半分になり、起動が約5倍速くなり、大きなリポジトリのlintも速くなるためです。
+以前のJITの実行ファイルは、`--compile-autoload-package-json`を付けないと実行時に`package.json`を読まないため、`node_modules`のカスタムルールを読み込めませんでした。また、現在のディレクトリの`.env`と`bunfig.toml`を読み込んでいました。`bunfig.toml`はスクリプトを実行できます。
+
+### macOSのランナーでのAOT
+
+macOSでもほかのプラットフォームと同じ大きさと速さになり、macOS向けの実行ファイルをmacOSでテストできます。GitHub ActionsのmacOSのランナーは空いていないことが多いため、選びませんでした。ジョブが始まる前にキャンセルされることがあり、そのたびにプルリクエストとGitHubのリリースが止まります。
 
 ### `--trim`
 
