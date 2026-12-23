@@ -1,0 +1,6 @@
+{
+    "filePath": "[SNAPSHOT]/ok.example-domain/input.txt",
+    "messages": [],
+    "sourceContent": "# The domains that RFC 2606 reserves\nDATABASE_URL=\"postgresql://app:m42ploz2wd@db.example.com:5432/app\"\nDATABASE_URL=postgres://app:m42ploz2wd@example.org/app\nMONGO_URI=mongodb+srv://app:m42ploz2wd@cluster0.example.net/app?retryWrites=true\nMYSQL_URL=mysql://app:m42ploz2wd@mysql.test:3306/app\nMYSQL_URL=mysql://app:m42ploz2wd@DB.EXAMPLE:3306/app\nDATABASE_URL=postgres://app:m42ploz2wd@db.invalid/app\nDATABASE_URL=postgres://app:m42ploz2wd@db.localhost:5432/app\n# All hosts are an example or local\nMONGO_URI=mongodb://app:m42ploz2wd@db1.example.com:27017,db2.example.com:27017,localhost:27017/app\n",
+    "sourceContentType": "text"
+}
