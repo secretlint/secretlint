@@ -12,3 +12,4 @@ DATABASE_URL=postgresql://app:m42ploz2wd@localhost:5432/app?sslmode=require&host
 # A host of the list is not local
 DATABASE_URL=jdbc:mysql://app:m42ploz2wd@[localhost:3306,db.server.com:3306]/app
 MONGO_URI=mongodb://app:m42ploz2wd@mongo-replica-service-0:27017,mongo-replica-service-1:27017,mongo-replica-disaster-recovery-west-001.internal:27017/app
+{"DATABASE_URL":"postgresql://app:m42ploz2wd@localhost/app?sslmode=disable&host=10.0.0.5","NEXT":"1"}

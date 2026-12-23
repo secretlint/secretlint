@@ -225,8 +225,33 @@
             "data": {
                 "URI": "mongodb://app:m42ploz2wd@mongo-replica-service-0:27017,mongo-replica-service-1:27017,mongo-replica-disaster-recovery-west-001"
             }
+        },
+        {
+            "message": "found PostgreSQL connection string: postgresql://app:m42ploz2wd@localhost/app?sslmode=disable&host=10.0.0.5\",\"NEXT\":\"1\"}",
+            "range": [
+                956,
+                1040
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 15,
+                    "column": 17
+                },
+                "end": {
+                    "line": 15,
+                    "column": 101
+                }
+            },
+            "severity": "error",
+            "messageId": "PostgreSQLConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#PostgreSQLConnection",
+            "data": {
+                "URI": "postgresql://app:m42ploz2wd@localhost/app?sslmode=disable&host=10.0.0.5\",\"NEXT\":\"1\"}"
+            }
         }
     ],
-    "sourceContent": "# One of the hosts is not local\nMONGO_URI=mongodb://app:m42ploz2wd@localhost:27017,db.server.com:27017/app\n# A private network is not the local machine\nDATABASE_URL=postgres://app:m42ploz2wd@192.168.10.20:5432/app\nDATABASE_URL=postgres://app:m42ploz2wd@localhost.server.com:5432/app\n# A weak password is not a placeholder\nDATABASE_URL=postgres://app:postgres@db.server.com:5432/app\nDATABASE_URL=postgres://app:password123@db.server.com:5432/app\n# The option has the real host\nDATABASE_URL=postgresql://app:m42ploz2wd@localhost/app?host=/cloudsql/project:region:instance\nDATABASE_URL=postgresql://app:m42ploz2wd@localhost:5432/app?sslmode=require&hostaddr=192.168.10.20\n# A host of the list is not local\nDATABASE_URL=jdbc:mysql://app:m42ploz2wd@[localhost:3306,db.server.com:3306]/app\nMONGO_URI=mongodb://app:m42ploz2wd@mongo-replica-service-0:27017,mongo-replica-service-1:27017,mongo-replica-disaster-recovery-west-001.internal:27017/app\n",
+    "sourceContent": "# One of the hosts is not local\nMONGO_URI=mongodb://app:m42ploz2wd@localhost:27017,db.server.com:27017/app\n# A private network is not the local machine\nDATABASE_URL=postgres://app:m42ploz2wd@192.168.10.20:5432/app\nDATABASE_URL=postgres://app:m42ploz2wd@localhost.server.com:5432/app\n# A weak password is not a placeholder\nDATABASE_URL=postgres://app:postgres@db.server.com:5432/app\nDATABASE_URL=postgres://app:password123@db.server.com:5432/app\n# The option has the real host\nDATABASE_URL=postgresql://app:m42ploz2wd@localhost/app?host=/cloudsql/project:region:instance\nDATABASE_URL=postgresql://app:m42ploz2wd@localhost:5432/app?sslmode=require&hostaddr=192.168.10.20\n# A host of the list is not local\nDATABASE_URL=jdbc:mysql://app:m42ploz2wd@[localhost:3306,db.server.com:3306]/app\nMONGO_URI=mongodb://app:m42ploz2wd@mongo-replica-service-0:27017,mongo-replica-service-1:27017,mongo-replica-disaster-recovery-west-001.internal:27017/app\n{\"DATABASE_URL\":\"postgresql://app:m42ploz2wd@localhost/app?sslmode=disable&host=10.0.0.5\",\"NEXT\":\"1\"}\n",
     "sourceContentType": "text"
 }

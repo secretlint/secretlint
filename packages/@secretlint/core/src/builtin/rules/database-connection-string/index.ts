@@ -113,6 +113,11 @@ const BRACKET_HOST_LIST_PATTERN = /^\[([^[\]]*[g-z,][^[\]]*)\]/i;
  * https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING-URIS
  */
 const HOST_OPTION_PATTERN = /(?:^|[&;])host(?:addr)?=/i;
+/**
+ * The `options` group goes on to the next whitespace, so it can have the text after the closing quote of the URL,
+ * such as the next field of a compact JSON
+ */
+const CLOSING_QUOTE_PATTERN = /["'`]/;
 
 /**
  * Check if all hosts of the connection string are only for the local machine or the local network of containers.
@@ -122,7 +127,8 @@ const HOST_OPTION_PATTERN = /(?:^|[&;])host(?:addr)?=/i;
 function isLocalHost(hosts: string, options: string): boolean {
     // The rest of the hosts is unknown
     if (hosts.length >= MAX_HOST_LENGTH) return false;
-    if (HOST_OPTION_PATTERN.test(options)) return false;
+    const ownOptions = options.split(CLOSING_QUOTE_PATTERN, 1)[0] ?? "";
+    if (HOST_OPTION_PATTERN.test(ownOptions)) return false;
     const hostList = hosts.slice(hosts.lastIndexOf("@") + 1);
     return (BRACKET_HOST_LIST_PATTERN.exec(hostList)?.[1] ?? hostList).split(",").every((host) => {
         const name = /^(?:\[[0-9a-f:.]+\]|[^:"'`,;)\]}<>\\]+)/i.exec(host)?.[0] ?? "";
