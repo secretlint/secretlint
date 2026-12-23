@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.secret/input.txt",
     "messages": [
         {
-            "message": "found Paddle API key: pdl_live_apikey_3t0i5r68rlki9nioz9c29re0fh_Dfq653uv7dGs6r9N0UtpRn_Dfq",
+            "message": "found Paddle API key: pdl_live_apikey_01gtgztp8f4kek3yd4g1wrksa3_q6TGTJyvoIz7LDtXT65bX7_AQO",
             "range": [
                 15,
                 84
@@ -23,11 +23,11 @@
             "messageId": "PADDLE_API_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/paddle.md#PADDLE_API_KEY",
             "data": {
-                "TOKEN": "pdl_live_apikey_3t0i5r68rlki9nioz9c29re0fh_Dfq653uv7dGs6r9N0UtpRn_Dfq"
+                "TOKEN": "pdl_live_apikey_01gtgztp8f4kek3yd4g1wrksa3_q6TGTJyvoIz7LDtXT65bX7_AQO"
             }
         },
         {
-            "message": "found Paddle API key: pdl_sdbx_apikey_3t0i5r68rlki9nioz9c29re0fh_Dfq653uv7dGs6r9N0UtpRn_Dfq",
+            "message": "found Paddle API key: pdl_sdbx_apikey_01gtgztp8f4kek3yd4g1wrksa3_q6TGTJyvoIz7LDtXT65bX7_AQO",
             "range": [
                 100,
                 169
@@ -48,10 +48,10 @@
             "messageId": "PADDLE_API_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/paddle.md#PADDLE_API_KEY",
             "data": {
-                "TOKEN": "pdl_sdbx_apikey_3t0i5r68rlki9nioz9c29re0fh_Dfq653uv7dGs6r9N0UtpRn_Dfq"
+                "TOKEN": "pdl_sdbx_apikey_01gtgztp8f4kek3yd4g1wrksa3_q6TGTJyvoIz7LDtXT65bX7_AQO"
             }
         }
     ],
-    "sourceContent": "PADDLE_API_KEY=pdl_live_apikey_3t0i5r68rlki9nioz9c29re0fh_Dfq653uv7dGs6r9N0UtpRn_Dfq\nPADDLE_API_KEY=pdl_sdbx_apikey_3t0i5r68rlki9nioz9c29re0fh_Dfq653uv7dGs6r9N0UtpRn_Dfq\n",
+    "sourceContent": "PADDLE_API_KEY=pdl_live_apikey_01gtgztp8f4kek3yd4g1wrksa3_q6TGTJyvoIz7LDtXT65bX7_AQO\nPADDLE_API_KEY=pdl_sdbx_apikey_01gtgztp8f4kek3yd4g1wrksa3_q6TGTJyvoIz7LDtXT65bX7_AQO\n",
     "sourceContentType": "text"
 }

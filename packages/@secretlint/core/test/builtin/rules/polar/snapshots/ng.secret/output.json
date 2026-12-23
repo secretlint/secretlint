@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.secret/input.txt",
     "messages": [
         {
-            "message": "found Polar access token: polar_oat_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG",
+            "message": "found Polar access token: polar_oat_gZWg4Zko667AZfHW1jL2fJW24sVyxXtWY2eIL1Yek7S",
             "range": [
                 19,
                 72
@@ -23,11 +23,11 @@
             "messageId": "POLAR_ACCESS_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/polar.md#POLAR_ACCESS_TOKEN",
             "data": {
-                "TOKEN": "polar_oat_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG"
+                "TOKEN": "polar_oat_gZWg4Zko667AZfHW1jL2fJW24sVyxXtWY2eIL1Yek7S"
             }
         },
         {
-            "message": "found Polar access token: polar_pat_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG",
+            "message": "found Polar access token: polar_pat_m4jkBGhRJzW16fltV4eT01TDaMfQpIleG6l312kClVb",
             "range": [
                 92,
                 145
@@ -48,10 +48,10 @@
             "messageId": "POLAR_ACCESS_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/polar.md#POLAR_ACCESS_TOKEN",
             "data": {
-                "TOKEN": "polar_pat_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG"
+                "TOKEN": "polar_pat_m4jkBGhRJzW16fltV4eT01TDaMfQpIleG6l312kClVb"
             }
         }
     ],
-    "sourceContent": "POLAR_ACCESS_TOKEN=polar_oat_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG\nPOLAR_ACCESS_TOKEN=polar_pat_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG\n",
+    "sourceContent": "POLAR_ACCESS_TOKEN=polar_oat_gZWg4Zko667AZfHW1jL2fJW24sVyxXtWY2eIL1Yek7S\nPOLAR_ACCESS_TOKEN=polar_pat_m4jkBGhRJzW16fltV4eT01TDaMfQpIleG6l312kClVb\n",
     "sourceContentType": "text"
 }

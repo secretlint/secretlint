@@ -2,10 +2,10 @@
     "filePath": "[SNAPSHOT]/ng.secret/input.txt",
     "messages": [
         {
-            "message": "found Mapbox secret access token: sk.eyJ1IjoiDfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14W.DfjF9HXC8WLGvLXtMue1cx",
+            "message": "found Mapbox secret access token: sk.eyJ1IjoiZXhhbXBsZSIsImEiOiJjbTJ0b20ycTBucHo2ajhlYmE5Y2xsdG85YiJ9.r4LyGLi7dp4c8mGh4cxn-J",
             "range": [
                 23,
-                117
+                113
             ],
             "type": "message",
             "ruleId": "@secretlint/secretlint-rule-mapbox",
@@ -16,17 +16,17 @@
                 },
                 "end": {
                     "line": 1,
-                    "column": 117
+                    "column": 113
                 }
             },
             "severity": "error",
             "messageId": "MAPBOX_SECRET_ACCESS_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/mapbox.md#MAPBOX_SECRET_ACCESS_TOKEN",
             "data": {
-                "TOKEN": "sk.eyJ1IjoiDfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14W.DfjF9HXC8WLGvLXtMue1cx"
+                "TOKEN": "sk.eyJ1IjoiZXhhbXBsZSIsImEiOiJjbTJ0b20ycTBucHo2ajhlYmE5Y2xsdG85YiJ9.r4LyGLi7dp4c8mGh4cxn-J"
             }
         }
     ],
-    "sourceContent": "MAPBOX_DOWNLOADS_TOKEN=sk.eyJ1IjoiDfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14W.DfjF9HXC8WLGvLXtMue1cx\n",
+    "sourceContent": "MAPBOX_DOWNLOADS_TOKEN=sk.eyJ1IjoiZXhhbXBsZSIsImEiOiJjbTJ0b20ycTBucHo2ajhlYmE5Y2xsdG85YiJ9.r4LyGLi7dp4c8mGh4cxn-J\n",
     "sourceContentType": "text"
 }

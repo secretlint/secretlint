@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.secret/input.txt",
     "messages": [
         {
-            "message": "found age secret key: AGE-SECRET-KEY-1RAC6DHZ5H3VWPTKGT9QZ4L2ULE5KFN7SNDG2A8JY8PU73MXCM4SJ906V0F",
+            "message": "found age secret key: AGE-SECRET-KEY-1HWWDS6C3Q2TMQZLNENJ4C72XKEVPSDQ3J4WXWTPWGQMCMRCJG9TQWSGS2Z",
             "range": [
                 0,
                 74
@@ -23,11 +23,11 @@
             "messageId": "AGE_SECRET_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/age.md#AGE_SECRET_KEY",
             "data": {
-                "TOKEN": "AGE-SECRET-KEY-1RAC6DHZ5H3VWPTKGT9QZ4L2ULE5KFN7SNDG2A8JY8PU73MXCM4SJ906V0F"
+                "TOKEN": "AGE-SECRET-KEY-1HWWDS6C3Q2TMQZLNENJ4C72XKEVPSDQ3J4WXWTPWGQMCMRCJG9TQWSGS2Z"
             }
         },
         {
-            "message": "found age secret key: AGE-SECRET-KEY-PQ-1RAC6DHZ5H3VWPTKGT9QZ4L2ULE5KFN7SNDG2A8JY8PU73MXCM4SJ906V0F",
+            "message": "found age secret key: AGE-SECRET-KEY-PQ-1UR2QX6N5YASR6MZY950DWC4GP9K9CS9FA47GDW9WKK2PHU5TQ30SUV9XZT",
             "range": [
                 75,
                 152
@@ -48,10 +48,10 @@
             "messageId": "AGE_SECRET_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/age.md#AGE_SECRET_KEY",
             "data": {
-                "TOKEN": "AGE-SECRET-KEY-PQ-1RAC6DHZ5H3VWPTKGT9QZ4L2ULE5KFN7SNDG2A8JY8PU73MXCM4SJ906V0F"
+                "TOKEN": "AGE-SECRET-KEY-PQ-1UR2QX6N5YASR6MZY950DWC4GP9K9CS9FA47GDW9WKK2PHU5TQ30SUV9XZT"
             }
         }
     ],
-    "sourceContent": "AGE-SECRET-KEY-1RAC6DHZ5H3VWPTKGT9QZ4L2ULE5KFN7SNDG2A8JY8PU73MXCM4SJ906V0F\nAGE-SECRET-KEY-PQ-1RAC6DHZ5H3VWPTKGT9QZ4L2ULE5KFN7SNDG2A8JY8PU73MXCM4SJ906V0F\n",
+    "sourceContent": "AGE-SECRET-KEY-1HWWDS6C3Q2TMQZLNENJ4C72XKEVPSDQ3J4WXWTPWGQMCMRCJG9TQWSGS2Z\nAGE-SECRET-KEY-PQ-1UR2QX6N5YASR6MZY950DWC4GP9K9CS9FA47GDW9WKK2PHU5TQ30SUV9XZT\n",
     "sourceContentType": "text"
 }
