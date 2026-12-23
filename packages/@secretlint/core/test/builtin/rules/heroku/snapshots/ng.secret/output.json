@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Heroku API key: HRKU-AADfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy_cv4-4KMgxsM1Za",
+            "range": [
+                15,
+                80
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-heroku",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 15
+                },
+                "end": {
+                    "line": 1,
+                    "column": 80
+                }
+            },
+            "severity": "error",
+            "messageId": "HEROKU_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/heroku.md#HEROKU_API_KEY",
+            "data": {
+                "TOKEN": "HRKU-AADfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy_cv4-4KMgxsM1Za"
+            }
+        },
+        {
+            "message": "found Heroku API key: HRKU-3d8ad724-3d8a-3d8a-3d8a-3d8ad72471ce",
+            "range": [
+                97,
+                138
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-heroku",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 16
+                },
+                "end": {
+                    "line": 2,
+                    "column": 57
+                }
+            },
+            "severity": "error",
+            "messageId": "HEROKU_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/heroku.md#HEROKU_API_KEY",
+            "data": {
+                "TOKEN": "HRKU-3d8ad724-3d8a-3d8a-3d8a-3d8ad72471ce"
+            }
+        }
+    ],
+    "sourceContent": "HEROKU_API_KEY=HRKU-AADfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy_cv4-4KMgxsM1Za\nHEROKU_API_KEY=\"HRKU-3d8ad724-3d8a-3d8a-3d8a-3d8ad72471ce\"\n",
+    "sourceContentType": "text"
+}

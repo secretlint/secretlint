@@ -23,7 +23,7 @@ export type Options = {
 /**
  * The secret key of the local development stack of Supabase CLI.
  * It is the same for everyone and works only with the local stack, so it is not a secret.
- * https://github.com/supabase/cli/blob/main/packages/stack/src/Defaults.ts
+ * https://github.com/supabase/cli/blob/1ccf06ce3de1a801915936c6042da1815859b4ee/packages/stack/src/Defaults.ts
  * The prefix is apart, so that secret scanners do not report this file.
  */
 const LOCAL_SECRET_KEY = `sb_secret_${"N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz"}`;

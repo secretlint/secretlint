@@ -80,7 +80,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // The official document says that the key always starts with "v1.0-".
             // The lengths are the same as the ones of Gitleaks.
             // https://developers.cloudflare.com/fundamentals/api/get-started/ca-keys/
-            // https://github.com/gitleaks/gitleaks/blob/master/cmd/generate/config/rules/cloudflare.go
+            // https://github.com/gitleaks/gitleaks/blob/5f6ec56cfa6f8c67648d863582c7ae2f206d5c1c/cmd/generate/config/rules/cloudflare.go
             pattern: /(?<![\p{L}\p{N}_])v1\.0-[a-f0-9]{24}-[a-f0-9]{146}(?![A-Za-z0-9_-])/gu,
             // "v1.0-" is also a part of a version such as "v1.0-beta".
             keywords: [{ keyword: "v1.0-", after: "[a-f0-9]{24,}" }],

@@ -1,0 +1,2 @@
+MONGODB_ATLAS_CLIENT_SECRET=mdb_sa_sk_DfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSAR
+clientSecret: "mdb_sa_sk_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3h"

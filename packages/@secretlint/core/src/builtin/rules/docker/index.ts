@@ -59,7 +59,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Prefix: dckr_oat_ followed by 27 to 32 alphanumeric, underscore, or hyphen characters
             // The example in the Docker Hub API reference and docker/portcullis have 27 characters, and other scanners expect 32 characters.
             // https://docs.docker.com/reference/api/hub/latest/
-            // https://github.com/docker/portcullis/blob/main/rules.go
+            // https://github.com/docker/portcullis/blob/95d9261a8867185d060291837f681578324a3a53/rules.go
             pattern: /(?<!\p{L})dckr_oat_[a-zA-Z0-9_-]{27,32}(?![a-zA-Z0-9_-])/gu,
             keywords: ["dckr_oat_"],
             scope: "line",
