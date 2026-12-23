@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798041979675,
+  "lastUpdate": 1798048890833,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -63954,6 +63954,44 @@ window.BENCHMARK_DATA = {
             "range": "±0.79%",
             "unit": "ops/sec",
             "extra": "22 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "azu@users.noreply.github.com",
+            "name": "azu",
+            "username": "azu"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3b70592c521135280a97dc7348ff8227b63dc1cb",
+          "message": "feat(core): add twenty token rules to the canary preset (#1874)\n\n## What\n\nAdd 20 rules to the canary preset. They are not in the recommend preset,\nso users of recommend get no new findings.\n\n| Rule | Message | Source of the format |\n| --- | --- | --- |\n|\n[age](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/age.md)\n| `AGE_SECRET_KEY` | [age](https://github.com/FiloSottile/age), [C2SP:\nThe age file encryption\nformat](https://github.com/C2SP/C2SP/blob/main/age.md) |\n|\n[buildkite](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/buildkite.md)\n| `BUILDKITE_API_ACCESS_TOKEN` | [Buildkite Docs:\nTokens](https://buildkite.com/docs/platform/security/tokens), [GitHub\nDocs: Supported secret scanning\npatterns](https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns)\n|\n|\n[discord](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/discord.md)\n| `DISCORD_WEBHOOK_URL` | [Discord Developer Docs: Webhook\nresource](https://docs.discord.com/developers/resources/webhook) |\n|\n[dynatrace](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/dynatrace.md)\n| `DYNATRACE_TOKEN` | [Dynatrace Docs: Access\ntokens](https://docs.dynatrace.com/docs/manage/identity-access-management/access-tokens-and-oauth-clients/access-tokens)\n|\n|\n[firecrawl](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/firecrawl.md)\n| `FIRECRAWL_API_KEY` | [Firecrawl Docs:\nIntroduction](https://docs.firecrawl.dev/introduction) |\n|\n[flyio](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/flyio.md)\n| `FLYIO_ACCESS_TOKEN` | [Fly.io Docs: Access\ntokens](https://fly.io/docs/security/tokens/), [Fly.io:\nmacaroon](https://github.com/superfly/macaroon/blob/main/macaroon.go) |\n|\n[langfuse](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/langfuse.md)\n| `LANGFUSE_SECRET_KEY` | [Langfuse Docs: Public\nAPI](https://langfuse.com/docs/api-and-data-platform/features/public-api)\n|\n|\n[mapbox](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/mapbox.md)\n| `MAPBOX_SECRET_ACCESS_TOKEN` | [Mapbox Docs: Access\ntoken](https://docs.mapbox.com/help/glossary/access-token/), [GitHub\nDocs: Supported secret scanning\npatterns](https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns)\n|\n|\n[neon](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/neon.md)\n| `NEON_API_KEY` | [Neon Docs: Manage API\nkeys](https://neon.com/docs/manage/api-keys) |\n|\n[netlify](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/netlify.md)\n| `NETLIFY_ACCESS_TOKEN` | [Netlify Docs: Get started with the\nAPI](https://docs.netlify.com/api-and-cli-guides/api-guides/get-started-with-api/)\n|\n|\n[paddle](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/paddle.md)\n| `PADDLE_API_KEY` | [Paddle: API\nkeys](https://developer.paddle.com/api-reference/about/api-keys) |\n|\n[perplexity](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/perplexity.md)\n| `PERPLEXITY_API_KEY` | [GitHub Docs: Supported secret scanning\npatterns](https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns)\n|\n|\n[planetscale](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/planetscale.md)\n| `PLANETSCALE_TOKEN` | [PlanetScale CLI:\nconfiguration](https://github.com/planetscale/cli/blob/main/internal/config/config.go),\n[GitHub Docs: Supported secret scanning\npatterns](https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns)\n|\n|\n[polar](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/polar.md)\n| `POLAR_ACCESS_TOKEN` | [Polar Docs: Organization access\ntokens](https://docs.polar.sh/integrate/oat), [Polar: generator of the\ntokens](https://github.com/polarsource/polar/blob/main/server/polar/kit/crypto.py)\n|\n|\n[shippo](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/shippo.md)\n| `SHIPPO_API_KEY` | [Shippo:\nAuthentication](https://docs.goshippo.com/docs/guides_general/authentication/),\n[GitHub Docs: Supported secret scanning\npatterns](https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns)\n|\n|\n[sonarqube](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/sonarqube.md)\n| `SONARQUBE_TOKEN` |\n[SonarQube](https://www.sonarsource.com/products/sonarqube/), [SonarQube\nDocs: Managing your\ntokens](https://docs.sonarsource.com/sonarqube-server/latest/user-guide/managing-tokens/),\n[SonarQube: test of the token\ngenerator](https://github.com/SonarSource/sonarqube/blob/master/server/sonar-webserver-auth/src/test/java/org/sonar/server/usertoken/TokenGeneratorImplTest.java)\n|\n|\n[sourcegraph](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/sourcegraph.md)\n| `SOURCEGRAPH_ACCESS_TOKEN` | [Sourcegraph CLI: access\ntoken](https://github.com/sourcegraph/src-cli/blob/main/cmd/src/auth_token.go),\n[GitHub Docs: Supported secret scanning\npatterns](https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns)\n|\n|\n[tavily](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/tavily.md)\n| `TAVILY_API_KEY` | [Tavily Docs:\nQuickstart](https://docs.tavily.com/documentation/quickstart), [GitHub\nDocs: Supported secret scanning\npatterns](https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns)\n|\n|\n[together](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/together.md)\n| `TOGETHER_API_KEY` | [Together AI Docs: API\nkeys](https://docs.together.ai/docs/api-keys-authentication) |\n|\n[typeform](https://github.com/secretlint/secretlint/blob/fe6809c578ec0b817afdb4b16ce4c8e2236cde6a/docs/rules/typeform.md)\n| `TYPEFORM_PERSONAL_ACCESS_TOKEN` | [Typeform: Personal access\ntokens](https://www.typeform.com/developers/get-started/personal-access-token/)\n|\n\nGitHub's page in this list shows that GitHub detects the token, and is\nused where the service does not document the whole format.\n\n## How it was checked\n\n- 12 open source repositories (639,096 files): 2 findings, both are age\nkeys in the tests of Grafana.\n- 1,449 repositories of deployed applications: Discord webhook 5\nfindings in 2 repositories, Langfuse 4 in 1, Tavily 2 in 1, Firecrawl 1\nin 1, Netlify 1 in 1, and age 1 in 1. None of them was a clear false\npositive. The values were not used, so it is not known whether they are\nvalid.\n- The fixtures have made-up tokens only.\n\n## Speed\n\n[Profile and\nbenchmark](https://github.com/secretlint/secretlint/actions/runs/51205190502)\n(canary preset) does not change the findings. The CLI run time is 1.08x\n(small), 1.05x (medium), 0.96x (large), and 0.95x (huge).\nThe keyword scan of the huge set was 1.25x in that run, so the scan was\nalso measured alone.\n\nThe keyword scan was measured alone: 40 MB of the Linux source, CPU\ntime, the best of 25 scans in each of 6 processes, on a local machine.\n\n| Keywords | Best | Range of the 6 processes |\n| --- | --- | --- |\n| #1872 (105 keywords) | 74 ms | 74-91 ms |\n| #1873 (120 keywords) | 76 ms | 76-121 ms |\n| #1873 without `re_` (119 keywords) | 77 ms | 77-78 ms |\n| #1874 (154 keywords) | 75 ms | 75-103 ms |\n\nThe difference between the branches is smaller than the difference\nbetween two processes, and the scan is not faster without `re_`. So no\noptimization is added here. The setup of the rules: 69 rules take 6.5 ms\nwith #1871, and 38 rules took 10.1 ms before it.\n\nhttps://claude.ai/code/session_01TSdrAHaZBbREwS5RVrjVYR\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n\n---------\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+          "timestamp": "2026-12-23T18:00:31Z",
+          "tree_id": "cbf6197bed80fd31e92ca27cdbbc744bd103be72",
+          "url": "https://github.com/secretlint/secretlint/commit/3b70592c521135280a97dc7348ff8227b63dc1cb"
+        },
+        "date": 1798048886733,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 6.44,
+            "range": "±0.81%",
+            "unit": "ops/sec",
+            "extra": "21 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 5.47,
+            "range": "±0.69%",
+            "unit": "ops/sec",
+            "extra": "18 samples"
           }
         ]
       }
