@@ -78,6 +78,13 @@ jobs:
         # macos-latest (macOS 26) jobs were cancelled again and again because no runner was free
         os: [ macos-15, windows-latest, ubuntu-latest ]
         node-version: [ 22, 24, 26 ]
+        # Apple silicon runners are often not free, so one of the macOS jobs uses an Intel runner
+        exclude:
+          - os: macos-15
+            node-version: 22
+        include:
+          - os: macos-15-intel
+            node-version: 22
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
