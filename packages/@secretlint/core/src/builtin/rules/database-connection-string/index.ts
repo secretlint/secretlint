@@ -115,9 +115,9 @@ const BRACKET_HOST_LIST_PATTERN = /^\[([^[\]]*[g-z,][^[\]]*)\]/i;
 const HOST_OPTION_PATTERN = /(?:^|[&;])host(?:addr)?=/i;
 /**
  * The `options` group goes on to the next whitespace, so it can have the text after the closing quote of the URL,
- * such as the next field of a compact JSON
+ * such as the next field of a compact JSON. A quote in a value, such as "O'Reilly", does not close the URL.
  */
-const CLOSING_QUOTE_PATTERN = /["'`]/;
+const CLOSING_QUOTE_PATTERN = /["'`](?=[,;:)\]}>\\]|$)/;
 
 /**
  * Check if all hosts of the connection string are only for the local machine or the local network of containers.
