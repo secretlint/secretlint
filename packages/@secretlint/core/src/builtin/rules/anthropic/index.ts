@@ -64,7 +64,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // The official document only says that the key starts with "sk-ant-admin".
             // The length is the same as the one of the API keys above, and GitHub secret scanning supports the key (anthropic_admin_api_key).
             // https://platform.claude.com/docs/en/manage-claude/admin-api
-            // https://github.com/gitleaks/gitleaks/blob/master/cmd/generate/config/rules/anthropic.go
+            // https://github.com/gitleaks/gitleaks/blob/5f6ec56cfa6f8c67648d863582c7ae2f206d5c1c/cmd/generate/config/rules/anthropic.go
             pattern: /(?<!\p{L})sk-ant-admin\d{2}-[A-Za-z0-9_-]{90,128}AA(?![A-Za-z0-9_-])/gu,
             keywords: ["sk-ant-admin"],
             scope: "line",

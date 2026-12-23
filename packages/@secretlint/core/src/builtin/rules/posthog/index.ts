@@ -32,7 +32,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // PostHog personal API keys: "phx_" + 35 random bytes in base 57, so it is 48 or 49 characters. Older keys are in base 62, and a little shorter.
             // A project API key ("phc_") is public, so it is not reported.
             // https://posthog.com/docs/api
-            // https://github.com/PostHog/posthog/blob/master/posthog/models/utils.py
+            // https://github.com/PostHog/posthog/blob/91bf421c3992a75773e7b2a5194978f76b57fa22/posthog/models/utils.py
             pattern: /(?<![\p{L}\p{N}_])phx_[A-Za-z0-9]{43,49}(?![\p{L}\p{N}_])/gu,
             keywords: ["phx_"],
             scope: "line",

@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // crates.io API tokens: "cio" + 32 characters of [A-Za-z0-9].
-            // https://github.com/rust-lang/crates.io/blob/main/crates/crates_io_database/src/utils/token.rs
+            // https://github.com/rust-lang/crates.io/blob/1abda44fb49d7d7a4a54dd66edebcc19222f5724/crates/crates_io_database/src/utils/token.rs
             // "cio" is short and is a part of many words, so the keyword has a guard.
             pattern: /(?<![\p{L}\p{N}_])cio[A-Za-z0-9]{32}(?![\p{L}\p{N}_])/gu,
             keywords: [{ keyword: "cio", after: "[A-Za-z0-9]{32,}" }],

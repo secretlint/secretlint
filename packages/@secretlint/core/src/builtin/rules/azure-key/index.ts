@@ -32,7 +32,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Keys with the signature "JQQJ9": Azure OpenAI, Azure AI services, Azure DevOps personal access tokens, and so on.
             // 52 random characters + "JQQJ9" and a version + the time, the service, and the checksum
             // The format is the same as the pattern of Microsoft (UnclassifiedLegacyCommonAnnotatedSecurityKey).
-            // https://github.com/microsoft/security-utilities/blob/main/GeneratedRegexPatterns/HighConfidenceSecurityModels.json
+            // https://github.com/microsoft/security-utilities/blob/0a3df267d62030a6eb89acc913a9a0a4c8b709bc/GeneratedRegexPatterns/HighConfidenceSecurityModels.json
             // https://learn.microsoft.com/en-us/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate
             pattern:
                 /(?<![A-Za-z0-9])[A-Za-z0-9]{52}JQQJ9[9DH][A-Za-z0-9][A-L][A-Za-z0-9]{16}[A-Za-z][A-Za-z0-9]{7}(?:[A-Za-z0-9]{2}==)?(?![A-Za-z0-9])/g,
