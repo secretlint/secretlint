@@ -23,7 +23,7 @@ Via `.secretlintrc.json`
 
 ### PLANETSCALE_TOKEN
 
-PlanetScale service token, OAuth token, or database password is detected. It is `pscale_tkn_`, `pscale_oauth_`, or `pscale_pw_` followed by 32 to 64 characters of `[A-Za-z0-9_.-]`.
+PlanetScale service token, OAuth token, or database password is detected. It is `pscale_tkn_`, `pscale_oauth_`, or `pscale_pw_` followed by 32 to 64 characters of `[A-Za-z0-9_.-]`. The last character is not a period, because it is the end of a sentence in most cases.
 
 **NG** examples:
 
