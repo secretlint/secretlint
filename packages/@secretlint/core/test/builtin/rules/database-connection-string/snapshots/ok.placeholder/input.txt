@@ -8,3 +8,4 @@ DATABASE_URL=mysql://app:***@mysql.server.com:3306/app
 # A regular expression that parses a connection string
 const match = url.match(/postgres:\/\/([^:]+):([^@]+)@([^:]+):(\d+)\/(.+)/);
 re.match(r"postgresql://([^:]+):([^@]+)@([^:]+):(\d+)/(.+)", url)
+DATABASE_URL=mysql://**username**:**password**@**host**/**database**

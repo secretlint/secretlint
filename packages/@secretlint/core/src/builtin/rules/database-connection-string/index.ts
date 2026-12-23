@@ -58,15 +58,16 @@ function isVariableLikeString(str: string): boolean {
         /%[A-Z_]{1,30}%/, // %VAR%
         /\$[A-Z_]{1,30}/, // $VAR
         /\$\([^)]{1,50}\)/, // $(var)
+        /^\$[a-z_][a-z0-9_]{0,30}$/i, // $var
     ];
 
     return variablePatterns.some((pattern) => pattern.test(str));
 }
 
 /**
- * A placeholder in brackets, such as "[YOUR-PASSWORD]" and "<password>"
+ * A placeholder in brackets or in bold of Markdown, such as "[YOUR-PASSWORD]", "<password>", and "**password**"
  */
-const BRACKET_PLACEHOLDER_PATTERN = /^(?:\[[^\]]{1,100}\]|<[^>]{1,100}>)$/;
+const BRACKET_PLACEHOLDER_PATTERN = /^(?:\[[^\]]{1,100}\]|<[^>]{1,100}>|\*\*[^*]{1,100}\*\*)$/;
 /**
  * A masked value, such as "***"
  */
@@ -98,6 +99,11 @@ const LOOPBACK_HOST_PATTERN = /^(?:localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[::
  * A host name without a dot, such as "db" of Docker Compose. It is resolved only in the local network.
  */
 const SINGLE_LABEL_HOST_PATTERN = /^[a-z0-9_-]+$/i;
+/**
+ * A domain that is reserved for documents and tests, such as "db.example.com" and "mysql.test". No real database has it.
+ * https://www.rfc-editor.org/rfc/rfc2606
+ */
+const RESERVED_DOMAIN_PATTERN = /\.(?:test|example|invalid|localhost)\.?$|(?:^|\.)example\.(?:com|net|org)\.?$/i;
 
 /**
  * The limit of the `host` group in the patterns. A longer list of hosts is cut there.
@@ -120,19 +126,26 @@ const HOST_OPTION_PATTERN = /(?:^|[&;])host(?:addr)?=/i;
 const CLOSING_QUOTE_PATTERN = /["'`](?=[,;:)\]}>\\]|$)/;
 
 /**
- * Check if all hosts of the connection string are only for the local machine or the local network of containers.
+ * Check if all hosts of the connection string are only for the local machine, the local network of containers,
+ * an example, or a variable.
  * The match can have a character after the host, such as the closing quote of a string,
  * and the rest of a password with "@" before the host.
  */
-function isLocalHost(hosts: string, options: string): boolean {
+function isLocalOrPlaceholderHost(hosts: string, options: string): boolean {
     // The rest of the hosts is unknown
     if (hosts.length >= MAX_HOST_LENGTH) return false;
     const ownOptions = options.split(CLOSING_QUOTE_PATTERN, 1)[0] ?? "";
     if (HOST_OPTION_PATTERN.test(ownOptions)) return false;
-    const hostList = hosts.slice(hosts.lastIndexOf("@") + 1);
+    // The match can go on after the closing quote of the URL, such as `db",` in a list of strings
+    const hostList = hosts.slice(hosts.lastIndexOf("@") + 1).split(CLOSING_QUOTE_PATTERN, 1)[0] ?? "";
     return (BRACKET_HOST_LIST_PATTERN.exec(hostList)?.[1] ?? hostList).split(",").every((host) => {
         const name = /^(?:\[[0-9a-f:.]+\]|[^:"'`,;)\]}<>\\]+)/i.exec(host)?.[0] ?? "";
-        return LOOPBACK_HOST_PATTERN.test(name) || SINGLE_LABEL_HOST_PATTERN.test(name);
+        return (
+            LOOPBACK_HOST_PATTERN.test(name) ||
+            SINGLE_LABEL_HOST_PATTERN.test(name) ||
+            RESERVED_DOMAIN_PATTERN.test(name) ||
+            isVariableLikeString(host)
+        );
     });
 }
 
@@ -179,8 +192,8 @@ const createReport = (messageId: keyof typeof messages): SecretLintRulePattern<O
         // Skip if the credentials look like an example
         if (!isLikelyRealCredential(username, password)) return;
 
-        // Skip a database that is only for the local machine or the containers: the password is useless outside of them
-        if (host && isLocalHost(host, match.groups?.options ?? "")) return;
+        // Skip a database that is only for the local machine or the containers, or whose host is an example or a variable
+        if (host && isLocalOrPlaceholderHost(host, match.groups?.options ?? "")) return;
 
         const allowedResults = matchPatterns(match.text, context.options.allows ?? []);
         if (allowedResults.length > 0) {

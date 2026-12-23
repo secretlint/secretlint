@@ -1,0 +1,6 @@
+# The host is a variable
+DATABASE_URL="postgres://app:m42ploz2wd@${PG}:5432/app"
+DATABASE_URL="postgresql://app:m42ploz2wd@${instance.boundary.endpoint}/app"
+DATABASE_URL="mysql://app:m42ploz2wd@$DB_HOST:3306/app"
+# The password is a variable
+DATABASE_URL="postgres://app:$db_password@db.server.com:5432/app"

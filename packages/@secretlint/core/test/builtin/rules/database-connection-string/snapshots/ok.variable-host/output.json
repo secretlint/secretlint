@@ -1,0 +1,6 @@
+{
+    "filePath": "[SNAPSHOT]/ok.variable-host/input.txt",
+    "messages": [],
+    "sourceContent": "# The host is a variable\nDATABASE_URL=\"postgres://app:m42ploz2wd@${PG}:5432/app\"\nDATABASE_URL=\"postgresql://app:m42ploz2wd@${instance.boundary.endpoint}/app\"\nDATABASE_URL=\"mysql://app:m42ploz2wd@$DB_HOST:3306/app\"\n# The password is a variable\nDATABASE_URL=\"postgres://app:$db_password@db.server.com:5432/app\"\n",
+    "sourceContentType": "text"
+}

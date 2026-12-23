@@ -12,3 +12,4 @@ MONGO_URI: mongodb://app:m42ploz2wd@mongo1:27017,mongo2:27017/app?replicaSet=rs0
 DATABASE_URL=jdbc:mysql://app:m42ploz2wd@[localhost:3306,127.0.0.1:3307]/app
 DATABASE_URL=postgres://app:m42ploz2wd@localhost:5432/app?sslmode=disable
 {"DATABASE_URL":"postgresql://app:m42ploz2wd@localhost/app?sslmode=disable","HEALTHCHECK_URL":"https://health.example.com/check?port=5432&host=db"}
+urls = ["postgresql://app:m42ploz2wd@localhost", "postgresql://app:m42ploz2wd@db"]

@@ -53,7 +53,7 @@ const uri = "mysql://mysql:mysql@localhost:3306/mydb";  // identical example cre
 
 **Bad:**
 ```
-const uri = "mysql://user:hardcodedpass@db.example.com:3306/mydb";
+const uri = "mysql://user:hardcodedpass@db.company.com:3306/mydb";
 const jdbc = "jdbc:mysql://admin:s3cr3tPwd@db.company.com:3306/app";
 ```
 
@@ -75,8 +75,8 @@ const uri = "postgres://postgres:postgres@localhost:5432/mydb";  // identical ex
 
 **Bad:**
 ```
-const uri = "postgres://user:secretpass@db.example.com:5432/mydb";
-create_engine('postgresql://postgres:c0mpl3xPwd@host:5432/mydb')
+const uri = "postgres://user:secretpass@db.company.com:5432/mydb";
+create_engine('postgresql://postgres:c0mpl3xPwd@db.company.com:5432/mydb')
 ```
 
 ## Options
@@ -88,14 +88,15 @@ create_engine('postgresql://postgres:c0mpl3xPwd@host:5432/mydb')
 
 This rule includes several mechanisms to prevent false positives:
 
-1. **Variable Pattern Detection**: Automatically ignores common variable patterns like `${PASSWORD}`, `{password}`, `{{username}}`
+1. **Variable Pattern Detection**: Automatically ignores common variable patterns like `${PASSWORD}`, `$password`, `{password}`, `{{username}}` in the password, and `${HOST}` in the host
 2. **Placeholder Detection**: Skips common placeholder values like `password`, `username`, `YOUR_PASSWORD`, etc.
 3. **Identical Credential Detection**: Skips credentials whose username and password are exactly the same
 4. **Repetitive Password Detection**: Skips passwords made by repeating the same character
 5. **Minimum Length**: Requires passwords to be at least 4 characters long to reduce noise
-6. **Bracket and Mask Detection**: Skips a password in brackets, such as `[YOUR-PASSWORD]` and `<password>`, and a masked password, such as `***`
-7. **Local Host Detection**: Skips a database of the local machine (`localhost`, `127.0.0.1`, `[::1]`, `0.0.0.0`, `host.docker.internal`), and a host name without a dot, such as the service name `db` of Docker Compose. The password is useful only inside that machine or network. If a connection string has many hosts, all of them must be local. A connection string with the `host` or `hostaddr` option, such as `?host=/cloudsql/...`, is reported.
+6. **Bracket and Mask Detection**: Skips a password in brackets, such as `[YOUR-PASSWORD]` and `<password>`, in bold of Markdown, such as `**password**`, and a masked password, such as `***`
+7. **Local Host Detection**: Skips a database of the local machine (`localhost`, `127.0.0.1`, `[::1]`, `0.0.0.0`, `host.docker.internal`), and a host name without a dot, such as the service name `db` of Docker Compose. The password is useful only inside that machine or network. If a connection string has many hosts, all of them must be local, an example, or a variable. A connection string with the `host` or `hostaddr` option, such as `?host=/cloudsql/...`, is reported.
 8. **Regular Expression Detection**: Skips a regular expression that parses a connection string, such as `postgres://([^:]+):([^@]+)@`
+9. **Example Domain Detection**: Skips a host in a domain that [RFC 2606](https://www.rfc-editor.org/rfc/rfc2606) reserves for documents and tests: `example.com`, `example.net`, `example.org`, `.example`, `.test`, `.invalid`, and `.localhost`. No real database has such a name.
 
 A private IP address and a name such as `db.internal` are reported, because many machines can connect to them.
 
@@ -107,4 +108,5 @@ postgresql://{username}:{password}@host:5432/db
 postgresql://postgres:postgres@localhost:5432/db
 postgresql://postgres:[YOUR-PASSWORD]@db.abcdefghijklmnop.supabase.co:5432/postgres
 postgresql://app:s3cr3tPwd@db:5432/app
+postgresql://app:s3cr3tPwd@db.example.com:5432/app
 ```

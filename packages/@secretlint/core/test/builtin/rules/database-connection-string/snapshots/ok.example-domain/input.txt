@@ -1,0 +1,10 @@
+# The domains that RFC 2606 reserves
+DATABASE_URL="postgresql://app:m42ploz2wd@db.example.com:5432/app"
+DATABASE_URL=postgres://app:m42ploz2wd@example.org/app
+MONGO_URI=mongodb+srv://app:m42ploz2wd@cluster0.example.net/app?retryWrites=true
+MYSQL_URL=mysql://app:m42ploz2wd@mysql.test:3306/app
+MYSQL_URL=mysql://app:m42ploz2wd@DB.EXAMPLE:3306/app
+DATABASE_URL=postgres://app:m42ploz2wd@db.invalid/app
+DATABASE_URL=postgres://app:m42ploz2wd@db.localhost:5432/app
+# All hosts are an example or local
+MONGO_URI=mongodb://app:m42ploz2wd@db1.example.com:27017,db2.example.com:27017,localhost:27017/app
