@@ -8,7 +8,7 @@ export type LinePattern = {
     /**
      * It has no state: `test()` does not depend on the calls before it
      */
-    readonly tester: RegExp;
+    readonly getTester: () => RegExp;
 };
 export type LineCheckView<P> = {
     readonly matcher: KeywordMatcher | undefined;
@@ -104,7 +104,7 @@ export const hasLineMatchInBytes = <P extends LinePattern>(
     hits: KeywordHits,
     bytes: Uint8Array,
     contentStart: number,
-    test: (pattern: P, line: string) => boolean = (pattern, line) => pattern.tester.test(line),
+    test: (pattern: P, line: string) => boolean = (pattern, line) => pattern.getTester().test(line),
 ): boolean => {
     return someKeywordLine(
         view,
