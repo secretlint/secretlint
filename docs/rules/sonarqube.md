@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 SonarQube token is detected. The token is `squ_` (user), `sqp_` (project analysis), or `sqa_` (global analysis) followed by 40 hexadecimal characters.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-sqp_0000000000000000000000000000000000000000
+sqp_****
 ```
 
 ## Options

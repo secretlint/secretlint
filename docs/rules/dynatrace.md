@@ -26,10 +26,10 @@ Via `.secretlintrc.json`
 Dynatrace access token or OAuth client secret is detected. It is a prefix such as `dt0c01`, `.`, 24 characters, `.`, and 64 characters of `[A-Z0-9]`.
 The part before the last `.` is the token identifier, which is not a secret, so this rule does not report it alone.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-dt0c01.000000000000000000000000.0000000000000000000000000000000000000000000000000000000000000000
+dt0c01.****.****
 ```
 
 ## Options

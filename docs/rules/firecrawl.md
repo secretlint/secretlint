@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 Firecrawl API key is detected. The key is `fc-` followed by 32 hexadecimal characters.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-fc-00000000000000000000000000000000
+fc-****
 ```
 
 ## Options

@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 Together AI API key is detected. The key is `tgo_v1_` (organization) or `tgp_v1_` (project) followed by 43 characters of `[A-Za-z0-9_-]`.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-tgp_v1_0000000000000000000000000000000000000000000
+tgp_v1_****
 ```
 
 ## Options

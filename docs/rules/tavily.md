@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 Tavily API key is detected. The key is `tvly-`, an optional `dev-` or `prod-`, and 32 characters, or 5 to 6 characters, `-`, and 42 characters.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-tvly-dev-00000000000000000000000000000000
+tvly-dev-****
 ```
 
 ## Options

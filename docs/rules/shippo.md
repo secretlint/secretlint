@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 Shippo API key is detected. The key is `shippo_live_` or `shippo_test_` followed by 40 hexadecimal characters.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-shippo_live_0000000000000000000000000000000000000000
+shippo_live_****
 ```
 
 ## Options

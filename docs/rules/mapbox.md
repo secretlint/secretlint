@@ -26,10 +26,10 @@ Via `.secretlintrc.json`
 Mapbox secret access token is detected. The token is `sk.`, a payload that starts with `eyJ1Ijoi`, `.`, and 22 characters.
 A public token (`pk.`) is for web pages, so this rule does not report it.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-sk.eyJ1Ijoi00000000000000000000000000000000000000000000000000.0000000000000000000000
+sk.eyJ1Ijoi****.****
 ```
 
 ## Options

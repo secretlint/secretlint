@@ -26,10 +26,10 @@ Via `.secretlintrc.json`
 Langfuse secret key is detected. The key is `sk-lf-` followed by a UUID.
 A public key (`pk-lf-`) is not a secret, so this rule does not report it.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-sk-lf-00000000-0000-0000-0000-000000000000
+sk-lf-****
 ```
 
 ## Options

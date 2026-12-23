@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 Neon API key is detected. The key is `napi_` followed by 64 characters of `[a-z0-9]`.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-napi_0000000000000000000000000000000000000000000000000000000000000000
+napi_****
 ```
 
 ## Options

@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 URL of a Discord webhook is detected. Anyone who has the URL can post messages to the channel.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-https://discord.com/api/webhooks/000000000000000000/00000000000000000000000000000000000000000000000000000000000000000000
+https://discord.com/api/webhooks/****/****
 ```
 
 ## Options

@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 Paddle API key is detected. The key is `pdl_live_apikey_` or `pdl_sdbx_apikey_`, 26 characters, `_`, 22 characters, `_`, and 3 characters.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-pdl_live_apikey_00000000000000000000000000_0000000000000000000000_000
+pdl_live_apikey_****_****_000
 ```
 
 ## Options

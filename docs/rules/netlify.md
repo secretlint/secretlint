@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 Netlify access token is detected. The token is `nfp_`, `nfc_`, `nfo_`, `nfu_`, or `nfb_` followed by 36 characters of `[A-Za-z0-9]`.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-nfp_000000000000000000000000000000000000
+nfp_****
 ```
 
 ## Options

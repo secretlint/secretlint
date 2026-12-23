@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 Polar access token is detected. The token is `polar_oat_` (organization) or `polar_pat_` (personal) followed by 43 characters of `[A-Za-z0-9]`.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-polar_oat_0000000000000000000000000000000000000000000
+polar_oat_****
 ```
 
 ## Options

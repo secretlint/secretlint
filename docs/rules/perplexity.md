@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 Perplexity API key is detected. The key is `pplx-` followed by 48 characters of `[A-Za-z0-9]`.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-pplx-000000000000000000000000000000000000000000000000
+pplx-****
 ```
 
 ## Options

@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 Sourcegraph access token is detected. The token is `sgp_`, an optional instance identifier, and 40 hexadecimal characters.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-sgp_0000000000000000000000000000000000000000
+sgp_****
 ```
 
 ## Options

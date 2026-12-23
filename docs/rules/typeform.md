@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 Typeform personal access token is detected. The token is `tfp_` followed by 40 to 60 characters of `[A-Za-z0-9_-]`.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-tfp_0000000000000000000000000000000000000000
+tfp_****
 ```
 
 ## Options

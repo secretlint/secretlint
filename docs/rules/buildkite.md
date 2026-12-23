@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 Buildkite API access token is detected. The token is `bkua_` followed by 40 characters of `[a-z0-9]`.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-bkua_0000000000000000000000000000000000000000
+bkua_****
 ```
 
 ## Options

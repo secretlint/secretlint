@@ -26,10 +26,10 @@ Via `.secretlintrc.json`
 Secret key of [age](https://github.com/FiloSottile/age) is detected. The key is `AGE-SECRET-KEY-1` or `AGE-SECRET-KEY-PQ-1` followed by 58 characters.
 A recipient (`age1...`) is a public key, so this rule does not report it.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-AGE-SECRET-KEY-1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ
+AGE-SECRET-KEY-1****
 ```
 
 ## Options

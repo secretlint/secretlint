@@ -25,10 +25,10 @@ Via `.secretlintrc.json`
 
 Fly.io access token is detected. The token is `fm2_` followed by base64 characters, with an optional `FlyV1 ` before it.
 
-**NG** examples:
+**NG** examples (`****` is the rest of the token):
 
 ```
-FlyV1 fm2_000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+FlyV1 fm2_****
 ```
 
 ## Options
