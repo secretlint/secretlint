@@ -86,8 +86,10 @@
 
 合計値は`{ type, id, count, duration, maxDuration }`である。対象のない種類では`id`は`undefined`になる。時間はミリ秒である。
 
-要約は`{ total, files, phases, rules, patterns, slowestFiles }`である。
+要約は`{ total, startup, peakMemory, files, phases, rules, patterns, slowestFiles }`である。
 
+- `startup`: コマンドが始まったときの`performance.now()`。単位はミリ秒で、起点はプロセスの開始である
+- `peakMemory`: 要約を作るときの`process.resourceUsage().maxRSS`。単位はバイトである。この2つはプロセスの値であり、プロファイラは記録しない
 - `phases`: `{ name, depth, duration, percent, count }`
 - `rules`: `{ ruleId, duration, files }`
 - `patterns`: `{ ruleId, index, pattern, duration, runDuration, runs, matches, lineTestDuration, lineTests }`。`duration`は`runDuration + lineTestDuration`である

@@ -13,7 +13,7 @@
 
 ### 前提知識
 
-`bun build --compile`と、[設定の読み込み](../config-loading/requirements.ja.md)で説明している`@secretlint/resolver`のフック。
+`bun build --compile --aot`（[BunのAOT](https://bun.com/docs/compiler/aot)）と、[設定の読み込み](../config-loading/requirements.ja.md)で説明している`@secretlint/resolver`のフック。
 
 ### このドキュメントで扱わないこと
 
@@ -21,7 +21,7 @@
 
 ## 実装方針
 
-実行ファイルは、`secretlint`のCLIをBunで1つの実行ファイルにコンパイルしたものです。SARIFのフォーマッターを`node_modules`ではなく実行ファイルから提供するために、resolverのフックを使います。組み込みルールは`@secretlint/core`に含まれており、BunはCLIの一部として`@secretlint/core`をバンドルします。
+実行ファイルは、`secretlint`のCLIを、Bunであらかじめ機械語にコンパイルして（AOT）1つにまとめた実行ファイルです。SARIFのフォーマッターを`node_modules`ではなく実行ファイルから提供するために、resolverのフックを使います。組み込みルールは`@secretlint/core`に含まれており、BunはCLIの一部として`@secretlint/core`をバンドルします。
 ソースは`publish/binary-compiler/`にあります。
 
 ### エントリーポイント
@@ -41,11 +41,25 @@
 このパッケージ名に対して、パッケージ名そのものをURLとして返すresolveフックと、importしたモジュールを返すimportフックを登録します。
 フォーマッターの読み込みは`@secretlint/resolver`を通してパッケージ名を解決・importするため、このパッケージ名でファイルシステムを探すことはありません。ほかのパッケージ名は通常どおり解決されます。
 
+### コンパイラーに渡すTypeScriptのソース
+
+Bunは、ビルド済みのJavaScriptを読むよりも、TypeScriptのソースから型を読むほうが速い機械語を作れます。
+そこで、workspaceの各パッケージは、`exports`の最初の条件に`"aot"`を持ち、`"aot": "./src/index.ts"`のようにソースを指します。この条件を使うのは`bun compile`と`bun build --aot`だけです（[Bun: libraries](https://bun.com/docs/compiler/libraries)）。Node.js、TypeScript、バンドラーはこの条件を知らないので次の条件を使い、これまでどおりビルド済みのJavaScriptを読み込みます。
+各パッケージはもともと`src/`を公開しているため、公開するファイルは増えません。公開したパッケージを使ってコンパイルするプログラムでも、同じ機械語になります。
+`exports`に入口を増やすときは、この条件も必要です。なくてもビルドはできますが、その入口はJavaScriptからコンパイルされます。
+
+### ディスクから読み込むコード
+
+`--aot-allow-code-from-disk`を付けると、実行ファイルはJavaScriptやTypeScriptの設定ファイル、カスタムルール、カスタムのフォーマッターを読み込めます。AOTの実行ファイルにはJITコンパイラーがないため、Bunはこれらのコードをインタープリターで実行します。
+`--root ../..`は、リポジトリのルートを指定します。指定しないと、バンドルしたパッケージがルートの外になり、`node_modules`のパッケージを解決する起点のパスが正しくなりません。
+
 ### ビルドとリリース
 
-`build-binary.sh`は、`linux-x64`、`linux-arm64`、`windows-x64`、`darwin-x64`、`darwin-arm64`のそれぞれについて`bun build --compile`を実行し、`secretlint-<version>-sha256sum.txt`を書き出します。
-リリースワークフローの`publish-binary`ジョブは、npmパッケージの公開後に実行ファイルをビルドし、GitHubのリリースにアップロードします。
-`test.sh`は、`--init`、設定ファイルがすでにある場合と`--cwd`を付けた場合の`--init`、`--version`、`--help`、`**/*`のlint、および`mask-result`フォーマッターの大きな出力が最後まで書き出されることを確認します。
+BunはAOTでほかのプラットフォーム向けにコンパイルできないため、`build-binary.sh`は、実行した環境のプラットフォーム向けの実行ファイルをビルドします。
+リリースワークフローの`publish-binary`ジョブは、`linux-x64`、`linux-arm64`、`windows-x64`、`darwin-x64`、`darwin-arm64`のそれぞれのマシンで動きます。npmパッケージの公開後に、実行ファイルをビルドしてテストします。
+`create-release`ジョブは、実行ファイルを集め、5つすべてがあることを確かめ、`secretlint-<version>-sha256sum.txt`を書き出して、GitHubのリリースにアップロードします。
+テストワークフローの`binary-test`ジョブは、プルリクエストごとに、同じプラットフォームで実行ファイルをビルドしてテストします。
+`test.sh`は、`--init`、設定ファイルがすでにある場合と`--cwd`を付けた場合の`--init`、`--version`、`--help`、`**/*`のlint、ワーカースレッド、`node_modules`にあるルールとJSON・JavaScript・TypeScriptの設定の組み合わせ、SARIFのフォーマッター、および`mask-result`フォーマッターの大きな出力が最後まで書き出されることを確認します。
 
 ## アーキテクチャ・シーケンス図
 
@@ -92,6 +106,17 @@ CLIと同じです。`--init`は作業ディレクトリにファイルを1つ�
 `@secretlint/core`とフォーマッターのバージョンはビルド時のworkspaceのバージョンになるため、同じリリースの実行ファイルとnpmパッケージには同じルールが含まれます。
 
 ## 検討した代替手段
+
+### `--aot`を付けない`bun build --compile`
+
+以前の設計です。1台のマシンですべてのプラットフォーム向けにビルドでき、JITコンパイラーがカスタムルールのコードを速くします。AOTを選んだのは、実行ファイルの大きさが約半分になり、起動が約5倍速くなり、大きなリポジトリのlintも速くなるためです。
+JITの実行ファイルは、`--compile-autoload-package-json`を付けないと実行時に`package.json`を読まないため、`node_modules`のカスタムルールを読み込めませんでした。また、現在のディレクトリの`.env`と`bunfig.toml`を読み込んでいました。`bunfig.toml`はスクリプトを実行できます。
+
+### `--trim`
+
+ビルドで使われていないランタイムの部分を取り除き、実行ファイルを小さくします。カスタムルールがその部分を使う可能性があるため、選びませんでした。`node:vm`と`Intl`のロケールがなくなることを確認しています。
+
+### 組み込みルールのフック
 
 組み込みルールを`@secretlint/core`に移す前は、recommendプリセットとpatternルールもresolverのフックで提供していました。この方法ではフックに登録したパッケージしか使えないため、canaryプリセットや、ルールを個別のIDで指定する設定は使えませんでした。`@secretlint/core`からルールを見つける方法にしたことで、npmパッケージとの違いがなくなりました。
 

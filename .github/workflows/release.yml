@@ -94,7 +94,22 @@ jobs:
   publish-binary:
     needs: [publish]
     if: needs.publish.outputs.exists_tag == 'false'
-    runs-on: ubuntu-latest
+    # bun compiles to machine code only for the platform that it runs on
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            runner: ubuntu-latest
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+          - platform: windows-x64
+            runner: windows-latest
+          - platform: darwin-arm64
+            runner: macos-15
+          - platform: darwin-x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions: {}
     steps:
@@ -118,14 +133,16 @@ jobs:
         with:
           bun-version-file: "./publish/binary-compiler/.bun-version"
           no-cache: true
-      - name: Build binary
-        run: bun run build-binary
+      - name: Build and test binary
+        shell: bash
+        run: bun run test:binary
         working-directory: ./publish/binary-compiler
       - name: Upload binary artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: binary-dist
+          name: binary-dist-${{ matrix.platform }}
           path: ./publish/binary-compiler/dist/**
+          if-no-files-found: error
 
   publish-docker:
     needs: [publish]
@@ -269,8 +286,20 @@ jobs:
       - name: Download binary artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: binary-dist
+          pattern: binary-dist-*
           path: ./binary-dist
+          merge-multiple: true
+      - name: Create the checksum file
+        env:
+          VERSION: ${{ needs.publish.outputs.version }}
+        working-directory: ./binary-dist
+        run: |
+          binaries=(secretlint-*)
+          if [ "${#binaries[@]}" -ne 5 ]; then
+            echo "::error::expected the binaries of 5 platforms: ${binaries[*]}"
+            exit 1
+          fi
+          sha256sum "${binaries[@]}" > "secretlint-${VERSION}-sha256sum.txt"
       # The body of the release pull request is the release note.
       # gh uploads the assets to a draft and then publishes it, so this works with immutable releases.
       - name: Create Release

@@ -31,6 +31,7 @@
     "types": "./module/index.d.ts",
     "exports": {
         ".": {
+            "aot": "./src/index.ts",
             "import": {
                 "types": "./module/index.d.ts",
                 "default": "./module/index.js"
@@ -38,6 +39,7 @@
             "default": "./module/index.js"
         },
         "./cli": {
+            "aot": "./src/cli.ts",
             "import": {
                 "types": "./module/cli.d.ts",
                 "default": "./module/cli.js"

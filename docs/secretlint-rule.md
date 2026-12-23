@@ -408,6 +408,7 @@ $ secretlint --profile "**/*"
 ```
 
 `--profile` prints a summary of the run. Its size does not depend on the number of files.
+The first two lines have the total time, the time to start before the command runs, and the peak memory.
 
 - **Phase**: where the time goes: loading the config, searching files, reading files, the keyword scan that all rules share, and so on
 - **Rule**: the time of each rule

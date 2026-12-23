@@ -18,6 +18,7 @@
     "type": "module",
     "exports": {
         ".": {
+            "aot": "./src/node.ts",
             "import": {
                 "types": "./module/node.d.ts",
                 "browser": "./module/browser.js",

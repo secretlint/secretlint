@@ -20,6 +20,7 @@
     "type": "module",
     "exports": {
         ".": {
+            "aot": "./src/index.ts",
             "import": {
                 "types": "./module/index.d.ts",
                 "default": "./module/index.js"

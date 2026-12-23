@@ -35,12 +35,13 @@ The script uses only the built-in modules of Node.js, so it runs on a fresh chec
 
 The main flow of the script is:
 
-1. **Builds.** The head is the working tree. The script runs `pnpm run build` in it unless `--no-build` is given. The base is a commit: the script resolves `--base` (default `origin/master`, or `master` when there is no remote branch) to a commit, and creates a detached worktree of it in the cache directory with `git worktree add`. It runs `pnpm install --frozen-lockfile` and `pnpm run build` there. A worktree of the same commit that has been built is reused.
-2. **Sets.** The small set is `examples/benchmark/targets` of the head. For another set, the script creates a directory in the cache directory, runs `git init`, `git fetch --depth 1 <url> <commit>`, and `git checkout FETCH_HEAD`, and writes a marker file when the checkout is complete. A directory with the marker is reused, so a set is downloaded once. `--set` selects the sets, separated by commas; the default is all sets.
+1. **Builds.** The head is the working tree. The script runs `pnpm run build` in it unless `--no-build` is given. The base is a commit: the script resolves `--base` (default `origin/main`, or `main` when there is no remote branch) to a commit, and creates a detached worktree of it in the cache directory with `git worktree add`. It runs `pnpm install --frozen-lockfile` and `pnpm run build` there. A worktree of the same commit that has been built is reused.
+   With `--target binary`, the script also runs `bun run build-binary` of each build in `publish/binary-compiler`, and runs the binary of the platform instead of `node` with the CLI in the next steps. The binary of the base is kept with its worktree.
+2. **Sets.** The tiny set is one `README.md` in `examples/benchmark/targets` of the head. The small set is `examples/benchmark/targets` of the head. For another set, the script creates a directory in the cache directory, runs `git init`, `git fetch --depth 1 <url> <commit>`, and `git checkout FETCH_HEAD`, and writes a marker file when the checkout is complete. A directory with the marker is reused, so a set is downloaded once. `--set` selects the sets, separated by commas; the default is all sets.
 3. **Lint runs.** For each set and each build, the script runs the CLI of the build once in the directory of the set:
    `node <build>/packages/secretlint/bin/secretlint.js "**/*" --secretlintrc <head>/examples/benchmark/.secretlintrc.json --profile --format json --output <tmp>/results.json`.
    With `--profile`, the standard output is the profile as JSON and `--output` gets the lint results, so one run gives both. The number of line tests of the profile is not compared: with worker threads, it depends on which thread reads which file (measured on vscode: 18,993 and 18,955 in two runs of the same build). The runs and the matches of a pattern are the same in every run. Both builds use the configuration file of the head, and each build resolves the canary preset to its own rules.
-4. **Run time.** When `hyperfine` is on `PATH`, the script runs `hyperfine --ignore-failure --warmup 1 --runs <n> --export-json <tmp>/time.json` in the directory of the set with the two commands of the lint without `--profile` (`--format json --output /dev/null`): first all runs of the base, then all runs of the head. `--ignore-failure` is needed because the exit status is 1 when the lint finds a secret. Each argument of the commands is quoted for the shell, so the glob is passed to Secretlint as it is and a path with a space works. The default runs are 10 for small and medium, 5 for large, and 3 for huge; `--runs` overrides them.
+4. **Run time.** When `hyperfine` is on `PATH`, the script runs `hyperfine --shell none --warmup 1 --runs <n> --export-json <tmp>/time.json` in the directory of the set with the two commands of the lint without `--profile` (`--format json --output /dev/null`): first all runs of the base, then all runs of the head. The exit status is 0 with `--output` even when the lint finds a secret, so another status is a failure and stops the comparison. hyperfine runs the commands without a shell, so the same quotes work on every platform. Each argument of the commands is quoted, so the glob is passed to Secretlint as it is and a path with a space works. The default runs are 30 for tiny, 10 for small and medium, 5 for large, and 3 for huge; `--runs` overrides them.
 5. **Differences.** The script compares the two profiles and the two lint results (see Data model) and writes Markdown to the standard output and JSON to `--json <path>` (default: `compare-result.json` in the current directory).
 
 A build failure, a failure to download a set, or a lint run that ends with the exit status 2 stops the script with the exit status 2 and a message that names the build or the set. The script writes no output then. When `hyperfine` is not found, the run time section says that it was not measured, and the exit status is 0.
@@ -68,7 +69,7 @@ sequenceDiagram
     Script-->>Dev: Markdown (stdout), JSON (--json)
 ```
 
-In CI, each set is one job of a matrix. Each job builds both builds, because sharing a build between jobs would mean uploading the packages and their `node_modules` as an artifact, which is much larger than the source, and every job would wait for one build job.
+In CI, each set of the npm package is one job of a matrix, with the tiny set in the job of the small set, and the binary is one job. Each job builds both builds, because sharing a build between jobs would mean uploading the packages and their `node_modules` as an artifact, which is much larger than the source, and every job would wait for one build job.
 
 ## Data model and ER diagrams
 
@@ -79,12 +80,14 @@ type CompareResult = {
     base: { ref: string; commit: string };
     head: { commit: string; dirty: boolean };
     sets: SetResult[];
+    binarySize?: { base: number; head: number }; // bytes, only when the target is the binary
 };
 type SetResult = {
-    name: "small" | "medium" | "large" | "huge";
-    repository: string | null; // null for small
+    target: "node" | "binary";
+    name: "tiny" | "small" | "medium" | "large" | "huge";
+    repository: string | null; // null for tiny and small
     commit: string | null;
-    label: string | null; // the label in compare-sets.json; null for small
+    label: string | null; // the label in compare-sets.json; null for tiny and small
     files: { base: number; head: number };
     patterns: PatternDiff[]; // only the patterns whose numbers differ
     rules: RuleDiff[]; // the number of files of each rule, only when it differs
@@ -125,10 +128,11 @@ The commits of the base, the head, and each set are links to the commit on GitHu
 ### Command
 
 ```
-pnpm run compare [--base <ref>] [--set small,medium,large,huge] [--runs <n>] [--json <path>] [--cache-dir <dir>] [--no-build]
+pnpm run compare [--base <ref>] [--target node|binary] [--set tiny,small,medium,large,huge] [--runs <n>] [--json <path>] [--cache-dir <dir>] [--no-build]
 ```
 
-- `--base`: a Git ref or commit. Default: `origin/master`, else `master`.
+- `--base`: a Git ref or commit. Default: `origin/main`, else `main`.
+- `--target`: what runs the lint. `node` is the npm package, and `binary` is the single-executable binary, which needs Bun. Default: `node`.
 - `--set`: the sets. Default: all.
 - `--runs`: the runs of each command for hyperfine, for every set.
 - `--json`: the path of the JSON output.
@@ -144,8 +148,8 @@ Exit status: 0 when the comparison is written, whatever the differences are; 2 w
 
 - `on: pull_request` with `paths`: `packages/**`, `examples/benchmark/**`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.github/workflows/profile-benchmark.yml`, and `!**/*.md`.
 - `permissions: contents: read` for the workflow. No step uses `secrets`.
-- The job `compare` with `strategy.matrix.set: [small, medium, large, huge]` and `fail-fast: false`, on `ubuntu-latest`, `timeout-minutes: 30`. The name of each job is the set, so a check of the pull request reads `Profile and benchmark / medium`.
-- Steps: checkout with `persist-credentials: false` and `fetch-depth: 0` (the base commit is needed); pnpm and Node.js as in `test.yml`; `sudo apt-get install -y hyperfine`; `pnpm install --frozen-lockfile`; then the script with `--set ${{ matrix.set }}` (its Markdown goes to the log); then the JSON uploaded as the artifact `profile-benchmark-<set>`.
+- The job `compare` with a matrix of a name, sets, and a target, and `fail-fast: false`: `small` (tiny and small), `medium`, `large`, and `huge` for the npm package, and `binary` (tiny, medium, and large) for the binary, on `ubuntu-latest`, `timeout-minutes: 30`. The name of the matrix is the name of the job, so a check of the pull request reads `Profile and benchmark / medium`.
+- Steps: checkout with `persist-credentials: false` and `fetch-depth: 0` (the base commit is needed); pnpm and Node.js as in `test.yml`; `sudo apt-get install -y hyperfine`; `pnpm install --frozen-lockfile`; then the script with the target and the sets of the matrix (its Markdown goes to the log); then the JSON uploaded as the artifact `profile-benchmark-<name>`.
 - The job `summary` (`Profile and benchmark / summary`) runs after the jobs of the sets, also when one of them failed. It downloads the JSON outputs and appends the Markdown of `--render` with all of them to `$GITHUB_STEP_SUMMARY`, so the summary of the run has one comparison with all sets. It says so when a set has no result.
 - The base commit is passed through an environment variable from `github.event.pull_request.base.sha`, not written into the shell command.
 
@@ -165,6 +169,7 @@ The sets are public repositories at fixed commits:
 
 | Set | Repository | Commit | Files (git ls-files) |
 | --- | --- | --- | --- |
+| tiny | `examples/benchmark/targets/js-primer/README.md` | (the head) | 1 |
 | small | `examples/benchmark/targets` | (the head) | about 600 |
 | medium | https://github.com/facebook/react | `61aa00df822d0eb76d0362eb8b6fdd3527693efe` (v19.3.1) | 7,222 |
 | large | https://github.com/microsoft/vscode | `69047191fc427f2f92828279aae1d90d8eeda7ab` (1.146.0) | 21,005 |

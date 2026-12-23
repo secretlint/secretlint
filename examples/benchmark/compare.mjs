@@ -11,7 +11,10 @@ import { parseArgs } from "node:util";
 
 const BENCHMARK_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(BENCHMARK_DIR, "../..");
-const SET_NAMES = ["small", "medium", "large", "huge"];
+const BINARY_DIR = "publish/binary-compiler";
+const SET_NAMES = ["tiny", "small", "medium", "large", "huge"];
+const TARGET_NAMES = ["node", "binary"];
+const TINY_RUNS = 30;
 const SMALL_RUNS = 10;
 const SLOWER_RATIO = 1.3;
 const FASTER_RATIO = 0.77;
@@ -67,6 +70,7 @@ const parseOptions = () => {
         options: {
             base: { type: "string" },
             set: { type: "string" },
+            target: { type: "string", default: "node" },
             runs: { type: "string" },
             json: { type: "string", default: "compare-result.json" },
             "cache-dir": { type: "string" },
@@ -80,8 +84,10 @@ const parseOptions = () => {
             [
                 "Usage: pnpm run compare [options]",
                 "",
-                "  --base <ref>        base Git ref or commit (default: origin/master, else master)",
+                "  --base <ref>        base Git ref or commit (default: origin/main, else main)",
                 `  --set <names>       sets separated by commas: ${SET_NAMES.join(",")} (default: all)`,
+                "  --target <name>     what runs the lint: node (the npm package) or binary (the single-executable binary,",
+                "                      which needs Bun). Default: node",
                 "  --runs <n>          runs of each build for hyperfine (default: per set)",
                 "  --json <path>       path of the JSON output (default: compare-result.json)",
                 "  --cache-dir <dir>   where the base build and the sets are kept",
@@ -99,6 +105,9 @@ const parseOptions = () => {
             throw new CompareError(`Unknown set: ${name}. Sets: ${SET_NAMES.join(", ")}`);
         }
     }
+    if (!TARGET_NAMES.includes(values.target)) {
+        throw new CompareError(`Unknown target: ${values.target}. Targets: ${TARGET_NAMES.join(", ")}`);
+    }
     const runs = values.runs === undefined ? undefined : Number(values.runs);
     if (runs !== undefined && !(Number.isInteger(runs) && runs >= 2)) {
         throw new CompareError(`--runs must be an integer of 2 or more: ${values.runs}`);
@@ -109,6 +118,7 @@ const parseOptions = () => {
     return {
         base: values.base,
         sets,
+        target: values.target,
         runs,
         jsonPath: path.resolve(values.json),
         cacheDir: path.resolve(cacheDir),
@@ -118,7 +128,7 @@ const parseOptions = () => {
 };
 
 const resolveBase = (ref) => {
-    const candidates = ref ? [ref] : ["origin/master", "master"];
+    const candidates = ref ? [ref] : ["origin/main", "main"];
     for (const candidate of candidates) {
         const commit = tryGit(["rev-parse", "--verify", "--quiet", `${candidate}^{commit}`]);
         if (commit) {
@@ -201,16 +211,56 @@ const prepareBase = (base, cacheDir) => {
     return dir;
 };
 
+/**
+ * Build the binary of the platform with the script of the build itself.
+ * A build before the script built one platform makes the binaries of all platforms.
+ */
+const buildBinary = (description, dir) => {
+    log(`building the binary of the ${description}`);
+    runOrFail(`build of the binary of the ${description}`, "bun", ["run", "build-binary"], {
+        cwd: path.join(dir, BINARY_DIR),
+    });
+};
+
+const prepareBaseBinary = (baseDir) => {
+    const marker = `${baseDir}.binary-built`;
+    const isReady = () => fs.existsSync(marker) && fs.existsSync(path.join(baseDir, BINARY_DIR, "dist"));
+    if (isReady()) {
+        return;
+    }
+    withCacheLock(baseDir, () => {
+        if (isReady()) {
+            return;
+        }
+        buildBinary("base", baseDir);
+        fs.writeFileSync(marker, "");
+    });
+};
+
 const readSetDefinitions = () => JSON.parse(fs.readFileSync(path.join(BENCHMARK_DIR, "compare-sets.json"), "utf8"));
 
 const prepareSet = (name, definitions, cacheDir) => {
-    if (name === "small") {
+    const targetsDir = path.join(BENCHMARK_DIR, "targets");
+    if (name === "tiny") {
+        // one small file: the time is the time to start
         return {
             name,
+            glob: "README.md",
             repository: null,
             commit: null,
             label: null,
-            dir: path.join(BENCHMARK_DIR, "targets"),
+            dir: path.join(targetsDir, "js-primer"),
+            runs: TINY_RUNS,
+        };
+    }
+    if (name === "small") {
+        return {
+            name,
+            glob: "**/*",
+            repository: null,
+            commit: null,
+            label: null,
+            dir: targetsDir,
             runs: SMALL_RUNS,
         };
     }
@@ -245,6 +295,7 @@ const prepareSet = (name, definitions, cacheDir) => {
     }
     return {
         name,
+        glob: "**/*",
         repository: definition.repository,
         commit: definition.commit,
         label: definition.label,
@@ -253,20 +304,33 @@ const prepareSet = (name, definitions, cacheDir) => {
     };
 };
 
-const secretlintBin = (buildDir) => path.join(buildDir, "packages/secretlint/bin/secretlint.js");
+const binaryPath = (buildDir) => {
+    const { version } = JSON.parse(fs.readFileSync(path.join(buildDir, "package.json"), "utf8"));
+    const platform = process.platform === "win32" ? "windows" : process.platform;
+    const extension = process.platform === "win32" ? ".exe" : "";
+    return path.join(buildDir, BINARY_DIR, "dist", `secretlint-${version}-${platform}-${process.arch}${extension}`);
+};
+/**
+ * The command and its first arguments that run the CLI of a build
+ */
+const cliCommand = (buildDir, target) =>
+    target === "binary"
+        ? [binaryPath(buildDir)]
+        : [process.execPath, path.join(buildDir, "packages/secretlint/bin/secretlint.js")];
 const configPath = () => path.join(BENCHMARK_DIR, ".secretlintrc.json");
 
 /**
  * Lint the set once with --profile: stdout is the profile, and --output gets the lint results.
  */
-const lintWithProfile = (buildName, buildDir, set, tmpDir) => {
+const lintWithProfile = (buildName, buildDir, target, set, tmpDir) => {
+    const [command, ...commandArgs] = cliCommand(buildDir, target);
     const resultsPath = path.join(tmpDir, `${set.name}-${buildName}-results.json`);
     log(`linting ${set.name} with the ${buildName}`);
     const result = run(
-        process.execPath,
+        command,
         [
-            secretlintBin(buildDir),
-            "**/*",
+            ...commandArgs,
+            set.glob,
             "--secretlintrc",
             configPath(),
             "--profile",
@@ -314,13 +378,12 @@ const toFindings = (results, setDir) => {
 
 const shellQuote = (value) => `'${String(value).replaceAll("'", "'\\''")}'`;
 
-const measureTime = (baseDir, headDir, set, runs, tmpDir) => {
+const measureTime = (baseDir, headDir, target, set, runs, tmpDir) => {
     const timePath = path.join(tmpDir, `${set.name}-time.json`);
     const command = (buildDir) =>
         [
-            process.execPath,
-            secretlintBin(buildDir),
-            "**/*",
+            ...cliCommand(buildDir, target),
+            set.glob,
             "--secretlintrc",
             configPath(),
             "--format",
@@ -335,7 +398,9 @@ const measureTime = (baseDir, headDir, set, runs, tmpDir) => {
         `hyperfine for the set ${set.name}`,
         "hyperfine",
         [
-            "--ignore-failure",
+            // without a shell, hyperfine splits a command by the quotes in the same way on every platform
+            "--shell",
+            "none",
             "--warmup",
             "1",
             "--runs",
@@ -448,9 +513,9 @@ const diffFindings = (baseFindings, headFindings) => {
     };
 };
 
-const compareSet = ({ set, baseDir, headDir, runs, hasHyperfine, tmpDir }) => {
-    const base = lintWithProfile("base", baseDir, set, tmpDir);
-    const head = lintWithProfile("head", headDir, set, tmpDir);
+const compareSet = ({ target, set, baseDir, headDir, runs, hasHyperfine, tmpDir }) => {
+    const base = lintWithProfile("base", baseDir, target, set, tmpDir);
+    const head = lintWithProfile("head", headDir, target, set, tmpDir);
     // the paths of the slowest files are relative to the set, so the JSON does not depend on the machine
     const relativeProfile = (profile) => ({
         ...profile,
@@ -461,6 +526,7 @@ const compareSet = ({ set, baseDir, headDir, runs, hasHyperfine, tmpDir }) => {
     });
     return {
         name: set.name,
+        target,
         repository: set.repository,
         commit: set.commit,
         label: set.label,
@@ -480,7 +546,7 @@ const compareSet = ({ set, baseDir, headDir, runs, hasHyperfine, tmpDir }) => {
         ),
         findings: diffFindings(base.findings, head.findings),
         profiles: { base: relativeProfile(base.profile), head: relativeProfile(head.profile) },
-        time: hasHyperfine ? measureTime(baseDir, headDir, set, runs ?? set.runs, tmpDir) : null,
+        time: hasHyperfine ? measureTime(baseDir, headDir, target, set, runs ?? set.runs, tmpDir) : null,
     };
 };
 
@@ -494,6 +560,7 @@ const escapeCell = (value) =>
         .replace(/[\r\n]+/g, " ");
 
 const formatCount = (value) => (value === null || value === undefined ? "-" : value.toLocaleString("en-US"));
+const formatMB = (value) => (value === undefined ? "-" : `${(value / 1024 / 1024).toFixed(1)} MB`);
 const formatMs = (value) => `${value.toFixed(1)} ms`;
 const shortCommit = (commit) => (commit ? commit.slice(0, 10) : "");
 
@@ -575,6 +642,14 @@ const markdownSummaryTable = (result) => {
     } else {
         rows.push("| Run time | - | - | not measured (hyperfine is not installed) |");
     }
+    // a value of one run of each build. A build before the profile had the value shows "-"
+    const valueRow = (title, format, baseValue, headValue) => {
+        const change =
+            baseValue === undefined || headValue === undefined ? "" : `${(headValue / baseValue).toFixed(2)}x`;
+        rows.push(`| ${title} | ${format(baseValue)} | ${format(headValue)} | ${change} |`);
+    };
+    valueRow("Startup before the CLI (one run)", timeCell, base.startup, head.startup);
+    valueRow("Peak memory (one run)", formatMB, base.peakMemory, head.peakMemory);
     const countRow = (title, baseValue, headValue) =>
         `| ${title} | ${formatCount(baseValue)} | ${formatCount(headValue)} | ${formatChange(baseValue, headValue)} |`;
     rows.push(
@@ -751,10 +826,14 @@ const markdownProfile = (result) => {
 const setSource = (result) =>
     result.repository
         ? `${result.repository.replace("https://github.com/", "")} ${result.label ?? ""} (${commitLink(result.repository, result.commit)})`
-        : "examples/benchmark/targets";
+        : result.name === "tiny"
+          ? "one file of examples/benchmark/targets"
+          : "examples/benchmark/targets";
+
+const setTitle = (result) => (result.target === "binary" ? `${result.name} (binary)` : result.name);
 
 const markdownSet = (result) => [
-    `### ${result.name}: ${setSource(result)}, ${formatCount(result.profiles.head.files)} files`,
+    `### ${setTitle(result)}: ${setSource(result)}, ${formatCount(result.profiles.head.files)} files`,
     "",
     verdictOf(result),
     "",
@@ -767,15 +846,16 @@ const markdownSet = (result) => [
  * One row for each set, so a reader sees all sets at once.
  */
 const markdownOverview = (results) => [
-    "| Set | Result | Run time (base → head) | Findings (base → head) |",
-    "| --- | --- | ---: | ---: |",
+    "| Set | Result | Run time (base → head) | Peak memory (base → head) | Findings (base → head) |",
+    "| --- | --- | ---: | ---: | ---: |",
     ...results.map((result) => {
         const time = result.time
             ? `${formatMs(result.time.base.median)} → ${formatMs(result.time.head.median)} (**${result.time.ratio.toFixed(2)}x**${markText(result.time.mark)})`
             : "-";
         const verdict = verdictOf(result);
         const short = verdict.startsWith("✅") ? "✅ No change" : verdict.replace(/\.$/, "");
-        return `| ${result.name} | ${short} | ${time} | ${formatCount(result.findings.base)} → ${formatCount(result.findings.head)} |`;
+        const memory = `${formatMB(result.profiles.base.peakMemory)} → ${formatMB(result.profiles.head.peakMemory)}`;
+        return `| ${setTitle(result)} | ${short} | ${time} | ${memory} | ${formatCount(result.findings.base)} → ${formatCount(result.findings.head)} |`;
     }),
     "",
 ];
@@ -785,12 +865,23 @@ const SET_ORDER = new Map(SET_NAMES.map((name, index) => [name, index]));
 const toMarkdown = (compareResult) => {
     const repository = repositoryUrl();
     const head = `${commitLink(repository, compareResult.head.commit)}${compareResult.head.dirty ? " with uncommitted changes" : ""}`;
-    const results = [...compareResult.sets].sort((a, b) => SET_ORDER.get(a.name) - SET_ORDER.get(b.name));
+    const results = [...compareResult.sets].sort(
+        (a, b) =>
+            TARGET_NAMES.indexOf(a.target) - TARGET_NAMES.indexOf(b.target) ||
+            SET_ORDER.get(a.name) - SET_ORDER.get(b.name),
+    );
+    const { binarySize } = compareResult;
     return [
         "## Profile and benchmark: base vs head",
         "",
         `Base: ${escapeCell(compareResult.base.ref)} ${commitLink(repository, compareResult.base.commit)}, head: ${head}`,
         "",
+        ...(binarySize
+            ? [
+                  `Size of the binary: ${formatMB(binarySize.base)} → ${formatMB(binarySize.head)} (**${(binarySize.head / binarySize.base).toFixed(2)}x**)`,
+                  "",
+              ]
+            : []),
         ...(results.length > 1 ? markdownOverview(results) : []),
         ...results.flatMap((result) => markdownSet(result)),
     ].join("\n");
@@ -817,7 +908,8 @@ const renderJsonFiles = (jsonPaths) => {
             throw new CompareError("The JSON outputs are of different base or head commits");
         }
     }
-    const merged = { ...first, sets: compareResults.flatMap((compareResult) => compareResult.sets) };
+    const { binarySize } = compareResults.find((compareResult) => compareResult.binarySize) ?? first;
+    const merged = { ...first, binarySize, sets: compareResults.flatMap((compareResult) => compareResult.sets) };
     process.stdout.write(`${toMarkdown(merged)}\n`);
 };
 
@@ -839,12 +931,32 @@ const main = async () => {
     if (options.build) {
         buildRepository("head", REPO_ROOT);
     }
+    if (options.target === "binary") {
+        prepareBaseBinary(baseDir);
+        if (options.build) {
+            buildBinary("head", REPO_ROOT);
+        }
+    }
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-compare-"));
     try {
         const results = sets.map((set) =>
-            compareSet({ set, baseDir, headDir: REPO_ROOT, runs: options.runs, hasHyperfine, tmpDir }),
+            compareSet({
+                target: options.target,
+                set,
+                baseDir,
+                headDir: REPO_ROOT,
+                runs: options.runs,
+                hasHyperfine,
+                tmpDir,
+            }),
         );
         const compareResult = { base, head, sets: results };
+        if (options.target === "binary") {
+            compareResult.binarySize = {
+                base: fs.statSync(binaryPath(baseDir)).size,
+                head: fs.statSync(binaryPath(REPO_ROOT)).size,
+            };
+        }
         fs.writeFileSync(options.jsonPath, `${JSON.stringify(compareResult, null, 2)}\n`);
         process.stdout.write(`${toMarkdown(compareResult)}\n`);
         log(`wrote ${options.jsonPath}`);
