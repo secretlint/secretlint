@@ -8,7 +8,7 @@ export const messages = {
     },
     IncomingWebhook: {
         en: (props: { URL: string }) => `found Slack Incoming Webhook: ${props.URL}`,
-        ja: (props: { TOKEN: string }) => `SlackのIncoming Webhooks: ${props.TOKEN} がみつかりました`,
+        ja: (props: { URL: string }) => `SlackのIncoming Webhooks: ${props.URL} がみつかりました`,
     },
 };
 
