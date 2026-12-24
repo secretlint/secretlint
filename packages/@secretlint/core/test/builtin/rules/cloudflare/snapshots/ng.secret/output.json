@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.secret/input.txt",
     "messages": [
         {
-            "message": "found Cloudflare Account API Token: cfat_aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStT03fa099b",
+            "message": "found Cloudflare Account API Token: cfat_gWnHbJtRyXmHuZkGvRhSmZsKnWaIlSgLxKxWlEkP4c313c5c",
             "range": [
                 98,
                 151
@@ -23,11 +23,11 @@
             "messageId": "CLOUDFLARE_ACCOUNT_API_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/cloudflare.md#CLOUDFLARE_ACCOUNT_API_TOKEN",
             "data": {
-                "TOKEN": "cfat_aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStT03fa099b"
+                "TOKEN": "cfat_gWnHbJtRyXmHuZkGvRhSmZsKnWaIlSgLxKxWlEkP4c313c5c"
             }
         },
         {
-            "message": "found Cloudflare User API Token: cfut_aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStT03fa099b",
+            "message": "found Cloudflare User API Token: cfut_gWnHbJtRyXmHuZkGvRhSmZsKnWaIlSgLxKxWlEkP4c313c5c",
             "range": [
                 178,
                 231
@@ -48,11 +48,11 @@
             "messageId": "CLOUDFLARE_USER_API_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/cloudflare.md#CLOUDFLARE_USER_API_TOKEN",
             "data": {
-                "TOKEN": "cfut_aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStT03fa099b"
+                "TOKEN": "cfut_gWnHbJtRyXmHuZkGvRhSmZsKnWaIlSgLxKxWlEkP4c313c5c"
             }
         },
         {
-            "message": "found Cloudflare Global API Key: cfk_aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStT03fa099b",
+            "message": "found Cloudflare Global API Key: cfk_gWnHbJtRyXmHuZkGvRhSmZsKnWaIlSgLxKxWlEkP4c313c5c",
             "range": [
                 257,
                 309
@@ -73,10 +73,10 @@
             "messageId": "CLOUDFLARE_GLOBAL_API_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/cloudflare.md#CLOUDFLARE_GLOBAL_API_KEY",
             "data": {
-                "TOKEN": "cfk_aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStT03fa099b"
+                "TOKEN": "cfk_gWnHbJtRyXmHuZkGvRhSmZsKnWaIlSgLxKxWlEkP4c313c5c"
             }
         }
     ],
-    "sourceContent": "# Cloudflare API tokens that should be detected\n\n# Account API Token (cfat_)\nCLOUDFLARE_API_TOKEN=cfat_aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStT03fa099b\n\n# User API Token (cfut_)\ncfut_aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStT03fa099b\n\n# Global API Key (cfk_)\ncfk_aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStT03fa099b\n",
+    "sourceContent": "# Cloudflare API tokens that should be detected\n\n# Account API Token (cfat_)\nCLOUDFLARE_API_TOKEN=cfat_gWnHbJtRyXmHuZkGvRhSmZsKnWaIlSgLxKxWlEkP4c313c5c\n\n# User API Token (cfut_)\ncfut_gWnHbJtRyXmHuZkGvRhSmZsKnWaIlSgLxKxWlEkP4c313c5c\n\n# Global API Key (cfk_)\ncfk_gWnHbJtRyXmHuZkGvRhSmZsKnWaIlSgLxKxWlEkP4c313c5c\n",
     "sourceContentType": "text"
 }

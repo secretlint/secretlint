@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.secret/input.txt",
     "messages": [
         {
-            "message": "found Vercel personal access token: vcp_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghij",
+            "message": "found Vercel personal access token: vcp_wPrJmOgVjFtAsJgIuTwE8160963617ybfbgtjgiw",
             "range": [
                 0,
                 44
@@ -23,11 +23,11 @@
             "messageId": "VERCEL_PERSONAL_ACCESS_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/vercel.md#VERCEL_PERSONAL_ACCESS_TOKEN",
             "data": {
-                "ID": "vcp_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghij"
+                "ID": "vcp_wPrJmOgVjFtAsJgIuTwE8160963617ybfbgtjgiw"
             }
         },
         {
-            "message": "found Vercel integration token: vci_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghij",
+            "message": "found Vercel integration token: vci_wPrJmOgVjFtAsJgIuTwE8160963617ybfbgtjgiw",
             "range": [
                 45,
                 89
@@ -48,7 +48,7 @@
             "messageId": "VERCEL_INTEGRATION_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/vercel.md#VERCEL_INTEGRATION_TOKEN",
             "data": {
-                "ID": "vci_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghij"
+                "ID": "vci_wPrJmOgVjFtAsJgIuTwE8160963617ybfbgtjgiw"
             }
         },
         {
@@ -77,7 +77,7 @@
             }
         },
         {
-            "message": "found Vercel app refresh token: vcr_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghij",
+            "message": "found Vercel app refresh token: vcr_wPrJmOgVjFtAsJgIuTwE8160963617ybfbgtjgiw",
             "range": [
                 151,
                 195
@@ -98,11 +98,11 @@
             "messageId": "VERCEL_APP_REFRESH_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/vercel.md#VERCEL_APP_REFRESH_TOKEN",
             "data": {
-                "ID": "vcr_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghij"
+                "ID": "vcr_wPrJmOgVjFtAsJgIuTwE8160963617ybfbgtjgiw"
             }
         },
         {
-            "message": "found Vercel AI Gateway API key: vck_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghij",
+            "message": "found Vercel AI Gateway API key: vck_wPrJmOgVjFtAsJgIuTwE8160963617ybfbgtjgiw",
             "range": [
                 196,
                 240
@@ -123,10 +123,10 @@
             "messageId": "VERCEL_AI_GATEWAY_API_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/vercel.md#VERCEL_AI_GATEWAY_API_KEY",
             "data": {
-                "ID": "vck_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghij"
+                "ID": "vck_wPrJmOgVjFtAsJgIuTwE8160963617ybfbgtjgiw"
             }
         }
     ],
-    "sourceContent": "vcp_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghij\nvci_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghij\nvca_BQuu9ChDu3n6Pfh6YQnCshpoYkWDSFKogLqmBtQ0tC8NAA5rXt340sjz\nvcr_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghij\nvck_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghij\n",
+    "sourceContent": "vcp_wPrJmOgVjFtAsJgIuTwE8160963617ybfbgtjgiw\nvci_wPrJmOgVjFtAsJgIuTwE8160963617ybfbgtjgiw\nvca_BQuu9ChDu3n6Pfh6YQnCshpoYkWDSFKogLqmBtQ0tC8NAA5rXt340sjz\nvcr_wPrJmOgVjFtAsJgIuTwE8160963617ybfbgtjgiw\nvck_wPrJmOgVjFtAsJgIuTwE8160963617ybfbgtjgiw\n",
     "sourceContentType": "text"
 }

@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.secret/input.txt",
     "messages": [
         {
-            "message": "found Groq API key: gsk_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghijklmnopqrstuv",
+            "message": "found Groq API key: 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",
             "range": [
                 56,
                 112
@@ -23,11 +23,11 @@
             "messageId": "GROQ_API_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/groq.md#GROQ_API_KEY",
             "data": {
-                "KEY": "gsk_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghijklmnopqrstuv"
+                "KEY": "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"
             }
         },
         {
-            "message": "found Groq API key: gsk_0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOP",
+            "message": "found Groq API key: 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",
             "range": [
                 115,
                 171
@@ -48,7 +48,7 @@
             "messageId": "GROQ_API_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/groq.md#GROQ_API_KEY",
             "data": {
-                "KEY": "gsk_0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOP"
+                "KEY": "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"
             }
         },
         {
@@ -77,6 +77,6 @@
             }
         }
     ],
-    "sourceContent": "# Groq API keys that should be detected\ngroq_api_key = 'gsk_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghijklmnopqrstuv'\n\ngsk_0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOP\n\nGROQ_API_KEY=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\n",
+    "sourceContent": "# Groq API keys that should be detected\ngroq_api_key = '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'\n\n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\n\nGROQ_API_KEY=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\n",
     "sourceContentType": "text"
 }

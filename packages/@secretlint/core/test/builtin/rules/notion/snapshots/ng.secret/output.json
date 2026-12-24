@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.secret/input.txt",
     "messages": [
         {
-            "message": "found Notion integration token: ntn_12345678901aBcDeFgHiJkLmNoPqRsT1234567890abcde",
+            "message": "found Notion integration token: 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",
             "range": [
                 65,
                 115
@@ -23,11 +23,11 @@
             "messageId": "NOTION_INTEGRATION_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/notion.md#NOTION_INTEGRATION_TOKEN",
             "data": {
-                "TOKEN": "ntn_12345678901aBcDeFgHiJkLmNoPqRsT1234567890abcde"
+                "TOKEN": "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"
             }
         },
         {
-            "message": "found Notion integration token: ntn_98765432109ZyXwVuTsRqPoNmLkJiHgFeDcBa012345678",
+            "message": "found Notion integration token: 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",
             "range": [
                 133,
                 183
@@ -48,11 +48,11 @@
             "messageId": "NOTION_INTEGRATION_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/notion.md#NOTION_INTEGRATION_TOKEN",
             "data": {
-                "TOKEN": "ntn_98765432109ZyXwVuTsRqPoNmLkJiHgFeDcBa012345678"
+                "TOKEN": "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"
             }
         },
         {
-            "message": "found Notion integration token: ntn_11122233344AbCdEfGhIjKlMnOpQrStUvWxYz012345678",
+            "message": "found Notion integration token: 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",
             "range": [
                 217,
                 267
@@ -73,10 +73,10 @@
             "messageId": "NOTION_INTEGRATION_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/notion.md#NOTION_INTEGRATION_TOKEN",
             "data": {
-                "TOKEN": "ntn_11122233344AbCdEfGhIjKlMnOpQrStUvWxYz012345678"
+                "TOKEN": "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"
             }
         }
     ],
-    "sourceContent": "# Notion integration tokens that should be detected\nNOTION_TOKEN=ntn_12345678901aBcDeFgHiJkLmNoPqRsT1234567890abcde\n\nnotion_token = 'ntn_98765432109ZyXwVuTsRqPoNmLkJiHgFeDcBa012345678'\n\nexport const NOTION_API_KEY = \"ntn_11122233344AbCdEfGhIjKlMnOpQrStUvWxYz012345678\";\n",
+    "sourceContent": "# Notion integration tokens that should be detected\nNOTION_TOKEN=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\n\nnotion_token = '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'\n\nexport const NOTION_API_KEY = \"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\";\n",
     "sourceContentType": "text"
 }

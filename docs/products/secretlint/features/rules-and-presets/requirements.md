@@ -183,7 +183,13 @@ Scenario: When the value is a run of one character, a built-in rule does not rep
 - When: The developer lints the file.
 - Then: The result has no message for the value.
 
-Scenario: When a value of the same form is not a run of one character, it is reported
+Scenario: When the value is a sequence, a built-in rule does not report it
+
+- Given: The canary preset is enabled, and a file has `glpat-0123456789abcdefghij`.
+- When: The developer lints the file.
+- Then: The result has no message for the value.
+
+Scenario: When a value of the same form is not a run of one character or a sequence, it is reported
 
 - Given: The canary preset is enabled, and a file has `xai-` and then 80 random letters and digits.
 - When: The developer lints the file.
@@ -334,14 +340,16 @@ The built-in rules can be loaded and run in a browser without Node.js modules. A
 
 ##### Dummy values
 
-A built-in rule that finds secrets with patterns does not report a value that has a long run of one character, such as `xai-XXXX…` or `sk-lf-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`.
+A built-in rule that finds secrets with patterns does not report a value that has a long run of one character, such as `xai-XXXX…` or `sk-lf-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`, or a long sequence of digits or letters in order, such as `glpat-0123456789abcdefghij`.
 People write such a value to show the form of a key. It has the correct format, but a service does not issue it, so a report of it is a false positive.
 
+- In a sequence, each character is the same as the one before it or the next one, in any case, and the digits and the letters can start again or follow each other: `1234567890abcdef1234567890abcdef`, `aBcDeF…`. A sequence is a run too in the items below.
 - The run is so long that a random value does not have it, and it is a large part of the value. So a secret is not missed because it has the same character a few times, or because it is long and has a run in its structure, as a private key can have.
 - Hyphens in the run are not counted, because the format of a key can have them.
+- When a key has a name or an ID before the secret, such as the environment of a Doppler service token, only the secret decides. So a secret is not missed because of a sequence in the name.
 - A URL with a user name or a password is still reported by the rules for such URLs, because the run can be in the host while the password is a secret. These rules check the password by themselves.
 - It is the same for all of these rules, in every preset, and there is nothing to set up.
-- Other dummy values, such as `0123456789…`, `your-api-key`, or `EXAMPLE` in the value, are not a part of this. A word or a short sequence can be in a real value or next to it, so each rule decides them by its format.
+- Other dummy values, such as `your-api-key`, a short sequence, or `EXAMPLE` in the value, are not a part of this. A word or a short sequence can be in a real value or next to it, so each rule decides them by its format.
 - A pattern of `@secretlint/secretlint-rule-pattern` and a custom rule, including the ones that Secretlint publishes as packages, report what they match. A rule such as `@secretlint/secretlint-rule-no-dotenv` reports a file for its name, not a value.
 
 ##### Patterns that an option turns on or off

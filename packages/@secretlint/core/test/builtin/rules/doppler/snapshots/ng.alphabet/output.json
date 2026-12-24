@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.alphabet/input.txt",
     "messages": [
         {
-            "message": "found Doppler personal token: dp.pt.00000000000000AAAAAAAAAAAAAzzzzzzzzzzzzz",
+            "message": "found Doppler personal token: dp.pt.0Az0Az0Az0Az0Az0Az0Az0Az0Az0Az0Az0Az0Az0",
             "range": [
                 0,
                 46
@@ -23,7 +23,7 @@
             "messageId": "DOPPLER_PERSONAL_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/doppler.md#DOPPLER_PERSONAL_TOKEN",
             "data": {
-                "TOKEN": "dp.pt.00000000000000AAAAAAAAAAAAAzzzzzzzzzzzzz"
+                "TOKEN": "dp.pt.0Az0Az0Az0Az0Az0Az0Az0Az0Az0Az0Az0Az0Az0"
             }
         },
         {
@@ -52,6 +52,6 @@
             }
         }
     ],
-    "sourceContent": "dp.pt.00000000000000AAAAAAAAAAAAAzzzzzzzzzzzzz\ndp.st.env_1-2.R3KgOH6yqunL9coK6SJldiuochzlprefikmjktzi\n",
+    "sourceContent": "dp.pt.0Az0Az0Az0Az0Az0Az0Az0Az0Az0Az0Az0Az0Az0\ndp.st.env_1-2.R3KgOH6yqunL9coK6SJldiuochzlprefikmjktzi\n",
     "sourceContentType": "text"
 }

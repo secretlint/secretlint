@@ -227,12 +227,38 @@ This lints the same files as `secretlint "**/*"` without `README.md`.
 
 ## Dummy values
 
-The built-in rules do not report a value that has a long run of one character, such as `glpat-xxxxxxxxxxxxxxxxxxxx`.
-So you can show the form of a key in documentation or an example without ignoring it.
-The run is 16 characters or more, without counting hyphens, and at least a quarter of the value.
+You often need to show the form of a key in a README, `.env.example`, or a test.
+Fill the key with one character or with a sequence, and the built-in rules do not report it. You do not need an ignore comment or `allows`.
 
-A URL that has a user name or a password is still reported when the password is not a placeholder.
-A pattern of [@secretlint/secretlint-rule-pattern](./rules/pattern.md) and a custom rule report such a value.
+```sh
+# .env.example
+GITLAB_TOKEN=glpat-xxxxxxxxxxxxxxxxxxxx
+LANGFUSE_SECRET_KEY=sk-lf-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+```
+
+These values are dummy values:
+
+| Value | Example |
+| --- | --- |
+| One character, repeated | `glpat-xxxxxxxxxxxxxxxxxxxx` |
+| Digits or letters in order | `glpat-0123456789abcdefghij` |
+| Letters in order, in upper and lower case | `glpat-aBcDeFgHiJkLmNoPqRsT` |
+
+A value is a dummy value when both of these are true:
+
+- The repeated character or the sequence is **16 characters or longer**. Hyphens are not counted.
+- It is **at least a quarter of the value**.
+
+A real key is random, so it almost never has such a part. For a key of 32 hexadecimal digits, the chance is less than 1 in 100 billion.
+
+### Values that are still reported
+
+- **Words and short sequences**, such as `your-api-key` or `12345678` in a value that has the form of a key. Secretlint can not tell them from a part of a real key.
+- **Sequences in reverse order**, such as `zyxwvutsrqponmlk`.
+- **URLs with a user name or a password**, such as a database URL. The rules for these URLs check the password by themselves.
+- **Matches of your own patterns**, with [@secretlint/secretlint-rule-pattern](./rules/pattern.md) or a custom rule. They report everything that they match.
+
+If Secretlint reports a dummy value, replace it with one of the forms in the table. If you can not change the value, use the `allows` option of the rule or [a comment](#ignoring-error-by-comments).
 
 ## Ignoring error by comments
 

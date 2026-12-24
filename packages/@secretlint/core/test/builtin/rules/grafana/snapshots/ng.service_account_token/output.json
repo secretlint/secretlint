@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.service_account_token/input.txt",
     "messages": [
         {
-            "message": "found Grafana Service Account token: glsa_abcdefghijklmnopqrstuvwxyz012345_89abcdef",
+            "message": "found Grafana Service Account token: glsa_rdtdjcqiwhzfutbnrtbjvnepwy740431_54bafebe",
             "range": [
                 0,
                 46
@@ -23,10 +23,10 @@
             "messageId": "GRAFANA_SERVICE_ACCOUNT_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/grafana.md#GRAFANA_SERVICE_ACCOUNT_TOKEN",
             "data": {
-                "TOKEN": "glsa_abcdefghijklmnopqrstuvwxyz012345_89abcdef"
+                "TOKEN": "glsa_rdtdjcqiwhzfutbnrtbjvnepwy740431_54bafebe"
             }
         }
     ],
-    "sourceContent": "glsa_abcdefghijklmnopqrstuvwxyz012345_89abcdef\n",
+    "sourceContent": "glsa_rdtdjcqiwhzfutbnrtbjvnepwy740431_54bafebe\n",
     "sourceContentType": "text"
 }

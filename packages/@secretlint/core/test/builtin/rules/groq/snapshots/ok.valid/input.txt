@@ -5,13 +5,13 @@ export const EXAMPLE_URL = "https://api.groq.com";
 gsk_abc123
 
 # Prefix inside another word (should not match due to negative lookbehind)
-wordgsk_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghijklmnopqrstuv
+wordgsk_lTdQhRlDcZsQbPgKsLfP0416046826fcxdtafuztdayiexkdwsvo
 
 # Too long (more than 52 chars after prefix, should not match due to negative lookahead)
-gsk_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghijklmnopqrstuvWXYZ
+gsk_lTdQhRlDcZsQbPgKsLfP0416046826fcxdtafuztdayiexkdwsvoWGLR
 
 # Wrong prefix
-sk_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghijklmnopqrstuv
+sk_lTdQhRlDcZsQbPgKsLfP0416046826fcxdtafuztdayiexkdwsvo
 
 # Contains invalid character (dash)
-gsk_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghijklmnopqrs-uv
+gsk_lTdQhRlDcZsQbPgKsLfP0416046826fcxdtafuztdayiexkdw-uv

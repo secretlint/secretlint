@@ -4,11 +4,11 @@
 cfat_tooshort
 
 # Wrong prefix
-cf_aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStT03fa099b
-xcfat_aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStT03fa099b
+cf_gWnHbJtRyXmHuZkGvRhSmZsKnWaIlSgLxKxWlEkP4c313c5c
+xcfat_gWnHbJtRyXmHuZkGvRhSmZsKnWaIlSgLxKxWlEkP4c313c5c
 
 # Too long (extra char after checksum, trailing boundary check)
-cfat_aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStT03fa099bZ
+cfat_gWnHbJtRyXmHuZkGvRhSmZsKnWaIlSgLxKxWlEkP4c313c5cZ
 
 # Valid Cloudflare URL (not a token)
 https://api.cloudflare.com/client/v4/zones
