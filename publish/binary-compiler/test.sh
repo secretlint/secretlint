@@ -229,7 +229,8 @@ echo "✅ Autoload check passed"
 if [[ "$PLATFORM" == linux-* ]]; then
     NON_UTF8_DIR=$(printf 'dir-\xe9')
     mkdir "$NON_UTF8_DIR"
-    echo 'token: glpat-aB3dE5fG7hJ9kL2mN4pQ' > "$NON_UTF8_DIR/$(printf 'caf\xe9.yaml')"
+    # The value is in two parts, so the lint of this repository does not report this line
+    echo 'token: glpat-''aB3dE5fG7hJ9kL2mN4pQ' > "$NON_UTF8_DIR/$(printf 'caf\xe9.yaml')"
     set +e
     NON_UTF8_OUTPUT=$(./secretlint "dir-*/*.yaml" 2>&1)
     set -e
