@@ -180,7 +180,7 @@ The [mask-result formatter](../mask-result-formatter/requirements.md) is the exc
 
 Formatters for people use ANSI colors by default. `--no-color` disables the colors.
 `stylish` and `pretty-error` link a message ID to the documentation of the rule on terminals that support links. `--no-terminalLink` disables the links.
-Formatters for people remove terminal control characters from file paths, messages, message IDs, and rule IDs.
+Formatters for people remove terminal control characters from file paths, messages, message IDs, rule IDs, and the lines of a linted file that they show.
 
 #### Exceptional behavior
 

@@ -125,7 +125,7 @@ export async function loadFormatter(formatterConfig: SecretLintFormatterConfig) 
     const enableTerminalLink = isHumanReadableFormat && (formatterConfig.terminalLink ?? false);
     /**
      * pretty-error reads the file by `filePath`, so it needs the original path.
-     * Instead, the path in its output is replaced with the sanitized path.
+     * It sanitizes the path when it writes the path.
      */
     const sanitizeFilePath = formatterName !== "pretty-error";
     debug(`formatterName: ${formatterName}`);
@@ -144,7 +144,7 @@ export async function loadFormatter(formatterConfig: SecretLintFormatterConfig) 
     const lintFormatter = await loadLintFormatter();
     return {
         format: (results: SecretLintCoreResult[]) => {
-            const output = lintFormatter(
+            return lintFormatter(
                 results.map((result) =>
                     convertSecretLintResultToLintResult(result, {
                         enableTerminalLink,
@@ -153,15 +153,6 @@ export async function loadFormatter(formatterConfig: SecretLintFormatterConfig) 
                 ),
                 formatterConfig,
             );
-            if (sanitizeFilePath) {
-                return output;
-            }
-            return results.reduce((text, result) => {
-                const sanitizedFilePath = sanitizeTerminalOutput(result.filePath);
-                return sanitizedFilePath === result.filePath
-                    ? text
-                    : text.split(result.filePath).join(sanitizedFilePath);
-            }, output);
         },
     };
 }
