@@ -71,7 +71,7 @@ describe("pretty-error formatter", () => {
     it_("reads the original file and prints the sanitized file path", async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-formatter-"));
         try {
-            const filePath = path.join(dir, `evil${ESC}]0;title${BEL}.txt`);
+            const filePath = path.join(dir, `evil${ESC}]0;title${BEL}\r\b.txt`);
             fs.writeFileSync(filePath, "THIS IS SECRET SOURCE\n");
             const results = createResults();
             results[0].filePath = filePath;

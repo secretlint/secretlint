@@ -40,7 +40,8 @@ A file that it calls binary is `binary`, a file that it calls text is `text`, an
 
 The `mask-result` formatter needs the content of every file, so for it the engine reads each file into its own buffer with `createRawSource()` and passes that source to the core, with its bytes.
 When the reader throws an error of the file system, the engine does not lint the file and creates its result by itself: the content type `unknown` and one message of the rule id `secretlint`, the message ID `UNREADABLE_FILE`, and the severity `error`, in the same form as the messages about the configuration file. The message has the code of the error, such as `EACCES`.
-Node.js gives a file name as a string and replaces the bytes that are not valid UTF-8 with U+FFFD, so opening such a file fails with `ENOENT`. For this code and a path with U+FFFD, the message also says that the name may not be valid UTF-8.
+The paths from the walker can have bytes that are not valid UTF-8 as lone surrogates. The code that opens a file, in source-creator and in the workers, converts the path with `toFileSystemPath()`. The `filePath` of a source and of a result is converted with `toDisplayPath()`, so the rules, the results, and the formatters have only valid text.
+A program that calls the API can give a path in which Node.js already replaced such bytes with U+FFFD. Opening it fails with `ENOENT`, so for this code and a path with U+FFFD the message also says that the name may not be valid UTF-8.
 Other errors, and any error with `mask-result`, stop the lint.
 For STDIN, the engine passes the string with the content type `text`.
 A program that calls `lintSource()` directly, such as a tool in a browser, creates the source itself.
@@ -458,11 +459,6 @@ It was not chosen because a regular expression can go back in the content, so it
 
 The scan would look for a longer string that has the keyword, in place of a guard.
 It was not chosen because what follows a short prefix is random characters of the key. No longer fixed string exists.
-
-### Read a file by the bytes of its name
-
-The file names are listed as bytes, and a file whose name is not valid UTF-8 is opened by them.
-It was not chosen because a file path is a string in the whole of Secretlint: the patterns, the ignore files, the results, and the formatters. Two names in one directory can become the same string, so looking up the file again from the string can miss a file without telling it.
 
 ## Open questions
 

@@ -1,4 +1,4 @@
-import path from "node:path";
+import path from "./path.js";
 
 /**
  * Fast path of `path.relative(from, to)` for the common case where `to` is

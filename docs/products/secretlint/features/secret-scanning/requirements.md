@@ -115,13 +115,19 @@ As a developer, I want one file that can not be read not to stop the lint, so th
 
 Scenario: When a file can not be read, it is reported and the other files are linted
 
-- Given: A directory has a file that can not be read, such as a file whose name is not valid UTF-8, and another file that has a secret.
+- Given: A directory has a file that can not be read, such as a file that the developer has no permission to read, and another file that has a secret.
 - When: The developer runs `secretlint "**/*"`.
 - Then: The result of the first file has an error that says the file can not be read. The result of the other file has the message of the rule. The exit status is 1.
 
+Scenario: When the name of a file is not valid UTF-8, the file is linted
+
+- Given: Two files in a directory have the names `caf` + the byte E8 + `.txt` and `caf` + the byte E9 + `.txt`, and each has a secret.
+- When: The developer runs `secretlint "**/*"`.
+- Then: The secret of each file is reported, with the file names `caf\xE8.txt` and `caf\xE9.txt`.
+
 Scenario: When the file that can not be read is ignored, it is not reported
 
-- Given: A file whose name is not valid UTF-8 is matched by a pattern of `.secretlintignore`, and no other file has a secret.
+- Given: A file that can not be read is matched by a pattern of `.secretlintignore`, and no other file has a secret.
 - When: The developer runs `secretlint "**/*"`.
 - Then: No message is reported, and the exit status is 0.
 
@@ -418,7 +424,10 @@ A developer who does not need the check of the file excludes it with the ignore 
 
 ##### File names
 
-Secretlint supports file names in UTF-8. A file whose name has other bytes can not be read, and the message says so.
+A file name can have any bytes on Linux. A file whose name is not valid UTF-8, such as a name in Shift_JIS or Latin-1, is linted like the other files: an old name does not make a secret in the file safe.
+In the results, such a byte is written as `\xE9`, so the path is text that every formatter and program can read, and two files whose names differ only in such a byte are not mixed up.
+
+This is about the names of files. The content is still read as UTF-8 only.
 
 #### Exceptional behavior
 
@@ -523,7 +532,7 @@ The content of a source can have secrets. Secretlint reads it only in memory, an
 
 ## Open questions
 
-- A directory that can not be read, such as one whose name is not valid UTF-8, is skipped without a message. Should it be reported in the same way as a file? Choosing files belongs to [File selection](../file-selection/requirements.md).
+- A directory that can not be read, such as one without the permission, is skipped without a message. Should it be reported in the same way as a file? Choosing files belongs to [File selection](../file-selection/requirements.md).
 - Is an option needed to turn off other CPU cores or to limit their number? ESLint has `--concurrency`.
 - Should the number of CPU cores have a limit on a machine with many cores? It was measured only on 4 cores. ripgrep limits it to 12.
 - With a rule without keywords, the rules on one thread are the limit. Should such a rule be able to declare keywords?

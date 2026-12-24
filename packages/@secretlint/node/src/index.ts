@@ -3,6 +3,7 @@ import type { KeywordScanResult } from "@secretlint/core/keyword-scan";
 import { loadConfig, loadPackagesFromConfigDescriptor, type SecretLintConfigMessage } from "@secretlint/config-loader";
 import { createFileSourceReader, createRawSource, createRawSourceFromBytes } from "@secretlint/source-creator";
 import { loadFormatter } from "@secretlint/formatter";
+import { toDisplayPath } from "@secretlint/walker";
 import type {
     SecretLintConfigDescriptor,
     SecretLintCoreConfig,
@@ -107,13 +108,14 @@ const getSystemErrorCode = (error: unknown): string | undefined => {
  * The file may have secrets, so the lint does not succeed without checking it.
  */
 const createUnreadableFileResult = ({ filePath, code }: { filePath: string; code: string }): SecretLintCoreResult => {
-    // Node.js replaces the bytes of a file name that are not valid UTF-8 with U+FFFD, and the file of that path is not found
+    // The walker keeps the bytes of a file name that are not valid UTF-8, but a caller of the API can give a name
+    // in which Node.js replaced them with U+FFFD, and the file of that path is not found
     const hint =
         code === "ENOENT" && filePath.includes("\uFFFD")
             ? " The file name may have bytes that are not valid UTF-8."
             : "";
     return {
-        filePath,
+        filePath: toDisplayPath(filePath),
         sourceContentType: "unknown",
         messages: [
             {

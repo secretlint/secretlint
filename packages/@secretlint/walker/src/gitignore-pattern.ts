@@ -45,6 +45,7 @@ let encoder: TextEncoder | undefined;
 /**
  * Convert a string to a string that has one character for each byte of its UTF-8 form.
  * An ASCII string is returned as it is.
+ * A lone surrogate U+DC80-U+DCFF is a byte that is not valid UTF-8 (see `file-name.ts`).
  */
 export const toByteString = (value: string): string => {
     if (isAscii(value)) {
@@ -52,8 +53,14 @@ export const toByteString = (value: string): string => {
     }
     encoder ??= new TextEncoder();
     let result = "";
-    for (const byte of encoder.encode(value)) {
-        result += String.fromCharCode(byte);
+    for (const part of value.split(/([\u{DC80}-\u{DCFF}])/u)) {
+        if (!part.isWellFormed()) {
+            result += String.fromCharCode(part.charCodeAt(0) - 0xdc00);
+            continue;
+        }
+        for (const byte of encoder.encode(part)) {
+            result += String.fromCharCode(byte);
+        }
     }
     return result;
 };

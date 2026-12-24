@@ -1,5 +1,6 @@
 import { createEngine } from "../src/index.js";
 import { secretLintProfiler } from "@secretlint/profiler";
+import { toFileSystemPath } from "@secretlint/walker";
 import fs from "node:fs";
 import assert from "node:assert";
 import os from "node:os";
@@ -170,6 +171,52 @@ describe("createEngine", () => {
         it("should throw with mask-result formatter", async () => {
             const engine = await createTestEngine("mask-result");
             await assert.rejects(engine.executeOnFiles({ filePathList: [secretFilePath, missingFilePath] }), /ENOENT/);
+        });
+    });
+    // The file systems of macOS and Windows do not have a name that is not valid UTF-8
+    describe.skipIf(process.platform !== "linux")("when a file name is not valid UTF-8", () => {
+        const secretContent = fs.readFileSync(path.join(__dirname, "fixtures/SECRET.txt"), "utf-8");
+        // The bytes E8 and E9 as the walker has them in a path
+        const names = ["caf\udce8.txt", "caf\udce9.txt"];
+        let filePathList: string[];
+        let dir: string;
+        beforeAll(() => {
+            dir = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-node-"));
+            filePathList = names.map((name) => path.join(dir, name));
+            filePathList.forEach((filePath, index) => {
+                fs.writeFileSync(toFileSystemPath(filePath), `${"\n".repeat(index)}${secretContent}`);
+            });
+        });
+        afterAll(() => {
+            fs.rmSync(dir, { recursive: true, force: true });
+        });
+        const run = async (formatter: string) => {
+            const cwd = path.join(__dirname, "fixtures/valid-config");
+            const engine = await createEngine({ color: false, cwd, formatter });
+            return engine.executeOnFiles({ filePathList });
+        };
+        it("should lint the file and show its name", async () => {
+            const results = JSON.parse((await run("json")).output);
+            assert.deepStrictEqual(
+                results.map((result: { filePath: string }) => result.filePath),
+                [path.join(dir, "caf\\xE8.txt"), path.join(dir, "caf\\xE9.txt")],
+            );
+            for (const result of results) {
+                assert.strictEqual(result.messages.length, 1);
+                assert.notStrictEqual(result.messages[0].messageId, "UNREADABLE_FILE");
+            }
+        });
+        it("should give the content of each file to the formatter", async () => {
+            const sources = JSON.parse((await run(sourceFormatterPath)).output);
+            assert.deepStrictEqual(
+                sources.map((result: { source: string }) => result.source),
+                [secretContent, `\n${secretContent}`],
+            );
+            assert.ok((await run("pretty-error")).output.includes(secretContent.split("\n")[0] as string));
+            assert.strictEqual(
+                (await run("mask-result")).output.split("\n").length,
+                2 * secretContent.split("\n").length,
+            );
         });
     });
     it("should output the content of the files without messages with mask-result formatter", async () => {

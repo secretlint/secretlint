@@ -310,6 +310,9 @@ importers:
       '@secretlint/types':
         specifier: workspace:*
         version: link:../types
+      '@secretlint/walker':
+        specifier: workspace:*
+        version: link:../walker
       debug:
         specifier: 'catalog:'
         version: 4.4.3
@@ -487,6 +490,9 @@ importers:
       '@secretlint/types':
         specifier: workspace:*
         version: link:../types
+      '@secretlint/walker':
+        specifier: workspace:*
+        version: link:../walker
       istextorbinary:
         specifier: 'catalog:'
         version: 9.5.0

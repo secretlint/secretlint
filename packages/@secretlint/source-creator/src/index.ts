@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { SecretLintRawSource } from "@secretlint/types";
+import { toDisplayPath, toFileSystemPath } from "@secretlint/walker";
 
 import { isBinary, isText } from "istextorbinary";
 
@@ -35,14 +36,14 @@ export const createRawSource = async (filePath: string): Promise<SecretLintRawSo
     // fs/promises's readFile needs several round trips to the thread pool (open, fstat, read, close) per file,
     // and it is much slower than readFileSync when reading many small files.
     // https://github.com/nodejs/node/issues/37583
-    const buffer = fs.readFileSync(filePath);
+    const buffer = fs.readFileSync(toFileSystemPath(filePath));
     const contentType = detectContentType(filePath, buffer);
     // Decoding the content as UTF-8 costs more than scanning the bytes for the keywords of the rules,
     // and most files have no keyword. So pass the bytes, and decode them lazily when `content` is accessed.
     let decodedContent: string | undefined;
     return defineContentBytes(
         {
-            filePath,
+            filePath: toDisplayPath(filePath),
             get content(): string {
                 if (decodedContent === undefined) {
                     decodedContent = buffer.toString();
@@ -71,7 +72,7 @@ export const createRawSourceFromBytes = (
     let decodedContent: string | undefined;
     return defineContentBytes(
         {
-            filePath,
+            filePath: toDisplayPath(filePath),
             get content(): string {
                 if (decodedContent === undefined) {
                     decodedContent = buffer.toString();
@@ -115,7 +116,7 @@ export const createFileSourceReader = (): FileSourceReader => {
     // the number of files that the reader has read. It tells whether the shared buffer still has a file.
     let generation = 0;
     const readFile = (filePath: string): Buffer => {
-        const fd = fs.openSync(filePath, "r");
+        const fd = fs.openSync(toFileSystemPath(filePath), "r");
         try {
             const stat = fs.fstatSync(fd);
             let buffer = sharedBuffer;
@@ -154,14 +155,14 @@ export const createFileSourceReader = (): FileSourceReader => {
         const contentType = detectContentType(filePath, bytes);
         let decodedContent: string | undefined;
         const source: SecretLintRawSource = {
-            filePath,
+            filePath: toDisplayPath(filePath),
             get content(): string {
                 if (decodedContent !== undefined) {
                     return decodedContent;
                 }
                 if (bytes === undefined || generation !== sourceGeneration) {
                     throw new Error(
-                        `The content is not available after the reader has read the next file: ${filePath}`,
+                        `The content is not available after the reader has read the next file: ${toDisplayPath(filePath)}`,
                     );
                 }
                 decodedContent = bytes.toString();

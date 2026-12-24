@@ -225,6 +225,23 @@ fi
 rm -rf autoload
 echo "✅ Autoload check passed"
 
+# Verify that the binary reads a file whose name is not valid UTF-8. Only Linux can have such a name
+if [[ "$PLATFORM" == linux-* ]]; then
+    NON_UTF8_DIR=$(printf 'dir-\xe9')
+    mkdir "$NON_UTF8_DIR"
+    echo 'token: glpat-aB3dE5fG7hJ9kL2mN4pQ' > "$NON_UTF8_DIR/$(printf 'caf\xe9.yaml')"
+    set +e
+    NON_UTF8_OUTPUT=$(./secretlint "dir-*/*.yaml" 2>&1)
+    set -e
+    if ! grep -qF 'dir-\xE9/caf\xE9.yaml' <<<"$NON_UTF8_OUTPUT" || ! grep -q "GITLAB_PERSONAL_ACCESS_TOKEN" <<<"$NON_UTF8_OUTPUT"; then
+        echo "❌ The file whose name is not valid UTF-8 was not checked"
+        echo "$NON_UTF8_OUTPUT"
+        exit 1
+    fi
+    rm -rf "$NON_UTF8_DIR"
+    echo "✅ File name check passed"
+fi
+
 # Verify the bundled formatter
 echo "hello" > input.txt
 SARIF_VERSION=$(./secretlint input.txt --format @secretlint/secretlint-formatter-sarif | jq -r .version | tr -d '\r')

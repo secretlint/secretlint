@@ -6,6 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import { stripVTControlCharacters, styleText } from "node:util";
+import { sanitizeTerminalOutput } from "../../sanitize-terminal-output.js";
 import { stringWidth } from "../../helper/string-width.js";
 import type { LintFormatter, LintMessage } from "./types.js";
 
@@ -82,7 +83,7 @@ function readCode(filePath: string): string | undefined {
 function prettyError(code: string | undefined, filePath: string, message: LintMessage): string | undefined {
     const heading =
         `${GREY}${message.ruleId}: ${RED}${message.message}${RESET}\n` +
-        `${GREY}${filePath}:${message.line}:${message.column}${RESET}\n`;
+        `${GREY}${sanitizeTerminalOutput(filePath)}:${message.line}:${message.column}${RESET}\n`;
     if (code === undefined) {
         return heading;
     }
@@ -120,7 +121,8 @@ const formatter: LintFormatter = (results, options) => {
         if (messages.length === 0) {
             return;
         }
-        const code = readCode(result.filePath);
+        // The path of a file whose name is not valid UTF-8 does not open the file
+        const code = options.getSource?.(result.filePath) ?? readCode(result.filePath);
         total += messages.length;
         messages.forEach(function (message) {
             if (message.severity === 2) {

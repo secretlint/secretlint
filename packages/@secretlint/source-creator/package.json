@@ -50,6 +50,7 @@
     },
     "dependencies": {
         "@secretlint/types": "workspace:*",
+        "@secretlint/walker": "workspace:*",
         "istextorbinary": "catalog:"
     },
     "devDependencies": {

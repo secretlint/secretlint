@@ -19,6 +19,7 @@ import {
     type KeywordScanResult,
 } from "@secretlint/core/keyword-scan";
 import { detectContentType } from "@secretlint/source-creator";
+import { toFileSystemPath } from "@secretlint/walker";
 
 /**
  * The state of a file in the shared buffer
@@ -168,7 +169,7 @@ export const scanFilesInWorker = (
     let buffer = Buffer.allocUnsafe(INITIAL_BUFFER_SIZE);
     // Read the file into the buffer, and return the size of the content
     const readFile = (filePath: string): number => {
-        const fd = fs.openSync(filePath, "r");
+        const fd = fs.openSync(toFileSystemPath(filePath), "r");
         try {
             const size = fs.fstatSync(fd).size;
             let length = 0;

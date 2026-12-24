@@ -1,5 +1,5 @@
 import { lstatSync, readdirSync, realpathSync, statSync, type Dirent } from "node:fs";
-import path from "node:path";
+import path from "./path.js";
 import {
     createDirIgnoreState,
     createRootIgnore,
@@ -10,6 +10,7 @@ import {
     type DirIgnoreState,
     type IgnoreChain,
 } from "./ignore-stack.js";
+import { decodeBytes, toFileSystemPath } from "./file-name.js";
 import { foldName } from "./gitignore.js";
 import { isDynamicPattern, simplifyBelowRoot, splitGlobRoot } from "./glob-root.js";
 import { compileGlobStepper, expandBraces, GlobPatternError, type GlobStepper } from "./glob-pattern.js";
@@ -220,7 +221,7 @@ const groupPatterns = (
     }
     const exists = (pattern: string): boolean => {
         try {
-            statSync(path.resolve(cwd, pattern));
+            statSync(toFileSystemPath(path.resolve(cwd, pattern)));
             return true;
         } catch {
             return false;
@@ -246,6 +247,11 @@ const groupPatterns = (
         const isExclusion = normalized.startsWith("!");
         const isDynamic = isDynamicPattern(normalized);
         if (noGlob || ((isDynamic || isExclusion) && exists(normalized)) || (!isDynamic && !isExclusion)) {
+            if (normalized.includes("\uFFFD") && !exists(normalized)) {
+                const found = findPathsOfReplacedName(path.resolve(cwd, normalized));
+                for (const foundPath of found) upsert(foundPath, "", raw);
+                if (found.length > 0) continue;
+            }
             upsert(normalized, "", raw);
             continue;
         }
@@ -285,7 +291,7 @@ const groupPatterns = (
 
 const isDirectory = (absPath: string): boolean => {
     try {
-        return statSync(absPath).isDirectory();
+        return statSync(toFileSystemPath(absPath)).isDirectory();
     } catch {
         return false;
     }
@@ -293,7 +299,7 @@ const isDirectory = (absPath: string): boolean => {
 
 const isSymlink = (absPath: string): boolean => {
     try {
-        return lstatSync(absPath).isSymbolicLink();
+        return lstatSync(toFileSystemPath(absPath)).isSymbolicLink();
     } catch {
         return false;
     }
@@ -325,9 +331,66 @@ const isOutside = (relative: string): boolean => {
     return relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
 };
 
-const safeReaddir = (absDir: string): Dirent[] | null => {
+/** What the walker uses of a `Dirent` */
+type DirectoryEntry = Pick<Dirent, "name" | "isFile" | "isDirectory" | "isSymbolicLink">;
+
+/**
+ * Read the entries of a directory. A byte of a name that is not valid UTF-8 is kept in the name (see `file-name.ts`).
+ */
+const readEntries = (absDir: string): DirectoryEntry[] => {
+    const directory = toFileSystemPath(absDir);
+    const entries: DirectoryEntry[] = readdirSync(directory, { withFileTypes: true });
+    // Names as strings are faster to read, and almost no directory has a name that is not valid UTF-8.
+    // Node.js puts U+FFFD in such a name, so only a directory with it is read again as bytes.
+    if (!entries.some((entry) => entry.name.includes("\uFFFD"))) return entries;
+    const result = entries.filter((entry) => !entry.name.includes("\uFFFD"));
+    // Bun does not return the types of the entries with `encoding: "buffer"`, so they are read with lstat
+    for (const bytes of readdirSync(directory, { encoding: "buffer" })) {
+        if (!bytes.toString().includes("\uFFFD")) continue;
+        const name = decodeBytes(bytes);
+        const stats = lstatSync(toFileSystemPath(path.join(absDir, name)), { throwIfNoEntry: false });
+        if (stats !== undefined) result.push(Object.assign(stats, { name }));
+    }
+    return result;
+};
+
+/**
+ * Find the paths that Node.js shows as `absPath`, in which U+FFFD replaced the bytes that are not valid UTF-8.
+ * An argument of a command is such a string, for example when a shell expands `*.txt`.
+ * Names that differ only in these bytes are the same string, so all of them are returned.
+ */
+const findPathsOfReplacedName = (absPath: string): string[] => {
+    const { root } = path.parse(absPath);
+    let found = [root];
+    for (const segment of absPath.slice(root.length).split(path.sep)) {
+        found = found.flatMap((directory) => {
+            if (!segment.includes("\uFFFD")) return [path.join(directory, segment)];
+            let entries: DirectoryEntry[];
+            try {
+                entries = readEntries(directory);
+            } catch {
+                return [];
+            }
+            return entries
+                .filter((entry) => toFileSystemPath(entry.name).toString() === segment)
+                .map((entry) => path.join(directory, entry.name));
+        });
+    }
+    return found;
+};
+
+const readRealPath = (absPath: string): string => {
     try {
-        return readdirSync(absDir, { withFileTypes: true });
+        return realpathSync(absPath);
+    } catch {
+        // realpathSync() reads the names as strings, so it does not find a path or a target that is not valid UTF-8
+        return decodeBytes(realpathSync.native(toFileSystemPath(absPath), { encoding: "buffer" }));
+    }
+};
+
+const safeReaddir = (absDir: string): DirectoryEntry[] | null => {
+    try {
+        return readEntries(absDir);
     } catch (error) {
         const code = (error as NodeJS.ErrnoException).code;
         if (code === "ENOENT" || code === "EACCES") return null;
@@ -340,7 +403,10 @@ const safeReaddir = (absDir: string): Dirent[] | null => {
  * directory as files. Used to drive `extendIgnore`'s `presentNames` so we
  * skip the readFile ENOENT round-trip for missing ignore files.
  */
-const presentIgnoreNames = (entries: readonly Dirent[], ignoreFiles: readonly string[]): ReadonlySet<string> => {
+const presentIgnoreNames = (
+    entries: readonly DirectoryEntry[],
+    ignoreFiles: readonly string[],
+): ReadonlySet<string> => {
     if (ignoreFiles.length === 0) return new Set();
     const wanted = new Set(ignoreFiles);
     const found = new Set<string>();
@@ -418,7 +484,7 @@ const seedAncestorIgnore = (options: {
 type DirectoryFrame = {
     /** The directory with a trailing separator in the normalized form, so `prefix + name` is the same as `path.join(absDir, name)`. */
     prefix: string;
-    entries: readonly Dirent[];
+    entries: readonly DirectoryEntry[];
     index: number;
     chain: IgnoreChain;
     state: DirIgnoreState;
@@ -507,7 +573,7 @@ const ENTRY_SYMLINK_DIR: EntryKind = { kind: "dir", isSymlink: true };
 const ENTRY_SYMLINK_FILE: EntryKind = { kind: "file", isSymlink: true };
 const resolveEntryKind = (
     full: string,
-    entry: Dirent,
+    entry: DirectoryEntry,
     followSymlinks: boolean,
     listSymlinks: boolean,
 ): EntryKind | null => {
@@ -517,7 +583,7 @@ const resolveEntryKind = (
     if (!followSymlinks) return listSymlinks ? ENTRY_SYMLINK_FILE : null;
     let info;
     try {
-        info = statSync(full);
+        info = statSync(toFileSystemPath(full));
     } catch (error) {
         const code = (error as NodeJS.ErrnoException).code;
         if (code === "ENOENT" || code === "EACCES") return null;
@@ -583,7 +649,7 @@ const processEntries = (root: DirectoryFrame, ctx: WalkContext): void => {
             frames.pop();
             continue;
         }
-        const entry = frame.entries[frame.index++] as Dirent;
+        const entry = frame.entries[frame.index++] as DirectoryEntry;
         const full = frame.prefix + entry.name;
         const resolved = resolveEntryKind(full, entry, ctx.followSymlinks, ctx.listSymlinks);
         if (resolved === null) continue;
@@ -603,7 +669,7 @@ const processEntries = (root: DirectoryFrame, ctx: WalkContext): void => {
             if (resolved.isSymlink) {
                 let real;
                 try {
-                    real = realpathSync(full);
+                    real = readRealPath(full);
                 } catch (error) {
                     const code = (error as NodeJS.ErrnoException).code;
                     if (code === "ENOENT" || code === "EACCES") continue;
@@ -653,7 +719,7 @@ const handleStaticPath = (options: {
     // this function for a link. The ignore check uses absPath, never the resolved target.
     let info;
     try {
-        info = statSync(absPath);
+        info = statSync(toFileSystemPath(absPath));
     } catch (error) {
         const code = (error as NodeJS.ErrnoException).code;
         if (code === "ENOENT" || code === "EACCES") return;

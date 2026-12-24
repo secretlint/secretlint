@@ -41,6 +41,21 @@ const files = await walk({
 
 Returns absolute paths with POSIX-form separators.
 
+On Linux a file name can have bytes that are not valid UTF-8, such as `caf\xE9.txt` in Latin-1. The returned path keeps such a byte as a lone surrogate, so convert the path before you use it:
+
+- `toFileSystemPath(path)` returns what the functions of `node:fs` accept: the same string, or a `Buffer` for such a path.
+- `toDisplayPath(path)` returns text to show or to pass to another program: the same string, or a string with `\xE9` for such a byte.
+- `decodeBytes(bytes)` decodes the bytes of an ignore file that you read for `ignoreRules`, so a rule can have such a name.
+
+```ts
+import fs from "node:fs";
+import { toDisplayPath, toFileSystemPath } from "@secretlint/walker";
+
+for (const file of files) {
+    console.log(toDisplayPath(file), fs.readFileSync(toFileSystemPath(file)).length);
+}
+```
+
 ### `walkSync(options): string[]`
 
 Synchronous version of `walk()`. It takes the same options.

@@ -62,6 +62,7 @@
         "@secretlint/profiler": "workspace:*",
         "@secretlint/source-creator": "workspace:*",
         "@secretlint/types": "workspace:*",
+        "@secretlint/walker": "workspace:*",
         "debug": "catalog:"
     },
     "devDependencies": {

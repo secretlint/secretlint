@@ -1,7 +1,7 @@
 import { lstatSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { walk } from "@secretlint/walker";
+import { decodeBytes, walk } from "@secretlint/walker";
 import debug0 from "debug";
 
 const debug = debug0("secretlint");
@@ -47,7 +47,7 @@ const DEFAULT_IGNORE_FILE_NAME = ".secretlintignore";
 const readIgnoreFileRules = async (ignoreFilePath: string, cwd: string): Promise<string[]> => {
     const absolutePath = path.resolve(cwd, ignoreFilePath);
     try {
-        const content = await readFile(absolutePath, "utf8");
+        const content = decodeBytes(await readFile(absolutePath));
         return content.split(/\r?\n/);
     } catch (error) {
         if ((error as NodeJS.ErrnoException).code === "ENOENT") {

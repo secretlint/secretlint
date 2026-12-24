@@ -1,5 +1,6 @@
 import { lstatSync, readFileSync } from "node:fs";
-import path from "node:path";
+import path from "./path.js";
+import { decodeBytes, toFileSystemPath } from "./file-name.js";
 import { compileGitignore, foldName, type DirectoryRules, type Gitignore } from "./gitignore.js";
 import { relativeFrom } from "./relative.js";
 
@@ -130,7 +131,7 @@ export const createRootIgnore = (
  */
 const isRegularFile = (filePath: string): boolean => {
     try {
-        return lstatSync(filePath, { throwIfNoEntry: false })?.isFile() === true;
+        return lstatSync(toFileSystemPath(filePath), { throwIfNoEntry: false })?.isFile() === true;
     } catch {
         return false;
     }
@@ -138,7 +139,8 @@ const isRegularFile = (filePath: string): boolean => {
 
 const tryReadIgnoreFile = (filePath: string): string | null => {
     try {
-        return readFileSync(filePath, "utf8");
+        // A rule can have a name that is not valid UTF-8, as the names of the entries
+        return decodeBytes(readFileSync(toFileSystemPath(filePath)));
     } catch (error) {
         const code = (error as NodeJS.ErrnoException).code;
         if (code === "ENOENT" || code === "EACCES") return null;

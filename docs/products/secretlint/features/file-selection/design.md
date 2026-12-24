@@ -35,6 +35,16 @@ Braces are expanded before the split when the patterns that they expand to start
 An exclusion is compiled without the `!` and tested against the path from the working directory, so it applies to every directory that is walked, and to a path that is given directly.
 Every glob is compiled, also when a directory in the arguments already selects the same files, so a glob over a limit is always an error.
 
+### A name that is not valid UTF-8
+
+Node.js gives a name as a string in which U+FFFD replaces the bytes that are not valid UTF-8, and that string does not open the file. The walker keeps the bytes in the string (`file-name.ts`): the bytes 80 to FF that are not a part of valid UTF-8 are the lone surrogates U+DC80 to U+DCFF, as `surrogateescape` of Python ([PEP 383](https://peps.python.org/pep-0383/)) does. Valid UTF-8 never becomes a lone surrogate, so the bytes can be read from the string again.
+So a path is still a string everywhere, two names are never the same string, and a path can be sent to a worker. `toFileSystemPath()` converts it to a Buffer just before a function of `node:fs`, and `toDisplayPath()` converts it to text for people and for other programs. A path without such a byte is returned as it is by both.
+The functions of `node:path` in Bun replace a lone surrogate with U+FFFD, so the walker calls them through `path.ts`, which keeps the bytes.
+
+A directory is read with names as strings, as before. Only when a name has U+FFFD, the names are read again as bytes, and the type of an entry with such a name is read with `lstat`, because Bun, which the binary uses, does not return the types with names as bytes. Reading every name as bytes would make every walk slower for names that almost no repository has.
+Git compares the bytes of a name, so `toByteString()` of the matcher converts such a surrogate back to its byte, and the ignore files are decoded in the same way.
+An argument that has U+FFFD and does not exist is looked up name by name: a name in the directory that Node.js shows as the same string is the file.
+
 ### A symbolic link named in an argument is checked before the walk
 
 The walker has the option `followSymlinks`, and the CLI passes `false`. The walk reads a directory with the types of its entries, so a link found there costs nothing to skip. A path named in an argument, and the directory at the start of a glob, are not found by the walk, so `walkSync()` checks them first: it calls `lstat` on each name from the working directory down to the path. When one of them is a link, the path or the glob finds nothing. This costs one `lstat` for each directory level of each argument, not for each file.
@@ -110,7 +120,7 @@ The matcher is written from the manual and from the observed results of Git. It 
 ### Tests compare with Git
 
 - `test/git-compat/generate-fixtures.mjs` runs `git check-ignore --no-index -v -n` for many rule sets and paths in temporary repositories, and saves the results to `test/git-compat/git-check-ignore.json`. `test/gitignore.test.ts` checks that the matcher gives the same result for every pair, with and without `ignoreCase`. The test does not need Git, and the file is created again when the matcher gets new syntax or Git changes.
-- `test/walk-git-compat.test.ts` creates random trees with `.gitignore` files in several directories and checks that `walkSync()` returns the files of `git ls-files --others --exclude-standard`. It is skipped where Git is not installed.
+- `test/walk-git-compat.test.ts` creates random trees with `.gitignore` files in several directories and checks that `walkSync()` returns the files of `git ls-files --others --exclude-standard`. It is skipped where Git is not installed. `test/walk-non-utf8-name.test.ts` does the same for names and rules that are not valid UTF-8, on Linux.
 
 ### Speed
 

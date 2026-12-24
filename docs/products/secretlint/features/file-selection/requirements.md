@@ -230,6 +230,12 @@ An argument can not say by itself whether it is a path or a glob: `app/(group)/p
 
 An argument is a path as on any command line: a relative one is from the working directory, and one that starts with `/` (or `C:/`) is from the root of the file system, so `/*.md` chooses the `.md` files in `/`. A leading `/` of an ignore rule means something else: it anchors the rule to the directory of its ignore file, as in Git (see [Ignore files by rules](#ignore-files-by-rules)). An argument is typed into a shell, and an ignore rule is a line of a `.gitignore`, so each follows the meaning of its own place.
 
+##### Names that are not valid UTF-8
+
+On Linux a name can have bytes that are not valid UTF-8. Such a file or directory is chosen in the same way as the others. A byte that is not valid UTF-8 is one character of a glob: `*` and `?` match it.
+An ignore rule means the same as in Git for such a name, also when the ignore file has the same bytes in a rule.
+When a shell or another tool passes such a name as an argument, Node.js does not give its bytes to Secretlint. Then every file whose name differs from the argument only in these bytes is chosen.
+
 ##### The reference of the syntax
 
 The syntax of a glob is the one of `path.matchesGlob()` of Node.js.

@@ -63,7 +63,7 @@ Nothing is read again from the disk for a formatter.
 Reading the content of a source after the buffer was reused throws an error instead of reading the file again, so a content that no rule has checked can not reach a formatter.
 Each call of `executeOnFiles` has its own buffer, so calls that run at the same time do not replace the file of each other.
 
-`pretty-error` of textlint shows the lines around a message. It gets them by reading the file of the file path from the disk, not from `getSource`.
+`pretty-error` shows the lines around a message. It gets them from `getSource`. When `getSource` has no content, for example because the caller of the formatter does not give it, it reads the file of the file path.
 When the file can not be read, it shows the message without the lines.
 
 ### Snapshots of rule tests
@@ -75,7 +75,7 @@ The tester adds `sourceContent` to the snapshot from the source that it linted, 
 
 File paths, messages, message IDs, and rule IDs come from linted files and rules, so they are untrusted text for a terminal.
 The conversion for the formatters of textlint and the `table` formatter remove ANSI escape sequences and control characters from them, except tabs and line breaks.
-`pretty-error` needs the real file path to read the file, so the path is passed as it is and replaced with the cleaned path in the output text.
+`pretty-error` needs the real file path to get the content, so the path is passed as it is, and the formatter cleans the path when it writes it.
 `json` does not remove control characters, because `JSON.stringify` escapes them.
 
 Terminal links are added in the conversion for `stylish` and `pretty-error` only, with the URL of the documentation of the rule.
