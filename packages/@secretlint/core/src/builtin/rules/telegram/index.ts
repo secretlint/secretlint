@@ -36,7 +36,9 @@ export const creator: SecretLintRuleCreator<Options> = {
             // A token just after "/bot" is detected whatever the host is (a local Bot API server, a port, or the case of the host).
             // The token has no fixed prefix, so the keyword ":A" has a guard:
             // the keyword counts only when 34 or more characters of the set follow it.
-            pattern: /(?:(?<![\p{L}\p{N}_])|(?<=\/bot))[0-9]{5,16}:A[A-Za-z0-9_-]{34}(?![\p{L}\p{N}_-])/gu,
+            // `(?=[0-9]{5})` does not change what matches. It is the cheap check before the lookbehinds:
+            // without it, the lookbehinds run at every character, which is slow for a long line such as a minified JSON.
+            pattern: /(?=[0-9]{5})(?:(?<![\p{L}\p{N}_])|(?<=\/bot))[0-9]{5,16}:A[A-Za-z0-9_-]{34}(?![\p{L}\p{N}_-])/gu,
             keywords: [{ keyword: ":A", after: "[A-Za-z0-9_-]{34,}" }],
             scope: "line",
             report(match, context) {
