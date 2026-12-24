@@ -209,8 +209,11 @@ None for this part of the feature.
 
 ##### Files
 
-For a file, Secretlint decides the content type from the file name and the bytes of the file.
-A file that is known as binary is binary, a file that is known as text is text, and other files are unknown.
+For a file, Secretlint decides the content type by whether the content can be read as text, not by the file name.
+As in Git, a file that has a NUL byte near its start is binary, and any other file is text.
+So an image whose name ends with `.txt` is binary, and a text file whose name ends with `.png` is text.
+A text file in UTF-16 has NUL bytes, so it is binary. A text file in another encoding that has no NUL byte is text, and a secret in ASCII in it is found.
+A file is never unknown. Unknown is only for a file that can not be read, and for a source from a program.
 
 ##### STDIN
 

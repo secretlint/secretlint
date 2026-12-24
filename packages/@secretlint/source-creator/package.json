@@ -49,8 +49,7 @@
         "watch": "tsc --build --watch"
     },
     "dependencies": {
-        "@secretlint/types": "workspace:*",
-        "istextorbinary": "catalog:"
+        "@secretlint/types": "workspace:*"
     },
     "devDependencies": {
         "@types/node": "catalog:",
