@@ -56,11 +56,11 @@ Scenario: When a binary file is linted, the command fails without output
 - When: The developer runs `secretlint` for the files with `--format=mask-result`.
 - Then: The standard error shows that a binary file is not supported. No masked content is output. The exit status is 2.
 
-Scenario: When a file that is not valid UTF-8 is linted, the command fails and the file is not changed
+Scenario: When a file that is not valid UTF-8 is masked in place, only the secrets are changed
 
-- Given: A file has bytes that are not valid UTF-8 and no NUL byte, such as some PDF files or a text file in Shift_JIS.
+- Given: A text file has a secret and bytes that are not valid UTF-8, such as a `.zsh_history` that has commands in Japanese, or a text file in Shift_JIS.
 - When: The developer runs `secretlint` for the file with `--format=mask-result` and `--output` to the same file.
-- Then: The standard error shows that the file is not valid UTF-8. The file is not changed. The exit status is 2.
+- Then: The reported value is masked in the file. All other bytes of the file are the same as before. The exit status is 0.
 
 Scenario: When an empty file is linted, the output for the file is empty and the command succeeds
 
@@ -97,7 +97,7 @@ Messages about problems of the configuration file are not output with `mask-resu
 | Text file without a secret | The content as it is | 0 |
 | Empty file | Nothing | 0 |
 | Binary file | Nothing for all files. The standard error shows that a binary file is not supported | 2 |
-| File that is not valid UTF-8 | Nothing for all files. The standard error shows the file that is not valid UTF-8 | 2 |
+| Text file that is not valid UTF-8 | With `--output`, the bytes of the file with each reported value replaced by `*`. On the standard output, the same as text, where the bytes that are not valid UTF-8 are replaced | The same as other text files |
 | STDIN content | The content with each reported value replaced by `*` | 1 when a message has the severity error, otherwise 0 |
 | Configuration file with a problem | Nothing. The messages about the configuration are not output | Not changed by these messages |
 
@@ -112,8 +112,9 @@ The command fails with an error, and outputs nothing for all files.
 
 ##### A file that is not valid UTF-8
 
-The command fails with an error, and outputs nothing for all files.
-The output is UTF-8 text, so it can not keep the other bytes. Replacing the file with it would break the file.
+zsh saves some characters of its history in its own encoding, so a `.zsh_history` that has such characters is not valid UTF-8.
+With `--output`, only the reported values are changed, so replacing the file does not break it.
+The standard output is for reading, so it does not keep the bytes that are not valid UTF-8.
 
 ## Data requirements
 

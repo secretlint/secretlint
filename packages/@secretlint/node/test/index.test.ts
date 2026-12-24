@@ -224,18 +224,27 @@ describe("createEngine", () => {
             fs.rmSync(dir, { recursive: true, force: true });
         }
     });
-    it("should throw for a file that is not valid UTF-8 with mask-result formatter", async () => {
+    it("should keep the bytes of a file that is not valid UTF-8 with mask-result formatter", async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-node-test-"));
         try {
             // It has no NUL byte, so it is text
-            const filePath = path.join(dir, "document.pdf");
-            fs.writeFileSync(filePath, Buffer.from([0x25, 0x50, 0x44, 0x46, 0x0a, 0xe2, 0xe3, 0xcf, 0xd3]));
+            const invalidFilePath = path.join(dir, "history");
+            const invalidBytes = Buffer.from([0xe6, 0x83, 0xb7, 0xa5, 0x0a]);
+            fs.writeFileSync(invalidFilePath, invalidBytes);
+            const cleanFilePath = path.join(__dirname, "fixtures/valid-config/.secretlintrc.json");
             const engine = await createEngine({
                 color: false,
                 cwd: path.join(__dirname, "fixtures/valid-config"),
                 formatter: "mask-result",
             });
-            await assert.rejects(engine.executeOnFiles({ filePathList: [filePath] }), /The file is not valid UTF-8/);
+            const result = await engine.executeOnFiles({ filePathList: [invalidFilePath, cleanFilePath] });
+            assert.ok(result.outputBytes);
+            assert.deepStrictEqual(
+                Buffer.from(result.outputBytes),
+                Buffer.concat([invalidBytes, fs.readFileSync(cleanFilePath)]),
+            );
+            const validResult = await engine.executeOnFiles({ filePathList: [cleanFilePath] });
+            assert.strictEqual(validResult.outputBytes, undefined);
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }

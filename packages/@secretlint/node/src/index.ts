@@ -15,6 +15,7 @@ import path from "node:path";
 import { secretLintProfiler } from "@secretlint/profiler";
 import debug0 from "debug";
 import { CLAIM_SIZE, FileScanState, type HandedFiles } from "./keyword-scan-files.js";
+import { maskBytes } from "./mask-bytes.js";
 import { createKeywordScanWorkers, getMaxKeywordScanThreads } from "./parallel-keyword-scan.js";
 
 const debug = debug0("@secretlint/node");
@@ -83,6 +84,24 @@ export type SecretLintEngineOptions = SecretLintEngineOptionsConfigFilePath | Se
 const isConfigFileJSON = (v: any): v is SecretLintEngineOptionsConfigFileJSON => {
     return "configFileJSON" in v && v.configFileJSON !== undefined;
 };
+/**
+ * The result of `executeOnFiles()`
+ */
+export type SecretLintEngineResult = {
+    /**
+     * false if a message has the severity "error"
+     */
+    ok: boolean;
+    /**
+     * The output of the formatter
+     */
+    output: string;
+    /**
+     * The output as bytes. It is defined only if the formatter is "mask-result" and a file is not valid UTF-8.
+     * `output` can not have the original bytes of such a file, so write `outputBytes` to a file if it is defined.
+     */
+    outputBytes?: Uint8Array;
+};
 type LintedFile = {
     result: SecretLintCoreResult;
     /**
@@ -90,6 +109,10 @@ type LintedFile = {
      * It is `undefined` if the formatter does not get the content of the file.
      */
     content: string | undefined;
+    /**
+     * The bytes of a text file that is not valid UTF-8, for "mask-result". `content` has lost some of them.
+     */
+    invalidUtf8Bytes?: Uint8Array;
 };
 /**
  * Return the code of an error of the file system, such as "ENOENT" and "EACCES".
@@ -162,13 +185,17 @@ const createFileLinter = ({ config, options }: { config: SecretLintCoreConfig; o
             if (secretLintProfiler.isEnabled) {
                 secretLintProfiler.record("@node>read-file", undefined, readStartTime);
             }
-            // The output replaces the file with `--output`, and decoding other bytes as UTF-8 loses them.
-            // The formatter throws for a binary file
-            if (source.contentType === "text" && !isUtf8(source.contentBytes ?? new Uint8Array())) {
-                throw new Error(`--format=mask-result: The file is not valid UTF-8: ${filePath}`);
-            }
             const result = await lintSource({ source, options: lintOptions });
-            return { result, content: source.contentType === "text" ? source.content : undefined };
+            // The formatter throws for a binary file
+            if (source.contentType !== "text") {
+                return { result, content: undefined };
+            }
+            const bytes = source.contentBytes;
+            return {
+                result,
+                content: source.content,
+                invalidUtf8Bytes: bytes !== undefined && !isUtf8(bytes) ? bytes : undefined,
+            };
         }
         // Read and start the lint in the same turn: `lintSource()` scans the bytes at the start of the call
         const readStartTime = secretLintProfiler.isEnabled ? secretLintProfiler.now() : 0;
@@ -294,20 +321,29 @@ const lintFiles = async ({
     filePathList: string[];
     config: SecretLintCoreConfig;
     options: SecretLintEngineOptions;
-}): Promise<{ results: SecretLintCoreResult[]; contents: Map<string, string> }> => {
+}): Promise<{
+    results: SecretLintCoreResult[];
+    contents: Map<string, string>;
+    invalidUtf8Files: Map<string, Uint8Array>;
+}> => {
     // The contents for the formatter: `filePath` of the result to the content
     const contents = new Map<string, string>();
+    // The bytes of the files that are not valid UTF-8, only for "mask-result"
+    const invalidUtf8Files = new Map<string, Uint8Array>();
     const lintFile = createFileLinter({ config, options });
     const lintOptions = { ...options, config };
     const results: (SecretLintCoreResult | undefined)[] = new Array(filePathList.length).fill(undefined);
     const lintByMainThread = async (fileIndex: number) => {
         const filePath = filePathList[fileIndex] as string;
         debug("executeOnFiles file: %s", filePath);
-        const { result, content } = await lintFile(filePath);
+        const { result, content, invalidUtf8Bytes } = await lintFile(filePath);
         debug("executeOnFiles result: %o", result);
         results[fileIndex] = result;
         if (content !== undefined) {
             contents.set(result.filePath, content);
+        }
+        if (invalidUtf8Bytes !== undefined) {
+            invalidUtf8Files.set(result.filePath, invalidUtf8Bytes);
         }
     };
     // "mask-result" needs the content of all files as strings.
@@ -319,7 +355,7 @@ const lintFiles = async ({
         for (let fileIndex = 0; fileIndex < filePathList.length; fileIndex++) {
             await lintByMainThread(fileIndex);
         }
-        return { results: results as SecretLintCoreResult[], contents };
+        return { results: results as SecretLintCoreResult[], contents, invalidUtf8Files };
     }
     const workers = createKeywordScanWorkers({
         plan,
@@ -432,7 +468,7 @@ const lintFiles = async ({
         // A worker that waits for the main thread would keep the process alive after a failure
         await workers.terminate();
     }
-    return { results: results as SecretLintCoreResult[], contents };
+    return { results: results as SecretLintCoreResult[], contents, invalidUtf8Files };
 };
 
 const executeOnFiles = async ({
@@ -445,8 +481,8 @@ const executeOnFiles = async ({
     config: SecretLintCoreConfig;
     configResults: SecretLintCoreResult[];
     options: SecretLintEngineOptions;
-}) => {
-    const { results, contents } = await lintFiles({ filePathList, config, options });
+}): Promise<SecretLintEngineResult> => {
+    const { results, contents, invalidUtf8Files } = await lintFiles({ filePathList, config, options });
     // Count after the lint: if the lint fails, the profile does not count the files that were not linted
     secretLintProfiler.count("@node>files", undefined, filePathList.length);
     debug("executeOnFiles result counts: %s", results.length);
@@ -460,6 +496,16 @@ const executeOnFiles = async ({
         getSource: (filePath) => contents.get(filePath),
     });
     const output = formatter.format([...configResults, ...results]);
+    // The output of "mask-result" is the masked contents joined in the order of the results
+    const outputBytes =
+        invalidUtf8Files.size > 0
+            ? Buffer.concat(
+                  results.map((result) => {
+                      const bytes = invalidUtf8Files.get(result.filePath);
+                      return bytes ? maskBytes(bytes, result.messages) : Buffer.from(formatter.format([result]));
+                  }),
+              )
+            : undefined;
     secretLintProfiler.mark({
         type: "@node>format::end",
     });
@@ -469,6 +515,7 @@ const executeOnFiles = async ({
     return {
         ok: !hasErrorAtLeastOne,
         output: output,
+        ...(outputBytes ? { outputBytes } : {}),
     };
 };
 

@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { createEngine, type SecretLintEngineOptions } from "@secretlint/node";
+import { createEngine, type SecretLintEngineOptions, type SecretLintEngineResult } from "@secretlint/node";
 import { searchFiles } from "./search.js";
 import { secretLintProfiler } from "@secretlint/profiler";
 
@@ -31,7 +31,7 @@ const lintFileOrText = async ({
 }: {
     cliOptions: SecretLintOptions;
     engineOptions: SecretLintEngineOptions;
-}): Promise<{ ok: boolean; output: string }> => {
+}): Promise<SecretLintEngineResult> => {
     const engine = await createEngine(engineOptions);
     if ("filePathOrGlobList" in cliOptions) {
         secretLintProfiler.mark({ type: "secretlint>search-files::start" });
@@ -67,14 +67,15 @@ export const runSecretLint = async ({
     cliOptions: SecretLintOptions;
     engineOptions: SecretLintEngineOptions;
 }): Promise<{ exitStatus: number; stdout: string | null; stderr: Error | null }> => {
-    const { ok, output } = await lintFileOrText({
+    const { ok, output, outputBytes } = await lintFileOrText({
         cliOptions,
         engineOptions,
     });
     // TODO: if has error, this should be stderr
     const outputFilePath = cliOptions.outputFilePath;
     if (outputFilePath !== undefined) {
-        fs.writeFileSync(outputFilePath, output, "utf-8");
+        // A file that is not valid UTF-8 keeps its bytes with "mask-result"
+        fs.writeFileSync(outputFilePath, outputBytes ?? output);
         // Return empty to console with exit code 0
         // because output is success
         return {

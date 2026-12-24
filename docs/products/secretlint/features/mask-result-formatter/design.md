@@ -28,8 +28,13 @@ It then replaces the range of each message with `*` of the same length. The leng
 The masked contents are joined in the order of the results, without a separator.
 
 The formatter throws an error when the content type of a result is binary, and when the content is not available: `getSource` is missing or returns `undefined`.
-The engine throws an error before the lint when a text file is not valid UTF-8, because it has the bytes and the formatter gets only the decoded string.
 An empty string is a content, so an empty file is masked to an empty text and is not an error.
+
+### A file that is not valid UTF-8
+
+The formatter gets the decoded string, which has lost the bytes that are not valid UTF-8. So for such a file the engine masks the bytes by itself, and returns them as `outputBytes` next to `output`. The command writes `outputBytes` to the file of `--output`.
+A range of a message has indexes in the decoded string. An ASCII byte is always decoded to one character, so the engine divides the bytes into runs of ASCII bytes and runs of other bytes, and finds the bytes of a range from the lengths of the decoded runs.
+If a range has a part of a run of other bytes, the whole run is masked, because masking too much is safer than leaving a part of a secret.
 
 ### Where the content comes from
 
