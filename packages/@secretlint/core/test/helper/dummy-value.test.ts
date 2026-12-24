@@ -10,6 +10,7 @@ describe("isDummyValue", () => {
         ["the shortest sequence", "glpat-abcdefghijklmnop"],
         ["digits that start again after 9", "glpat-12345678901234567890"],
         ["hexadecimal digits that start again after f", "0123456789abcdef0123456789abcdef"],
+        ["hexadecimal digits that start again with 1", `xai-${"1234567890abcdef".repeat(5)}`],
         ["letters that start again after z", "npm_uvwxyzabcdefghijklmnopqrstuvwxyz0123"],
         ["a sequence that changes the case", "glpat-aBcDeFgHiJkLmNoPqRsT"],
         ["a sequence that repeats each character", "glpat-aabbccddeeffgghhiijj"],

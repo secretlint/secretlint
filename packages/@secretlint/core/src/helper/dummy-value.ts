@@ -34,7 +34,7 @@ const isNextInSequence = (previous: number, code: number): boolean => {
         case 0x30: // 0, as in `1234567890abcdef`
             return code === 0x61; // a
         case 0x66: // f
-            return code === 0x30; // 0
+            return code === 0x30 || code === 0x31; // 0, 1
         default:
             return false;
     }

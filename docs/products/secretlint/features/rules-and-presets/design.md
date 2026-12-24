@@ -50,7 +50,7 @@ The pattern rule matches file paths with `picomatch` in the way `micromatch` did
 The core checks the value when a rule calls `context.report()`: the value is the text of the reported range. If it has a long run in which each character is the same as the one before it or the next digit or letter, the core drops the report. One check covers one character, a sequence, and a mix of them, such as `aabbcc…` or `000123…`. So the check runs only for the few values that a rule matched, and a rule has no code for it.
 
 The run has to be 16 characters or more, without counting hyphens. In a random value of decimal digits, which has the fewest kinds of characters among the formats, about two of the ten digits continue a run, so the chance that a character starts such a run is about 1 in 5 to the power of 15.
-After `9` or `z` the run continues with `0`, `1`, or `a`, after `0` with `a`, and after `f` with `0`, because people write `1234567890abcdef1234…` or `0123456789abcdef0123…` to fill the length. A descending sequence is not covered, because it is rare in documentation and tests.
+After `9` or `z` the run continues with `0`, `1`, or `a`, after `0` with `a`, and after `f` with `0` or `1`, because people write `1234567890abcdef1234…` or `0123456789abcdef0123…` to fill the length. A descending sequence is not covered, because it is rare in documentation and tests.
 The run also has to be a quarter of the value or more. A quarter covers a URL whose last part is the secret, such as a webhook URL, and leaves out a private key that has a run of zeros in its structure.
 A value that has `://` and an `@` before the path is a URL with credentials, and the check leaves it out.
 
