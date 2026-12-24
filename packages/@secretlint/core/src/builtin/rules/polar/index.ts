@@ -6,6 +6,10 @@ export const messages = {
         en: (props: { TOKEN: string }) => `found Polar access token: ${props.TOKEN}`,
         ja: (props: { TOKEN: string }) => `Polarのアクセストークン: ${props.TOKEN} がみつかりました`,
     },
+    POLAR_WEBHOOK_SECRET: {
+        en: (props: { TOKEN: string }) => `found Polar webhook secret: ${props.TOKEN}`,
+        ja: (props: { TOKEN: string }) => `Polarのwebhookシークレット: ${props.TOKEN} がみつかりました`,
+    },
 };
 
 export type Options = {
@@ -42,6 +46,25 @@ export const creator: SecretLintRuleCreator<Options> = {
                 const t = context.createTranslator(messages);
                 context.report({
                     message: t("POLAR_ACCESS_TOKEN", { TOKEN: match.text }),
+                    range: match.range,
+                });
+            },
+        },
+        {
+            // Polar webhook secrets: "polar_whs_" + 37 random characters + 6 characters of the checksum.
+            // Polar issues new secrets as "whsec_" since 2026-06-29, but the issued ones still work. "whsec_" is not a prefix of Polar only.
+            // https://github.com/polarsource/polar/blob/35fdc341cb5e09c636bd9c0fb333086f5a7ed557/server/polar/oauth2/constants.py
+            // https://github.com/polarsource/polar/blob/35fdc341cb5e09c636bd9c0fb333086f5a7ed557/server/polar/webhook/service.py
+            pattern: /(?<![\p{L}\p{N}_])polar_whs_[A-Za-z0-9]{43}(?![\p{L}\p{N}_])/gu,
+            keywords: ["polar_whs_"],
+            scope: "line",
+            report(match, context) {
+                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("POLAR_WEBHOOK_SECRET", { TOKEN: match.text }),
                     range: match.range,
                 });
             },

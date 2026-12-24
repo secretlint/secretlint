@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.webhook-secret/input.txt",
+    "messages": [
+        {
+            "message": "found Polar webhook secret: polar_whs_YdfjPwiXmda8jVdArPWNAvxte80UWa1K1HJWt22sXkV",
+            "range": [
+                21,
+                74
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-polar",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 21
+                },
+                "end": {
+                    "line": 1,
+                    "column": 74
+                }
+            },
+            "severity": "error",
+            "messageId": "POLAR_WEBHOOK_SECRET",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/polar.md#POLAR_WEBHOOK_SECRET",
+            "data": {
+                "TOKEN": "polar_whs_YdfjPwiXmda8jVdArPWNAvxte80UWa1K1HJWt22sXkV"
+            }
+        }
+    ],
+    "sourceContent": "POLAR_WEBHOOK_SECRET=polar_whs_YdfjPwiXmda8jVdArPWNAvxte80UWa1K1HJWt22sXkV\n",
+    "sourceContentType": "text"
+}
