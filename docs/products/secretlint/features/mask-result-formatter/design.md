@@ -28,6 +28,7 @@ It then replaces the range of each message with `*` of the same length. The leng
 The masked contents are joined in the order of the results, without a separator.
 
 The formatter throws an error when the content type of a result is binary, and when the content is not available: `getSource` is missing or returns `undefined`.
+The engine throws an error before the lint when a text file is not valid UTF-8, because it has the bytes and the formatter gets only the decoded string.
 An empty string is a content, so an empty file is masked to an empty text and is not an error.
 
 ### Where the content comes from

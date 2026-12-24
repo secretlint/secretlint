@@ -10,6 +10,7 @@ import type {
     SecretLintRawSource,
     SecretLintRuleLocaleTag,
 } from "@secretlint/types";
+import { isUtf8 } from "node:buffer";
 import path from "node:path";
 import { secretLintProfiler } from "@secretlint/profiler";
 import debug0 from "debug";
@@ -160,6 +161,11 @@ const createFileLinter = ({ config, options }: { config: SecretLintCoreConfig; o
             const source = await createRawSource(filePath);
             if (secretLintProfiler.isEnabled) {
                 secretLintProfiler.record("@node>read-file", undefined, readStartTime);
+            }
+            // The output replaces the file with `--output`, and decoding other bytes as UTF-8 loses them.
+            // The formatter throws for a binary file
+            if (source.contentType === "text" && !isUtf8(source.contentBytes ?? new Uint8Array())) {
+                throw new Error(`--format=mask-result: The file is not valid UTF-8: ${filePath}`);
             }
             const result = await lintSource({ source, options: lintOptions });
             return { result, content: source.contentType === "text" ? source.content : undefined };
