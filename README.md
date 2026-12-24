@@ -7,7 +7,7 @@
 ## Features
 
 - **Scanner**: Find credentials in a project and report these
-- **Project** Friendly: Easy to set up your project and integrate CI services
+- **Project Friendly**: Easy to set up your project and integrate CI services
 - **Pre-Commit Hook**: Prevent committing credential files
 - **Pluggable**: Allow creating custom rule and flexible configuration
 - **Documentation**: Describe the reason that rule detect it as secret
