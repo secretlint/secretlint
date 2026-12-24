@@ -16,12 +16,14 @@ const formatter: SecretLintFormatter = (results, { getSource }) => {
         if (sourceContent === undefined) {
             throw new Error("--format=mask-result: the content of the source is not found");
         }
-        let tmp = sourceContent;
+        // The range of a message does not count the byte order mark
+        const bom = sourceContent.startsWith("\ufeff") ? "\ufeff" : "";
+        let tmp = sourceContent.slice(bom.length);
         result.messages.forEach((message) => {
             const length = message.range[1] - message.range[0];
             tmp = replaceRange(tmp, message.range, "*".repeat(length));
         });
-        resultOutput += tmp;
+        resultOutput += bom + tmp;
     }
     return resultOutput;
 };

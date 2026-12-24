@@ -1,16 +1,26 @@
+import { isUtf8 } from "node:buffer";
 import type { SecretLintCoreResultMessage } from "@secretlint/types";
 
 const ASTERISK = 0x2a;
-const isAscii = (byte: number): boolean => byte < 0x80;
+/**
+ * Return the number of bytes of the valid UTF-8 character at the index, or 0 if no valid character starts there
+ */
+const validCharacterSize = (bytes: Buffer, index: number): number => {
+    const byte = bytes[index] as number;
+    if (byte < 0x80) {
+        return 1;
+    }
+    const size = byte >= 0xf0 ? 4 : byte >= 0xe0 ? 3 : 2;
+    return index + size <= bytes.length && isUtf8(bytes.subarray(index, index + size)) ? size : 0;
+};
 
 /**
  * Mask the ranges of the messages in the bytes of a file that is not valid UTF-8, and keep all other bytes.
  *
  * A range has indexes in the content that was decoded as UTF-8 without the byte order mark,
  * and the decoding replaces invalid bytes, so an index is not a position in the bytes.
- * An ASCII byte is always decoded to one character, and it never joins the bytes around it.
- * So the bytes are divided into runs of ASCII bytes and runs of other bytes, and each run is decoded alone.
- * If a range has a part of a run of other bytes, the whole run is masked.
+ * So the bytes are divided into valid characters and runs of invalid bytes, and the length of each decoded part is added.
+ * The bytes of a part are masked if a range has any of it.
  */
 export const maskBytes = (
     bytes: Uint8Array,
@@ -18,31 +28,30 @@ export const maskBytes = (
 ): Uint8Array => {
     const source = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const masked = Buffer.from(source);
+    if (messages.length === 0) {
+        return masked;
+    }
     const hasBOM = source[0] === 0xef && source[1] === 0xbb && source[2] === 0xbf;
-    let runStart = hasBOM ? 3 : 0;
-    // The index of the start of the run in the decoded content
+    let start = hasBOM ? 3 : 0;
+    // The index of the start of the part in the decoded content
     let index = 0;
-    while (runStart < source.length) {
-        const ascii = isAscii(source[runStart] as number);
-        let runEnd = runStart + 1;
-        while (runEnd < source.length && isAscii(source[runEnd] as number) === ascii) {
-            runEnd++;
+    while (start < source.length) {
+        const size = validCharacterSize(source, start);
+        let end = start + size;
+        let nextIndex = index + (size === 4 ? 2 : 1);
+        if (size === 0) {
+            end = start + 1;
+            while (end < source.length && validCharacterSize(source, end) === 0) {
+                end++;
+            }
+            // How many characters replace the invalid bytes is up to the decoder
+            nextIndex = index + source.toString("utf8", start, end).length;
         }
-        const nextIndex = index + (ascii ? runEnd - runStart : source.toString("utf8", runStart, runEnd).length);
-        for (const { range } of messages) {
-            const start = Math.max(range[0], index);
-            const end = Math.min(range[1], nextIndex);
-            if (start >= end) {
-                continue;
-            }
-            if (ascii) {
-                masked.fill(ASTERISK, runStart + start - index, runStart + end - index);
-            } else {
-                masked.fill(ASTERISK, runStart, runEnd);
-            }
+        if (messages.some(({ range }) => range[0] < nextIndex && index < range[1])) {
+            masked.fill(ASTERISK, start, end);
         }
         index = nextIndex;
-        runStart = runEnd;
+        start = end;
     }
     return masked;
 };

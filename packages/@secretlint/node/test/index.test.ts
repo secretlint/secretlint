@@ -224,6 +224,20 @@ describe("createEngine", () => {
             fs.rmSync(dir, { recursive: true, force: true });
         }
     });
+    it("should mask the whole value in a content with a byte order mark with mask-result formatter", async () => {
+        const engine = await createEngine({
+            color: false,
+            configFileJSON: { rules: [{ id: "@secretlint/secretlint-rule-preset-recommend" }] },
+            formatter: "mask-result",
+        });
+        const mask = async (content: string) => {
+            return (await engine.executeOnContent({ content, filePath: "input.txt" })).output;
+        };
+        const content = "https://user:passw0rdabc@example.com/ end\n";
+        const masked = await mask(content);
+        assert.notStrictEqual(masked, content);
+        assert.strictEqual(await mask(`\ufeff${content}`), `\ufeff${masked}`);
+    });
     it("should keep the bytes of a file that is not valid UTF-8 with mask-result formatter", async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-node-test-"));
         try {

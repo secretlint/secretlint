@@ -25,6 +25,7 @@ It receives the lint results of all files, like every formatter, and returns the
 
 For each lint result, the formatter gets the content of the file by calling `getSource` of the formatter options with the file path of the result.
 It then replaces the range of each message with `*` of the same length. The length of the content does not change, so the ranges of the other messages stay correct.
+The ranges do not count a byte order mark, so the formatter masks the content after it, and keeps it in the output.
 The masked contents are joined in the order of the results, without a separator.
 
 The formatter throws an error when the content type of a result is binary, and when the content is not available: `getSource` is missing or returns `undefined`.
@@ -33,8 +34,8 @@ An empty string is a content, so an empty file is masked to an empty text and is
 ### A file that is not valid UTF-8
 
 The formatter gets the decoded string, which has lost the bytes that are not valid UTF-8. So for such a file the engine masks the bytes by itself, and returns them as `outputBytes` next to `output`. The command writes `outputBytes` to the file of `--output`.
-A range of a message has indexes in the decoded string. An ASCII byte is always decoded to one character, so the engine divides the bytes into runs of ASCII bytes and runs of other bytes, and finds the bytes of a range from the lengths of the decoded runs.
-If a range has a part of a run of other bytes, the whole run is masked, because masking too much is safer than leaving a part of a secret.
+A range of a message has indexes in the decoded string. The engine divides the bytes into valid characters and runs of invalid bytes, and finds the bytes of a range from the lengths of the decoded parts.
+If a range has a part of a run of invalid bytes, the whole run is masked, because masking too much is safer than leaving a part of a secret.
 
 ### Where the content comes from
 

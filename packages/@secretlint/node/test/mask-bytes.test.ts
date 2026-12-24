@@ -20,10 +20,33 @@ describe("maskBytes", () => {
         const bytes = Buffer.concat([bom, invalid, Buffer.from("SECRET")]);
         assert.deepStrictEqual(mask(bytes, "SECRET"), Buffer.concat([bom, invalid, Buffer.from("******")]));
     });
-    it("masks the whole run of bytes that are not ASCII if the range has a part of it", () => {
-        const bytes = Buffer.concat([Buffer.from("a"), invalid, Buffer.from("b")]);
-        const masked = Buffer.from(maskBytes(bytes, [{ range: [2, 3] }]));
-        assert.strictEqual(masked.toString(), `a${"*".repeat(invalid.length)}b`);
+    it("keeps the valid characters next to a value that is not ASCII", () => {
+        const bytes = Buffer.concat([Buffer.from("😀秘密。"), invalid]);
+        const expected = Buffer.concat([Buffer.from("😀******。"), invalid]);
+        assert.deepStrictEqual(mask(bytes, "秘密"), expected);
+    });
+    it("masks the whole run of invalid bytes if the range has a part of it", () => {
+        const bytes = Buffer.concat([Buffer.from("あ"), Buffer.from([0x83, 0xff, 0xf0, 0x9f]), Buffer.from("い")]);
+        const masked = Buffer.from(maskBytes(bytes, [{ range: [1, 2] }]));
+        assert.strictEqual(masked.toString(), "あ****い");
+    });
+    it("finds the same positions as the decoder for any bytes", () => {
+        // A fixed sequence of numbers, so that the test has the same input every time
+        let seed = 1;
+        const next = (max: number) => {
+            seed = (seed * 48271) % 2147483647;
+            return seed % max;
+        };
+        const interesting = [0x41, 0x83, 0xa0, 0xbf, 0xc0, 0xc3, 0xe0, 0xe3, 0xed, 0xf0, 0xf4, 0xf5, 0xff, 0x9f];
+        for (let i = 0; i < 2000; i++) {
+            const before = Buffer.from(Array.from({ length: next(12) }, () => interesting[next(14)] as number));
+            const bytes = Buffer.concat([before, Buffer.from("SECRET"), before]);
+            assert.deepStrictEqual(
+                mask(bytes, "SECRET"),
+                Buffer.concat([before, Buffer.from("******"), before]),
+                before.toString("hex"),
+            );
+        }
     });
     it("returns the same bytes without messages, and does not change the input", () => {
         const input = Buffer.from(invalid);
