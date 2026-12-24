@@ -7,6 +7,7 @@ import type {
     SecretLintConfigDescriptor,
     SecretLintCoreConfig,
     SecretLintCoreResult,
+    SecretLintRawSource,
     SecretLintRuleLocaleTag,
 } from "@secretlint/types";
 import path from "node:path";
@@ -90,6 +91,51 @@ type LintedFile = {
     content: string | undefined;
 };
 /**
+ * Return the code of an error of the file system, such as "ENOENT" and "EACCES".
+ * It returns `undefined` for other errors.
+ */
+const getSystemErrorCode = (error: unknown): string | undefined => {
+    if (!(error instanceof Error)) {
+        return undefined;
+    }
+    const { code, syscall } = error as NodeJS.ErrnoException;
+    return syscall !== undefined ? code : undefined;
+};
+
+/**
+ * Report a file that can not be read as an error of the file, like lint results.
+ * The file may have secrets, so the lint does not succeed without checking it.
+ */
+const createUnreadableFileResult = ({ filePath, code }: { filePath: string; code: string }): SecretLintCoreResult => {
+    // Node.js replaces the bytes of a file name that are not valid UTF-8 with U+FFFD, and the file of that path is not found
+    const hint =
+        code === "ENOENT" && filePath.includes("\uFFFD")
+            ? " The file name may have bytes that are not valid UTF-8."
+            : "";
+    return {
+        filePath,
+        sourceContentType: "unknown",
+        messages: [
+            {
+                type: "message",
+                // documented in the secretlint package README
+                ruleId: "secretlint",
+                messageId: "UNREADABLE_FILE",
+                message: `Can not read the file (${code}). The file is not checked.${hint}`,
+                docsUrl:
+                    "https://github.com/secretlint/secretlint/blob/HEAD/packages/secretlint/README.md#UNREADABLE_FILE",
+                range: [0, 0],
+                loc: {
+                    start: { line: 1, column: 0 },
+                    end: { line: 1, column: 0 },
+                },
+                severity: "error",
+            },
+        ],
+    };
+};
+
+/**
  * Create a function that reads and lints a file.
  *
  * The files are read into one buffer, and the buffer has a file only until the next file is read.
@@ -100,6 +146,9 @@ type LintedFile = {
  * Most files have no message, and their bytes are never decoded.
  * So the function returns the content only for the text files that have messages.
  * "mask-result" formatter outputs the content of all files, so it reads all files as strings.
+ *
+ * A file that can not be read has a result with an error message.
+ * With "mask-result" the function throws instead, because the output would not have the content of the file.
  */
 const createFileLinter = ({ config, options }: { config: SecretLintCoreConfig; options: SecretLintEngineOptions }) => {
     const readFileSource = createFileSourceReader();
@@ -117,7 +166,18 @@ const createFileLinter = ({ config, options }: { config: SecretLintCoreConfig; o
         }
         // Read and start the lint in the same turn: `lintSource()` scans the bytes at the start of the call
         const readStartTime = secretLintProfiler.isEnabled ? secretLintProfiler.now() : 0;
-        const source = readFileSource(filePath);
+        let source: SecretLintRawSource;
+        try {
+            source = readFileSource(filePath);
+        } catch (error) {
+            // One file that can not be read does not stop the lint of the other files
+            const code = getSystemErrorCode(error);
+            if (code === undefined) {
+                throw error;
+            }
+            debug("can not read file: %s: %O", filePath, error);
+            return { result: createUnreadableFileResult({ filePath, code }), content: undefined };
+        }
         if (secretLintProfiler.isEnabled) {
             secretLintProfiler.record("@node>read-file", undefined, readStartTime);
         }

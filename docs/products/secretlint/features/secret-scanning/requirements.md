@@ -107,6 +107,24 @@ Scenario: When content is given from STDIN, it is linted as text with the given 
 - When: The user runs `secretlint --stdinFileName=secret.txt` with the content on STDIN.
 - Then: The result has the file name `secret.txt` and the message of the rule.
 
+### Lint the other files when a file can not be read
+
+As a developer, I want one file that can not be read not to stop the lint, so that the secrets in the other files are still reported.
+
+**Acceptance criteria:**
+
+Scenario: When a file can not be read, it is reported and the other files are linted
+
+- Given: A directory has a file that can not be read, such as a file whose name is not valid UTF-8, and another file that has a secret.
+- When: The developer runs `secretlint "**/*"`.
+- Then: The result of the first file has an error that says the file can not be read. The result of the other file has the message of the rule. The exit status is 1.
+
+Scenario: When the file that can not be read is ignored, it is not reported
+
+- Given: A file whose name is not valid UTF-8 is matched by a pattern of `.secretlintignore`, and no other file has a secret.
+- When: The developer runs `secretlint "**/*"`.
+- Then: No message is reported, and the exit status is 0.
+
 ### Lint a very large number of files
 
 As a developer of a repository with a very large number of files, I want the time of the lint to scale with my machine, not only with one CPU core, so that Secretlint stays usable as the repository grows. The results are the same, and there is nothing to set up.
@@ -377,11 +395,36 @@ When the work on another CPU core fails, the files of that work are linted as wi
 
 ##### A file that can not be read
 
-The error is the same as with one CPU core.
+The result is the same as with one CPU core. See "Report a file that can not be read".
 
 ##### A file that changes during the lint
 
 Secretlint reads a file once. The keywords and the rules use the same content, so a change of the file during the lint can not make them differ.
+
+### Report a file that can not be read
+
+**Overview:** A file that is chosen for the lint and can not be read is reported as an error of that file, and the lint goes on with the other files.
+
+**Input:** The files to lint.
+
+**Output:** For a file that can not be read, a result with one error message that has the reason. For the other files, the same results as without that file.
+
+#### Applicable conditions
+
+##### Why it is an error
+
+The file may have a secret, and nobody checked it. If the lint succeeded, the developer would take the file as checked.
+A developer who does not need the check of the file excludes it with the ignore settings.
+
+##### File names
+
+Secretlint supports file names in UTF-8. A file whose name has other bytes can not be read, and the message says so.
+
+#### Exceptional behavior
+
+##### The `mask-result` formatter
+
+Secretlint stops with the error and outputs nothing, because the output would silently miss the content of the file.
 
 ### Look for keywords apart from the lint
 
@@ -480,6 +523,7 @@ The content of a source can have secrets. Secretlint reads it only in memory, an
 
 ## Open questions
 
+- A directory that can not be read, such as one whose name is not valid UTF-8, is skipped without a message. Should it be reported in the same way as a file? Choosing files belongs to [File selection](../file-selection/requirements.md).
 - Is an option needed to turn off other CPU cores or to limit their number? ESLint has `--concurrency`.
 - Should the number of CPU cores have a limit on a machine with many cores? It was measured only on 4 cores. ripgrep limits it to 12.
 - With a rule without keywords, the rules on one thread are the limit. Should such a rule be able to declare keywords?

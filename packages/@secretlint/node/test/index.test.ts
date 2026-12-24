@@ -142,6 +142,36 @@ describe("createEngine", () => {
             [[1, secretContent]],
         ]);
     });
+    describe("when a file can not be read", () => {
+        const secretFilePath = path.join(__dirname, "fixtures/SECRET.txt");
+        const missingFilePath = path.join(__dirname, "fixtures/valid-config/not-\uFFFD-found.txt");
+        const createTestEngine = (formatter: string) => {
+            return createEngine({ color: false, cwd: path.join(__dirname, "fixtures/valid-config"), formatter });
+        };
+        it("should report the file as an error and lint the other files", async () => {
+            const engine = await createTestEngine("json");
+            const only = await engine.executeOnFiles({ filePathList: [secretFilePath] });
+            const result = await engine.executeOnFiles({ filePathList: [missingFilePath, secretFilePath] });
+            const [missingResult, secretResult] = JSON.parse(result.output);
+            assert.strictEqual(result.ok, false);
+            assert.strictEqual(missingResult.filePath, missingFilePath);
+            assert.strictEqual(missingResult.messages.length, 1);
+            assert.strictEqual(missingResult.messages[0].messageId, "UNREADABLE_FILE");
+            assert.strictEqual(missingResult.messages[0].severity, "error");
+            assert.match(missingResult.messages[0].message, /ENOENT.*not valid UTF-8/);
+            assert.deepStrictEqual(secretResult, JSON.parse(only.output)[0]);
+        });
+        it("should fail if no other file has a message", async () => {
+            const engine = await createTestEngine("json");
+            const result = await engine.executeOnFiles({ filePathList: [path.join(__dirname, "not-found.txt")] });
+            assert.strictEqual(result.ok, false);
+            assert.doesNotMatch(result.output, /UTF-8/);
+        });
+        it("should throw with mask-result formatter", async () => {
+            const engine = await createTestEngine("mask-result");
+            await assert.rejects(engine.executeOnFiles({ filePathList: [secretFilePath, missingFilePath] }), /ENOENT/);
+        });
+    });
     it("should output the content of the files without messages with mask-result formatter", async () => {
         const engine = await createEngine({
             color: false,

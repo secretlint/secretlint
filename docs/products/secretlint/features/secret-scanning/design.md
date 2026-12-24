@@ -39,6 +39,9 @@ The content type of a file comes from `istextorbinary`, which checks the file ex
 A file that it calls binary is `binary`, a file that it calls text is `text`, and other files are `unknown`.
 
 The `mask-result` formatter needs the content of every file, so for it the engine reads each file into its own buffer with `createRawSource()` and passes that source to the core, with its bytes.
+When the reader throws an error of the file system, the engine does not lint the file and creates its result by itself: the content type `unknown` and one message of the rule id `secretlint`, the message ID `UNREADABLE_FILE`, and the severity `error`, in the same form as the messages about the configuration file. The message has the code of the error, such as `EACCES`.
+Node.js gives a file name as a string and replaces the bytes that are not valid UTF-8 with U+FFFD, so opening such a file fails with `ENOENT`. For this code and a path with U+FFFD, the message also says that the name may not be valid UTF-8.
+Other errors, and any error with `mask-result`, stop the lint.
 For STDIN, the engine passes the string with the content type `text`.
 A program that calls `lintSource()` directly, such as a tool in a browser, creates the source itself.
 
@@ -201,7 +204,7 @@ The decision uses time, not the number of files, so it follows the size of the f
 - The result of the scan is used only for a text file, because the plan is for the text content type. A file that is not text is always handed, without a result. The worker detects the content type with the same function and the same bytes as the source creator.
 - The check of the lines is one function of the core for the worker and for `lintSource()`. The worker creates the regular expressions from the source and the flags of the ones that the main thread uses, so both test a line in the same way.
 - `lintSource()` ignores a result with the id of another plan. The id has the keywords and the patterns, so a result for other patterns of the same keywords is not used.
-- A file that a worker could not read, or that a failed worker claimed and did not hand, stays without a result. The main thread lints these files by itself at the end, so the error is the same.
+- A file that a worker could not read, or that a failed worker claimed and did not hand, stays without a result. The main thread lints these files by itself at the end, so a file that can not be read has the same result.
 - The results are stored by the index of the file, so the order of the results is the order of the files.
 - The order in which the rules see the files is not the order of the files: the main thread lints a handed file when it arrives. A rule gets one source at a time and the core gives it nothing of another source, so a result does not depend on this order. A rule that keeps its own state between files is not supported.
 - The engine stops all workers and waits for them when the lint ends, also when it fails. A worker that waits for the main thread would keep the process alive.
@@ -455,6 +458,11 @@ It was not chosen because a regular expression can go back in the content, so it
 
 The scan would look for a longer string that has the keyword, in place of a guard.
 It was not chosen because what follows a short prefix is random characters of the key. No longer fixed string exists.
+
+### Read a file by the bytes of its name
+
+The file names are listed as bytes, and a file whose name is not valid UTF-8 is opened by them.
+It was not chosen because a file path is a string in the whole of Secretlint: the patterns, the ignore files, the results, and the formatters. Two names in one directory can become the same string, so looking up the file again from the string can miss a file without telling it.
 
 ## Open questions
 

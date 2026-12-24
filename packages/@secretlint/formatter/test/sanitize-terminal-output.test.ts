@@ -57,6 +57,15 @@ describe("formatter output does not contain control characters from results", ()
 });
 
 describe("pretty-error formatter", () => {
+    it("prints the message without the lines of the file if the file can not be read", async () => {
+        const results = createResults();
+        results[0].filePath = path.join(os.tmpdir(), "secretlint-formatter-not-found.txt");
+        const formatter = await loadFormatter({ color: false, formatterName: "pretty-error" });
+        const output = formatter.format(results);
+        assert.ok(output.includes("found secret RED"), output);
+        assert.ok(output.includes("secretlint-formatter-not-found.txt:1:8"), output);
+        assert.ok(output.includes("1 problem"), output);
+    });
     // Windows can not create a file name that includes control characters
     const it_ = process.platform === "win32" ? it.skip : it;
     it_("reads the original file and prints the sanitized file path", async () => {
