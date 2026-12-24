@@ -346,6 +346,7 @@ People write such a value to show the form of a key. It has the correct format, 
 - In a sequence, each character is the same as the one before it or the next one, in any case, and the digits and the letters can start again or follow each other: `1234567890abcdef1234567890abcdef`, `aBcDeF…`. A sequence is a run too in the items below.
 - The run is so long that a random value does not have it, and it is a large part of the value. So a secret is not missed because it has the same character a few times, or because it is long and has a run in its structure, as a private key can have.
 - Hyphens in the run are not counted, because the format of a key can have them.
+- When a key has a name or an ID before the secret, such as the environment of a Doppler service token, only the secret decides. So a secret is not missed because of a sequence in the name.
 - A URL with a user name or a password is still reported by the rules for such URLs, because the run can be in the host while the password is a secret. These rules check the password by themselves.
 - It is the same for all of these rules, in every preset, and there is nothing to set up.
 - Other dummy values, such as `your-api-key`, a short sequence, or `EXAMPLE` in the value, are not a part of this. A word or a short sequence can be in a real value or next to it, so each rule decides them by its format.

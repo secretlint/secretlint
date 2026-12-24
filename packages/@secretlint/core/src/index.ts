@@ -101,13 +101,14 @@ const collectKeywordLines = (view: PlanView, hits: KeywordHits, text: string): K
 
 /**
  * Call `report()` of the pattern for each match in the text.
- * `offset` is the index of the text in the source content.
+ * `offset` is the index of the text in the source content. `onMatch` is called just before `report()`.
  */
 const runPattern = (
     pattern: PlanPattern,
     text: string,
     offset: number,
     context: SecretLintRulePatternContext<any>,
+    onMatch: (match: RegExpExecArray) => void,
 ): void => {
     const profiling = secretLintProfiler.isEnabled;
     const startTime = profiling ? secretLintProfiler.now() : 0;
@@ -117,6 +118,7 @@ const runPattern = (
         matchCount++;
         const matchedText = match[0];
         const startIndex = offset + match.index;
+        onMatch(match);
         pattern.report(
             {
                 text: matchedText,
@@ -372,10 +374,16 @@ const lintWithPlan = (
             ignoredMessages.push(message);
         },
     };
+    // The secret part of the match that `report()` of a pattern checks now, if the pattern has the group `secret`
+    let secretOfMatch: string | undefined;
+    const onMatch = (match: RegExpExecArray) => {
+        secretOfMatch = match.groups?.["secret"];
+    };
     // For the rules that do not report a dummy value, such as `xai-XXXXXXXXXXXXXXXXXXXX` or `glpat-0123456789abcdefghij`
     const contextEventsWithoutDummyValue: ContextEvents = {
         report(message) {
-            if (!isDummyValue(sourceCode.content.slice(message.range[0], message.range[1]))) {
+            const value = secretOfMatch ?? sourceCode.content.slice(message.range[0], message.range[1]);
+            if (!isDummyValue(value)) {
                 contextEvents.report(message);
             }
         },
@@ -469,12 +477,13 @@ const lintWithPlan = (
                             continue;
                         }
                         if (target === "content") {
-                            runPattern(pattern, content, 0, context);
+                            runPattern(pattern, content, 0, context, onMatch);
                             continue;
                         }
                         for (let i = 0; i < target.length; i += 2) {
                             const lineStart = target[i] as number;
-                            runPattern(pattern, content.slice(lineStart, target[i + 1] as number), lineStart, context);
+                            const lines = content.slice(lineStart, target[i + 1] as number);
+                            runPattern(pattern, lines, lineStart, context, onMatch);
                         }
                     }
                 }

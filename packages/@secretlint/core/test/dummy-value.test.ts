@@ -39,6 +39,19 @@ describe("a dummy value", () => {
         assert.deepStrictEqual(await lint("glpat-0123456789abcdefghij", rule), []);
         assert.deepStrictEqual(await lint("glpat-2ac425767f931fb683a2", rule), ["glpat-2ac425767f931fb683a2"]);
     });
+    it("is decided only by the secret when the pattern has the group `secret`", async () => {
+        const doppler = builtin("@secretlint/secretlint-rule-doppler");
+        const secret = "R3KgOH6yqunL9coK6SJldiuochzlprefikmjktzi";
+        const token = `dp.st.dev_12345678901234567890.${secret}`;
+        assert.deepStrictEqual(await lint(token, doppler), [token]);
+        assert.deepStrictEqual(await lint(`dp.st.dev.${"X".repeat(40)}`, doppler), []);
+        // the group of the last match is not used for a pattern without the group
+        assert.deepStrictEqual(await lint(`${token}\ndp.pt.${"X".repeat(40)}`, doppler), [token]);
+        const telegram = builtin("@secretlint/secretlint-rule-telegram");
+        const botToken = "1234567890123456:AwjbxV6VvKVGyGPkTVn6DPHEORGKb3ZP4Af";
+        assert.deepStrictEqual(await lint(botToken, telegram), [botToken]);
+        assert.deepStrictEqual(await lint(`1234567890:A${"A".repeat(34)}`, telegram), []);
+    });
     it("is not reported by a rule of a preset, and another value on the line is reported", async () => {
         const token = `xai-${"Ab1Cd2Ef3G".repeat(8)}`;
         const preset = { id: presetCanary.meta.id, rule: presetCanary } as SecretLintCoreConfig["rules"][number];

@@ -212,6 +212,11 @@ export type SecretLintRulePattern<
     /**
      * The regular expression that finds the secret.
      * Secretlint finds all matches of the pattern, regardless of the "g" flag.
+     *
+     * If only a part of the match is the secret, and another part is a name or an ID, put the secret in the group
+     * `(?<secret>...)`. A built-in rule does not report a dummy value, such as `XXXX...`, and Secretlint checks only
+     * this group for it. Without the group, it checks the whole reported range.
+     * The group has no effect in a custom rule, because a dummy value is reported there.
      */
     pattern: RegExp;
     /**
