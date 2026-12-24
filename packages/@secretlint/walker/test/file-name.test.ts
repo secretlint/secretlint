@@ -25,6 +25,14 @@ describe("file name", () => {
         const all = Buffer.from(Array.from({ length: 4096 }, (_, index) => (index * 7919 + (index >> 3)) & 0xff));
         expect(Buffer.from(toFileSystemPath(decodeBytes(all))).equals(all)).toBe(true);
     });
+    it.skipIf(process.platform === "win32")(
+        "has a different text for a name that has the characters of an escape",
+        () => {
+            expect(toDisplayPath("caf\\xE9.txt")).toBe("caf\\x5CxE9.txt");
+            expect(toDisplayPath("a\\b\\xyz.txt")).toBe("a\\b\\xyz.txt");
+            expect(toDisplayPath("\\xE9\udce9")).toBe("\\x5CxE9\\xE9");
+        },
+    );
     it("does not change a string that is valid", () => {
         expect(toFileSystemPath("/a/日本.txt")).toBe("/a/日本.txt");
     });

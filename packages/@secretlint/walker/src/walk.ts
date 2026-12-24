@@ -244,14 +244,15 @@ const groupPatterns = (
     let hasInclusion = false;
     for (const raw of patterns) {
         const normalized = raw.replaceAll("\\", "/");
+        // Before the glob characters and `!` are read: the name of an existing file can have them
+        if (normalized.includes("\uFFFD") && !exists(normalized)) {
+            const found = findPathsOfReplacedName(path.resolve(cwd, normalized));
+            for (const foundPath of found) upsert(foundPath, "", raw);
+            if (found.length > 0) continue;
+        }
         const isExclusion = normalized.startsWith("!");
         const isDynamic = isDynamicPattern(normalized);
         if (noGlob || ((isDynamic || isExclusion) && exists(normalized)) || (!isDynamic && !isExclusion)) {
-            if (normalized.includes("\uFFFD") && !exists(normalized)) {
-                const found = findPathsOfReplacedName(path.resolve(cwd, normalized));
-                for (const foundPath of found) upsert(foundPath, "", raw);
-                if (found.length > 0) continue;
-            }
             upsert(normalized, "", raw);
             continue;
         }
@@ -339,15 +340,27 @@ type DirectoryEntry = Pick<Dirent, "name" | "isFile" | "isDirectory" | "isSymbol
  */
 const readEntries = (absDir: string): DirectoryEntry[] => {
     const directory = toFileSystemPath(absDir);
-    const entries: DirectoryEntry[] = readdirSync(directory, { withFileTypes: true });
-    // Names as strings are faster to read, and almost no directory has a name that is not valid UTF-8.
-    // Node.js puts U+FFFD in such a name, so only a directory with it is read again as bytes.
-    if (!entries.some((entry) => entry.name.includes("\uFFFD"))) return entries;
-    const result = entries.filter((entry) => !entry.name.includes("\uFFFD"));
+    let entries: DirectoryEntry[] = [];
+    try {
+        entries = readdirSync(directory, { withFileTypes: true });
+        // Names as strings are faster to read, and almost no directory has a name that is not valid UTF-8.
+        // Node.js puts U+FFFD in such a name, so only a directory with it is read again as bytes.
+        if (!entries.some((entry) => entry.name.includes("\uFFFD"))) return entries;
+    } catch (error) {
+        // On a file system that does not give the types of the entries, Node.js calls lstat with the names as strings,
+        // and it fails for such a name. If the directory itself does not exist, the next read fails too.
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    const entryByName = new Map(entries.map((entry) => [entry.name, entry]));
+    const result: DirectoryEntry[] = [];
     // Bun does not return the types of the entries with `encoding: "buffer"`, so they are read with lstat
     for (const bytes of readdirSync(directory, { encoding: "buffer" })) {
-        if (!bytes.toString().includes("\uFFFD")) continue;
         const name = decodeBytes(bytes);
+        const entry = name.includes("\uFFFD") ? undefined : entryByName.get(name);
+        if (entry !== undefined) {
+            result.push(entry);
+            continue;
+        }
         const stats = lstatSync(toFileSystemPath(path.join(absDir, name)), { throwIfNoEntry: false });
         if (stats !== undefined) result.push(Object.assign(stats, { name }));
     }
@@ -376,7 +389,15 @@ const findPathsOfReplacedName = (absPath: string): string[] => {
                 .map((entry) => path.join(directory, entry.name));
         });
     }
-    return found;
+    // A file and a directory can be shown as the same name, and the rest of the path is only in the directory
+    return found.filter((foundPath) => {
+        try {
+            lstatSync(toFileSystemPath(foundPath));
+            return true;
+        } catch {
+            return false;
+        }
+    });
 };
 
 const readRealPath = (absPath: string): string => {

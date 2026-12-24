@@ -57,6 +57,12 @@ describe.skipIf(process.platform !== "linux")("walk names that are not valid UTF
         expect(show(walk({ patterns: ["d\uFFFD/other.txt"], noGlob: true }))).toEqual(["d\\xE9/other.txt"]);
         expect(walk({ patterns: ["no/\uFFFD", "x\uFFFD"] })).toEqual([]);
     });
+    it("finds a path in which Node.js replaced such a byte, also with glob characters or an ambiguous directory", () => {
+        for (const name of ["caf\xE9[1].txt", "!\xE9.txt", "dir\xE8", "dir\xE9/a.txt"]) write(name);
+        expect(show(walk({ patterns: ["caf\uFFFD[1].txt"] }))).toEqual(["caf\\xE9[1].txt"]);
+        expect(show(walk({ patterns: ["!\uFFFD.txt"] }))).toEqual(["!\\xE9.txt"]);
+        expect(show(walk({ patterns: ["dir\uFFFD/a.txt"] }))).toEqual(["dir\\xE9/a.txt"]);
+    });
     it("reads the ignore file in such a directory", () => {
         for (const name of ["d\xE9/a.txt", "d\xE9/b.txt"]) write(name);
         write("d\xE9/.gitignore", "a.txt\n");

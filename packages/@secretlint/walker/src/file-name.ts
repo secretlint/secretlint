@@ -1,3 +1,5 @@
+import path from "node:path";
+
 /**
  * File names that are not valid UTF-8.
  *
@@ -9,6 +11,10 @@
  */
 const ESCAPED_BYTE_START = 0xdc00;
 const LONE_SURROGATE = /\p{Surrogate}/gu;
+/**
+ * A name on Linux and macOS can have the characters `\xE9` themselves. On Windows `\` is a separator.
+ */
+const LITERAL_ESCAPE = /\\(?=x[0-9A-F]{2})/g;
 const isEscapedByte = (code: number): boolean => code >= 0xdc80 && code <= 0xdcff;
 
 /** The length of the UTF-8 character that starts with `byte`, or 1 for a byte that starts no character */
@@ -65,10 +71,12 @@ export const toFileSystemPath = (filePath: string): string | Buffer => {
 /**
  * Convert a path that the walker returned to text for people and for other programs.
  * A byte that is not valid UTF-8 is written as `\xE9`.
+ * If a name has the characters `\xE9` themselves, the backslash is written as `\x5C`, so two paths never have the same text.
  */
 export const toDisplayPath = (filePath: string): string => {
-    if (filePath.isWellFormed()) return filePath;
-    return filePath.replace(LONE_SURROGATE, (character) => {
+    const text = path.sep === "/" ? filePath.replace(LITERAL_ESCAPE, "\\x5C") : filePath;
+    if (text.isWellFormed()) return text;
+    return text.replace(LONE_SURROGATE, (character) => {
         const code = character.charCodeAt(0);
         return isEscapedByte(code)
             ? `\\x${(code - ESCAPED_BYTE_START).toString(16).toUpperCase()}`
