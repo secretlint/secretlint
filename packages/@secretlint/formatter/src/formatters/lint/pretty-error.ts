@@ -6,6 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import { stripVTControlCharacters, styleText } from "node:util";
+import { sanitizeTerminalOutput } from "../../sanitize-terminal-output.js";
 import { stringWidth } from "../../helper/string-width.js";
 import type { LintFormatter, LintMessage } from "./types.js";
 
@@ -54,7 +55,7 @@ function showColumn(codes: CodeLine[], ch: string): string {
     let result = "";
     const codeObject = codes[1] as { code: string; col: number };
     const sliced = codeObject.code.slice(0, codeObject.col);
-    const width = stringWidth(sliced);
+    const width = stringWidth(sanitizeTerminalOutput(sliced));
     if (width <= 0) {
         return "";
     }
@@ -82,7 +83,7 @@ function readCode(filePath: string): string | undefined {
 function prettyError(code: string | undefined, filePath: string, message: LintMessage): string | undefined {
     const heading =
         `${GREY}${message.ruleId}: ${RED}${message.message}${RESET}\n` +
-        `${GREY}${filePath}:${message.line}:${message.column}${RESET}\n`;
+        `${GREY}${sanitizeTerminalOutput(filePath)}:${message.line}:${message.column}${RESET}\n`;
     if (code === undefined) {
         return heading;
     }
@@ -95,13 +96,15 @@ function prettyError(code: string | undefined, filePath: string, message: LintMe
     const nextLineNo = String(parsed[2].line);
     const linumlen = Math.max(previousLineNo.length, failingLineNo.length, nextLineNo.length);
     const paddingForLineNo = "".padStart(linumlen);
-    const previousLine = parsed[0].code ? parsed[0].code : "";
-    const nextLine = parsed[2].code ? parsed[2].code : "";
+    const previousLine = sanitizeTerminalOutput(parsed[0].code ?? "");
+    const nextLine = sanitizeTerminalOutput(parsed[2].code ?? "");
+    // The lines are from the linted file, so they can have escape sequences for the terminal
+    const failingLine = sanitizeTerminalOutput(parsed[1].code ?? "");
     return (
         heading +
         `    ${RED}${paddingForLineNo}  ${showColumn(parsed, "v")}${RESET}\n` +
         `    ${GREY}${previousLineNo.padStart(linumlen)}. ${previousLine}${RESET}\n` +
-        `    ${RESET}${failingLineNo.padStart(linumlen)}. ${parsed[1].code}${RESET}\n` +
+        `    ${RESET}${failingLineNo.padStart(linumlen)}. ${failingLine}${RESET}\n` +
         `    ${GREY}${nextLineNo.padStart(linumlen)}. ${nextLine}${RESET}\n` +
         `    ${RED}${paddingForLineNo}  ${showColumn(parsed, "^")}${RESET}\n`
     );

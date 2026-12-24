@@ -75,7 +75,7 @@ The tester adds `sourceContent` to the snapshot from the source that it linted, 
 
 File paths, messages, message IDs, and rule IDs come from linted files and rules, so they are untrusted text for a terminal.
 The conversion for the formatters of textlint and the `table` formatter remove ANSI escape sequences and control characters from them, except tabs and line breaks.
-`pretty-error` needs the real file path to read the file, so the path is passed as it is and replaced with the cleaned path in the output text.
+`pretty-error` needs the real file path to read the file, so the path is passed as it is, and the formatter cleans the path and the lines of the file when it writes them.
 `json` does not remove control characters, because `JSON.stringify` escapes them.
 
 Terminal links are added in the conversion for `stylish` and `pretty-error` only, with the URL of the documentation of the rule.
