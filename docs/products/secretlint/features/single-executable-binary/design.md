@@ -21,7 +21,7 @@ The CLI itself (`secretlint/cli`), which the binary runs.
 
 ## Implementation approach
 
-The binary is the `secretlint` CLI compiled by Bun to machine code in one executable (AOT, ahead of time), with resolver hooks that serve the SARIF formatter from the executable instead of `node_modules`. The built-in rules come with `@secretlint/core`, which Bun bundles as a part of the CLI.
+The binary is the `secretlint` CLI compiled by Bun into one executable: to machine code (AOT, ahead of time) for Linux and Windows, and with a JIT compiler for macOS. Resolver hooks serve the SARIF formatter from the executable instead of `node_modules`. The built-in rules come with `@secretlint/core`, which Bun bundles as a part of the CLI.
 The sources are in `publish/binary-compiler/`.
 
 ### Entry point
@@ -50,15 +50,20 @@ A new entry of `exports` needs the condition too. Without it the build works, bu
 
 ### Code from the disk
 
+These flags are for the AOT binaries:
+
 `--aot-allow-code-from-disk` lets the binary load a configuration file in JavaScript or TypeScript, and custom rules and formatters. Bun interprets this code, because an AOT executable has no JIT compiler.
 `--root ../..` gives the root of the repository. Without it the bundled packages are outside of the root, and the path from which a package in `node_modules` is resolved is wrong.
 
+The JIT binaries for macOS get `--compile-autoload-package-json`, `--no-compile-autoload-dotenv`, and `--no-compile-autoload-bunfig`, so they read the same files at run time as the AOT binaries: `package.json` to find a package in `node_modules`, but not `.env` and `bunfig.toml`. They do not get `--root`, because a JIT binary does not find the worker thread with it.
+
 ### Build and release
 
-`build-binary.sh` builds the binary of the platform that it runs on, because Bun can not compile AOT for another platform.
-The `publish-binary` job of the release workflow runs on a machine of each platform: `linux-x64`, `linux-arm64`, `windows-x64`, `darwin-x64`, and `darwin-arm64`. It builds and tests the binary after the npm packages are published.
+`build-binary.sh` builds the binary of the platform that it runs on, because Bun can not compile AOT for another platform. With `--no-aot` it builds JIT binaries, also for other platforms.
+The `publish-binary` job of the release workflow builds and tests the binaries after the npm packages are published. It runs on a machine of each platform for `linux-x64`, `linux-arm64`, and `windows-x64`. One more Linux machine cross-compiles `darwin-x64` and `darwin-arm64` with `--no-aot`, so neither the release nor a pull request waits for a macOS runner.
+A macOS binary can not run on Linux. So `test:binary:darwin` first builds a Linux binary with the same flags and runs `test.sh` on it, and then builds the macOS binaries. No workflow runs the macOS binaries themselves.
 The `create-release` job collects the binaries, checks that all five exist, writes `secretlint-<version>-sha256sum.txt`, and uploads them to the GitHub release.
-The `binary-test` job of the test workflow builds and tests the binary on the same platforms for each pull request.
+The `binary-test` job of the test workflow builds and tests the binary on the same machines for each pull request.
 `test.sh` checks `--init`, `--init` with an existing configuration and with `--cwd`, `--version`, `--help`, linting `**/*`, the worker thread, rules in `node_modules` with configurations in JSON, JavaScript, and TypeScript, the SARIF formatter, and that a large output of the `mask-result` formatter is written completely.
 
 ## Architecture and sequence diagrams
@@ -109,8 +114,12 @@ The version of `@secretlint/core` and the formatter is the version in the worksp
 
 ### `bun build --compile` without `--aot`
 
-It was the design before. It builds all platforms on one machine, and a JIT compiler makes the code of custom rules fast. AOT was chosen because the binary is about half the size, starts about five times faster, and lints large repositories faster.
-The JIT binary could not load custom rules from `node_modules`, because it does not read `package.json` at run time unless `--compile-autoload-package-json` is given. It also read `.env` and `bunfig.toml` of the current directory, and `bunfig.toml` can run a script.
+It was the design for all platforms before, and it is still used for macOS. It builds all platforms on one machine, and a JIT compiler makes the code of custom rules fast. AOT was chosen for Linux and Windows because the binary is about half the size, starts about five times faster, and lints large repositories faster.
+The earlier JIT binary could not load custom rules from `node_modules`, because it does not read `package.json` at run time unless `--compile-autoload-package-json` is given. It also read `.env` and `bunfig.toml` of the current directory, and `bunfig.toml` can run a script.
+
+### AOT on macOS runners
+
+It gives macOS the same size and speed as the other platforms, and tests the macOS binaries on macOS. It was not chosen because macOS runners of GitHub Actions are often not free: jobs were cancelled before they started, which blocks pull requests and the GitHub release.
 
 ### `--trim`
 

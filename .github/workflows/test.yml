@@ -75,16 +75,9 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        # macos-latest (macOS 26) jobs were cancelled again and again because no runner was free
-        os: [ macos-15, windows-latest, ubuntu-latest ]
+        # No macOS: its runners are often not free, and a waiting job blocks the merge of every pull request
+        os: [ windows-latest, ubuntu-latest ]
         node-version: [ 22, 24, 26 ]
-        # Apple silicon runners are often not free, so one of the macOS jobs uses an Intel runner
-        exclude:
-          - os: macos-15
-            node-version: 22
-        include:
-          - os: macos-15-intel
-            node-version: 22
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -109,14 +102,17 @@ jobs:
         include:
           - platform: linux-x64
             runner: ubuntu-latest
+            script: test:binary
           - platform: linux-arm64
             runner: ubuntu-24.04-arm
+            script: test:binary
           - platform: windows-x64
             runner: windows-latest
-          - platform: darwin-arm64
-            runner: macos-15
-          - platform: darwin-x64
-            runner: macos-15-intel
+            script: test:binary
+          # darwin-x64 and darwin-arm64, cross-compiled on Linux
+          - platform: darwin
+            runner: ubuntu-latest
+            script: test:binary:darwin
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
@@ -141,7 +137,7 @@ jobs:
           bun-version-file: "./publish/binary-compiler/.bun-version"
       - name: Test Binary
         shell: bash
-        run: bun run test:binary
+        run: bun run ${{ matrix.script }}
         working-directory: ./publish/binary-compiler
 
   browser-test:

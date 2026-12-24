@@ -5,7 +5,8 @@
     "type": "module",
     "scripts": {
         "build-binary": "bash build-binary.sh",
-        "test:binary": "bun run build-binary && bash test.sh"
+        "test:binary": "bun run build-binary && bash test.sh",
+        "test:binary:darwin": "bash build-binary.sh --no-aot && bash test.sh && bash build-binary.sh --no-aot darwin-x64 darwin-arm64"
     },
     "devDependencies": {
         "@types/bun": "catalog:",
