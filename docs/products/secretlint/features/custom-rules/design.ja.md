@@ -97,7 +97,7 @@ sequenceDiagram
 ## データモデル・ER 図
 
 - **SnapshotOptions:** `snapshotDirectory`（パスまたはURL）、`defaultConfig`、任意の`testDefinitions`、`updateSnapshot`。
-- **SecretLintTestCaseOptions:** 任意の`inputFilePath`。
+- **SecretLintTestCaseOptions:** 任意の`inputFilePath`と`locale`。
 
 ## API・インターフェース
 
