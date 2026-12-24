@@ -342,10 +342,11 @@ const readEntries = (absDir: string): DirectoryEntry[] => {
     const directory = toFileSystemPath(absDir);
     let entries: DirectoryEntry[] = [];
     try {
-        entries = readdirSync(directory, { withFileTypes: true });
+        // On a file system that does not give the types of the entries, Node.js can not join a Buffer and the name of an entry
+        entries = typeof directory === "string" ? readdirSync(directory, { withFileTypes: true }) : [];
         // Names as strings are faster to read, and almost no directory has a name that is not valid UTF-8.
         // Node.js puts U+FFFD in such a name, so only a directory with it is read again as bytes.
-        if (!entries.some((entry) => entry.name.includes("\uFFFD"))) return entries;
+        if (typeof directory === "string" && !entries.some((entry) => entry.name.includes("\uFFFD"))) return entries;
     } catch (error) {
         // On a file system that does not give the types of the entries, Node.js calls lstat with the names as strings,
         // and it fails for such a name. If the directory itself does not exist, the next read fails too.
