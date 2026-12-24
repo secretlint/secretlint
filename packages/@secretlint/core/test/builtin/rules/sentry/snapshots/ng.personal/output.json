@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.personal/input.txt",
     "messages": [
         {
-            "message": "found Sentry personal auth token: sntryu_0000000000000000000000000000000000000000000000000000000000000000",
+            "message": "found Sentry personal auth token: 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",
             "range": [
                 0,
                 71
@@ -23,10 +23,10 @@
             "messageId": "SENTRY_PERSONAL_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/sentry.md#SENTRY_PERSONAL_TOKEN",
             "data": {
-                "TOKEN": "sntryu_0000000000000000000000000000000000000000000000000000000000000000"
+                "TOKEN": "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"
             }
         }
     ],
-    "sourceContent": "sntryu_0000000000000000000000000000000000000000000000000000000000000000\n",
+    "sourceContent": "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\n",
     "sourceContentType": "text"
 }

@@ -4,4 +4,4 @@ xoxe.xoxp-1-short
 https://hooks.slack.com/triggers/T123ABC456/.../...
 https://hooks.slack.com/triggers/T0123ABCD/1234567890123/
 https://hooks.slack.com/workflows/T0123ABCD/A0123ABCD/123456789012345678/xxx
-https://hooks.slack.com/workflows/TXXXXX/AXXXXX/XXXXXXXX/XXXXXXXXXXXXXXXXXXXXXXXX
+https://hooks.slack.com/workflows/TXXXXX/AXXXXX/XXXXXXXX/OLJv5AOVnHjmnEprE8oaJGR2

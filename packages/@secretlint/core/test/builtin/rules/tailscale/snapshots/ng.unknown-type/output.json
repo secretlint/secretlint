@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.unknown-type/input.txt",
     "messages": [
         {
-            "message": "found Tailscale key: tskey-future-KKKKKKKKKKKK-LLLLLLLLLLLLLLLLLLLLLLLL",
+            "message": "found Tailscale key: tskey-future-KKKKKKKKKKKK-XYDz7tVneuAixOmvAVo8RdFM",
             "range": [
                 0,
                 50
@@ -23,10 +23,10 @@
             "messageId": "TAILSCALE_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/tailscale.md#TAILSCALE_KEY",
             "data": {
-                "KEY": "tskey-future-KKKKKKKKKKKK-LLLLLLLLLLLLLLLLLLLLLLLL"
+                "KEY": "tskey-future-KKKKKKKKKKKK-XYDz7tVneuAixOmvAVo8RdFM"
             }
         }
     ],
-    "sourceContent": "tskey-future-KKKKKKKKKKKK-LLLLLLLLLLLLLLLLLLLLLLLL\n",
+    "sourceContent": "tskey-future-KKKKKKKKKKKK-XYDz7tVneuAixOmvAVo8RdFM\n",
     "sourceContentType": "text"
 }

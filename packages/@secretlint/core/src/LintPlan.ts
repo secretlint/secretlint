@@ -135,6 +135,19 @@ export type ViewRule = {
     readonly patterns: readonly PlanPattern[] | undefined;
 };
 /**
+ * The rule ids of the npm scope of Secretlint. A custom rule of another author can not have it.
+ */
+const PROVIDED_RULE_ID_PREFIX = "@secretlint/secretlint-rule-";
+/**
+ * Return true if the rule does not report a dummy value that has a long run of one character.
+ * It is for the built-in rules that declare patterns: they report the value that the pattern matched.
+ * A rule with `create()` can report another thing, such as the whole file for its name.
+ * A pattern that a user writes and a custom rule report what they match.
+ */
+export const isDummyValueIgnored = (rule: SecretLintRuleCreator<any>): boolean => {
+    return rule !== rulePattern && rule.patterns !== undefined && rule.meta.id.startsWith(PROVIDED_RULE_ID_PREFIX);
+};
+/**
  * The rules that support a content type, and the matcher for their keywords
  */
 export type PlanView = {

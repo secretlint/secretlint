@@ -1,6 +1,6 @@
 {
     "filePath": "[SNAPSHOT]/ok.invalid-length/input.txt",
     "messages": [],
-    "sourceContent": "rubygems_abcdef\nrubygems_00000000000000000000000000000000000000000000000\nrubygems_0000000000000000000000000000000000000000000000000\n",
+    "sourceContent": "rubygems_abcdef\nrubygems_2ac425767f931fb683a2e573294d4b141fe4a9f9845d5e1\nrubygems_2ac425767f931fb683a2e573294d4b141fe4a9f9845d5e152\n",
     "sourceContentType": "text"
 }

@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.partial-allows/input.txt",
     "messages": [
         {
-            "message": "found Doppler CLI token: dp.ct.0000000000000000000000000000000000000000000",
+            "message": "found Doppler CLI token: dp.ct.2ac425767f931fb683a2e573294d4b141fe4a9f9845",
             "range": [
                 50,
                 99
@@ -23,10 +23,10 @@
             "messageId": "DOPPLER_CLI_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/doppler.md#DOPPLER_CLI_TOKEN",
             "data": {
-                "TOKEN": "dp.ct.0000000000000000000000000000000000000000000"
+                "TOKEN": "dp.ct.2ac425767f931fb683a2e573294d4b141fe4a9f9845"
             }
         }
     ],
-    "sourceContent": "dp.pt.0000000000000000000000000000000000000000000\ndp.ct.0000000000000000000000000000000000000000000\n",
+    "sourceContent": "dp.pt.2ac425767f931fb683a2e573294d4b141fe4a9f9845\ndp.ct.2ac425767f931fb683a2e573294d4b141fe4a9f9845\n",
     "sourceContentType": "text"
 }

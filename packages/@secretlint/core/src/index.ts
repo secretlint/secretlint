@@ -16,7 +16,16 @@ import { SecretLintSourceCodeImpl } from "./SecretLintSourceCodeImpl.js";
 import { type ContextEvents, createRuleContext } from "./RuleContext.js";
 import { secretLintProfiler } from "@secretlint/profiler";
 import { cleanupMessages } from "./messages/index.js";
-import { getLintPlan, getPlanView, type LintPlan, type PlanPattern, type PlanView, type ViewRule } from "./LintPlan.js";
+import { hasLongRunOfCharacter } from "./helper/repeated-character.js";
+import {
+    getLintPlan,
+    getPlanView,
+    isDummyValueIgnored,
+    type LintPlan,
+    type PlanPattern,
+    type PlanView,
+    type ViewRule,
+} from "./LintPlan.js";
 import { hasUtf8BOM, type KeywordScanPlan, type KeywordScanResult } from "./keyword-scan.js";
 import { hasLineMatchInBytes, isKeywordFound, someKeywordLine } from "./helper/line-check.js";
 
@@ -363,6 +372,15 @@ const lintWithPlan = (
             ignoredMessages.push(message);
         },
     };
+    // For the rules that do not report a dummy value, such as `xai-XXXXXXXXXXXXXXXXXXXX`
+    const contextEventsWithoutDummyValue: ContextEvents = {
+        report(message) {
+            if (!hasLongRunOfCharacter(sourceCode.content.slice(message.range[0], message.range[1]))) {
+                contextEvents.report(message);
+            }
+        },
+        ignore: contextEvents.ignore,
+    };
     const sharedOptions = plan.config.sharedOptions ?? {};
     const createContext = (viewRule: ViewRule): SecretLintRuleContext => {
         const { descriptorRule, ruleParentId } = viewRule.rule;
@@ -372,7 +390,7 @@ const lintWithPlan = (
             severity: descriptorRule.severity,
             meta: descriptorRule.rule.meta,
             sourceCode,
-            contextEvents,
+            contextEvents: isDummyValueIgnored(descriptorRule.rule) ? contextEventsWithoutDummyValue : contextEvents,
             sharedOptions,
             locale: plan.locale,
         });

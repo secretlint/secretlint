@@ -1,1 +1,1 @@
-https://api.telegram.org/bot123456789:AEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE/getMe
+https://api.telegram.org/bot123456789:APcuVZviGOwd8i3hALBCMkzpNZsStjZuQW3/getMe

@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.api-url-variants/input.txt",
     "messages": [
         {
-            "message": "found Telegram bot token: 123456789:AEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE",
+            "message": "found Telegram bot token: 123456789:APcuVZviGOwd8i3hALBCMkzpNZsStjZuQW3",
             "range": [
                 32,
                 77
@@ -23,11 +23,11 @@
             "messageId": "TELEGRAM_BOT_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/telegram.md#TELEGRAM_BOT_TOKEN",
             "data": {
-                "TOKEN": "123456789:AEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE"
+                "TOKEN": "123456789:APcuVZviGOwd8i3hALBCMkzpNZsStjZuQW3"
             }
         },
         {
-            "message": "found Telegram bot token: 123456789:AEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE",
+            "message": "found Telegram bot token: 123456789:APcuVZviGOwd8i3hALBCMkzpNZsStjZuQW3",
             "range": [
                 114,
                 159
@@ -48,10 +48,10 @@
             "messageId": "TELEGRAM_BOT_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/telegram.md#TELEGRAM_BOT_TOKEN",
             "data": {
-                "TOKEN": "123456789:AEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE"
+                "TOKEN": "123456789:APcuVZviGOwd8i3hALBCMkzpNZsStjZuQW3"
             }
         }
     ],
-    "sourceContent": "https://API.Telegram.org:443/bot123456789:AEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE/getMe\nhttp://localhost:8081/file/bot123456789:AEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE/photos/file_0.jpg\n",
+    "sourceContent": "https://API.Telegram.org:443/bot123456789:APcuVZviGOwd8i3hALBCMkzpNZsStjZuQW3/getMe\nhttp://localhost:8081/file/bot123456789:APcuVZviGOwd8i3hALBCMkzpNZsStjZuQW3/photos/file_0.jpg\n",
     "sourceContentType": "text"
 }

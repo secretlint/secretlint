@@ -39,33 +39,33 @@ describe("github: checksum", () => {
         }
     });
     it("keeps the leading zeros of a checksum", async () => {
-        const entropy = "A".repeat(30);
-        assert.strictEqual(checksumOf(entropy), "0uCPlr");
-        assert.strictEqual(await count(`ghp_${entropy}0uCPlr`), 1);
-        assert.strictEqual(await count(`ghp_${entropy}uCPlr0`), 0);
+        const entropy = "DEQQuEw4iDLZbY8oPGRAJa625WeyLo";
+        assert.strictEqual(checksumOf(entropy), "0PBAWv");
+        assert.strictEqual(await count(`ghp_${entropy}0PBAWv`), 1);
+        assert.strictEqual(await count(`ghp_${entropy}PBAWv0`), 0);
     });
     it("does not report classic tokens whose checksum is invalid", async () => {
-        const entropy = "0".repeat(30);
-        assert.strictEqual(checksumOf(entropy), "2C8GjS");
-        for (const checksum of ["000000", "2C8GjT", "2c8GjS", "zzzzzz"]) {
+        const entropy = "pTcLimRGdyP5a3m4dcnYQCBhNQzdYj";
+        assert.strictEqual(checksumOf(entropy), "2CUaNM");
+        for (const checksum of ["000000", "2CUaNN", "2cUaNM", "zzzzzz"]) {
             assert.strictEqual(await count(`ghp_${entropy}${checksum}`), 0);
         }
-        assert.strictEqual(await count(`ghp_1${entropy.slice(1)}2C8GjS`), 0);
+        assert.strictEqual(await count(`ghp_1${entropy.slice(1)}2CUaNM`), 0);
     });
     it("checks the checksum by default", async () => {
-        const token = "ghp_" + "0".repeat(36);
+        const token = "ghp_pTcLimRGdyP5a3m4dcnYQCBhNQzdYj000000";
         assert.strictEqual(await count(token, {}), 0);
         assert.strictEqual(await count(token, { checkChecksum: true }), 0);
     });
     it("reports tokens with an invalid checksum when checkChecksum is false", async () => {
-        assert.strictEqual(await count("ghp_" + "0".repeat(36), { checkChecksum: false }), 1);
+        assert.strictEqual(await count("ghp_pTcLimRGdyP5a3m4dcnYQCBhNQzdYj000000", { checkChecksum: false }), 1);
     });
     it("does not check the checksum of tokens outside the classic Base62 format", async () => {
-        assert.strictEqual(await count("ghp_" + "_".repeat(36)), 1);
-        assert.strictEqual(await count("github_pat_" + "0".repeat(82)), 1);
+        assert.strictEqual(await count("ghp_" + "pTcLim_GdyP5".repeat(3)), 1);
+        assert.strictEqual(await count("github_pat_" + "2ac425767f".repeat(8) + "2a"), 1);
     });
     it("applies allows to tokens with a valid checksum", async () => {
-        const token = "ghp_" + "0".repeat(30) + "2C8GjS";
+        const token = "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";
         assert.strictEqual(await count(token, { allows: [token] }), 0);
     });
 });

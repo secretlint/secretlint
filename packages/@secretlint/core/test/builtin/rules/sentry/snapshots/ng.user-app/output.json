@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.user-app/input.txt",
     "messages": [
         {
-            "message": "found Sentry user app auth token: sntrya_0000000000000000000000000000000000000000000000000000000000000000",
+            "message": "found Sentry user app auth token: sntrya_2ac425767f931fb683a2e573294d4b141fe4a9f9845d5e15212d32896afae2c5",
             "range": [
                 0,
                 71
@@ -23,10 +23,10 @@
             "messageId": "SENTRY_USER_APP_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/sentry.md#SENTRY_USER_APP_TOKEN",
             "data": {
-                "TOKEN": "sntrya_0000000000000000000000000000000000000000000000000000000000000000"
+                "TOKEN": "sntrya_2ac425767f931fb683a2e573294d4b141fe4a9f9845d5e15212d32896afae2c5"
             }
         }
     ],
-    "sourceContent": "sntrya_0000000000000000000000000000000000000000000000000000000000000000\n",
+    "sourceContent": "sntrya_2ac425767f931fb683a2e573294d4b141fe4a9f9845d5e15212d32896afae2c5\n",
     "sourceContentType": "text"
 }

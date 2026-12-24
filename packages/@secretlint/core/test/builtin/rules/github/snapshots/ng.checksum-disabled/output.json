@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.checksum-disabled/input.txt",
     "messages": [
         {
-            "message": "found GitHub Token(GitHub personal access tokens): ghp_000000000000000000000000000000000000",
+            "message": "found GitHub Token(GitHub personal access tokens): ghp_2ac425767f931fb683a2e573294d4b141fe4",
             "range": [
                 0,
                 40
@@ -23,11 +23,11 @@
             "messageId": "GITHUB_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/github.md#GITHUB_TOKEN",
             "data": {
-                "KEY": "ghp_000000000000000000000000000000000000",
+                "KEY": "ghp_2ac425767f931fb683a2e573294d4b141fe4",
                 "typeName": "GitHub personal access tokens"
             }
         }
     ],
-    "sourceContent": "ghp_000000000000000000000000000000000000\n",
+    "sourceContent": "ghp_2ac425767f931fb683a2e573294d4b141fe4\n",
     "sourceContentType": "text"
 }

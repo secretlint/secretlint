@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.api-key/input.txt",
     "messages": [
         {
-            "message": "found Tailscale API access token: tskey-api-AAAAAAAAAAAA-BBBBBBBBBBBBBBBBBBBBBBBB",
+            "message": "found Tailscale API access token: tskey-api-AAAAAAAAAAAA-ynJ0AjmMyAdGPO2yaOdhMwdU",
             "range": [
                 0,
                 47
@@ -23,10 +23,10 @@
             "messageId": "TAILSCALE_API_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/tailscale.md#TAILSCALE_API_KEY",
             "data": {
-                "KEY": "tskey-api-AAAAAAAAAAAA-BBBBBBBBBBBBBBBBBBBBBBBB"
+                "KEY": "tskey-api-AAAAAAAAAAAA-ynJ0AjmMyAdGPO2yaOdhMwdU"
             }
         }
     ],
-    "sourceContent": "tskey-api-AAAAAAAAAAAA-BBBBBBBBBBBBBBBBBBBBBBBB\n",
+    "sourceContent": "tskey-api-AAAAAAAAAAAA-ynJ0AjmMyAdGPO2yaOdhMwdU\n",
     "sourceContentType": "text"
 }
