@@ -7,7 +7,7 @@
 ## Features
 
 - **Scanner**: Find credentials in a project and report these
-- **Project** Friendly: Easy to set up your project and integrate CI services
+- **Project Friendly**: Easy to set up your project and integrate CI services
 - **Pre-Commit Hook**: Prevent committing credential files
 - **Pluggable**: Allow creating custom rule and flexible configuration
 - **Documentation**: Describe the reason that rule detect it as secret
@@ -496,6 +496,40 @@ These rules are in [@secretlint/secretlint-rule-preset-recommend](./docs/rules/p
 - [@secretlint/secretlint-rule-supabase](./docs/rules/supabase.md)
 - [@secretlint/secretlint-rule-telegram](./docs/rules/telegram.md)
 - [@secretlint/secretlint-rule-filter-comments](./docs/rules/filter-comments.md)
+
+These rules are in [@secretlint/secretlint-rule-preset-canary](./docs/rules/preset-canary.md), and are not in the recommended preset yet. They run when the configuration file has the canary preset or lists their rule id.
+
+- [@secretlint/secretlint-rule-posthog](./docs/rules/posthog.md)
+- [@secretlint/secretlint-rule-mongodb-atlas](./docs/rules/mongodb-atlas.md)
+- [@secretlint/secretlint-rule-resend](./docs/rules/resend.md)
+- [@secretlint/secretlint-rule-langsmith](./docs/rules/langsmith.md)
+- [@secretlint/secretlint-rule-openrouter](./docs/rules/openrouter.md)
+- [@secretlint/secretlint-rule-xai](./docs/rules/xai.md)
+- [@secretlint/secretlint-rule-azure-key](./docs/rules/azure-key.md)
+- [@secretlint/secretlint-rule-terraform-cloud](./docs/rules/terraform-cloud.md)
+- [@secretlint/secretlint-rule-atlassian](./docs/rules/atlassian.md)
+- [@secretlint/secretlint-rule-heroku](./docs/rules/heroku.md)
+- [@secretlint/secretlint-rule-crates-io](./docs/rules/crates-io.md)
+- [@secretlint/secretlint-rule-planetscale](./docs/rules/planetscale.md)
+- [@secretlint/secretlint-rule-mapbox](./docs/rules/mapbox.md)
+- [@secretlint/secretlint-rule-buildkite](./docs/rules/buildkite.md)
+- [@secretlint/secretlint-rule-sourcegraph](./docs/rules/sourcegraph.md)
+- [@secretlint/secretlint-rule-dynatrace](./docs/rules/dynatrace.md)
+- [@secretlint/secretlint-rule-perplexity](./docs/rules/perplexity.md)
+- [@secretlint/secretlint-rule-typeform](./docs/rules/typeform.md)
+- [@secretlint/secretlint-rule-paddle](./docs/rules/paddle.md)
+- [@secretlint/secretlint-rule-polar](./docs/rules/polar.md)
+- [@secretlint/secretlint-rule-shippo](./docs/rules/shippo.md)
+- [@secretlint/secretlint-rule-neon](./docs/rules/neon.md)
+- [@secretlint/secretlint-rule-netlify](./docs/rules/netlify.md)
+- [@secretlint/secretlint-rule-flyio](./docs/rules/flyio.md)
+- [@secretlint/secretlint-rule-sonarqube](./docs/rules/sonarqube.md)
+- [@secretlint/secretlint-rule-langfuse](./docs/rules/langfuse.md)
+- [@secretlint/secretlint-rule-together](./docs/rules/together.md)
+- [@secretlint/secretlint-rule-age](./docs/rules/age.md)
+- [@secretlint/secretlint-rule-tavily](./docs/rules/tavily.md)
+- [@secretlint/secretlint-rule-firecrawl](./docs/rules/firecrawl.md)
+- [@secretlint/secretlint-rule-discord](./docs/rules/discord.md)
 
 These rules are not in a preset. They run only when the configuration file lists their rule id.
 

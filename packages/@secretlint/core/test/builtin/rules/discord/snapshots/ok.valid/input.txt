@@ -1,0 +1,4 @@
+https://discord.com/api/webhooks/...
+https://discord.com/api/webhooks/123456789012345678/your-token
+https://discord.com/api/v10/users/@me
+https://discord.com/api/webhooks/123456789012345678

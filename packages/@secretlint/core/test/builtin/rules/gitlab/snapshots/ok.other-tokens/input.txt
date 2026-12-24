@@ -1,0 +1,9 @@
+The prefixes are gloas-, gldt-, glrt-, glrtr-, glcbt-, glptt-, glft-, glimt-, glagent-, glsoat-, and glffct-.
+gldt-too_short
+glrt-<token>
+glcbt-Dfq653uv7dGs6r9N0UtpRnMUPt
+gldt-Dfq653uv7dGs6r9N0Utp-longer-word
+égldt-Dfq653uv7dGs6r9N0Utp
+glimt-short
+glagent-Dfq653uv7dGs6r9N0Utp
+gloas-3d8ad72471ce1b68b5025facf94693e03d8ad724

@@ -1,0 +1,432 @@
+{
+    "filePath": "[SNAPSHOT]/ng.remote-host/input.txt",
+    "messages": [
+        {
+            "message": "found MongoDB connection string: mongodb://app:m42ploz2wd@localhost:27017,db.server.com:27017/app",
+            "range": [
+                42,
+                106
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 10
+                },
+                "end": {
+                    "line": 2,
+                    "column": 74
+                }
+            },
+            "severity": "error",
+            "messageId": "MongoDBConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#MongoDBConnection",
+            "data": {
+                "URI": "mongodb://app:m42ploz2wd@localhost:27017,db.server.com:27017/app"
+            }
+        },
+        {
+            "message": "found PostgreSQL connection string: postgres://app:m42ploz2wd@192.168.10.20:5432/app",
+            "range": [
+                165,
+                213
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 4,
+                    "column": 13
+                },
+                "end": {
+                    "line": 4,
+                    "column": 61
+                }
+            },
+            "severity": "error",
+            "messageId": "PostgreSQLConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#PostgreSQLConnection",
+            "data": {
+                "URI": "postgres://app:m42ploz2wd@192.168.10.20:5432/app"
+            }
+        },
+        {
+            "message": "found PostgreSQL connection string: postgres://app:m42ploz2wd@localhost.server.com:5432/app",
+            "range": [
+                227,
+                282
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 5,
+                    "column": 13
+                },
+                "end": {
+                    "line": 5,
+                    "column": 68
+                }
+            },
+            "severity": "error",
+            "messageId": "PostgreSQLConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#PostgreSQLConnection",
+            "data": {
+                "URI": "postgres://app:m42ploz2wd@localhost.server.com:5432/app"
+            }
+        },
+        {
+            "message": "found PostgreSQL connection string: postgres://app:postgres@db.server.com:5432/app",
+            "range": [
+                335,
+                381
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 7,
+                    "column": 13
+                },
+                "end": {
+                    "line": 7,
+                    "column": 59
+                }
+            },
+            "severity": "error",
+            "messageId": "PostgreSQLConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#PostgreSQLConnection",
+            "data": {
+                "URI": "postgres://app:postgres@db.server.com:5432/app"
+            }
+        },
+        {
+            "message": "found PostgreSQL connection string: postgres://app:password123@db.server.com:5432/app",
+            "range": [
+                395,
+                444
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 8,
+                    "column": 13
+                },
+                "end": {
+                    "line": 8,
+                    "column": 62
+                }
+            },
+            "severity": "error",
+            "messageId": "PostgreSQLConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#PostgreSQLConnection",
+            "data": {
+                "URI": "postgres://app:password123@db.server.com:5432/app"
+            }
+        },
+        {
+            "message": "found PostgreSQL connection string: postgresql://app:m42ploz2wd@localhost/app?host=/cloudsql/project:region:instance",
+            "range": [
+                489,
+                569
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 10,
+                    "column": 13
+                },
+                "end": {
+                    "line": 10,
+                    "column": 93
+                }
+            },
+            "severity": "error",
+            "messageId": "PostgreSQLConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#PostgreSQLConnection",
+            "data": {
+                "URI": "postgresql://app:m42ploz2wd@localhost/app?host=/cloudsql/project:region:instance"
+            }
+        },
+        {
+            "message": "found PostgreSQL connection string: postgresql://app:m42ploz2wd@localhost:5432/app?sslmode=require&hostaddr=192.168.10.20",
+            "range": [
+                583,
+                668
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 11,
+                    "column": 13
+                },
+                "end": {
+                    "line": 11,
+                    "column": 98
+                }
+            },
+            "severity": "error",
+            "messageId": "PostgreSQLConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#PostgreSQLConnection",
+            "data": {
+                "URI": "postgresql://app:m42ploz2wd@localhost:5432/app?sslmode=require&hostaddr=192.168.10.20"
+            }
+        },
+        {
+            "message": "found MySQL connection string: jdbc:mysql://app:m42ploz2wd@[localhost:3306,db.server.com:3306]/app",
+            "range": [
+                716,
+                783
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 13,
+                    "column": 13
+                },
+                "end": {
+                    "line": 13,
+                    "column": 80
+                }
+            },
+            "severity": "error",
+            "messageId": "MySQLConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#MySQLConnection",
+            "data": {
+                "URI": "jdbc:mysql://app:m42ploz2wd@[localhost:3306,db.server.com:3306]/app"
+            }
+        },
+        {
+            "message": "found MongoDB connection string: mongodb://app:m42ploz2wd@mongo-replica-service-0:27017,mongo-replica-service-1:27017,mongo-replica-disaster-recovery-west-001",
+            "range": [
+                794,
+                919
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 14,
+                    "column": 10
+                },
+                "end": {
+                    "line": 14,
+                    "column": 135
+                }
+            },
+            "severity": "error",
+            "messageId": "MongoDBConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#MongoDBConnection",
+            "data": {
+                "URI": "mongodb://app:m42ploz2wd@mongo-replica-service-0:27017,mongo-replica-service-1:27017,mongo-replica-disaster-recovery-west-001"
+            }
+        },
+        {
+            "message": "found PostgreSQL connection string: postgresql://app:m42ploz2wd@localhost/app?sslmode=disable&host=10.0.0.5\",\"NEXT\":\"1\"}",
+            "range": [
+                956,
+                1040
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 15,
+                    "column": 17
+                },
+                "end": {
+                    "line": 15,
+                    "column": 101
+                }
+            },
+            "severity": "error",
+            "messageId": "PostgreSQLConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#PostgreSQLConnection",
+            "data": {
+                "URI": "postgresql://app:m42ploz2wd@localhost/app?sslmode=disable&host=10.0.0.5\",\"NEXT\":\"1\"}"
+            }
+        },
+        {
+            "message": "found PostgreSQL connection string: postgresql://app:m42ploz2wd@localhost/app?application_name=O'Reilly&host=10.0.0.5\"",
+            "range": [
+                1055,
+                1137
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 16,
+                    "column": 14
+                },
+                "end": {
+                    "line": 16,
+                    "column": 96
+                }
+            },
+            "severity": "error",
+            "messageId": "PostgreSQLConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#PostgreSQLConnection",
+            "data": {
+                "URI": "postgresql://app:m42ploz2wd@localhost/app?application_name=O'Reilly&host=10.0.0.5\""
+            }
+        },
+        {
+            "message": "found PostgreSQL connection string: postgresql://app:m42ploz2wd@db.server.com\",",
+            "range": [
+                1205,
+                1248
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 18,
+                    "column": 9
+                },
+                "end": {
+                    "line": 18,
+                    "column": 52
+                }
+            },
+            "severity": "error",
+            "messageId": "PostgreSQLConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#PostgreSQLConnection",
+            "data": {
+                "URI": "postgresql://app:m42ploz2wd@db.server.com\","
+            }
+        },
+        {
+            "message": "found MongoDB connection string: mongodb://app:m42ploz2wd@db.example.com:27017,db.server.com:27017/app",
+            "range": [
+                1337,
+                1406
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 20,
+                    "column": 10
+                },
+                "end": {
+                    "line": 20,
+                    "column": 79
+                }
+            },
+            "severity": "error",
+            "messageId": "MongoDBConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#MongoDBConnection",
+            "data": {
+                "URI": "mongodb://app:m42ploz2wd@db.example.com:27017,db.server.com:27017/app"
+            }
+        },
+        {
+            "message": "found PostgreSQL connection string: postgres://app:m42ploz2wd@example.com.server.com:5432/app",
+            "range": [
+                1420,
+                1477
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 21,
+                    "column": 13
+                },
+                "end": {
+                    "line": 21,
+                    "column": 70
+                }
+            },
+            "severity": "error",
+            "messageId": "PostgreSQLConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#PostgreSQLConnection",
+            "data": {
+                "URI": "postgres://app:m42ploz2wd@example.com.server.com:5432/app"
+            }
+        },
+        {
+            "message": "found PostgreSQL connection string: postgres://app:m42ploz2wd@myexample.com:5432/app",
+            "range": [
+                1491,
+                1539
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 22,
+                    "column": 13
+                },
+                "end": {
+                    "line": 22,
+                    "column": 61
+                }
+            },
+            "severity": "error",
+            "messageId": "PostgreSQLConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#PostgreSQLConnection",
+            "data": {
+                "URI": "postgres://app:m42ploz2wd@myexample.com:5432/app"
+            }
+        },
+        {
+            "message": "found PostgreSQL connection string: postgres://app:m42ploz2wd@db.server.com:${DB_PORT}/app\"",
+            "range": [
+                1584,
+                1639
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 24,
+                    "column": 14
+                },
+                "end": {
+                    "line": 24,
+                    "column": 69
+                }
+            },
+            "severity": "error",
+            "messageId": "PostgreSQLConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#PostgreSQLConnection",
+            "data": {
+                "URI": "postgres://app:m42ploz2wd@db.server.com:${DB_PORT}/app\""
+            }
+        },
+        {
+            "message": "found PostgreSQL connection string: postgres://app:m42ploz2wd@db.server.com\",\"CONTACT\":\"user@example.org\"}",
+            "range": [
+                1709,
+                1779
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-database-connection-string",
+            "loc": {
+                "start": {
+                    "line": 26,
+                    "column": 17
+                },
+                "end": {
+                    "line": 26,
+                    "column": 87
+                }
+            },
+            "severity": "error",
+            "messageId": "PostgreSQLConnection",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#PostgreSQLConnection",
+            "data": {
+                "URI": "postgres://app:m42ploz2wd@db.server.com\",\"CONTACT\":\"user@example.org\"}"
+            }
+        }
+    ],
+    "sourceContent": "# One of the hosts is not local\nMONGO_URI=mongodb://app:m42ploz2wd@localhost:27017,db.server.com:27017/app\n# A private network is not the local machine\nDATABASE_URL=postgres://app:m42ploz2wd@192.168.10.20:5432/app\nDATABASE_URL=postgres://app:m42ploz2wd@localhost.server.com:5432/app\n# A weak password is not a placeholder\nDATABASE_URL=postgres://app:postgres@db.server.com:5432/app\nDATABASE_URL=postgres://app:password123@db.server.com:5432/app\n# The option has the real host\nDATABASE_URL=postgresql://app:m42ploz2wd@localhost/app?host=/cloudsql/project:region:instance\nDATABASE_URL=postgresql://app:m42ploz2wd@localhost:5432/app?sslmode=require&hostaddr=192.168.10.20\n# A host of the list is not local\nDATABASE_URL=jdbc:mysql://app:m42ploz2wd@[localhost:3306,db.server.com:3306]/app\nMONGO_URI=mongodb://app:m42ploz2wd@mongo-replica-service-0:27017,mongo-replica-service-1:27017,mongo-replica-disaster-recovery-west-001.internal:27017/app\n{\"DATABASE_URL\":\"postgresql://app:m42ploz2wd@localhost/app?sslmode=disable&host=10.0.0.5\",\"NEXT\":\"1\"}\nDATABASE_URL=\"postgresql://app:m42ploz2wd@localhost/app?application_name=O'Reilly&host=10.0.0.5\"\n# The next string of the list does not hide the real host\nurls = [\"postgresql://app:m42ploz2wd@db.server.com\", \"postgresql://app:m42ploz2wd@localhost\"]\n# One of the hosts is not an example\nMONGO_URI=mongodb://app:m42ploz2wd@db.example.com:27017,db.server.com:27017/app\nDATABASE_URL=postgres://app:m42ploz2wd@example.com.server.com:5432/app\nDATABASE_URL=postgres://app:m42ploz2wd@myexample.com:5432/app\n# Only the port is a variable\nDATABASE_URL=\"postgres://app:m42ploz2wd@db.server.com:${DB_PORT}/app\"\n# The next field has an email address of an example\n{\"DATABASE_URL\":\"postgres://app:m42ploz2wd@db.server.com\",\"CONTACT\":\"user@example.org\"}\n",
+    "sourceContentType": "text"
+}

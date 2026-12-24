@@ -9,8 +9,10 @@ A secretlint rule for detecting Cloudflare API tokens.
 | Global API Key | `cfk_` | `cfk_` + 40 chars + 8 char checksum |
 | User API Token | `cfut_` | `cfut_` + 40 chars + 8 char checksum |
 | Account API Token | `cfat_` | `cfat_` + 40 chars + 8 char checksum |
+| Origin CA Key | `v1.0-` | `v1.0-` + 24 hex chars + `-` + 146 hex chars |
 
 References:
+- [Get Origin CA keys · Cloudflare Fundamentals docs](https://developers.cloudflare.com/fundamentals/api/get-started/ca-keys/)
 - [Token formats · Cloudflare Fundamentals docs](https://developers.cloudflare.com/fundamentals/api/get-started/token-formats/)
 - [API tokens now detectable by secret scanning tools · Changelog](https://developers.cloudflare.com/changelog/post/2026-04-10-secret-scanning-support/)
 
@@ -56,3 +58,7 @@ Detected a Cloudflare User API Token (`cfut_` prefix).
 ### CLOUDFLARE_ACCOUNT_API_TOKEN
 
 Detected a Cloudflare Account API Token (`cfat_` prefix).
+
+### CLOUDFLARE_ORIGIN_CA_KEY
+
+Detected a Cloudflare Origin CA Key (`v1.0-` prefix).

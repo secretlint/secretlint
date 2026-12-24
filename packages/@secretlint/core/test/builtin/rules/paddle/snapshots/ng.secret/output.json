@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Paddle API key: pdl_live_apikey_01gtgztp8f4kek3yd4g1wrksa3_q6TGTJyvoIz7LDtXT65bX7_AQO",
+            "range": [
+                15,
+                84
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-paddle",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 15
+                },
+                "end": {
+                    "line": 1,
+                    "column": 84
+                }
+            },
+            "severity": "error",
+            "messageId": "PADDLE_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/paddle.md#PADDLE_API_KEY",
+            "data": {
+                "TOKEN": "pdl_live_apikey_01gtgztp8f4kek3yd4g1wrksa3_q6TGTJyvoIz7LDtXT65bX7_AQO"
+            }
+        },
+        {
+            "message": "found Paddle API key: pdl_sdbx_apikey_01gtgztp8f4kek3yd4g1wrksa3_q6TGTJyvoIz7LDtXT65bX7_AQO",
+            "range": [
+                100,
+                169
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-paddle",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 15
+                },
+                "end": {
+                    "line": 2,
+                    "column": 84
+                }
+            },
+            "severity": "error",
+            "messageId": "PADDLE_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/paddle.md#PADDLE_API_KEY",
+            "data": {
+                "TOKEN": "pdl_sdbx_apikey_01gtgztp8f4kek3yd4g1wrksa3_q6TGTJyvoIz7LDtXT65bX7_AQO"
+            }
+        }
+    ],
+    "sourceContent": "PADDLE_API_KEY=pdl_live_apikey_01gtgztp8f4kek3yd4g1wrksa3_q6TGTJyvoIz7LDtXT65bX7_AQO\nPADDLE_API_KEY=pdl_sdbx_apikey_01gtgztp8f4kek3yd4g1wrksa3_q6TGTJyvoIz7LDtXT65bX7_AQO\n",
+    "sourceContentType": "text"
+}

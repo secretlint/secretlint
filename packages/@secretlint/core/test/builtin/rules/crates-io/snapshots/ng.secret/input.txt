@@ -1,0 +1,2 @@
+CARGO_REGISTRY_TOKEN=cioDfq653uv7dGs6r9N0UtpRnMUPtQAbe5F
+cargo login cioDfq653uv7dGs6r9N0UtpRnMUPtQAbe5F

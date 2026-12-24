@@ -1,0 +1,82 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Discord webhook URL: https://discord.com/api/webhooks/123456789012345678/DfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy_cv4-4KMgxsM1ZYWMQrvSJUiP",
+            "range": [
+                16,
+                136
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-discord",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 16
+                },
+                "end": {
+                    "line": 1,
+                    "column": 136
+                }
+            },
+            "severity": "error",
+            "messageId": "DISCORD_WEBHOOK_URL",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/discord.md#DISCORD_WEBHOOK_URL",
+            "data": {
+                "TOKEN": "https://discord.com/api/webhooks/123456789012345678/DfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy_cv4-4KMgxsM1ZYWMQrvSJUiP"
+            }
+        },
+        {
+            "message": "found Discord webhook URL: https://discordapp.com/api/webhooks/1234567890123456789/Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU",
+            "range": [
+                137,
+                261
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-discord",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 0
+                },
+                "end": {
+                    "line": 2,
+                    "column": 124
+                }
+            },
+            "severity": "error",
+            "messageId": "DISCORD_WEBHOOK_URL",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/discord.md#DISCORD_WEBHOOK_URL",
+            "data": {
+                "TOKEN": "https://discordapp.com/api/webhooks/1234567890123456789/Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU"
+            }
+        },
+        {
+            "message": "found Discord webhook URL: https://ptb.discord.com/api/v10/webhooks/123456789012345678/Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU",
+            "range": [
+                262,
+                390
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-discord",
+            "loc": {
+                "start": {
+                    "line": 3,
+                    "column": 0
+                },
+                "end": {
+                    "line": 3,
+                    "column": 128
+                }
+            },
+            "severity": "error",
+            "messageId": "DISCORD_WEBHOOK_URL",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/discord.md#DISCORD_WEBHOOK_URL",
+            "data": {
+                "TOKEN": "https://ptb.discord.com/api/v10/webhooks/123456789012345678/Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU"
+            }
+        }
+    ],
+    "sourceContent": "DISCORD_WEBHOOK=https://discord.com/api/webhooks/123456789012345678/DfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy_cv4-4KMgxsM1ZYWMQrvSJUiP\nhttps://discordapp.com/api/webhooks/1234567890123456789/Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU\nhttps://ptb.discord.com/api/v10/webhooks/123456789012345678/Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14WgxwukmyU\n",
+    "sourceContentType": "text"
+}

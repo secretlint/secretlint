@@ -1,0 +1,6 @@
+{
+    "filePath": "[SNAPSHOT]/ok.valid/input.txt",
+    "messages": [],
+    "sourceContent": "https://discord.com/api/webhooks/...\nhttps://discord.com/api/webhooks/123456789012345678/your-token\nhttps://discord.com/api/v10/users/@me\nhttps://discord.com/api/webhooks/123456789012345678\n",
+    "sourceContentType": "text"
+}

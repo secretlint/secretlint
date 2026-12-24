@@ -1,0 +1,6 @@
+{
+    "filePath": "[SNAPSHOT]/ok.placeholder/input.txt",
+    "messages": [],
+    "sourceContent": "DATABASE_URL=\"postgresql://postgres:[YOUR-PASSWORD]@db.abcdefghijklmnop.supabase.co:5432/postgres\"\nDATABASE_URL=postgresql://postgres.abcdefghijklmnop:<password>@aws-0-us-east-1.pooler.supabase.com:6543/postgres\nMONGO_URI=mongodb+srv://<username>:<db_password>@cluster0.abcde.mongodb.net/app\nMONGO_URI=mongodb+srv://app:your_password@cluster0.abcde.mongodb.net/app\nDATABASE_URL=mysql://app:changeme@mysql.server.com:3306/app\nDATABASE_URL=mysql://app:***@mysql.server.com:3306/app\n\n# A regular expression that parses a connection string\nconst match = url.match(/postgres:\\/\\/([^:]+):([^@]+)@([^:]+):(\\d+)\\/(.+)/);\nre.match(r\"postgresql://([^:]+):([^@]+)@([^:]+):(\\d+)/(.+)\", url)\nDATABASE_URL=mysql://**username**:**password**@**host**/**database**\n",
+    "sourceContentType": "text"
+}

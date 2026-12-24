@@ -36,6 +36,37 @@ import { creator as ruleRubygems } from "./rules/rubygems/index.js";
 import { creator as ruleSentry } from "./rules/sentry/index.js";
 import { creator as ruleSupabase } from "./rules/supabase/index.js";
 import { creator as ruleTelegram } from "./rules/telegram/index.js";
+import { creator as rulePosthog } from "./rules/posthog/index.js";
+import { creator as ruleMongodbAtlas } from "./rules/mongodb-atlas/index.js";
+import { creator as ruleResend } from "./rules/resend/index.js";
+import { creator as ruleLangsmith } from "./rules/langsmith/index.js";
+import { creator as ruleOpenrouter } from "./rules/openrouter/index.js";
+import { creator as ruleXai } from "./rules/xai/index.js";
+import { creator as ruleAzureKey } from "./rules/azure-key/index.js";
+import { creator as ruleTerraformCloud } from "./rules/terraform-cloud/index.js";
+import { creator as ruleAtlassian } from "./rules/atlassian/index.js";
+import { creator as ruleHeroku } from "./rules/heroku/index.js";
+import { creator as ruleCratesIo } from "./rules/crates-io/index.js";
+import { creator as rulePlanetscale } from "./rules/planetscale/index.js";
+import { creator as ruleMapbox } from "./rules/mapbox/index.js";
+import { creator as ruleBuildkite } from "./rules/buildkite/index.js";
+import { creator as ruleSourcegraph } from "./rules/sourcegraph/index.js";
+import { creator as ruleDynatrace } from "./rules/dynatrace/index.js";
+import { creator as rulePerplexity } from "./rules/perplexity/index.js";
+import { creator as ruleTypeform } from "./rules/typeform/index.js";
+import { creator as rulePaddle } from "./rules/paddle/index.js";
+import { creator as rulePolar } from "./rules/polar/index.js";
+import { creator as ruleShippo } from "./rules/shippo/index.js";
+import { creator as ruleNeon } from "./rules/neon/index.js";
+import { creator as ruleNetlify } from "./rules/netlify/index.js";
+import { creator as ruleFlyio } from "./rules/flyio/index.js";
+import { creator as ruleSonarqube } from "./rules/sonarqube/index.js";
+import { creator as ruleLangfuse } from "./rules/langfuse/index.js";
+import { creator as ruleTogether } from "./rules/together/index.js";
+import { creator as ruleAge } from "./rules/age/index.js";
+import { creator as ruleTavily } from "./rules/tavily/index.js";
+import { creator as ruleFirecrawl } from "./rules/firecrawl/index.js";
+import { creator as ruleDiscord } from "./rules/discord/index.js";
 import { creator as ruleFilterComments } from "./rules/filter-comments/index.js";
 import { creator as ruleAzure } from "./rules/azure/index.js";
 import { creator as rulePattern } from "./rules/pattern/index.js";
@@ -88,6 +119,37 @@ export const builtinRules: readonly SecretLintRuleCreator<unknown>[] = [
     ruleFilterComments,
     ruleAzure,
     rulePattern,
+    rulePosthog,
+    ruleMongodbAtlas,
+    ruleResend,
+    ruleLangsmith,
+    ruleOpenrouter,
+    ruleXai,
+    ruleAzureKey,
+    ruleTerraformCloud,
+    ruleAtlassian,
+    ruleHeroku,
+    ruleCratesIo,
+    rulePlanetscale,
+    ruleMapbox,
+    ruleBuildkite,
+    ruleSourcegraph,
+    ruleDynatrace,
+    rulePerplexity,
+    ruleTypeform,
+    rulePaddle,
+    rulePolar,
+    ruleShippo,
+    ruleNeon,
+    ruleNetlify,
+    ruleFlyio,
+    ruleSonarqube,
+    ruleLangfuse,
+    ruleTogether,
+    ruleAge,
+    ruleTavily,
+    ruleFirecrawl,
+    ruleDiscord,
 ];
 
 /**
@@ -138,7 +200,39 @@ export const recommendedRules: readonly SecretLintRuleCreator<unknown>[] = [
  * Built-in rules that are only in the canary preset, not in the recommended preset yet.
  * A new rule is added here first, and is moved to `recommendedRules` at a major release.
  */
-const canaryOnlyRules: readonly SecretLintRuleCreator<unknown>[] = [];
+const canaryOnlyRules: readonly SecretLintRuleCreator<unknown>[] = [
+    rulePosthog,
+    ruleMongodbAtlas,
+    ruleResend,
+    ruleLangsmith,
+    ruleOpenrouter,
+    ruleXai,
+    ruleAzureKey,
+    ruleTerraformCloud,
+    ruleAtlassian,
+    ruleHeroku,
+    ruleCratesIo,
+    rulePlanetscale,
+    ruleMapbox,
+    ruleBuildkite,
+    ruleSourcegraph,
+    ruleDynatrace,
+    rulePerplexity,
+    ruleTypeform,
+    rulePaddle,
+    rulePolar,
+    ruleShippo,
+    ruleNeon,
+    ruleNetlify,
+    ruleFlyio,
+    ruleSonarqube,
+    ruleLangfuse,
+    ruleTogether,
+    ruleAge,
+    ruleTavily,
+    ruleFirecrawl,
+    ruleDiscord,
+];
 
 /**
  * Rules of `@secretlint/secretlint-rule-preset-canary`.

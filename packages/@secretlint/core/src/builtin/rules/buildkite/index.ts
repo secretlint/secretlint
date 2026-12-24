@@ -1,0 +1,50 @@
+import type { SecretLintRuleCreator } from "@secretlint/types";
+import { matchPatterns } from "@textlint/regexp-string-matcher";
+
+export const messages = {
+    BUILDKITE_API_ACCESS_TOKEN: {
+        en: (props: { TOKEN: string }) => `found Buildkite API access token: ${props.TOKEN}`,
+        ja: (props: { TOKEN: string }) => `BuildkiteのAPIアクセストークン: ${props.TOKEN} がみつかりました`,
+    },
+};
+
+export type Options = {
+    /**
+     * Define allow pattern written by RegExp-like strings
+     * See https://github.com/textlint/regexp-string-matcher#regexp-like-string
+     **/
+    allows?: string[];
+};
+
+export const creator: SecretLintRuleCreator<Options> = {
+    messages,
+    meta: {
+        id: "@secretlint/secretlint-rule-buildkite",
+        recommended: false,
+        type: "scanner",
+        supportedContentTypes: ["text"],
+        docs: {
+            url: "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md",
+        },
+    },
+    patterns: [
+        {
+            // Buildkite API access tokens: "bkua_" + 40 hex characters.
+            // https://buildkite.com/docs/platform/security/tokens
+            // https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns
+            pattern: /(?<![\p{L}\p{N}_])bkua_[a-z0-9]{40}(?![\p{L}\p{N}_])/gu,
+            keywords: ["bkua_"],
+            scope: "line",
+            report(match, context) {
+                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("BUILDKITE_API_ACCESS_TOKEN", { TOKEN: match.text }),
+                    range: match.range,
+                });
+            },
+        },
+    ],
+};

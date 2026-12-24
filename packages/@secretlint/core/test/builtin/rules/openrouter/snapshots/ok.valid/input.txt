@@ -1,0 +1,5 @@
+sk-or-v1-...
+sk-or-v1-your-api-key-here
+sk-or-v1-0123…cdef
+sk-or-v1-3d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e
+sk-or-v1-3d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e03

@@ -2,10 +2,10 @@
     "filePath": "[SNAPSHOT]/ng.mongodb/input.txt",
     "messages": [
         {
-            "message": "found MongoDB connection string: mongodb://realuser:s3cr3tP4ss@db1.example.net:27017/production\";",
+            "message": "found MongoDB connection string: mongodb://realuser:s3cr3tP4ss@db1.prod.internal:27017/production\";",
             "range": [
                 107,
-                171
+                173
             ],
             "type": "message",
             "ruleId": "@secretlint/secretlint-rule-database-connection-string",
@@ -16,21 +16,21 @@
                 },
                 "end": {
                     "line": 4,
-                    "column": 83
+                    "column": 85
                 }
             },
             "severity": "error",
             "messageId": "MongoDBConnection",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md#MongoDBConnection",
             "data": {
-                "URI": "mongodb://realuser:s3cr3tP4ss@db1.example.net:27017/production\";"
+                "URI": "mongodb://realuser:s3cr3tP4ss@db1.prod.internal:27017/production\";"
             }
         },
         {
             "message": "found MongoDB connection string: mongodb+srv://appuser:myR3alP@ssw0rd@cluster0.mongodb.net/mydb?retryWrites=true\";",
             "range": [
-                219,
-                300
+                221,
+                302
             ],
             "type": "message",
             "ruleId": "@secretlint/secretlint-rule-database-connection-string",
@@ -54,8 +54,8 @@
         {
             "message": "found MongoDB connection string: mongodb://root:m42ploz2wd@google.com:5434/thegift\"",
             "range": [
-                349,
-                399
+                351,
+                401
             ],
             "type": "message",
             "ruleId": "@secretlint/secretlint-rule-database-connection-string",
@@ -79,8 +79,8 @@
         {
             "message": "found MongoDB connection string: mongodb+srv://testuser:hub24aoeu@gg-is-awesome-xm273.mongodb.net/test?retryWrites=true&w=majority",
             "range": [
-                400,
-                497
+                402,
+                499
             ],
             "type": "message",
             "ruleId": "@secretlint/secretlint-rule-database-connection-string",
@@ -104,8 +104,8 @@
         {
             "message": "found MongoDB connection string: mongodb://admin:secretKey456@cluster.mongodb.net:27017/admin",
             "range": [
-                569,
-                629
+                571,
+                631
             ],
             "type": "message",
             "ruleId": "@secretlint/secretlint-rule-database-connection-string",
@@ -129,8 +129,8 @@
         {
             "message": "found MongoDB connection string: mongodb+srv://user:passW0rd123@prod-cluster.mongodb.net/production?retryWrites=true",
             "range": [
-                630,
-                713
+                632,
+                715
             ],
             "type": "message",
             "ruleId": "@secretlint/secretlint-rule-database-connection-string",
@@ -154,8 +154,8 @@
         {
             "message": "found MongoDB connection string: mongodb://devuser:mySecret789@dev.mongodb.com:27017/dev_db",
             "range": [
-                714,
-                772
+                716,
+                774
             ],
             "type": "message",
             "ruleId": "@secretlint/secretlint-rule-database-connection-string",
@@ -177,6 +177,6 @@
             }
         }
     ],
-    "sourceContent": "# Valid MongoDB connection strings with real credentials\n\n# MongoDB standard connection\nconst MONGO_URI = \"mongodb://realuser:s3cr3tP4ss@db1.example.net:27017/production\";\n\n# MongoDB SRV connection  \nconst MONGO_SRV = \"mongodb+srv://appuser:myR3alP@ssw0rd@cluster0.mongodb.net/mydb?retryWrites=true\";\n\n# MongoDB from additional cases\nCONECTION_URI=\"mongodb://root:m42ploz2wd@google.com:5434/thegift\"\nmongodb+srv://testuser:hub24aoeu@gg-is-awesome-xm273.mongodb.net/test?retryWrites=true&w=majority\n\n# Additional test cases for password patterns that should be detected\nmongodb://admin:secretKey456@cluster.mongodb.net:27017/admin\nmongodb+srv://user:passW0rd123@prod-cluster.mongodb.net/production?retryWrites=true\nmongodb://devuser:mySecret789@dev.mongodb.com:27017/dev_db",
+    "sourceContent": "# Valid MongoDB connection strings with real credentials\n\n# MongoDB standard connection\nconst MONGO_URI = \"mongodb://realuser:s3cr3tP4ss@db1.prod.internal:27017/production\";\n\n# MongoDB SRV connection  \nconst MONGO_SRV = \"mongodb+srv://appuser:myR3alP@ssw0rd@cluster0.mongodb.net/mydb?retryWrites=true\";\n\n# MongoDB from additional cases\nCONECTION_URI=\"mongodb://root:m42ploz2wd@google.com:5434/thegift\"\nmongodb+srv://testuser:hub24aoeu@gg-is-awesome-xm273.mongodb.net/test?retryWrites=true&w=majority\n\n# Additional test cases for password patterns that should be detected\nmongodb://admin:secretKey456@cluster.mongodb.net:27017/admin\nmongodb+srv://user:passW0rd123@prod-cluster.mongodb.net/production?retryWrites=true\nmongodb://devuser:mySecret789@dev.mongodb.com:27017/dev_db",
     "sourceContentType": "text"
 }

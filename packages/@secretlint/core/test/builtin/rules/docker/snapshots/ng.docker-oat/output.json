@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.docker-oat/input.txt",
+    "messages": [
+        {
+            "message": "found Docker Organization Access Token: dckr_oat_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5F",
+            "range": [
+                13,
+                54
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-docker",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 13
+                },
+                "end": {
+                    "line": 1,
+                    "column": 54
+                }
+            },
+            "severity": "error",
+            "messageId": "DOCKER_ORGANIZATION_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/docker.md#DOCKER_ORGANIZATION_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "dckr_oat_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5F"
+            }
+        },
+        {
+            "message": "found Docker Organization Access Token: dckr_oat_Dfq653uv7dGs6r9N0UtpRnMUPtQ",
+            "range": [
+                82,
+                118
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-docker",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 27
+                },
+                "end": {
+                    "line": 2,
+                    "column": 63
+                }
+            },
+            "severity": "error",
+            "messageId": "DOCKER_ORGANIZATION_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/docker.md#DOCKER_ORGANIZATION_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "dckr_oat_Dfq653uv7dGs6r9N0UtpRnMUPtQ"
+            }
+        }
+    ],
+    "sourceContent": "DOCKER_TOKEN=dckr_oat_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5F\ndocker login -u example -p dckr_oat_Dfq653uv7dGs6r9N0UtpRnMUPtQ\n",
+    "sourceContentType": "text"
+}
