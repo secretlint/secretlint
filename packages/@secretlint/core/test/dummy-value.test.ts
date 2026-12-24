@@ -30,9 +30,14 @@ const createCustomRule = (id: string): SecretLintRuleCreator => ({
     },
 });
 
-describe("a dummy value of one character", () => {
+describe("a dummy value", () => {
     it("is not reported by a built-in rule", async () => {
         assert.deepStrictEqual(await lint(dummyValue, builtin("@secretlint/secretlint-rule-xai")), []);
+    });
+    it("is not reported by a built-in rule when it is a sequence", async () => {
+        const rule = builtin("@secretlint/secretlint-rule-gitlab");
+        assert.deepStrictEqual(await lint("glpat-0123456789abcdefghij", rule), []);
+        assert.deepStrictEqual(await lint("glpat-2ac425767f931fb683a2", rule), ["glpat-2ac425767f931fb683a2"]);
     });
     it("is not reported by a rule of a preset, and another value on the line is reported", async () => {
         const token = `xai-${"Ab1Cd2Ef3G".repeat(8)}`;

@@ -47,9 +47,10 @@ The pattern rule matches file paths with `picomatch` in the way `micromatch` did
 
 ### Dummy values
 
-The core checks the value when a rule calls `context.report()`: the value is the text of the reported range. If it has a long run of one character, the core drops the report. So the check runs only for the few values that a rule matched, and a rule has no code for it.
+The core checks the value when a rule calls `context.report()`: the value is the text of the reported range. If it has a long run in which each character is the same as the one before it or the next digit or letter, the core drops the report. One check covers one character, a sequence, and a mix of them, such as `aabbcc…` or `000123…`. So the check runs only for the few values that a rule matched, and a rule has no code for it.
 
-The run has to be 16 characters or more, without counting hyphens. In a random value of hexadecimal digits, which has the fewest kinds of characters among the formats, the chance that a character starts such a run is 1 in 16 to the power of 15.
+The run has to be 16 characters or more, without counting hyphens. In a random value of decimal digits, which has the fewest kinds of characters among the formats, about two of the ten digits continue a run, so the chance that a character starts such a run is about 1 in 5 to the power of 15.
+After `9` or `z` the run continues with `0`, `1`, or `a`, after `0` with `a`, and after `f` with `0`, because people write `1234567890abcdef1234…` or `0123456789abcdef0123…` to fill the length. A descending sequence is not covered, because it is rare in documentation and tests.
 The run also has to be a quarter of the value or more. A quarter covers a URL whose last part is the secret, such as a webhook URL, and leaves out a private key that has a run of zeros in its structure.
 A value that has `://` and an `@` before the path is a URL with credentials, and the check leaves it out.
 
@@ -314,7 +315,7 @@ Because `--init` writes the recommended preset without the preset package, the d
 ## Alternatives considered
 
 - **A check of dummy values in each rule:** Each rule would call a helper in its `report()`. It was not chosen: the check is the same for every rule, and a new rule could miss it.
-- **Entropy of the value:** The core could drop a value whose characters have a low entropy. It was not chosen: a limit that drops `0123…` or a word is near the entropy of a short real value, and a user can not see from a value why it is not reported.
+- **Entropy of the value:** The core could drop a value whose characters have a low entropy. It was not chosen: a limit that drops a word is near the entropy of a short real value, and a user can not see from a value why it is not reported.
 - **One package per rule, with the rules bundled into the presets:** This was the design before the change. Each new rule needed a new npm package, and publishing it took the manual steps of trusted publishing described above.
 - **One separate package for the built-in rules:** The rules and their tests would be in a package next to `@secretlint/core`, as Biome keeps its rules in a crate separate from its engine. It was not chosen, because the rules and the engine must have the same version. `@secretlint/core` runs the `patterns` that the rules declare, and a new rule on an older engine is not supported, so a separate package could be installed in a version that does not match `@secretlint/core`. With one package, the rules always come with the engine that runs them, and only one package has to be published and installed. The rules, the engine, and the tests are in one package, as oxlint and ESLint do.
 - **A function `enabled(options)` on a pattern:** The pattern would have a function that returns whether it is enabled. It can express any condition, but it was not chosen. A rule states what it finds as data and `@secretlint/core` runs it, and a function hides from the core which option it reads. Each rule would also write its own condition, so the same value of an option, such as the string `"true"`, could enable a pattern in one rule and not in another. With `when`, the condition is in one place in the core, the name is checked by the type, and the data can be listed or passed to another thread.

@@ -4,13 +4,13 @@
 dapi1234
 
 # Too long (body exceeds the expected 32 hex chars after dapi)
-dapiABCDEF1234567890ABCDEF1234567890AB
+dapiABCDEF5728207520BACBEB5728207520BA
 
 # Mid-word / variable name (letter boundary)
-mydapi1234567890abcdef1234567890abcdef
+mydapi5728207520bacbeb5728207520bacbeb
 
 # Unrelated prefix
-api1234567890abcdef1234567890abcdef
+api5728207520bacbeb5728207520bacbeb
 
 # Databricks docs URL (not a token)
 https://docs.databricks.com/aws/en/dev-tools/auth/pat

@@ -16,7 +16,7 @@ import { SecretLintSourceCodeImpl } from "./SecretLintSourceCodeImpl.js";
 import { type ContextEvents, createRuleContext } from "./RuleContext.js";
 import { secretLintProfiler } from "@secretlint/profiler";
 import { cleanupMessages } from "./messages/index.js";
-import { hasLongRunOfCharacter } from "./helper/repeated-character.js";
+import { isDummyValue } from "./helper/dummy-value.js";
 import {
     getLintPlan,
     getPlanView,
@@ -372,10 +372,10 @@ const lintWithPlan = (
             ignoredMessages.push(message);
         },
     };
-    // For the rules that do not report a dummy value, such as `xai-XXXXXXXXXXXXXXXXXXXX`
+    // For the rules that do not report a dummy value, such as `xai-XXXXXXXXXXXXXXXXXXXX` or `glpat-0123456789abcdefghij`
     const contextEventsWithoutDummyValue: ContextEvents = {
         report(message) {
-            if (!hasLongRunOfCharacter(sourceCode.content.slice(message.range[0], message.range[1]))) {
+            if (!isDummyValue(sourceCode.content.slice(message.range[0], message.range[1]))) {
                 contextEvents.report(message);
             }
         },

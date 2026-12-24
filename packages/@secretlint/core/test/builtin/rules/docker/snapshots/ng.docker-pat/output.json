@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.docker-pat/input.txt",
     "messages": [
         {
-            "message": "found Docker Personal Access Token: dckr_pat_Example1234567890AbCdEfGhjK",
+            "message": "found Docker Personal Access Token: dckr_pat_Example7203958614RkTmWcBqvK",
             "range": [
                 13,
                 49
@@ -23,10 +23,10 @@
             "messageId": "DOCKER_PERSONAL_ACCESS_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/docker.md#DOCKER_PERSONAL_ACCESS_TOKEN",
             "data": {
-                "TOKEN": "dckr_pat_Example1234567890AbCdEfGhjK"
+                "TOKEN": "dckr_pat_Example7203958614RkTmWcBqvK"
             }
         }
     ],
-    "sourceContent": "DOCKER_TOKEN=dckr_pat_Example1234567890AbCdEfGhjK\n",
+    "sourceContent": "DOCKER_TOKEN=dckr_pat_Example7203958614RkTmWcBqvK\n",
     "sourceContentType": "text"
 }

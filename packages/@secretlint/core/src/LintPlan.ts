@@ -139,7 +139,7 @@ export type ViewRule = {
  */
 const PROVIDED_RULE_ID_PREFIX = "@secretlint/secretlint-rule-";
 /**
- * Return true if the rule does not report a dummy value that has a long run of one character.
+ * Return true if the rule does not report a dummy value, such as a long run of one character or a sequence.
  * It is for the built-in rules that declare patterns: they report the value that the pattern matched.
  * A rule with `create()` can report another thing, such as the whole file for its name.
  * A pattern that a user writes and a custom rule report what they match.
