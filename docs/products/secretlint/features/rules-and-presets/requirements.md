@@ -334,14 +334,15 @@ The built-in rules can be loaded and run in a browser without Node.js modules. A
 
 ##### Dummy values
 
-A rule that Secretlint provides does not report a value that has a long run of one character, such as `xai-XXXX…` or `sk-lf-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`.
+A built-in rule that finds secrets with patterns does not report a value that has a long run of one character, such as `xai-XXXX…` or `sk-lf-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`.
 People write such a value to show the form of a key. It has the correct format, but a service does not issue it, so a report of it is a false positive.
 
 - The run is so long that a random value does not have it, and it is a large part of the value. So a secret is not missed because it has the same character a few times, or because it is long and has a run in its structure, as a private key can have.
 - Hyphens in the run are not counted, because the format of a key can have them.
+- A URL with a user name or a password is still reported by the rules for such URLs, because the run can be in the host while the password is a secret. These rules check the password by themselves.
 - It is the same for all of these rules, in every preset, and there is nothing to set up.
 - Other dummy values, such as `0123456789…`, `your-api-key`, or `EXAMPLE` in the value, are not a part of this. A word or a short sequence can be in a real value or next to it, so each rule decides them by its format.
-- A pattern of `@secretlint/secretlint-rule-pattern` and a custom rule report what they match. Their authors decide what is reported.
+- A pattern of `@secretlint/secretlint-rule-pattern` and a custom rule, including the ones that Secretlint publishes as packages, report what they match. A rule such as `@secretlint/secretlint-rule-no-dotenv` reports a file for its name, not a value.
 
 ##### Patterns that an option turns on or off
 

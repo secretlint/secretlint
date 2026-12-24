@@ -49,4 +49,9 @@ describe("a dummy value of one character", () => {
         const rule = { id: "custom", rule: createCustomRule("custom") } as SecretLintCoreConfig["rules"][number];
         assert.deepStrictEqual(await lint(dummyValue, rule), [dummyValue]);
     });
+    it("is reported by a rule with create(), because it can report the whole file for another reason", async () => {
+        const id = "@secretlint/secretlint-rule-no-dotenv";
+        const rule = { id, rule: createCustomRule(id) } as SecretLintCoreConfig["rules"][number];
+        assert.deepStrictEqual(await lint(dummyValue, rule), [dummyValue]);
+    });
 });

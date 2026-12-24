@@ -14,6 +14,10 @@ describe("hasLongRunOfCharacter", () => {
         ["an empty value", ""],
         ["a run that is too short", `glpat-${"x".repeat(15)}abcde`],
         ["a random value", "glpat-2ac425767f931fb683a2"],
+        [
+            "a URL that has a run in the host and a password",
+            `postgres://app:2ac425767f931fb6@db.${"x".repeat(20)}.example.com/app`,
+        ],
         ["a sequence", "glpat-0123456789abcdefghij"],
         ["a long value that has a run in a small part of it", `${"MIIEvQIBADAN".repeat(20)}${"A".repeat(16)}`],
     ])("returns false for %s", (_, value) => {

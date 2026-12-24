@@ -51,8 +51,9 @@ The core checks the value when a rule calls `context.report()`: the value is the
 
 The run has to be 16 characters or more, without counting hyphens. In a random value of hexadecimal digits, which has the fewest kinds of characters among the formats, the chance that a character starts such a run is 1 in 16 to the power of 15.
 The run also has to be a quarter of the value or more. A quarter covers a URL whose last part is the secret, such as a webhook URL, and leaves out a private key that has a run of zeros in its structure.
+A value that has `://` and an `@` before the path is a URL with credentials, and the check leaves it out.
 
-It applies to the rules whose `meta.id` starts with `@secretlint/secretlint-rule-`, except the pattern rule. The scope `@secretlint` on npm belongs to Secretlint, so the ID of a custom rule of another author does not start with it.
+It applies to the rules that declare `patterns` and whose `meta.id` starts with `@secretlint/secretlint-rule-`, except the pattern rule. A rule with `create()` can report a range that is not a value, such as the whole file of the no-dotenv rule, so the check would drop a report because of unrelated text. The scope `@secretlint` on npm belongs to Secretlint, so the ID of a custom rule of another author does not start with it.
 A custom rule is left out because its author did not choose this, and its tests can have such values.
 
 ### Patterns that an option turns on or off
