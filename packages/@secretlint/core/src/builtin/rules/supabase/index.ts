@@ -43,7 +43,7 @@ export const creator: SecretLintRuleCreator<Options> = {
         {
             // Supabase access tokens: "sbp_", "sbp_oauth_", or "sbp_v0_" + 40 lowercase hex characters.
             // The format is the same as the validator of Supabase CLI:
-            // https://github.com/supabase/cli/blob/main/apps/cli/src/auth/access-token.ts
+            // https://github.com/supabase/cli/blob/b42c8917509717ebfa434c47cdb520ad511d306b/apps/cli/src/auth/access-token.ts
             pattern: /(?<![\p{L}\p{N}_])sbp_(?:oauth_|v0_)?[a-f0-9]{40}(?![\p{L}\p{N}_])/gu,
             keywords: ["sbp_"],
             scope: "line",

@@ -19,7 +19,7 @@ function percentEncode(char: string): string {
  * Escape a value used as the data part of a GitHub Actions workflow command.
  * Without this, a newline in the value could start a new (forged) workflow command.
  * Escapes `%`, `\r`, `\n`.
- * @see https://github.com/actions/toolkit/blob/main/packages/core/src/command.ts
+ * @see https://github.com/actions/toolkit/blob/01538f29fbbf970ef8b044790b8c4f5139406db2/packages/core/src/command.ts
  */
 function escapeData(value: string): string {
     return value.replace(/[%\r\n]/g, percentEncode);
@@ -28,7 +28,7 @@ function escapeData(value: string): string {
 /**
  * Escape a value used as a property (e.g. `file=`, `title=`) of a GitHub Actions workflow command.
  * Escapes `%`, `\r`, `\n`, `:`, `,`.
- * @see https://github.com/actions/toolkit/blob/main/packages/core/src/command.ts
+ * @see https://github.com/actions/toolkit/blob/01538f29fbbf970ef8b044790b8c4f5139406db2/packages/core/src/command.ts
  */
 function escapeProperty(value: string): string {
     return value.replace(/[%\r\n:,]/g, percentEncode);

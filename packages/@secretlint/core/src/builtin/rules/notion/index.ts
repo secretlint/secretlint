@@ -39,7 +39,7 @@ export const creator: SecretLintRuleCreator<Options> = {
              * References:
              * - https://developers.notion.com/changelog (API token prefix transition)
              * - https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns
-             * - https://github.com/gitleaks/gitleaks/blob/master/config/gitleaks.toml (notion-api-token)
+             * - https://github.com/gitleaks/gitleaks/blob/5f6ec56cfa6f8c67648d863582c7ae2f206d5c1c/config/gitleaks.toml (notion-api-token)
              *
              * Note: Notion warns that the token format may change, so this pattern may need
              * to be revisited if a future format is introduced.

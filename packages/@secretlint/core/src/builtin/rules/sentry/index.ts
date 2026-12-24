@@ -63,7 +63,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Organization auth tokens: "sntrys_" + Base64 of a JSON payload + "_" + 43 Base64 characters of the secret.
-            // https://github.com/getsentry/sentry/blob/master/src/sentry/utils/security/orgauthtoken_token.py
+            // https://github.com/getsentry/sentry/blob/b656d0948c70f08c253e1bf4d97397d31bc1b624/src/sentry/utils/security/orgauthtoken_token.py
             // The payload has two URLs (the deployment URL of a self-hosted Sentry can be long) and the organization slug.
             // The length of the payload is bounded, so that a match attempt reads a bounded part of the line.
             pattern:
