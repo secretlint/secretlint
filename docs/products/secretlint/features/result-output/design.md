@@ -64,6 +64,7 @@ Reading the content of a source after the buffer was reused throws an error inst
 Each call of `executeOnFiles` has its own buffer, so calls that run at the same time do not replace the file of each other.
 
 `pretty-error` of textlint shows the lines around a message. It gets them by reading the file of the file path from the disk, not from `getSource`.
+When the file can not be read, it shows the message without the lines.
 
 ### Snapshots of rule tests
 

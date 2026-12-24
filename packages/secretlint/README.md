@@ -83,7 +83,7 @@ Install with [npm](https://www.npmjs.com/):
 
 ## MessageIDs
 
-Config problems are reported as messages for the config file, like lint results.
+Config problems are reported as messages for the config file, and files that can not be read are reported as messages for the file, like lint results.
 
 ### EMPTY_RULES
 
@@ -103,6 +103,18 @@ Install a rule or a preset and add it to `rules`.
     ]
 }
 ```
+
+### UNREADABLE_FILE
+
+> Can not read the file (ENOENT). The file is not checked.
+
+Severity: `error`
+
+secretlint could not read the file, so it did not check the file for secrets. The other files are checked.
+The code in the message is the error of the system, such as `EACCES` when you do not have the permission to read the file.
+
+`ENOENT` for a file that exists means that the file name has bytes that are not valid UTF-8, such as a name in Shift_JIS or Latin-1.
+secretlint supports only file names in UTF-8. Rename the file, or add a pattern that matches it to `.secretlintignore`, such as `caf*.txt` for `caf\xE9.txt`.
 
 ## Changelog
 

@@ -67,7 +67,25 @@ function showColumn(codes: CodeLine[], ch: string): string {
     return result + ch;
 }
 
-function prettyError(code: string, filePath: string, message: LintMessage): string | undefined {
+/**
+ * Read the file to show its lines. It returns `undefined` if the file can not be read,
+ * because the message can be about that.
+ */
+function readCode(filePath: string): string | undefined {
+    try {
+        return readFileSync(filePath, "utf-8");
+    } catch {
+        return;
+    }
+}
+
+function prettyError(code: string | undefined, filePath: string, message: LintMessage): string | undefined {
+    const heading =
+        `${GREY}${message.ruleId}: ${RED}${message.message}${RESET}\n` +
+        `${GREY}${filePath}:${message.line}:${message.column}${RESET}\n`;
+    if (code === undefined) {
+        return heading;
+    }
     if (!code) {
         return;
     }
@@ -80,8 +98,7 @@ function prettyError(code: string, filePath: string, message: LintMessage): stri
     const previousLine = parsed[0].code ? parsed[0].code : "";
     const nextLine = parsed[2].code ? parsed[2].code : "";
     return (
-        `${GREY}${message.ruleId}: ${RED}${message.message}${RESET}\n` +
-        `${GREY}${filePath}:${message.line}:${message.column}${RESET}\n` +
+        heading +
         `    ${RED}${paddingForLineNo}  ${showColumn(parsed, "v")}${RESET}\n` +
         `    ${GREY}${previousLineNo.padStart(linumlen)}. ${previousLine}${RESET}\n` +
         `    ${RESET}${failingLineNo.padStart(linumlen)}. ${parsed[1].code}${RESET}\n` +
@@ -99,11 +116,11 @@ const formatter: LintFormatter = (results, options) => {
     let warnings = 0;
     let infos = 0;
     results.forEach(function (result) {
-        const code = readFileSync(result.filePath, "utf-8");
         const messages = result.messages;
         if (messages.length === 0) {
             return;
         }
+        const code = readCode(result.filePath);
         total += messages.length;
         messages.forEach(function (message) {
             if (message.severity === 2) {
