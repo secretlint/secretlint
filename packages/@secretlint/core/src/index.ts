@@ -17,15 +17,7 @@ import { type ContextEvents, createRuleContext } from "./RuleContext.js";
 import { secretLintProfiler } from "@secretlint/profiler";
 import { cleanupMessages } from "./messages/index.js";
 import { isDummyValue } from "./helper/dummy-value.js";
-import {
-    getLintPlan,
-    getPlanView,
-    isDummyValueIgnored,
-    type LintPlan,
-    type PlanPattern,
-    type PlanView,
-    type ViewRule,
-} from "./LintPlan.js";
+import { getLintPlan, getPlanView, type LintPlan, type PlanPattern, type PlanView, type ViewRule } from "./LintPlan.js";
 import { hasUtf8BOM, type KeywordScanPlan, type KeywordScanResult } from "./keyword-scan.js";
 import { hasLineMatchInBytes, isKeywordFound, someKeywordLine } from "./helper/line-check.js";
 
@@ -100,15 +92,14 @@ const collectKeywordLines = (view: PlanView, hits: KeywordHits, text: string): K
 };
 
 /**
- * Call `report()` of the pattern for each match in the text.
- * `offset` is the index of the text in the source content. `onMatch` is called just before `report()`.
+ * Call `report()` of the pattern for each match in the text, except the dummy values that the pattern ignores.
+ * `offset` is the index of the text in the source content.
  */
 const runPattern = (
     pattern: PlanPattern,
     text: string,
     offset: number,
     context: SecretLintRulePatternContext<any>,
-    onMatch: (match: RegExpExecArray) => void,
 ): void => {
     const profiling = secretLintProfiler.isEnabled;
     const startTime = profiling ? secretLintProfiler.now() : 0;
@@ -117,8 +108,10 @@ const runPattern = (
     for (const match of text.matchAll(pattern.getRegex())) {
         matchCount++;
         const matchedText = match[0];
+        if (pattern.ignoresDummyValue && isDummyValue(match.groups?.["secret"] ?? matchedText)) {
+            continue;
+        }
         const startIndex = offset + match.index;
-        onMatch(match);
         pattern.report(
             {
                 text: matchedText,
@@ -374,21 +367,6 @@ const lintWithPlan = (
             ignoredMessages.push(message);
         },
     };
-    // The secret part of the match that `report()` of a pattern checks now, if the pattern has the group `secret`
-    let secretOfMatch: string | undefined;
-    const onMatch = (match: RegExpExecArray) => {
-        secretOfMatch = match.groups?.["secret"];
-    };
-    // For the rules that do not report a dummy value, such as `xai-XXXXXXXXXXXXXXXXXXXX` or `glpat-0123456789abcdefghij`
-    const contextEventsWithoutDummyValue: ContextEvents = {
-        report(message) {
-            const value = secretOfMatch ?? sourceCode.content.slice(message.range[0], message.range[1]);
-            if (!isDummyValue(value)) {
-                contextEvents.report(message);
-            }
-        },
-        ignore: contextEvents.ignore,
-    };
     const sharedOptions = plan.config.sharedOptions ?? {};
     const createContext = (viewRule: ViewRule): SecretLintRuleContext => {
         const { descriptorRule, ruleParentId } = viewRule.rule;
@@ -398,7 +376,7 @@ const lintWithPlan = (
             severity: descriptorRule.severity,
             meta: descriptorRule.rule.meta,
             sourceCode,
-            contextEvents: isDummyValueIgnored(descriptorRule.rule) ? contextEventsWithoutDummyValue : contextEvents,
+            contextEvents: contextEvents,
             sharedOptions,
             locale: plan.locale,
         });
@@ -477,13 +455,13 @@ const lintWithPlan = (
                             continue;
                         }
                         if (target === "content") {
-                            runPattern(pattern, content, 0, context, onMatch);
+                            runPattern(pattern, content, 0, context);
                             continue;
                         }
                         for (let i = 0; i < target.length; i += 2) {
                             const lineStart = target[i] as number;
                             const lines = content.slice(lineStart, target[i + 1] as number);
-                            runPattern(pattern, lines, lineStart, context, onMatch);
+                            runPattern(pattern, lines, lineStart, context);
                         }
                     }
                 }

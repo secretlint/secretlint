@@ -15,30 +15,40 @@ const HYPHEN = 0x2d;
  */
 const URL_WITH_CREDENTIALS = /:\/\/[^/?#]*@/;
 
-const isDigit = (code: number) => code >= 0x30 && code <= 0x39;
-const isLowerLetter = (code: number) => code >= 0x61 && code <= 0x7a;
-const toLowerCode = (code: number) => (code >= 0x41 && code <= 0x5a ? code + 0x20 : code);
 /**
- * Return true if a person who types a sequence writes `code` after `previous`: the next digit or letter,
- * or the start of the digits or the letters after the last one (`9`, `0` after it, `z`, and `f` of hexadecimal digits).
- * The codes are of lower case letters.
+ * The sequences that people type to fill a value. When they reach the end, they start again.
  */
-const isNextInSequence = (previous: number, code: number): boolean => {
-    if (code === previous + 1) {
-        return (isDigit(previous) && isDigit(code)) || (isLowerLetter(previous) && isLowerLetter(code));
-    }
-    switch (previous) {
-        case 0x39: // 9
-        case 0x7a: // z
-            return code === 0x30 || code === 0x31 || code === 0x61; // 0, 1, a
-        case 0x30: // 0, as in `1234567890abcdef`
-            return code === 0x61; // a
-        case 0x66: // f
-            return code === 0x30 || code === 0x31; // 0, 1
-        default:
-            return false;
+const SEQUENCES = [
+    "0123456789".repeat(2),
+    "123456789".repeat(2),
+    "0123456789abcdef".repeat(2),
+    "1234567890abcdef".repeat(2),
+    "abcdefghijklmnopqrstuvwxyz".repeat(2),
+    "abcdefghijklmnopqrstuvwxyz0123456789",
+    "abcdefghijklmnopqrstuvwxyz1234567890",
+];
+const CODE_SIZE = 128;
+/**
+ * `CONTINUES_RUN[previous * CODE_SIZE + code] === 1` if the character is the same as the one before it,
+ * or comes after it in one of the sequences. The case of the letters is ignored.
+ */
+const CONTINUES_RUN = new Uint8Array(CODE_SIZE * CODE_SIZE);
+const setContinuesRun = (previous: string, next: string) => {
+    for (const a of [previous, previous.toUpperCase()]) {
+        for (const b of [next, next.toUpperCase()]) {
+            CONTINUES_RUN[a.charCodeAt(0) * CODE_SIZE + b.charCodeAt(0)] = 1;
+        }
     }
 };
+for (let code = 0; code < CODE_SIZE; code++) {
+    const character = String.fromCharCode(code).toLowerCase();
+    setContinuesRun(character, character);
+}
+for (const sequence of SEQUENCES) {
+    for (let i = 1; i < sequence.length; i++) {
+        setContinuesRun(sequence.charAt(i - 1), sequence.charAt(i));
+    }
+}
 
 /**
  * Return true if the value has a long run in which each character is the same as the one before it, or the next one:
@@ -52,14 +62,16 @@ export const isDummyValue = (value: string): boolean => {
     let longestRun = 0;
     let run = 0;
     let length = 0;
-    let previous = -1;
+    let previous = HYPHEN;
     for (let i = 0; i < value.length; i++) {
-        const code = toLowerCode(value.charCodeAt(i));
+        const code = value.charCodeAt(i);
         if (code === HYPHEN) {
             continue;
         }
         length++;
-        run = code === previous || isNextInSequence(previous, code) ? run + 1 : 1;
+        const continuesRun =
+            code === previous || (code < CODE_SIZE && CONTINUES_RUN[previous * CODE_SIZE + code] === 1);
+        run = continuesRun ? run + 1 : 1;
         previous = code;
         if (run > longestRun) {
             longestRun = run;

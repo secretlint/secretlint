@@ -47,15 +47,15 @@ The pattern rule matches file paths with `picomatch` in the way `micromatch` did
 
 ### Dummy values
 
-The core checks the value when a rule calls `context.report()`: the value is the text of the reported range. If it has a long run in which each character is the same as the one before it or the next digit or letter, the core drops the report. One check covers one character, a sequence, and a mix of them, such as `aabbcc…` or `000123…`. So the check runs only for the few values that a rule matched, and a rule has no code for it.
+The core checks each match of a pattern before it calls `report()` of the pattern. If the match has a long run in which each character is the same as the one before it or the next digit or letter, the core skips it. One check covers one character, a sequence, and a mix of them, such as `aabbcc…` or `000123…`. So the check runs only for the few values that a pattern matched, and a rule has no code for it.
 
 The run has to be 16 characters or more, without counting hyphens. In a random value of decimal digits, which has the fewest kinds of characters among the formats, about two of the ten digits continue a run, so the chance that a character starts such a run is about 1 in 5 to the power of 15.
 After `9` or `z` the run continues with `0`, `1`, or `a`, after `0` with `a`, and after `f` with `0` or `1`, because people write `1234567890abcdef1234…` or `0123456789abcdef0123…` to fill the length. A descending sequence is not covered, because it is rare in documentation and tests.
 The run also has to be a quarter of the value or more. A quarter covers a URL whose last part is the secret, such as a webhook URL, and leaves out a private key that has a run of zeros in its structure.
-A pattern can put the secret in the named group `secret`, as in `dp\.st\.(?:[a-z0-9_-]{2,35}\.)?(?<secret>[A-Za-z0-9]{40,44})`. Then the core checks this group instead of the reported range. A rule states only where the secret is, and the core decides whether it is a dummy value. The message and its range do not change.
+A pattern can put the secret in the named group `secret`, as in `dp\.st\.(?:[a-z0-9_-]{2,35}\.)?(?<secret>[A-Za-z0-9]{40,44})`. Then the core checks this group instead of the whole match. It is for a match that has a name or an ID, or the name of the variable, before the secret. A rule states only where the secret is, and the core decides whether it is a dummy value. The message and its range do not change.
 A value that has `://` and an `@` before the path is a URL with credentials, and the check leaves it out.
 
-It applies to the rules that declare `patterns` and whose `meta.id` starts with `@secretlint/secretlint-rule-`, except the pattern rule. A rule with `create()` can report a range that is not a value, such as the whole file of the no-dotenv rule, so the check would drop a report because of unrelated text. The scope `@secretlint` on npm belongs to Secretlint, so the ID of a custom rule of another author does not start with it.
+It applies to the rules that declare `patterns` and whose `meta.id` starts with `@secretlint/secretlint-rule-`, except the pattern rule. A rule with `create()` has no match for the core to check: it reports any range, such as the whole file of the no-dotenv rule. The scope `@secretlint` on npm belongs to Secretlint, so the ID of a custom rule of another author does not start with it.
 A custom rule is left out because its author did not choose this, and its tests can have such values.
 
 ### Patterns that an option turns on or off

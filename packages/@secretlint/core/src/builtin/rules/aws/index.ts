@@ -59,7 +59,7 @@ const AWSSecretAccessKeyPattern = (() => {
     const QUOTE = `["']?`;
     const CONNECT = "\\s*(?::|=>|=)\\s*";
     return new RegExp(
-        String.raw`${QUOTE}${AWS}(?:SECRET|secret|Secret)_?(?:ACCESS|access|Access)_?(?:KEY|key|Key)${QUOTE}${CONNECT}${QUOTE}([A-Za-z0-9/\+=]{40})${QUOTE}\b`,
+        String.raw`${QUOTE}${AWS}(?:SECRET|secret|Secret)_?(?:ACCESS|access|Access)_?(?:KEY|key|Key)${QUOTE}${CONNECT}${QUOTE}(?<secret>[A-Za-z0-9/\+=]{40})${QUOTE}\b`,
         "g",
     );
 })();
