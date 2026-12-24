@@ -45,6 +45,16 @@ A small `basename` helper replaces `node:path`.
 The GCP rule checks a `.p12` file from `contentBytes` of the source, without reading the file. For the MAC of the file, it imports `node:crypto` only when it is available, and uses Web Crypto otherwise.
 The pattern rule matches file paths with `picomatch` in the way `micromatch` did, so `micromatch` is no longer a dependency.
 
+### Dummy values
+
+The core checks the value when a rule calls `context.report()`: the value is the text of the reported range. If it has a long run of one character, the core drops the report. So the check runs only for the few values that a rule matched, and a rule has no code for it.
+
+The run has to be 16 characters or more, without counting hyphens. In a random value of hexadecimal digits, which has the fewest kinds of characters among the formats, the chance that a character starts such a run is 1 in 16 to the power of 15.
+The run also has to be a quarter of the value or more. A quarter covers a URL whose last part is the secret, such as a webhook URL, and leaves out a private key that has a run of zeros in its structure.
+
+It applies to the rules whose `meta.id` starts with `@secretlint/secretlint-rule-`, except the pattern rule. The scope `@secretlint` on npm belongs to Secretlint, so the ID of a custom rule of another author does not start with it.
+A custom rule is left out because its author did not choose this, and its tests can have such values.
+
 ### Patterns that an option turns on or off
 
 A pattern has the optional property `when`, the condition for the pattern to be a part of the lint.
@@ -302,6 +312,8 @@ Because `--init` writes the recommended preset without the preset package, the d
 
 ## Alternatives considered
 
+- **A check of dummy values in each rule:** Each rule would call a helper in its `report()`. It was not chosen: the check is the same for every rule, and a new rule could miss it.
+- **Entropy of the value:** The core could drop a value whose characters have a low entropy. It was not chosen: a limit that drops `0123…` or a word is near the entropy of a short real value, and a user can not see from a value why it is not reported.
 - **One package per rule, with the rules bundled into the presets:** This was the design before the change. Each new rule needed a new npm package, and publishing it took the manual steps of trusted publishing described above.
 - **One separate package for the built-in rules:** The rules and their tests would be in a package next to `@secretlint/core`, as Biome keeps its rules in a crate separate from its engine. It was not chosen, because the rules and the engine must have the same version. `@secretlint/core` runs the `patterns` that the rules declare, and a new rule on an older engine is not supported, so a separate package could be installed in a version that does not match `@secretlint/core`. With one package, the rules always come with the engine that runs them, and only one package has to be published and installed. The rules, the engine, and the tests are in one package, as oxlint and ESLint do.
 - **A function `enabled(options)` on a pattern:** The pattern would have a function that returns whether it is enabled. It can express any condition, but it was not chosen. A rule states what it finds as data and `@secretlint/core` runs it, and a function hides from the core which option it reads. Each rule would also write its own condition, so the same value of an option, such as the string `"true"`, could enable a pattern in one rule and not in another. With `when`, the condition is in one place in the core, the name is checked by the type, and the data can be listed or passed to another thread.

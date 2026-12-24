@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.secret/input.txt",
     "messages": [
         {
-            "message": "found Telegram bot token: 123456789:ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+            "message": "found Telegram bot token: 123456789:AynJ0AjmMyAdGPO2yaOdhMwdUTEhzpFEQKg",
             "range": [
                 0,
                 45
@@ -23,10 +23,10 @@
             "messageId": "TELEGRAM_BOT_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/telegram.md#TELEGRAM_BOT_TOKEN",
             "data": {
-                "TOKEN": "123456789:ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+                "TOKEN": "123456789:AynJ0AjmMyAdGPO2yaOdhMwdUTEhzpFEQKg"
             }
         }
     ],
-    "sourceContent": "123456789:ABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\n",
+    "sourceContent": "123456789:AynJ0AjmMyAdGPO2yaOdhMwdUTEhzpFEQKg\n",
     "sourceContentType": "text"
 }

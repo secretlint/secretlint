@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.delimiters/input.txt",
     "messages": [
         {
-            "message": "found Postman API key: PMAK-000000000000000000000000-0000000000000000000000000000000000",
+            "message": "found Postman API key: PMAK-2ac425767f931fb683a2e573-294d4b141fe4a9f9845d5e15212d32896a",
             "range": [
                 4,
                 68
@@ -23,11 +23,11 @@
             "messageId": "POSTMAN_API_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/postman.md#POSTMAN_API_KEY",
             "data": {
-                "TOKEN": "PMAK-000000000000000000000000-0000000000000000000000000000000000"
+                "TOKEN": "PMAK-2ac425767f931fb683a2e573-294d4b141fe4a9f9845d5e15212d32896a"
             }
         },
         {
-            "message": "found Postman API key: PMAK-000000000000000000000000-0000000000000000000000000000000000",
+            "message": "found Postman API key: PMAK-2ac425767f931fb683a2e573-294d4b141fe4a9f9845d5e15212d32896a",
             "range": [
                 74,
                 138
@@ -48,10 +48,10 @@
             "messageId": "POSTMAN_API_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/postman.md#POSTMAN_API_KEY",
             "data": {
-                "TOKEN": "PMAK-000000000000000000000000-0000000000000000000000000000000000"
+                "TOKEN": "PMAK-2ac425767f931fb683a2e573-294d4b141fe4a9f9845d5e15212d32896a"
             }
         }
     ],
-    "sourceContent": "key=PMAK-000000000000000000000000-0000000000000000000000000000000000,\nkey=PMAK-000000000000000000000000-0000000000000000000000000000000000;\n",
+    "sourceContent": "key=PMAK-2ac425767f931fb683a2e573-294d4b141fe4a9f9845d5e15212d32896a,\nkey=PMAK-2ac425767f931fb683a2e573-294d4b141fe4a9f9845d5e15212d32896a;\n",
     "sourceContentType": "text"
 }

@@ -225,6 +225,14 @@ secretlint "**/*" --secretlintignore=extra-ignore
 
 This lints the same files as `secretlint "**/*"` without `README.md`.
 
+## Dummy values
+
+The rules that Secretlint provides do not report a value that has a long run of one character, such as `glpat-xxxxxxxxxxxxxxxxxxxx`.
+So you can show the form of a key in documentation or an example without ignoring it.
+The run is 16 characters or more, without counting hyphens, and at least a quarter of the value.
+
+A pattern of [@secretlint/secretlint-rule-pattern](./rules/pattern.md) and a custom rule report such a value.
+
 ## Ignoring error by comments
 
 [@secretlint/secretlint-rule-filter-comments](./rules/filter-comments.md) support ignoring comment like `secretlint-disable`.

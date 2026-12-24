@@ -1,4 +1,4 @@
 LANGFUSE_PUBLIC_KEY=pk-lf-3d8ad724-3d8a-3d8a-3d8a-3d8ad72471ce
 sk-lf-...
 sk-lf-local-development
-sk-lf-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+sk-lf-LhoWGJfI-jMjV-Gfkx-CoFb-g147z4hplLbe

@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.oauth/input.txt",
     "messages": [
         {
-            "message": "found Supabase personal access token: sbp_oauth_0000000000000000000000000000000000000000",
+            "message": "found Supabase personal access token: sbp_oauth_2ac425767f931fb683a2e573294d4b141fe4a9f9",
             "range": [
                 0,
                 50
@@ -23,10 +23,10 @@
             "messageId": "SUPABASE_PERSONAL_ACCESS_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/supabase.md#SUPABASE_PERSONAL_ACCESS_TOKEN",
             "data": {
-                "TOKEN": "sbp_oauth_0000000000000000000000000000000000000000"
+                "TOKEN": "sbp_oauth_2ac425767f931fb683a2e573294d4b141fe4a9f9"
             }
         }
     ],
-    "sourceContent": "sbp_oauth_0000000000000000000000000000000000000000\n",
+    "sourceContent": "sbp_oauth_2ac425767f931fb683a2e573294d4b141fe4a9f9\n",
     "sourceContentType": "text"
 }

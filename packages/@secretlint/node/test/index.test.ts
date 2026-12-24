@@ -29,7 +29,7 @@ describe("createEngine", () => {
         try {
             const secretFilePath = path.join(tmpDir, "token.txt");
             // a GitHub token that is not real: it has only a valid format and checksum
-            fs.writeFileSync(secretFilePath, `token=ghp_${"A".repeat(30)}0uCPlr`);
+            fs.writeFileSync(secretFilePath, "token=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");
             const engine = await createEngine({
                 color: false,
                 cwd: tmpDir,

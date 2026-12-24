@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.padded-organization/input.txt",
     "messages": [
         {
-            "message": "found Sentry organization auth token: sntrys_eyJpYXQiOjF9IA==_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "message": "found Sentry organization auth token: sntrys_eyJpYXQiOjF9IA==_R3KgOH6yqunL9coK6SJlvRV2cI5ot4LzsbEzmAEc1lQ",
             "range": [
                 0,
                 67
@@ -23,10 +23,10 @@
             "messageId": "SENTRY_ORGANIZATION_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/sentry.md#SENTRY_ORGANIZATION_TOKEN",
             "data": {
-                "TOKEN": "sntrys_eyJpYXQiOjF9IA==_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                "TOKEN": "sntrys_eyJpYXQiOjF9IA==_R3KgOH6yqunL9coK6SJlvRV2cI5ot4LzsbEzmAEc1lQ"
             }
         }
     ],
-    "sourceContent": "sntrys_eyJpYXQiOjF9IA==_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n",
+    "sourceContent": "sntrys_eyJpYXQiOjF9IA==_R3KgOH6yqunL9coK6SJlvRV2cI5ot4LzsbEzmAEc1lQ\n",
     "sourceContentType": "text"
 }

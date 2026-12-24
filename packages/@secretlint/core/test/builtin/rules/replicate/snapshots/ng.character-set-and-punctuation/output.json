@@ -27,7 +27,7 @@
             }
         },
         {
-            "message": "found Replicate API token: r8_000000000000000000000000000000000000_",
+            "message": "found Replicate API token: r8_2ac425767f931fb683a2e573294d4b141fe4_",
             "range": [
                 44,
                 84
@@ -48,11 +48,11 @@
             "messageId": "REPLICATE_API_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/replicate.md#REPLICATE_API_TOKEN",
             "data": {
-                "TOKEN": "r8_000000000000000000000000000000000000_"
+                "TOKEN": "r8_2ac425767f931fb683a2e573294d4b141fe4_"
             }
         },
         {
-            "message": "found Replicate API token: r8_000000000000000000000000000000000000-",
+            "message": "found Replicate API token: r8_2ac425767f931fb683a2e573294d4b141fe4-",
             "range": [
                 87,
                 127
@@ -73,11 +73,11 @@
             "messageId": "REPLICATE_API_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/replicate.md#REPLICATE_API_TOKEN",
             "data": {
-                "TOKEN": "r8_000000000000000000000000000000000000-"
+                "TOKEN": "r8_2ac425767f931fb683a2e573294d4b141fe4-"
             }
         },
         {
-            "message": "found Replicate API token: r8_0000000000000000000000000000000000000",
+            "message": "found Replicate API token: r8_2ac425767f931fb683a2e573294d4b141fe4a",
             "range": [
                 130,
                 170
@@ -98,10 +98,10 @@
             "messageId": "REPLICATE_API_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/replicate.md#REPLICATE_API_TOKEN",
             "data": {
-                "TOKEN": "r8_0000000000000000000000000000000000000"
+                "TOKEN": "r8_2ac425767f931fb683a2e573294d4b141fe4a"
             }
         }
     ],
-    "sourceContent": "\"r8_Aa0_-Aa0_-Aa0_-Aa0_-Aa0_-Aa0_-Aa0_-Z9\"\n(r8_000000000000000000000000000000000000_)\n[r8_000000000000000000000000000000000000-]\n r8_0000000000000000000000000000000000000　\n",
+    "sourceContent": "\"r8_Aa0_-Aa0_-Aa0_-Aa0_-Aa0_-Aa0_-Aa0_-Z9\"\n(r8_2ac425767f931fb683a2e573294d4b141fe4_)\n[r8_2ac425767f931fb683a2e573294d4b141fe4-]\n r8_2ac425767f931fb683a2e573294d4b141fe4a　\n",
     "sourceContentType": "text"
 }

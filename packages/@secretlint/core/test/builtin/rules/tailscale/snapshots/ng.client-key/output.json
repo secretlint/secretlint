@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.client-key/input.txt",
     "messages": [
         {
-            "message": "found Tailscale OAuth client key: tskey-client-EEEEEEEEEEEE-FFFFFFFFFFFFFFFFFFFFFFFF",
+            "message": "found Tailscale OAuth client key: tskey-client-EEEEEEEEEEEE-WiEb7VtoadHvH8U6IOvMCeCD",
             "range": [
                 0,
                 50
@@ -23,10 +23,10 @@
             "messageId": "TAILSCALE_CLIENT_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/tailscale.md#TAILSCALE_CLIENT_KEY",
             "data": {
-                "KEY": "tskey-client-EEEEEEEEEEEE-FFFFFFFFFFFFFFFFFFFFFFFF"
+                "KEY": "tskey-client-EEEEEEEEEEEE-WiEb7VtoadHvH8U6IOvMCeCD"
             }
         }
     ],
-    "sourceContent": "tskey-client-EEEEEEEEEEEE-FFFFFFFFFFFFFFFFFFFFFFFF\n",
+    "sourceContent": "tskey-client-EEEEEEEEEEEE-WiEb7VtoadHvH8U6IOvMCeCD\n",
     "sourceContentType": "text"
 }

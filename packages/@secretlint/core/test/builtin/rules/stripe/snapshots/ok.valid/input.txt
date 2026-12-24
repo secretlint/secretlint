@@ -1,20 +1,20 @@
 # These should NOT be detected as Stripe API keys
 
 # Publishable keys (pk_) are not secrets
-pk_live_AAAAAAAAAAAAAAAAAAAAAAAA
-pk_test_BBBBBBBBBBBBBBBBBBBBBBBB
+pk_live_R3KgOH6yqunL9coK6SJlvRV2
+pk_test_ynJ0AjmMyAdGPO2yaOdhMwdU
 
 # Too short (fewer than 24 chars after prefix)
 sk_live_short
 sk_test_abc
 rk_live_x
 rk_test_y
-sk_live_AAAAAAAAAAAAAAAAAAAAAAA
-sk_test_BBBBBBBBBBBBBBBBBBBBBBB
+sk_live_R3KgOH6yqunL9coK6SJlvRV
+sk_test_ynJ0AjmMyAdGPO2yaOdhMwd
 
 # Wrong prefix / mid-word boundary
-xsk_live_AAAAAAAAAAAAAAAAAAAAAAAA
-foosk_test_BBBBBBBBBBBBBBBBBBBBBBBB
+xsk_live_R3KgOH6yqunL9coK6SJlvRV2
+foosk_test_ynJ0AjmMyAdGPO2yaOdhMwdU
 
 # Different product names that share the prefix
 SKILLS_inventory

@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.secret/input.txt",
     "messages": [
         {
-            "message": "found Hugging Face User Access Token: hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "message": "found Hugging Face User Access Token: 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",
             "range": [
                 70,
                 107
@@ -23,10 +23,10 @@
             "messageId": "HUGGINGFACE_USER_ACCESS_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/huggingface.md#HUGGINGFACE_USER_ACCESS_TOKEN",
             "data": {
-                "TOKEN": "hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                "TOKEN": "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"
             }
         }
     ],
-    "sourceContent": "# Hugging Face User Access Tokens that should be detected\nhf_token = 'hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'\n",
+    "sourceContent": "# Hugging Face User Access Tokens that should be detected\nhf_token = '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'\n",
     "sourceContentType": "text"
 }
