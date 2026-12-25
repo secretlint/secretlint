@@ -210,6 +210,30 @@ describe("parallel keyword scan", () => {
         it("should be handed if a rule runs without keywords", async () => {
             assert.strictEqual(await scanContent(filler(FILE_PART_SIZE * 2), false), FileScanState.Handed);
         });
+        it("should report a binary file that a rule fails to read, and lint the other files", async () => {
+            const binaryFilePath = path.join(files.dir, "large.json");
+            fs.writeFileSync(binaryFilePath, `\0${filler(FILE_PART_SIZE)}`);
+            const readFileSync = fs.readFileSync;
+            vi.spyOn(fs, "readFileSync").mockImplementation(((filePath: string, ...args: []) => {
+                if (filePath === binaryFilePath) {
+                    // An error of read(2) does not have the path of the file
+                    throw Object.assign(new Error("EIO: i/o error, read"), { code: "EIO", syscall: "read", errno: -5 });
+                }
+                return readFileSync(filePath, ...args);
+            }) as typeof fs.readFileSync);
+            const engine = await createEngine({
+                color: false,
+                configFileJSON: { rules: [...configFileJSON.rules, { id: "@secretlint/secretlint-rule-gcp" }] },
+                formatter: "json",
+            });
+            const { results } = await engine.executeOnFiles({
+                filePathList: [binaryFilePath, files.filePathList[0] as string],
+            });
+            assert.deepStrictEqual(
+                results.map((result) => result.messages.map((message) => message.messageId)),
+                [["UNREADABLE_FILE"], ["EXAMPLE_MESSAGE"]],
+            );
+        });
         it("should have the same results on the main thread", async () => {
             const contents = {
                 "none.txt": filler(FILE_PART_SIZE * 2),

@@ -207,4 +207,9 @@ describe("createLazyRawSource", () => {
             fs.rmSync(dir, { recursive: true, force: true });
         }
     });
+    it("throws an error that has the path of the file, also if the read fails after the open", () => {
+        // A directory can be opened on Linux and macOS, and the error of its read does not have the path
+        const source = createLazyRawSource(fixturesDir, "binary");
+        assert.throws(() => source.contentBytes, { path: fixturesDir });
+    });
 });

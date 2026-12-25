@@ -87,7 +87,8 @@ export const createRawSourceFromBytes = (
 
 /**
  * Create the source of a file whose content type is already known, without reading the file.
- * The file is read once, when `content` or `contentBytes` is accessed first. That access throws if it can not be read.
+ * The file is read once, when `content` or `contentBytes` is accessed first. That access throws if it can not be read,
+ * and the error has the path of the file as `path`.
  */
 export const createLazyRawSource = (
     filePath: string,
@@ -95,7 +96,18 @@ export const createLazyRawSource = (
 ): SecretLintRawSource => {
     let buffer: Buffer | undefined;
     const readBuffer = (): Buffer => {
-        buffer ??= fs.readFileSync(filePath);
+        if (buffer === undefined) {
+            try {
+                buffer = fs.readFileSync(filePath);
+            } catch (error) {
+                // Node.js sets `path` only if the open of the file fails. The caller of a rule needs `path`
+                // to know which file the error is of, so set it also if the read after the open fails
+                if (error instanceof Error && !("path" in error)) {
+                    Object.assign(error, { path: filePath });
+                }
+                throw error;
+            }
+        }
         return buffer;
     };
     let decodedContent: string | undefined;
