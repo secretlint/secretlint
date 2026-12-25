@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.secret/input.txt",
     "messages": [
         {
-            "message": "found Stripe Live Secret Key: sk_live_AAAAAAAAAAAAAAAAAAAAAAAA",
+            "message": "found Stripe Live Secret Key: sk_live_R3KgOH6yqunL9coK6SJlvRV2",
             "range": [
                 118,
                 150
@@ -23,11 +23,11 @@
             "messageId": "STRIPE_SECRET_KEY_LIVE",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/stripe.md#STRIPE_SECRET_KEY_LIVE",
             "data": {
-                "KEY": "sk_live_AAAAAAAAAAAAAAAAAAAAAAAA"
+                "KEY": "sk_live_R3KgOH6yqunL9coK6SJlvRV2"
             }
         },
         {
-            "message": "found Stripe Test Secret Key: sk_test_BBBBBBBBBBBBBBBBBBBBBBBB",
+            "message": "found Stripe Test Secret Key: sk_test_ynJ0AjmMyAdGPO2yaOdhMwdU",
             "range": [
                 170,
                 202
@@ -48,11 +48,11 @@
             "messageId": "STRIPE_SECRET_KEY_TEST",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/stripe.md#STRIPE_SECRET_KEY_TEST",
             "data": {
-                "KEY": "sk_test_BBBBBBBBBBBBBBBBBBBBBBBB"
+                "KEY": "sk_test_ynJ0AjmMyAdGPO2yaOdhMwdU"
             }
         },
         {
-            "message": "found Stripe Live Restricted Key: rk_live_CCCCCCCCCCCCCCCCCCCCCCCC",
+            "message": "found Stripe Live Restricted Key: rk_live_Bpghs8jlSg5Nb8DScK3Od93z",
             "range": [
                 226,
                 258
@@ -73,11 +73,11 @@
             "messageId": "STRIPE_RESTRICTED_KEY_LIVE",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/stripe.md#STRIPE_RESTRICTED_KEY_LIVE",
             "data": {
-                "KEY": "rk_live_CCCCCCCCCCCCCCCCCCCCCCCC"
+                "KEY": "rk_live_Bpghs8jlSg5Nb8DScK3Od93z"
             }
         },
         {
-            "message": "found Stripe Test Restricted Key: rk_test_DDDDDDDDDDDDDDDDDDDDDDDD",
+            "message": "found Stripe Test Restricted Key: rk_test_wjbxV6VvKVGyGPkTVn6DPHEO",
             "range": [
                 282,
                 314
@@ -98,10 +98,10 @@
             "messageId": "STRIPE_RESTRICTED_KEY_TEST",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/stripe.md#STRIPE_RESTRICTED_KEY_TEST",
             "data": {
-                "KEY": "rk_test_DDDDDDDDDDDDDDDDDDDDDDDD"
+                "KEY": "rk_test_wjbxV6VvKVGyGPkTVn6DPHEO"
             }
         }
     ],
-    "sourceContent": "# Stripe API keys that should be detected\n# Source: https://docs.stripe.com/keys\n\n# Live Secret Key\nSTRIPE_SECRET_KEY=sk_live_AAAAAAAAAAAAAAAAAAAAAAAA\n\n# Test Secret Key\nsk_test_BBBBBBBBBBBBBBBBBBBBBBBB\n\n# Live Restricted Key\nrk_live_CCCCCCCCCCCCCCCCCCCCCCCC\n\n# Test Restricted Key\nrk_test_DDDDDDDDDDDDDDDDDDDDDDDD\n",
+    "sourceContent": "# Stripe API keys that should be detected\n# Source: https://docs.stripe.com/keys\n\n# Live Secret Key\nSTRIPE_SECRET_KEY=sk_live_R3KgOH6yqunL9coK6SJlvRV2\n\n# Test Secret Key\nsk_test_ynJ0AjmMyAdGPO2yaOdhMwdU\n\n# Live Restricted Key\nrk_live_Bpghs8jlSg5Nb8DScK3Od93z\n\n# Test Restricted Key\nrk_test_wjbxV6VvKVGyGPkTVn6DPHEO\n",
     "sourceContentType": "text"
 }

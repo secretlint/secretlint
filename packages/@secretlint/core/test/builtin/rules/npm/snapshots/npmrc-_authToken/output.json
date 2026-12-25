@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/npmrc-_authToken/.npmrc",
     "messages": [
         {
-            "message": "found npmrc authToken: 111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "message": "found npmrc authToken: 111111GRo5pcEOyWejJKR8UZ2SVmzQiCsmobv",
             "range": [
                 33,
                 70
@@ -23,10 +23,10 @@
             "messageId": "Npmrc_authToken",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/npm.md#Npmrc_authToken",
             "data": {
-                "TOKEN": "111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                "TOKEN": "111111GRo5pcEOyWejJKR8UZ2SVmzQiCsmobv"
             }
         }
     ],
-    "sourceContent": "//npm.pkg.github.com/:_authToken=111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n@example:registry=\"https://npm.pkg.github.com\"\n",
+    "sourceContent": "//npm.pkg.github.com/:_authToken=111111GRo5pcEOyWejJKR8UZ2SVmzQiCsmobv\n@example:registry=\"https://npm.pkg.github.com\"\n",
     "sourceContentType": "text"
 }

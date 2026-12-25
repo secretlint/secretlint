@@ -2,13 +2,13 @@
 # Source: https://docs.stripe.com/keys
 
 # Live Secret Key
-STRIPE_SECRET_KEY=sk_live_AAAAAAAAAAAAAAAAAAAAAAAA
+STRIPE_SECRET_KEY=sk_live_R3KgOH6yqunL9coK6SJlvRV2
 
 # Test Secret Key
-sk_test_BBBBBBBBBBBBBBBBBBBBBBBB
+sk_test_ynJ0AjmMyAdGPO2yaOdhMwdU
 
 # Live Restricted Key
-rk_live_CCCCCCCCCCCCCCCCCCCCCCCC
+rk_live_Bpghs8jlSg5Nb8DScK3Od93z
 
 # Test Restricted Key
-rk_test_DDDDDDDDDDDDDDDDDDDDDDDD
+rk_test_wjbxV6VvKVGyGPkTVn6DPHEO

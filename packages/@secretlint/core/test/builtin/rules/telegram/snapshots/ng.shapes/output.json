@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.shapes/input.txt",
     "messages": [
         {
-            "message": "found Telegram bot token: 12345:ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+            "message": "found Telegram bot token: 12345:ABpghs8jlSg5Nb8DScK3Od93z7oixV1vwI2",
             "range": [
                 0,
                 41
@@ -23,11 +23,11 @@
             "messageId": "TELEGRAM_BOT_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/telegram.md#TELEGRAM_BOT_TOKEN",
             "data": {
-                "TOKEN": "12345:ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+                "TOKEN": "12345:ABpghs8jlSg5Nb8DScK3Od93z7oixV1vwI2"
             }
         },
         {
-            "message": "found Telegram bot token: 1234567890123456:ADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+            "message": "found Telegram bot token: 1234567890123456:AwjbxV6VvKVGyGPkTVn6DPHEORGKb3ZP4Af",
             "range": [
                 42,
                 94
@@ -48,7 +48,7 @@
             "messageId": "TELEGRAM_BOT_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/telegram.md#TELEGRAM_BOT_TOKEN",
             "data": {
-                "TOKEN": "1234567890123456:ADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD"
+                "TOKEN": "1234567890123456:AwjbxV6VvKVGyGPkTVn6DPHEORGKb3ZP4Af"
             }
         },
         {
@@ -77,6 +77,6 @@
             }
         }
     ],
-    "sourceContent": "12345:ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC\n1234567890123456:ADDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD\ntoken = \"54321:Aab_CD-09ab_CD-09ab_CD-09ab_CD-09_-\"\n",
+    "sourceContent": "12345:ABpghs8jlSg5Nb8DScK3Od93z7oixV1vwI2\n1234567890123456:AwjbxV6VvKVGyGPkTVn6DPHEORGKb3ZP4Af\ntoken = \"54321:Aab_CD-09ab_CD-09ab_CD-09ab_CD-09_-\"\n",
     "sourceContentType": "text"
 }

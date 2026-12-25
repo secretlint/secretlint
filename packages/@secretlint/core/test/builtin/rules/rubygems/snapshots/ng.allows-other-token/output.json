@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.allows-other-token/input.txt",
     "messages": [
         {
-            "message": "found RubyGems API token: rubygems_000000000000000000000000000000000000000000000000",
+            "message": "found RubyGems API token: rubygems_2ac425767f931fb683a2e573294d4b141fe4a9f9845d5e15",
             "range": [
                 0,
                 57
@@ -23,10 +23,10 @@
             "messageId": "RUBYGEMS_API_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/rubygems.md#RUBYGEMS_API_TOKEN",
             "data": {
-                "TOKEN": "rubygems_000000000000000000000000000000000000000000000000"
+                "TOKEN": "rubygems_2ac425767f931fb683a2e573294d4b141fe4a9f9845d5e15"
             }
         }
     ],
-    "sourceContent": "rubygems_000000000000000000000000000000000000000000000000\n",
+    "sourceContent": "rubygems_2ac425767f931fb683a2e573294d4b141fe4a9f9845d5e15\n",
     "sourceContentType": "text"
 }

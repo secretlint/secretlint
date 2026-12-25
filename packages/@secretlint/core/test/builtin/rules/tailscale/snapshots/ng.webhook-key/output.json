@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.webhook-key/input.txt",
     "messages": [
         {
-            "message": "found Tailscale webhook key: tskey-webhook-IIIIIIIIIIII-JJJJJJJJJJJJJJJJJJJJJJJJ",
+            "message": "found Tailscale webhook key: tskey-webhook-IIIIIIIIIIII-WgyWcokdB6BVvrzregUwdy5X",
             "range": [
                 0,
                 51
@@ -23,10 +23,10 @@
             "messageId": "TAILSCALE_WEBHOOK_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/tailscale.md#TAILSCALE_WEBHOOK_KEY",
             "data": {
-                "KEY": "tskey-webhook-IIIIIIIIIIII-JJJJJJJJJJJJJJJJJJJJJJJJ"
+                "KEY": "tskey-webhook-IIIIIIIIIIII-WgyWcokdB6BVvrzregUwdy5X"
             }
         }
     ],
-    "sourceContent": "tskey-webhook-IIIIIIIIIIII-JJJJJJJJJJJJJJJJJJJJJJJJ\n",
+    "sourceContent": "tskey-webhook-IIIIIIIIIIII-WgyWcokdB6BVvrzregUwdy5X\n",
     "sourceContentType": "text"
 }

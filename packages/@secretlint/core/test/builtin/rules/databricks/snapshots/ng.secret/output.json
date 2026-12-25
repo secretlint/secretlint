@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.secret/input.txt",
     "messages": [
         {
-            "message": "found Databricks personal access token: dapi1234567890ABCDEF1234567890ABCDEF",
+            "message": "found Databricks personal access token: dapi5728207520ABCDEF5728207520ABCDEF",
             "range": [
                 77,
                 113
@@ -23,11 +23,11 @@
             "messageId": "DATABRICKS_PERSONAL_ACCESS_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/databricks.md#DATABRICKS_PERSONAL_ACCESS_TOKEN",
             "data": {
-                "ID": "dapi1234567890ABCDEF1234567890ABCDEF"
+                "ID": "dapi5728207520ABCDEF5728207520ABCDEF"
             }
         },
         {
-            "message": "found Databricks personal access token: dapi0123456789ABCDEF0123456789ABCDEF-3",
+            "message": "found Databricks personal access token: dapi3182174746FBFBAC8369580296BECAEB-3",
             "range": [
                 123,
                 161
@@ -48,7 +48,7 @@
             "messageId": "DATABRICKS_PERSONAL_ACCESS_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/databricks.md#DATABRICKS_PERSONAL_ACCESS_TOKEN",
             "data": {
-                "ID": "dapi0123456789ABCDEF0123456789ABCDEF-3"
+                "ID": "dapi3182174746FBFBAC8369580296BECAEB-3"
             }
         },
         {
@@ -77,6 +77,6 @@
             }
         }
     ],
-    "sourceContent": "# Databricks personal access tokens that should be detected\nDATABRICKS_TOKEN=dapi1234567890ABCDEF1234567890ABCDEF\n\ntoken: \"dapi0123456789ABCDEF0123456789ABCDEF-3\"\n\ndatabricks_pat = 'dapiFEDCBA9876543210FEDCBA9876543210'\n",
+    "sourceContent": "# Databricks personal access tokens that should be detected\nDATABRICKS_TOKEN=dapi5728207520ABCDEF5728207520ABCDEF\n\ntoken: \"dapi3182174746FBFBAC8369580296BECAEB-3\"\n\ndatabricks_pat = 'dapiFEDCBA9876543210FEDCBA9876543210'\n",
     "sourceContentType": "text"
 }

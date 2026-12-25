@@ -16,6 +16,7 @@ import { SecretLintSourceCodeImpl } from "./SecretLintSourceCodeImpl.js";
 import { type ContextEvents, createRuleContext } from "./RuleContext.js";
 import { secretLintProfiler } from "@secretlint/profiler";
 import { cleanupMessages } from "./messages/index.js";
+import { isDummyValue } from "./helper/dummy-value.js";
 import { getLintPlan, getPlanView, type LintPlan, type PlanPattern, type PlanView, type ViewRule } from "./LintPlan.js";
 import { hasUtf8BOM, type KeywordScanPlan, type KeywordScanResult } from "./keyword-scan.js";
 import { hasLineMatchInBytes, isKeywordFound, someKeywordLine } from "./helper/line-check.js";
@@ -91,7 +92,7 @@ const collectKeywordLines = (view: PlanView, hits: KeywordHits, text: string): K
 };
 
 /**
- * Call `report()` of the pattern for each match in the text.
+ * Call `report()` of the pattern for each match in the text, except the dummy values that the pattern ignores.
  * `offset` is the index of the text in the source content.
  */
 const runPattern = (
@@ -107,6 +108,9 @@ const runPattern = (
     for (const match of text.matchAll(pattern.getRegex())) {
         matchCount++;
         const matchedText = match[0];
+        if (pattern.ignoresDummyValue && isDummyValue(match.groups?.["secret"] ?? matchedText)) {
+            continue;
+        }
         const startIndex = offset + match.index;
         pattern.report(
             {
@@ -372,7 +376,7 @@ const lintWithPlan = (
             severity: descriptorRule.severity,
             meta: descriptorRule.rule.meta,
             sourceCode,
-            contextEvents,
+            contextEvents: contextEvents,
             sharedOptions,
             locale: plan.locale,
         });
@@ -456,7 +460,8 @@ const lintWithPlan = (
                         }
                         for (let i = 0; i < target.length; i += 2) {
                             const lineStart = target[i] as number;
-                            runPattern(pattern, content.slice(lineStart, target[i + 1] as number), lineStart, context);
+                            const lines = content.slice(lineStart, target[i + 1] as number);
+                            runPattern(pattern, lines, lineStart, context);
                         }
                     }
                 }

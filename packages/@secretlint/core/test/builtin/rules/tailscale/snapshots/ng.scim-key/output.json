@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.scim-key/input.txt",
     "messages": [
         {
-            "message": "found Tailscale SCIM key: tskey-scim-GGGGGGGGGGGG-HHHHHHHHHHHHHHHHHHHHHHHH",
+            "message": "found Tailscale SCIM key: tskey-scim-GGGGGGGGGGGG-wihiCi2hi4uVTRi6egf7HYIJ",
             "range": [
                 0,
                 48
@@ -23,10 +23,10 @@
             "messageId": "TAILSCALE_SCIM_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/tailscale.md#TAILSCALE_SCIM_KEY",
             "data": {
-                "KEY": "tskey-scim-GGGGGGGGGGGG-HHHHHHHHHHHHHHHHHHHHHHHH"
+                "KEY": "tskey-scim-GGGGGGGGGGGG-wihiCi2hi4uVTRi6egf7HYIJ"
             }
         }
     ],
-    "sourceContent": "tskey-scim-GGGGGGGGGGGG-HHHHHHHHHHHHHHHHHHHHHHHH\n",
+    "sourceContent": "tskey-scim-GGGGGGGGGGGG-wihiCi2hi4uVTRi6egf7HYIJ\n",
     "sourceContentType": "text"
 }

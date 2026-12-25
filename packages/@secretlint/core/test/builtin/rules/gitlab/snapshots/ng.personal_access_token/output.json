@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.personal_access_token/input.txt",
     "messages": [
         {
-            "message": "found GitLab Personal Access Token: glpat-aBcDeFgHiJkLmNoPqRsT",
+            "message": "found GitLab Personal Access Token: glpat-hEiLwUyInIkEuRkNgMvO",
             "range": [
                 0,
                 26
@@ -23,10 +23,10 @@
             "messageId": "GITLAB_PERSONAL_ACCESS_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_PERSONAL_ACCESS_TOKEN",
             "data": {
-                "KEY": "glpat-aBcDeFgHiJkLmNoPqRsT"
+                "KEY": "glpat-hEiLwUyInIkEuRkNgMvO"
             }
         }
     ],
-    "sourceContent": "glpat-aBcDeFgHiJkLmNoPqRsT\n",
+    "sourceContent": "glpat-hEiLwUyInIkEuRkNgMvO\n",
     "sourceContentType": "text"
 }

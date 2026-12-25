@@ -138,7 +138,10 @@ describe("secretlint bin", () => {
         });
         it("lints with the recommend preset", async () => {
             // a GitHub token that is not real: it has only a valid format and checksum
-            fs.writeFileSync(path.join(temporaryDirectory, "token.txt"), `token=ghp_${"A".repeat(30)}0uCPlr`);
+            fs.writeFileSync(
+                path.join(temporaryDirectory, "token.txt"),
+                "token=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",
+            );
             const { exitCode, stdout, stderr } = await runBin(["--format=json", "token.txt"], temporaryDirectory);
             assert.strictEqual(exitCode, 1, stderr);
             const results = JSON.parse(stdout);

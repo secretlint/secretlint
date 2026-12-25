@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.secret/input.txt",
     "messages": [
         {
-            "message": "found Figma Personal Access Token: figd_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghijklmnopqrstuvwxyz",
+            "message": "found Figma Personal Access Token: figd_gAqDbNwOjSnFeCuOsNfM0739427257fxcbgxodlugmcwndbzqnrtjxgy",
             "range": [
                 12,
                 73
@@ -23,10 +23,10 @@
             "messageId": "FIGMA_PERSONAL_ACCESS_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/figma.md#FIGMA_PERSONAL_ACCESS_TOKEN",
             "data": {
-                "ID": "figd_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghijklmnopqrstuvwxyz"
+                "ID": "figd_gAqDbNwOjSnFeCuOsNfM0739427257fxcbgxodlugmcwndbzqnrtjxgy"
             }
         }
     ],
-    "sourceContent": "FIGMA_TOKEN=figd_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghijklmnopqrstuvwxyz\n",
+    "sourceContent": "FIGMA_TOKEN=figd_gAqDbNwOjSnFeCuOsNfM0739427257fxcbgxodlugmcwndbzqnrtjxgy\n",
     "sourceContentType": "text"
 }
