@@ -127,6 +127,40 @@ describe("secretlint bin", () => {
             fs.rmSync(temporaryDirectory, { recursive: true, force: true });
         }
     });
+    it("finds a secret in a Shift_JIS file, and masks only the secret", async () => {
+        const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-bin-sjis-"));
+        try {
+            // "設定" and "ア" in Shift_JIS. The second byte of "ア" is the same as "A" in ASCII
+            const settei = Buffer.from([0x90, 0xdd, 0x92, 0xe8]);
+            const a = Buffer.from([0x83, 0x41]);
+            const secret = "https://user:passw0rdabc@example.com";
+            const createContent = (value: string) =>
+                Buffer.concat([settei, Buffer.from(` ${value}/ `), a, Buffer.from("\n"), settei]);
+            // The content type does not depend on the extension
+            for (const fileName of ["LICENSE", "memo.txt"]) {
+                fs.writeFileSync(path.join(temporaryDirectory, fileName), createContent(secret));
+                const lint = await runBin([fileName, "--format=json"], temporaryDirectory);
+                assert.strictEqual(lint.exitCode, 1, lint.stderr);
+                const [result] = JSON.parse(lint.stdout);
+                assert.strictEqual(result.sourceContentType, "text");
+                assert.deepStrictEqual(
+                    result.messages.map((message: { ruleId: string }) => message.ruleId),
+                    ["@secretlint/secretlint-rule-basicauth"],
+                );
+                const mask = await runBin(
+                    [fileName, "--format=mask-result", `--output=${fileName}`],
+                    temporaryDirectory,
+                );
+                assert.strictEqual(mask.exitCode, 0, mask.stderr);
+                assert.deepStrictEqual(
+                    fs.readFileSync(path.join(temporaryDirectory, fileName)),
+                    createContent("*".repeat(secret.length)),
+                );
+            }
+        } finally {
+            fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+        }
+    });
     describe("without a configuration", () => {
         // os.tmpdir() and its parents have no .secretlintrc
         let temporaryDirectory: string;
