@@ -245,6 +245,9 @@ importers:
 
   packages/@secretlint/formatter:
     dependencies:
+      '@secretlint/core':
+        specifier: workspace:*
+        version: link:../core
       '@secretlint/resolver':
         specifier: workspace:*
         version: link:../resolver

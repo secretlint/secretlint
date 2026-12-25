@@ -16,7 +16,7 @@ import debug0 from "debug";
 import { CLAIM_SIZE, FileScanState, type HandedFiles } from "./keyword-scan-files.js";
 import { createKeywordScanWorkers, getMaxKeywordScanThreads } from "./parallel-keyword-scan.js";
 
-export { applyMask } from "./apply-mask.js";
+export { applyMask } from "@secretlint/core";
 
 const debug = debug0("@secretlint/node");
 export type SecretLintEngineOptionsBase = {

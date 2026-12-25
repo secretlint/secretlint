@@ -15,6 +15,18 @@ Install with [npm](https://www.npmjs.com/):
 
 - [ ] Write usage instructions
 
+### Mask the reported values
+
+`applyMask(content, messages)` returns the content with the reported values replaced by `*`. `messages` is the messages of the lint result of the same content.
+It returns a string for a string, and bytes (`Uint8Array`) for bytes. For bytes, it keeps all other bytes, also if they are not valid UTF-8.
+
+```js
+import { applyMask, lintSource } from "@secretlint/core";
+
+const { messages } = await lintSource({ source, options });
+const masked = applyMask(source.content, messages);
+```
+
 ## Changelog
 
 See [Releases page](https://github.com/secretlint/secretlint/releases).

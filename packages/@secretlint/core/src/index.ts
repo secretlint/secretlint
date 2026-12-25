@@ -22,6 +22,7 @@ import { hasUtf8BOM, type KeywordScanPlan, type KeywordScanResult } from "./keyw
 import { hasLineMatchInBytes, isKeywordFound, someKeywordLine } from "./helper/line-check.js";
 
 export type { KeywordScanPlan, KeywordScanResult };
+export { applyMask } from "./apply-mask.js";
 import debug0 from "debug";
 
 const debug = debug0("@secretlint/core");

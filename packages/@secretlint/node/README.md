@@ -32,7 +32,7 @@ const engine = await createEngine({
     color: false,
     maskSecrets: true,
     cwd: process.cwd(),
-    formatter: "stylish"
+    formatter: "stylish",
 });
 const result = await engine.executeOnFiles({ filePathList: process.argv.slice(2) });
 console.log(result.output);
@@ -50,7 +50,7 @@ import { secretLintProfiler } from "@secretlint/profiler";
 const engine = await createEngine({
     cwd: process.cwd(),
     formatter: "stylish",
-    profile: true
+    profile: true,
 });
 await engine.executeOnFiles({ filePathList: process.argv.slice(2) });
 // the totals for each type and id. See the README of `@secretlint/profiler`
@@ -61,8 +61,8 @@ const stats = secretLintProfiler.getStats();
 
 ### Mask the reported values
 
-`applyMask(bytes, messages)` returns the bytes of a file with the reported values replaced by `*`. It does not read or write a file.
-It keeps all other bytes, also in a file that is not valid UTF-8, such as a `.zsh_history` with Japanese commands.
+`applyMask(content, messages)` returns the content with the reported values replaced by `*`. It does not read or write a file.
+It is the function of [`@secretlint/core`](../core). It returns a string for a string, and bytes for bytes. Pass the bytes of a file, because it keeps all other bytes, also in a file that is not valid UTF-8, such as a `.zsh_history` with Japanese commands.
 
 ```js
 import fs from "node:fs";

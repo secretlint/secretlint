@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { describe, it } from "vitest";
-import { applyMask } from "../src/apply-mask.js";
+import { applyMask, lintSource } from "../src/index.js";
 
 const mask = (bytes: Buffer, secret: string) => {
     const content = bytes.toString().replace(/^\ufeff/, "");
@@ -73,5 +73,58 @@ describe("applyMask", () => {
         assert.ok(Buffer.from(masked).equals(Buffer.alloc(size, "*")));
         const used = after.heapUsed + after.external - before.heapUsed - before.external;
         assert.ok(used < 64 * 1024 * 1024, `${used} bytes are used`);
+    });
+    it("returns a string for a string, with the same result as the bytes", () => {
+        const messages = [{ range: [7, 100] }, { range: [1, 5] }, { range: [2, 3] }, { range: [6, 6] }] as const;
+        for (const content of ["0123456789", "\ufeff0123456789", "あ😀い秘密0123456789", ""]) {
+            const masked = applyMask(content, messages);
+            assert.strictEqual(masked, Buffer.from(applyMask(Buffer.from(content), messages)).toString());
+            assert.strictEqual(masked.length, content.length);
+        }
+        assert.strictEqual(applyMask("0123456789", messages), "0****56***");
+        assert.strictEqual(applyMask("0123456789", []), "0123456789");
+    });
+    it("masks the value that the lint reports, with and without a byte order mark", async () => {
+        for (const bom of ["", "\ufeff"]) {
+            const content = `${bom}あ SECRET い\n`;
+            const { messages } = await lintSource({
+                source: { content, filePath: "/a.txt", ext: ".txt", contentType: "text" },
+                options: {
+                    config: {
+                        rules: [
+                            {
+                                id: "test",
+                                rule: {
+                                    messages: { FOUND: { en: () => "found" } },
+                                    meta: {
+                                        id: "test",
+                                        recommended: false,
+                                        type: "scanner",
+                                        supportedContentTypes: ["text"],
+                                    },
+                                    create(context) {
+                                        const t = context.createTranslator({ FOUND: { en: () => "found" } });
+                                        return {
+                                            file(source) {
+                                                const start = source.content.indexOf("SECRET");
+                                                context.report({ message: t("FOUND"), range: [start, start + 6] });
+                                            },
+                                        };
+                                    },
+                                },
+                            },
+                        ],
+                    },
+                },
+            });
+            assert.strictEqual(messages.length, 1);
+            const expected = `${bom}あ ****** い\n`;
+            assert.strictEqual(applyMask(content, messages), expected);
+            assert.deepStrictEqual(Buffer.from(applyMask(Buffer.from(content), messages)), Buffer.from(expected));
+        }
+    });
+    it("accepts a view of a part of a larger buffer", () => {
+        const view = new TextEncoder().encode("xxあSECRETxx").subarray(2, 11);
+        assert.strictEqual(new TextDecoder().decode(applyMask(view, [{ range: [1, 7] }])), "あ******");
     });
 });
