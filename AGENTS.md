@@ -51,7 +51,7 @@ pnpm catalog (`pnpm-workspace.yaml` with `strictCatalog: true`) manages shared d
 - **CI check**: `pnpm run ci` (build + test + lint)
 - **Browser test**: `pnpm turbo run build --filter=@secretlint/e2e-browser... && cd e2e/core-browser && pnpm exec playwright install chromium && pnpm run test:browser` (bundles `@secretlint/core` + the recommend preset without Node.js polyfills and runs them in Chromium)
 - **Generate new rule**: `pnpm run gen:rule`
-- **Compare with main**: `pnpm run compare` (`--set small,medium` for a quick check) builds `main` and the working tree, lints fixed repositories with both, and prints the differences of pattern work, findings, run time, and memory. `--target binary --set tiny,medium` compares the single-executable binary (needs Bun). When a change touches a rule or the code of the lint, run it and paste its Markdown output into the description of the pull request
+- **Compare with main**: `pnpm run compare` (`--set small,medium` for a quick check) builds `main` and the working tree, lints fixed repositories with both, and prints the differences of pattern work, findings, run time, and memory. `--set repositories` compares the findings on 300 public repositories (needs about 6 GB of disk); CI runs it for each pull request and comments when the findings differ. `--target binary --set tiny,medium` compares the single-executable binary (needs Bun). When a change touches a rule or the code of the lint, run it and paste its Markdown output into the description of the pull request
 
 ## Monorepo Structure
 
