@@ -210,6 +210,33 @@ describe("parallel keyword scan", () => {
         it("should be handed if a rule runs without keywords", async () => {
             assert.strictEqual(await scanContent(filler(FILE_PART_SIZE * 2), false), FileScanState.Handed);
         });
+        it("should read a binary file as a whole only if a rule reads its content", async () => {
+            const filePathList = ["large.png", "large.p12"].map((name) => {
+                const filePath = path.join(files.dir, name);
+                fs.writeFileSync(filePath, `\0${filler(FILE_PART_SIZE)}`);
+                return filePath;
+            });
+            const readFileSync = vi.spyOn(fs, "readFileSync");
+            const engine = await createEngine({
+                color: false,
+                configFileJSON: { rules: [{ id: "@secretlint/secretlint-rule-gcp" }] },
+                formatter: "json",
+            });
+            const { results } = await engine.executeOnFiles({ filePathList });
+            assert.deepStrictEqual(
+                results.map((result) => [result.sourceContentType, result.messages.length]),
+                [
+                    ["binary", 0],
+                    ["binary", 0],
+                ],
+            );
+            // The gcp rule reads the content of a ".p12" file
+            const readFilePaths = readFileSync.mock.calls.map(([filePath]) => filePath);
+            assert.deepStrictEqual(
+                readFilePaths.filter((filePath) => filePathList.includes(filePath as string)),
+                [filePathList[1]],
+            );
+        });
         it("should report a binary file that a rule fails to read, and lint the other files", async () => {
             const binaryFilePath = path.join(files.dir, "large.json");
             fs.writeFileSync(binaryFilePath, `\0${filler(FILE_PART_SIZE)}`);

@@ -140,7 +140,9 @@ describe("createFileSourceReader", () => {
         });
         sources.forEach((source, index) => {
             const filePath = filePaths[index] as string;
-            assert.strictEqual(source.contentBytes, undefined);
+            // The reader still has the last file, also after its content was decoded
+            const isLast = index === sources.length - 1;
+            assert.strictEqual(source.contentBytes === undefined, !isLast);
             // content is cached
             assert.strictEqual(source.content, fs.readFileSync(filePath).toString());
         });

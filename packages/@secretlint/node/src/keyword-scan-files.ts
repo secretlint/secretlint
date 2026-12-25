@@ -144,66 +144,120 @@ const openSharedFilePaths = (shared: SharedFilePaths): { count: number; pathOf(f
 };
 
 /**
- * What the scan in parts tells about a large file:
+ * What a thread gets when it reads a file that it claimed. It is the content of the file,
+ * or what the scan in parts tells about a large file whose content is not needed:
  *
  * - "no-messages": the file is text, and no rule runs for it
  * - "binary": the file is binary. Only its first part was read
- * - "unknown": a rule runs for the file, or the file can not be scanned in parts. Read the whole file
  */
-export type LargeFileScanResult = "no-messages" | "binary" | "unknown";
+export type ClaimedFileContent = Buffer | "no-messages" | "binary";
 /**
- * Create a function that scans a file larger than {@link FILE_PART_SIZE} for the keywords in parts.
- * A part ends after its last line feed, and the rest of it is moved to the start of the next part.
- * The caller opens the file, and the position of the file does not change.
+ * Read the file into the buffer from `length`, until the buffer is full or the file ends.
+ * Return the number of the bytes that the buffer has
  */
-export const createLargeFileScanner = ({
+const fillBuffer = (fd: number, buffer: Buffer, length: number, position: number): number => {
+    while (length < buffer.length) {
+        // Only a read of 0 bytes is the end of the file. See createFileSourceReader() of source-creator
+        const bytesRead = fs.readSync(fd, buffer, length, buffer.length - length, position);
+        if (bytesRead === 0) {
+            break;
+        }
+        length += bytesRead;
+        position += bytesRead;
+    }
+    return length;
+};
+/**
+ * Create a function that reads a file for the thread that claimed it.
+ * The workers and the main thread read the files with it, so they need the same memory for a file.
+ *
+ * - A file up to {@link FILE_PART_SIZE} is read into a buffer that is reused:
+ *   the content is available until the next file is read
+ * - A larger file is scanned for the keywords in parts. It is read as a whole, into its own memory,
+ *   only if a rule may run for it. So the memory of a thread does not depend on the largest file that it has read
+ */
+export const createClaimedFileReader = ({
     plan,
     getScanner,
 }: {
     plan: KeywordScanPlan;
     getScanner: () => KeywordScanner;
-}): ((fd: number, filePath: string) => LargeFileScanResult) => {
+}): ((filePath: string) => ClaimedFileContent) => {
+    // The memory of the parts. It is created for the first large file
     let part: Buffer | undefined;
-    return (fd, filePath) => {
-        // It is kept for the next large file
+    /**
+     * Scan a large file in parts. A part ends after its last line feed, so that no line is cut,
+     * and the rest of it is moved to the start of the next part.
+     * It returns "whole" if the whole file has to be read. The position of the file does not change
+     */
+    const scanInParts = (fd: number, filePath: string): "no-messages" | "binary" | "whole" => {
         part ??= Buffer.allocUnsafeSlow(FILE_PART_SIZE);
-        let restLength = 0;
-        let position = 0;
-        // true after the first part was scanned
-        let continued = false;
+        // Where the part starts in the file
+        let offset = 0;
+        let length = fillBuffer(fd, part, 0, 0);
+        if (detectContentType(filePath, part.subarray(0, length)) === "binary") {
+            return "binary";
+        }
+        if (!plan.requiresKeyword || !getScanner().scansInParts) {
+            return "whole";
+        }
         while (true) {
-            const bytesRead = fs.readSync(fd, part, restLength, part.length - restLength, position);
-            const isFirst = position === 0;
-            const isLast = bytesRead === 0;
-            const length = restLength + bytesRead;
-            position += bytesRead;
-            if (isFirst) {
-                if (detectContentType(filePath, part.subarray(0, length)) === "binary") {
-                    return "binary";
-                }
-                if (!plan.requiresKeyword || !getScanner().scansInParts) {
-                    return "unknown";
-                }
-            }
+            // Only the last part is not full
+            const isLast = length < part.length;
             const end = isLast ? length : part.lastIndexOf(LINE_FEED, length - 1) + 1;
             if (end === 0 && !isLast) {
-                if (length < part.length) {
-                    // A short read
-                    restLength = length;
-                    continue;
-                }
-                // The line is longer than a part
-                return "unknown";
+                // A line is longer than a part
+                return "whole";
             }
-            if (getScanner().scan(part.subarray(0, end), { continued }).runsRules) {
-                return "unknown";
+            if (getScanner().scan(part.subarray(0, end), { offset }).runsRules) {
+                return "whole";
             }
-            continued = true;
             if (isLast) {
                 return "no-messages";
             }
+            const restLength = length - end;
             part.copyWithin(0, end, length);
-            restLength = length - end;
+            offset += end;
+            length = fillBuffer(fd, part, restLength, offset + restLength);
+        }
+    };
+    // The buffer that is reused for the files. It does not grow for a large file
+    let sharedBuffer = Buffer.allocUnsafeSlow(INITIAL_BUFFER_SIZE);
+    return (filePath) => {
+        const fd = fs.openSync(filePath, "r");
+        try {
+            const size = fs.fstatSync(fd).size;
+            let buffer = sharedBuffer;
+            if (size > FILE_PART_SIZE) {
+                const result = scanInParts(fd, filePath);
+                if (result !== "whole") {
+                    return result;
+                }
+                buffer = Buffer.allocUnsafeSlow(size);
+            }
+            let length = 0;
+            while (true) {
+                if (length === buffer.length) {
+                    const grown = Buffer.allocUnsafeSlow(buffer.length * 2);
+                    buffer.copy(grown, 0, 0, length);
+                    buffer = grown;
+                }
+                // Only a read of 0 bytes is the end of the file. See createFileSourceReader() of source-creator
+                const bytesRead = fs.readSync(fd, buffer, length, buffer.length - length, null);
+                if (bytesRead === 0) {
+                    break;
+                }
+                length += bytesRead;
+                if (length === size) {
+                    break;
+                }
+            }
+            if (buffer.length <= FILE_PART_SIZE) {
+                sharedBuffer = buffer;
+            }
+            return buffer.subarray(0, length);
+        } finally {
+            fs.closeSync(fd);
         }
     };
 };
@@ -273,49 +327,8 @@ export const scanFilesInWorker = (
     const scanner = createKeywordScanner(plan, { profile });
     const { count: fileCount, pathOf } = openSharedFilePaths(filePaths);
     const state = openSharedScanState(shared, fileCount);
-    const scanLargeFile = createLargeFileScanner({ plan, getScanner: () => scanner });
+    const readFile = createClaimedFileReader({ plan, getScanner: () => scanner });
     let scannedCount = 0;
-    // The buffer that is reused for the files. It does not grow for a large file
-    let sharedBuffer = Buffer.allocUnsafeSlow(INITIAL_BUFFER_SIZE);
-    // Return the content of the file, or what the scan in parts tells if the content is not needed.
-    // The content is available until the next file is read
-    const readFile = (filePath: string): Buffer | "no-messages" | "binary" => {
-        const fd = fs.openSync(filePath, "r");
-        try {
-            const size = fs.fstatSync(fd).size;
-            let buffer = sharedBuffer;
-            if (size > FILE_PART_SIZE) {
-                const result = scanLargeFile(fd, filePath);
-                if (result !== "unknown") {
-                    return result;
-                }
-                buffer = Buffer.allocUnsafeSlow(size);
-            }
-            let length = 0;
-            while (true) {
-                if (length === buffer.length) {
-                    const grown = Buffer.allocUnsafeSlow(buffer.length * 2);
-                    buffer.copy(grown, 0, 0, length);
-                    buffer = grown;
-                }
-                // Only a read of 0 bytes is the end of the file. See createFileSourceReader() of source-creator
-                const bytesRead = fs.readSync(fd, buffer, length, buffer.length - length, null);
-                if (bytesRead === 0) {
-                    break;
-                }
-                length += bytesRead;
-                if (length === size) {
-                    break;
-                }
-            }
-            if (buffer.length <= FILE_PART_SIZE) {
-                sharedBuffer = buffer;
-            }
-            return buffer.subarray(0, length);
-        } finally {
-            fs.closeSync(fd);
-        }
-    };
     while (true) {
         state.waitForPendingBytes(pendingBytesLimit);
         const start = state.claim();
@@ -340,7 +353,7 @@ export const scanFilesInWorker = (
         const files: HandedFiles["files"] = [];
         for (let fileIndex = start; fileIndex < end; fileIndex++) {
             const filePath = pathOf(fileIndex);
-            let content: ReturnType<typeof readFile>;
+            let content: ClaimedFileContent;
             try {
                 content = readFile(filePath);
             } catch {

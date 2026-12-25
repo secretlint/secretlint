@@ -190,7 +190,7 @@ export const createFileSourceReader = (): FileSourceReader => {
     return (filePath: string): SecretLintRawSource => {
         generation++;
         const sourceGeneration = generation;
-        let bytes: Buffer | undefined = readFile(filePath);
+        const bytes = readFile(filePath);
         const contentType = detectContentType(filePath, bytes);
         let decodedContent: string | undefined;
         const source: SecretLintRawSource = {
@@ -199,13 +199,12 @@ export const createFileSourceReader = (): FileSourceReader => {
                 if (decodedContent !== undefined) {
                     return decodedContent;
                 }
-                if (bytes === undefined || generation !== sourceGeneration) {
+                if (generation !== sourceGeneration) {
                     throw new Error(
                         `The content is not available after the reader has read the next file: ${filePath}`,
                     );
                 }
                 decodedContent = bytes.toString();
-                bytes = undefined;
                 return decodedContent;
             },
             ext: path.extname(filePath),

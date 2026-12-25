@@ -165,7 +165,7 @@ The scanner decodes each line that has a keyword of a pattern and tests it with 
 The result does not have the positions of the keywords. A position has a state of the matcher, and a matcher numbers its states as it meets them, so the numbers differ between the matchers of two threads. So the scanner always checks the lines by itself, with the matcher that found the positions, and the result has only what means the same on every thread.
 
 The scanner can also scan a source in parts, so that the caller does not need the whole source in memory.
-Each part ends after a line feed, and the caller passes `continued: true` for the parts after the first one, because only the first part can start with a byte order mark.
+Each part ends after a line feed, and the caller passes where the part starts in the source as `offset`, because only the part at the offset 0 can start with a byte order mark.
 A keyword, its guard, and the line that a pattern is tested on are then always inside one part, so no rule runs for the source if `runsRules` is false for every part.
 This is not true if a keyword or the characters of a guard include a line feed. The scanner tells it with `scansInParts: false`, and the caller scans the whole source.
 
@@ -177,7 +177,7 @@ The engine (`@secretlint/node`) lints files in one pass. The main thread and the
 A thread claims the next 32 files with `Atomics.add`. Because the threads claim from one list, a thread that starts late or fails only handles fewer files, and no file is given to a thread ahead of time.
 The paths are also in a `SharedArrayBuffer`, as the UTF-8 bytes of all paths and the end of each path, and a worker decodes a path when it claims the file. A list of strings would be copied for each worker. A path that UTF-8 can not have, such as a path of Windows with a lone surrogate, is shared as an empty path, so the main thread lints that file.
 
-The main thread does what it did before for the files that it claims: it reads a file and calls `lintSource()`. A large file is scanned in parts first, as described below.
+The main thread reads the files that it claims in the same way as a worker, with the same function, and calls `lintSource()` for a file that a rule may run for. So a large file is scanned in parts first, as described below, and a file is opened once.
 
 A worker does the part that narrows down. It reads a file into a buffer that it reuses, detects the content type from the bytes as the source creator does, and scans the file if it is text. Then it does one of three things.
 
@@ -247,7 +247,7 @@ The bytes are given to rules because a rule that checks binary content needs the
 Before this, such a rule had to read the file again with `node:fs`, which does not work in browsers and makes the same rule give different results by environment.
 With the bytes on the source code object, a rule depends only on what the caller gives, which is how the core already treats the content.
 
-The core reads `source.contentBytes` once at the start of `lintSource()`, and the same value is used for the keyword scan and for the source code object.
+If the content type has keywords to look for, the core reads `source.contentBytes` once at the start of `lintSource()`, and the same value is used for the keyword scan and for the source code object. If it has none, which is the case for binary content, the core does not read the bytes by itself, and the source code object reads them from the source when a rule reads them.
 The bytes of the shared buffer of source-creator stay valid until `lintSource()` returns, because the engine waits for the result before it reads the next file and `lintSource()` waits for the rules that return a promise.
 So a rule can read `contentBytes` at any time during its handler, including after an `await`.
 A rule that keeps the bytes after the lint copies them, because the buffer is reused for the next file. The rules that Secretlint provides do not keep them.
@@ -347,7 +347,7 @@ A diagram is not needed, because a source creates one source code object for one
 ### `lintSource({ source, options })`
 
 The entry point of the core. It receives a source and the configuration, and returns a result without the content.
-It reads `source.contentBytes` once at the start of the call, and `source.content` only when a rule or the result needs it.
+It reads `source.contentBytes` once at the start of the call if there are keywords to look for, and `source.content` only when a rule or the result needs it.
 
 ### Rule `create(context, options)`
 
@@ -364,7 +364,7 @@ A rule returns handlers, and the `file(source)` handler receives the source code
 
 `createKeywordScanner(plan)` returns a scanner, and `scanner.scan(bytes)` returns a `KeywordScanResult`: the id of the plan, the keywords that were found, `hasKeyword`, `lineMatched`, and `runsRules`.
 `createKeywordScanner(plan, { profile: true })` also counts the tests of lines for each pattern, and `scanner.lineTests()` returns them.
-`scanner.scan(bytes, { continued: true })` scans a part of a source that is not the first one, and `scanner.scansInParts` tells whether a source can be scanned in parts.
+`scanner.scan(bytes, { offset })` scans a part of a source that starts at the offset, and `scanner.scansInParts` tells whether a source can be scanned in parts.
 `getKeywordScanPlan({ config, locale?, contentType? })` of `@secretlint/core` returns the `KeywordScanPlan` for a configuration, or `undefined` when no rule has keywords.
 The plan and the result are plain data and typed arrays, so they can be sent to another thread.
 `lintSource({ source, options, keywordScanResult })` uses the result as written in "The scan as a step of its own".

@@ -21,17 +21,15 @@ import type {
     SecretLintRawSource,
     SecretLintRuleLocaleTag,
 } from "@secretlint/types";
-import fs from "node:fs";
 import path from "node:path";
 import { secretLintProfiler } from "@secretlint/profiler";
 import debug0 from "debug";
 import {
     CLAIM_SIZE,
-    createLargeFileScanner,
-    FILE_PART_SIZE,
+    type ClaimedFileContent,
+    createClaimedFileReader,
     FileScanState,
     type HandedFiles,
-    type LargeFileScanResult,
 } from "./keyword-scan-files.js";
 import { createKeywordScanWorkers, getMaxKeywordScanThreads } from "./parallel-keyword-scan.js";
 
@@ -175,6 +173,20 @@ const createUnreadableFileResult = ({ filePath, code }: { filePath: string; code
 };
 
 /**
+ * Return the result for a file whose read failed with the error.
+ * One file that can not be read does not stop the lint of the other files.
+ * An error that is not of the file system is thrown again.
+ */
+const createReadErrorResult = (filePath: string, error: unknown): SecretLintCoreResult => {
+    const code = getSystemErrorCode(error);
+    if (code === undefined) {
+        throw error;
+    }
+    debug("can not read file: %s: %O", filePath, error);
+    return createUnreadableFileResult({ filePath, code });
+};
+
+/**
  * Create a function that reads and lints a file.
  *
  * The files are read into one buffer, and the buffer has a file only until the next file is read.
@@ -209,13 +221,7 @@ const createFileLinter = ({ config, options }: { config: SecretLintCoreConfig; o
         try {
             source = readFileSource(filePath);
         } catch (error) {
-            // One file that can not be read does not stop the lint of the other files
-            const code = getSystemErrorCode(error);
-            if (code === undefined) {
-                throw error;
-            }
-            debug("can not read file: %s: %O", filePath, error);
-            return { result: createUnreadableFileResult({ filePath, code }), content: undefined };
+            return { result: createReadErrorResult(filePath, error), content: undefined };
         }
         if (secretLintProfiler.isEnabled) {
             secretLintProfiler.record("@node>read-file", undefined, readStartTime);
@@ -334,16 +340,6 @@ const lintFiles = async ({
     const lintFile = createFileLinter({ config, options });
     const lintOptions = { ...options, config };
     const results: (SecretLintCoreResult | undefined)[] = new Array(filePathList.length).fill(undefined);
-    const lintByMainThread = async (fileIndex: number) => {
-        const filePath = filePathList[fileIndex] as string;
-        debug("executeOnFiles file: %s", filePath);
-        const { result, content } = await lintFile(filePath);
-        debug("executeOnFiles result: %o", result);
-        results[fileIndex] = result;
-        if (content !== undefined) {
-            contents.set(result.filePath, content);
-        }
-    };
     // "mask-result" needs the content of all files as strings.
     // The keyword scan is for text, so it needs a plan of keywords
     const plan =
@@ -351,44 +347,26 @@ const lintFiles = async ({
             ? undefined
             : getKeywordScanPlan({ config, locale: options.locale, contentType: "text" });
     if (plan === undefined) {
-        for (let fileIndex = 0; fileIndex < filePathList.length; fileIndex++) {
-            await lintByMainThread(fileIndex);
+        for (const [fileIndex, filePath] of filePathList.entries()) {
+            debug("executeOnFiles file: %s", filePath);
+            const { result, content } = await lintFile(filePath);
+            debug("executeOnFiles result: %o", result);
+            results[fileIndex] = result;
+            if (content !== undefined) {
+                contents.set(result.filePath, content);
+            }
         }
         return { results: results as SecretLintCoreResult[], contents };
     }
-    // The scan in parts of the large files that the main thread claims
-    let largeFileKeywordScanner: KeywordScanner | undefined;
-    const scanLargeFile = createLargeFileScanner({
+    // The main thread reads the files that it claims in the same way as the workers
+    let mainKeywordScanner: KeywordScanner | undefined;
+    const readClaimedFile = createClaimedFileReader({
         plan,
         getScanner: () => {
-            largeFileKeywordScanner ??= createKeywordScanner(plan, { profile: secretLintProfiler.isEnabled });
-            return largeFileKeywordScanner;
+            mainKeywordScanner ??= createKeywordScanner(plan, { profile: secretLintProfiler.isEnabled });
+            return mainKeywordScanner;
         },
     });
-    const scanIfLargeFile = (filePath: string): LargeFileScanResult => {
-        try {
-            if (fs.statSync(filePath).size <= FILE_PART_SIZE) {
-                return "unknown";
-            }
-            const startTime = secretLintProfiler.isEnabled ? secretLintProfiler.now() : 0;
-            const fd = fs.openSync(filePath, "r");
-            try {
-                return scanLargeFile(fd, filePath);
-            } finally {
-                fs.closeSync(fd);
-                if (secretLintProfiler.isEnabled) {
-                    // It includes the time to read the parts
-                    secretLintProfiler.record("@core>keyword-scan", undefined, startTime);
-                }
-            }
-        } catch (error) {
-            // The error is reported when the file is read for the lint
-            if (getSystemErrorCode(error) === undefined) {
-                throw error;
-            }
-            return "unknown";
-        }
-    };
     const createNoMessagesResult = (filePath: string): SecretLintCoreResult => {
         // No rule runs for the file. It is the same result as `lintSource()` returns for it
         return { filePath, sourceContentType: "text", messages: [] };
@@ -400,28 +378,44 @@ const lintFiles = async ({
         try {
             return await lintSource({ source: createLazyRawSource(filePath, "binary"), options: lintOptions });
         } catch (error) {
-            const code = getSystemErrorCode(error);
             // An error of a rule for another file is not an error of this file
-            if (code === undefined || (error as NodeJS.ErrnoException).path !== filePath) {
+            if ((error as NodeJS.ErrnoException).path !== filePath) {
                 throw error;
             }
-            debug("can not read file: %s: %O", filePath, error);
-            return createUnreadableFileResult({ filePath, code });
+            return createReadErrorResult(filePath, error);
         }
     };
     /**
-     * Lint a file that the main thread claimed
+     * Read and lint a file that the main thread claimed
      */
-    const lintClaimedFile = async (fileIndex: number) => {
+    const lintClaimedFile = async (fileIndex: number): Promise<SecretLintCoreResult> => {
         const filePath = filePathList[fileIndex] as string;
-        const scanResult = scanIfLargeFile(filePath);
-        if (scanResult === "no-messages") {
-            results[fileIndex] = createNoMessagesResult(filePath);
-        } else if (scanResult === "binary") {
-            results[fileIndex] = await lintBinaryFile(filePath);
-        } else {
-            await lintByMainThread(fileIndex);
+        debug("executeOnFiles file: %s", filePath);
+        const startTime = secretLintProfiler.isEnabled ? secretLintProfiler.now() : 0;
+        let content: ClaimedFileContent;
+        try {
+            content = readClaimedFile(filePath);
+        } catch (error) {
+            return createReadErrorResult(filePath, error);
         }
+        if (secretLintProfiler.isEnabled) {
+            // A large file whose content is not needed was scanned in parts, and not read as a whole
+            const phase = typeof content === "string" ? "@core>keyword-scan" : "@node>read-file";
+            secretLintProfiler.record(phase, undefined, startTime);
+        }
+        if (content === "no-messages") {
+            return createNoMessagesResult(filePath);
+        }
+        if (content === "binary") {
+            return lintBinaryFile(filePath);
+        }
+        // Start the lint in the same turn as the read: the next read reuses the memory of the content
+        const source = createRawSourceFromBytes(filePath, content);
+        const result = await lintSource({ source, options: lintOptions });
+        if (source.contentType === "text" && result.messages.length > 0) {
+            contents.set(result.filePath, source.content);
+        }
+        return result;
     };
     const addScanCounts = (counts: { lineTests: KeywordScanLineTests[]; guardCounts: KeywordScanGuardCount[] }) => {
         // The tests of lines that the scan did in place of `lintSource()`
@@ -488,7 +482,7 @@ const lintFiles = async ({
             }
             const end = Math.min(start + CLAIM_SIZE, filePathList.length);
             for (let fileIndex = start; fileIndex < end; fileIndex++) {
-                await lintClaimedFile(fileIndex);
+                results[fileIndex] = await lintClaimedFile(fileIndex);
                 mainCount++;
             }
         }
@@ -511,14 +505,14 @@ const lintFiles = async ({
                 results[fileIndex] = await lintBinaryFile(filePath);
                 continue;
             }
-            // A worker could not read the file, or failed before it handed the file. Lint it as before
-            await lintClaimedFile(fileIndex);
+            // A worker could not read the file, or failed before it handed the file
+            results[fileIndex] = await lintClaimedFile(fileIndex);
             mainCount++;
         }
-        if (secretLintProfiler.isEnabled && largeFileKeywordScanner !== undefined) {
+        if (secretLintProfiler.isEnabled && mainKeywordScanner !== undefined) {
             addScanCounts({
-                lineTests: largeFileKeywordScanner.lineTests(),
-                guardCounts: largeFileKeywordScanner.takeGuardCounts(),
+                lineTests: mainKeywordScanner.lineTests(),
+                guardCounts: mainKeywordScanner.takeGuardCounts(),
             });
         }
         if (secretLintProfiler.isEnabled && workers.threads.length > 0) {

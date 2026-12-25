@@ -15,7 +15,6 @@ import type {
 import { SecretLintSourceCodeImpl } from "./SecretLintSourceCodeImpl.js";
 import { type ContextEvents, createRuleContext } from "./RuleContext.js";
 import { secretLintProfiler } from "@secretlint/profiler";
-import { lazy } from "./helper/lazy.js";
 import { cleanupMessages } from "./messages/index.js";
 import { isDummyValue } from "./helper/dummy-value.js";
 import { getLintPlan, getPlanView, type LintPlan, type PlanPattern, type PlanView, type ViewRule } from "./LintPlan.js";
@@ -307,30 +306,21 @@ const lintWithPlan = (
     };
     // A path pattern reports the file by its path, so it runs without keywords
     const hasPathMatch = view.pathPatterns.some(isPathPatternTarget);
-    if (
-        (bytes !== undefined || matcher === undefined) &&
-        !bytesCheck?.hasKeyword &&
-        !view.hasAlwaysPattern &&
-        !view.hasAlwaysRule &&
-        !hasPathMatch
-    ) {
+    // The content has no keyword: there is no keyword to look for, or the bytes have none
+    const hasNoKeyword = matcher === undefined || (bytesCheck !== undefined && !bytesCheck.hasKeyword);
+    if (hasNoKeyword && !view.hasAlwaysPattern && !view.hasAlwaysRule && !hasPathMatch) {
         // Most files end here: no rule runs, and nothing is created for the file except the result
         return Promise.resolve(createResult(source, []));
     }
     // Create a SourceCode for linting.
     // Defer reading the content, because it may be decoded lazily and most files do not need it
-    const lazyBytes = lazy(() => ({ contentBytes: bytes ?? source.contentBytes }));
     const sourceCode = new SecretLintSourceCodeImpl({
-        content: () => {
-            // A source can drop its bytes when it decodes them, so take the bytes first
-            lazyBytes();
-            return source.content;
-        },
+        content: () => source.content,
         filePath: source.filePath,
         physicalFilePath: options.noPhysicFilePath ? undefined : source.filePath,
         ext: source.ext || "",
         contentType,
-        contentBytes: () => lazyBytes().contentBytes,
+        contentBytes: () => bytes ?? source.contentBytes,
     });
     // Scan the text if the source has no bytes, or if the patterns run:
     // the patterns need the indexes in the text, which are different from the indexes in the bytes.

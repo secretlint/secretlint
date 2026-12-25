@@ -62,7 +62,7 @@ describe("keyword scan", () => {
         const scanner = createKeywordScanner(plan);
         const bytes = new TextEncoder().encode("\uFEFFtok_ab12");
         assert.strictEqual(scanner.scan(bytes).runsRules, true);
-        assert.strictEqual(scanner.scan(bytes, { continued: true }).runsRules, false);
+        assert.strictEqual(scanner.scan(bytes, { offset: 3 }).runsRules, false);
     });
     it("should read the bytes of a binary source only if a rule reads them", async () => {
         const read: string[] = [];
@@ -96,7 +96,8 @@ describe("keyword scan", () => {
         await lintSource({ source: createSource(".png"), options: { config: toConfig(rule) } });
         assert.deepStrictEqual(read, []);
         await lintSource({ source: createSource(".key"), options: { config: toConfig(rule) } });
-        assert.deepStrictEqual(read, ["bytes .key"]);
+        // The source decides whether it reads the bytes once: the core asks the source each time
+        assert.deepStrictEqual(read, ["bytes .key", "bytes .key"]);
         assert.deepStrictEqual(seen, [new Uint8Array([0]), new Uint8Array([0])]);
     });
     it("should return the plan as data that can be cloned", () => {
