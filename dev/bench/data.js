@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798124118628,
+  "lastUpdate": 1798201160091,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -64372,6 +64372,44 @@ window.BENCHMARK_DATA = {
             "range": "±2.83%",
             "unit": "ops/sec",
             "extra": "23 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "azu@users.noreply.github.com",
+            "name": "azu",
+            "username": "azu"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "adb78f2ad0a2c72a8b51bcf1e0efd8fd8832cdb5",
+          "message": "feat: detect the content type from the bytes, and add applyMask (#1888)\n\nThe content type of a file is decided by a NUL byte in its first 8000 bytes, not by its extension. `istextorbinary` is removed.\n\n`applyMask(content, messages)` of `@secretlint/core` masks the reported values of a string or bytes, and `executeOnFiles()` and `executeOnContent()` of `@secretlint/node` return `results`.\n`--format=mask-result --output` keeps the bytes that are not valid UTF-8.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01TSdrAGxp8Caqipy32yHput",
+          "timestamp": "2026-12-25T12:18:01Z",
+          "tree_id": "046f635912b475f672869cbf07201d4fb2826fe9",
+          "url": "https://github.com/secretlint/secretlint/commit/adb78f2ad0a2c72a8b51bcf1e0efd8fd8832cdb5"
+        },
+        "date": 1798201156263,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 5.06,
+            "range": "±0.68%",
+            "unit": "ops/sec",
+            "extra": "17 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 4.17,
+            "range": "±1.00%",
+            "unit": "ops/sec",
+            "extra": "15 samples"
           }
         ]
       }
