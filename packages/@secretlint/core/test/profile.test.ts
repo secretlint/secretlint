@@ -104,6 +104,54 @@ describe("profile", () => {
         assert.strictEqual(statOf("@core>keyword-guard", guardId)?.count, 10);
         assert.strictEqual(statOf("@core>keyword-guard-met", guardId)?.count, 2);
     });
+    it("should scan the string only if a pattern with keywords may match, when a pattern has no keywords", async () => {
+        const alwaysRule: SecretLintRuleCreator = {
+            messages: {},
+            meta: { id: "profile-always", recommended: false, type: "scanner", supportedContentTypes: ["text"] },
+            patterns: [
+                {
+                    pattern: /[0-9]{8}/g,
+                    report(match, context) {
+                        context.report({ message: "always", range: match.range });
+                    },
+                },
+            ],
+        };
+        const config = {
+            rules: [
+                { id: "profile-always", rule: alwaysRule },
+                { id: "profile-pattern", rule: patternRule },
+            ],
+        };
+        const lintBytes = async (content: string) => {
+            // enabling the profiler again clears the records
+            secretLintProfiler.setEnabled(false);
+            secretLintProfiler.setEnabled(true);
+            const result = await lintSource({
+                source: {
+                    content,
+                    contentBytes: new TextEncoder().encode(content),
+                    filePath: "/a",
+                    contentType: "text",
+                },
+                options: { config },
+            });
+            const scanCount = secretLintProfiler.getStats().find((stat) => stat.type === "@core>keyword-scan")?.count;
+            return { ranges: result.messages.map(({ range }) => range), scanCount };
+        };
+        // no keyword: only the bytes are scanned
+        assert.deepStrictEqual(await lintBytes("あ\n 12345678"), { ranges: [[3, 11]], scanCount: 1 });
+        // a keyword in a line that does not match
+        assert.deepStrictEqual(await lintBytes("あ\n 12345678 SECRET_x"), { ranges: [[3, 11]], scanCount: 1 });
+        // the pattern with the keyword matches: the string is scanned for the indexes
+        assert.deepStrictEqual(await lintBytes("あ\n 12345678 SECRET_1"), {
+            ranges: [
+                [3, 11],
+                [12, 20],
+            ],
+            scanCount: 2,
+        });
+    });
     it("should count the places of a guard only while the profiler is enabled, for the same config", async () => {
         const guardedRule: SecretLintRuleCreator = {
             messages: {},

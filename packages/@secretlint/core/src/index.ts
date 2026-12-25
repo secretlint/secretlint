@@ -159,9 +159,10 @@ type BytesCheck = {
     readonly found: Readonly<Uint8Array>;
     readonly hasKeyword: boolean;
     /**
-     * true if a pattern may match, so the patterns should run on the decoded content
+     * true if a pattern with keywords may match, so the patterns with keywords should run on the decoded content.
+     * It does not include the patterns without keywords: they run for all content
      */
-    readonly runsPatterns: boolean;
+    readonly runsKeywordPatterns: boolean;
 };
 /**
  * Add the places of the keywords with a guard to the profile.
@@ -208,10 +209,9 @@ const checkBytes = (
         return {
             found: keywordScanResult.found,
             hasKeyword: keywordScanResult.hasKeyword,
-            runsPatterns:
-                view.hasAlwaysPattern ||
-                (keywordScanResult.hasKeyword &&
-                    ((view.hasFilePattern && hasFilePatternKeyword()) || keywordScanResult.lineMatched)),
+            runsKeywordPatterns:
+                keywordScanResult.hasKeyword &&
+                ((view.hasFilePattern && hasFilePatternKeyword()) || keywordScanResult.lineMatched),
         };
     }
     const contentStart = hasUtf8BOM(bytes) ? 3 : 0;
@@ -239,9 +239,8 @@ const checkBytes = (
         secretLintProfiler.record("@core>line-check", undefined, startTime);
         return matched;
     };
-    const runsPatterns =
-        view.hasAlwaysPattern || (hasKeyword && ((view.hasFilePattern && hasFilePatternKeyword()) || hasLineMatch()));
-    return { found: hits.found, hasKeyword, runsPatterns };
+    const runsKeywordPatterns = hasKeyword && ((view.hasFilePattern && hasFilePatternKeyword()) || hasLineMatch());
+    return { found: hits.found, hasKeyword, runsKeywordPatterns };
 };
 
 type RuleToRun =
@@ -324,9 +323,10 @@ const lintWithPlan = (
         contentType,
         contentBytes: bytes,
     });
-    // Scan the text if the source has no bytes, or if the patterns run:
-    // the patterns need the indexes in the text, which are different from the indexes in the bytes.
-    const needsTextHits = bytes === undefined || bytesCheck?.runsPatterns === true || view.hasAlwaysPattern;
+    // Scan the text if the source has no bytes, or if the patterns with keywords run:
+    // they need the indexes in the text, which are different from the indexes in the bytes.
+    // The patterns without keywords do not need the scan: they run on the whole text
+    const needsTextHits = bytes === undefined || bytesCheck?.runsKeywordPatterns === true;
     const scanText = (): KeywordHits | undefined => {
         if (matcher === undefined || !needsTextHits) {
             return undefined;
@@ -352,7 +352,7 @@ const lintWithPlan = (
     const found = textHits?.found ?? bytesCheck?.found;
     const runsContentPatterns =
         view.hasAlwaysPattern ||
-        (bytes === undefined ? textHits !== undefined && textHits.count > 0 : bytesCheck?.runsPatterns === true);
+        (bytes === undefined ? textHits !== undefined && textHits.count > 0 : bytesCheck?.runsKeywordPatterns === true);
     const runsPatterns = runsContentPatterns || hasPathMatch;
     const keywordLines =
         runsContentPatterns && textHits !== undefined

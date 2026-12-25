@@ -66,7 +66,8 @@ Because keywords are ASCII, scanning the UTF-8 bytes finds the same keywords as 
 When the source has bytes, the core scans the bytes, from after the byte order mark.
 If no keyword is found and no rule or pattern runs without keywords, the result has no messages, and the content is never decoded.
 If a keyword is found, the core checks the lines that have a keyword on the bytes, and decodes the content only when a pattern or a rule runs.
-When patterns run, the core scans the decoded string again, because the patterns need indexes in the string and these differ from indexes in the bytes.
+When a pattern with keywords may match, the core scans the decoded string again, because these patterns need indexes in the string and these differ from indexes in the bytes.
+A pattern without keywords runs on the whole decoded string, so the core does not scan the string for it.
 
 The automaton does one table lookup for each byte, whatever the keywords are.
 So its time depends on the size of the content and barely on the number of keywords.
@@ -201,7 +202,7 @@ The decision uses time, not the number of files, so it follows the size of the f
 
 #### Keeping the results the same
 
-- Messages are created only by the rules on the main thread. When patterns run, the core scans the decoded string as before.
+- Messages are created only by the rules on the main thread. When a pattern with keywords may match, the core scans the decoded string as before.
 - The bytes that the rules see are the bytes that were scanned: the worker hands the same bytes that it scanned, so a file that changes during the lint can not make the result of the scan and the content differ.
 - The result of the scan is used only for a text file, because the plan is for the text content type. A file that is not text is always handed, without a result. The worker detects the content type with the same function and the same bytes as the source creator.
 - The check of the lines is one function of the core for the worker and for `lintSource()`. The worker creates the regular expressions from the source and the flags of the ones that the main thread uses, so both test a line in the same way.
