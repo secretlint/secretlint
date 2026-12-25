@@ -2,19 +2,19 @@ import fs from "node:fs";
 import path from "node:path";
 import type { SecretLintRawSource } from "@secretlint/types";
 
-import { isBinary, isText } from "istextorbinary";
-
 /**
- * Detect the content type of a file from its name and its bytes, as the source of the file has.
+ * The number of bytes at the start of a file that decide its content type. It is the same number as Git has
  */
-export const detectContentType = (filePath: string, content: Buffer): SecretLintRawSource["contentType"] => {
-    if (isBinary(filePath, content)) {
-        return "binary";
-    } else if (isText(filePath, content)) {
-        return "text";
-    } else {
-        return "unknown";
-    }
+const CONTENT_TYPE_CHECK_SIZE = 8000;
+/**
+ * Detect the content type of a file from its bytes, in the same way as Git:
+ * a file that has a NUL byte near the start is binary, and any other file is text.
+ *
+ * The file name is not used, because an extension does not tell whether the content can be read as text.
+ * The bytes do not have to be valid UTF-8: a source file in another encoding can still have a secret in ASCII.
+ */
+export const detectContentType = (_filePath: string, content: Buffer): SecretLintRawSource["contentType"] => {
+    return content.subarray(0, CONTENT_TYPE_CHECK_SIZE).includes(0) ? "binary" : "text";
 };
 /**
  * Define `contentBytes` of the source as a non-enumerable property.

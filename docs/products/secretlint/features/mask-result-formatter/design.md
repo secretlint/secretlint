@@ -24,11 +24,27 @@ How a formatter is loaded and how the output is written. How rules decide the ra
 It receives the lint results of all files, like every formatter, and returns the masked contents as one text.
 
 For each lint result, the formatter gets the content of the file by calling `getSource` of the formatter options with the file path of the result.
-It then replaces the range of each message with `*` of the same length. The length of the content does not change, so the ranges of the other messages stay correct.
+It then masks the content with `applyMask` of `@secretlint/core`, which replaces the range of each message with `*` of the same length.
+The ranges do not count a byte order mark, so `applyMask` masks the content after it, and keeps it in the output.
 The masked contents are joined in the order of the results, without a separator.
 
 The formatter throws an error when the content type of a result is binary, and when the content is not available: `getSource` is missing or returns `undefined`.
 An empty string is a content, so an empty file is masked to an empty text and is not an error.
+
+### Writing to a file
+
+The output of the formatter is a string, and the decoding has lost the bytes that are not valid UTF-8. So when `--output` is given for files, the command does not write the output of the formatter. It masks the bytes of the files from the lint results, in three parts:
+
+- The engine (`@secretlint/node`) lints, and returns `results` next to `output`. It does not mask bytes or write a file.
+- `applyMask(content, messages)` of `@secretlint/core` returns the masked bytes for the bytes of a file. It does not read or write a file, so any program can use it with the results of a lint.
+- The command calls `applyMask` for each file, joins the bytes in the order of the results, and writes them to the file of `--output`.
+
+A range of a message has indexes in the decoded string. `applyMask` divides the bytes into valid characters and runs of invalid bytes, and finds the bytes of a range from the lengths of the decoded parts. It writes one `*` for each index, so the result for valid UTF-8 is the same as the output of the formatter.
+If a range has a part of a run of invalid bytes, the whole run is masked, because masking too much is safer than leaving a part of a secret.
+
+A range is right only for the content that was linted. The command reads the files before the lint, and compares them with the files after it. If a file is different, it fails and writes nothing.
+
+The STDIN content is a string, so the command writes the output of the formatter for it.
 
 ### Where the content comes from
 
@@ -57,6 +73,10 @@ The formatter has the same interface as other formatters: it receives the list o
 Users choose it with `--format=mask-result`.
 A program that calls the formatter through `loadFormatter` must pass `getSource`. Without it, the formatter throws for the first result.
 
+`applyMask(content, messages)` of `@secretlint/core` receives the content of a file and the messages of its lint result, and returns the masked content. It uses only the `range` of each message.
+It returns a string for a string, and bytes for bytes. The formatter uses it with a string, and the command uses it with bytes for `--output`, so both mask in the same way.
+It is in the core because a mask only needs the content and the lint result. It uses no API of Node.js, so it also works in browsers. `@secretlint/node` exports the same function, so a program that uses the engine does not need another package.
+
 ## External service integration
 
 None.
@@ -65,6 +85,7 @@ None.
 
 The contents of all linted files are kept in memory as strings until the formatter returns, and are joined to create the output.
 The output is written by the command to the standard output or to the file of `--output`. With the same path as the linted file, the file is replaced by the masked content.
+With `--output`, the command also keeps the bytes of all linted files in memory until it writes the file.
 
 ## Authentication and authorization notes
 
@@ -72,7 +93,7 @@ None. The feature reads and writes the files that the user of the command can re
 
 ## Security considerations
 
-The formatter masks the string that the rules checked, as described in [Where the content comes from](#where-the-content-comes-from), so a content that no rule has checked is never output.
+The formatter masks the string that the rules checked, as described in [Where the content comes from](#where-the-content-comes-from), so a content that no rule has checked is never output. With `--output`, the command makes sure of it by comparing the files before and after the lint.
 The formatter throws before returning any text when one file can not be masked, so a part of the files is never output.
 
 ## Deployment notes
@@ -90,6 +111,11 @@ It was not chosen because `mask-result` needs every content as a string anyway. 
 
 The formatter would leave binary files out of the output and mask only the text files, so linting many files with `mask-result` would not fail because of one image.
 It was not chosen because `mask-result` is basically used for one file. For one binary file, skipping would return an empty output, and `--output` to the same path would replace the file with an empty file.
+
+### Return the bytes as the output of the engine
+
+The engine would return the masked bytes as `output`, or as another property next to it.
+It was not chosen because `output` is a report of the lint, and the content of a file is not. Every caller would have to handle a type that only `mask-result` needs. With the lint results, the caller decides where to apply the mask, as ESLint leaves writing its fixes to the caller.
 
 ## Open questions
 

@@ -139,8 +139,9 @@ lintの結果（`SecretLintCoreResult`）は次のプロパティを持つ。
 
 ### エンジン
 
-`@secretlint/node`の`executeOnFiles`と`executeOnContent`は`{ ok, output }`を返す。
+`@secretlint/node`の`executeOnFiles`と`executeOnContent`は`{ ok, output, results }`を返す。
 `output`はフォーマッターのテキストで、`ok`は重大度がエラーのメッセージが1つ以上あるとfalseになる。
+`results`はファイルの順に並んだlintの結果で、報告された値をマスクするなど、結果を使うプログラムのためのものである。設定ファイルについてのメッセージは`output`だけに入る。
 
 ### コア
 

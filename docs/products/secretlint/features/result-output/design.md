@@ -139,8 +139,9 @@ It rejects when the formatter is not found.
 
 ### Engine
 
-`executeOnFiles` and `executeOnContent` of `@secretlint/node` return `{ ok, output }`.
+`executeOnFiles` and `executeOnContent` of `@secretlint/node` return `{ ok, output, results }`.
 `output` is the text of the formatter, and `ok` is false when at least one message has the severity error.
+`results` is the lint results in the order of the files, for a program that uses them, such as to mask the reported values. The messages about the configuration file are only in `output`.
 
 ### Core
 

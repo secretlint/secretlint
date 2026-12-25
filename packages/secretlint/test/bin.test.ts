@@ -95,6 +95,72 @@ describe("secretlint bin", () => {
         // mask-result outputs the whole content, and the secret is masked
         assert.strictEqual(stdout, `${input.replace("SECRET", "******")}\n`);
     });
+    it("masks a .zsh_history in place, and keeps the bytes that are not valid UTF-8", async () => {
+        const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-bin-mask-"));
+        try {
+            // zsh saves "日" as these bytes: it writes some bytes as 0x83 and the byte ^ 0x20
+            const encoded = Buffer.from([0xe6, 0x83, 0xb7, 0xa5]);
+            const history = (secret: string) =>
+                Buffer.concat([
+                    Buffer.from("echo "),
+                    encoded,
+                    Buffer.from(`; curl https://user:${secret}@example.com/ # `),
+                    encoded,
+                    Buffer.from("\n"),
+                ]);
+            const filePath = path.join(temporaryDirectory, ".zsh_history");
+            fs.writeFileSync(filePath, history("passw0rdabc"));
+            const { exitCode, stderr } = await runBin(
+                [".zsh_history", "--format=mask-result", "--output=.zsh_history"],
+                temporaryDirectory,
+            );
+            assert.strictEqual(exitCode, 0, stderr);
+            const masked = fs.readFileSync(filePath);
+            assert.strictEqual(masked.length, history("passw0rdabc").length);
+            assert.ok(!masked.includes("passw0rdabc"));
+            assert.deepStrictEqual(masked.subarray(0, 9), history("").subarray(0, 9));
+            assert.deepStrictEqual(
+                masked.subarray(-8),
+                Buffer.concat([Buffer.from(" # "), encoded, Buffer.from("\n")]),
+            );
+        } finally {
+            fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+        }
+    });
+    it("finds a secret in a Shift_JIS file, and masks only the secret", async () => {
+        const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-bin-sjis-"));
+        try {
+            // "設定" and "ア" in Shift_JIS. The second byte of "ア" is the same as "A" in ASCII
+            const settei = Buffer.from([0x90, 0xdd, 0x92, 0xe8]);
+            const a = Buffer.from([0x83, 0x41]);
+            const secret = "https://user:passw0rdabc@example.com";
+            const createContent = (value: string) =>
+                Buffer.concat([settei, Buffer.from(` ${value}/ `), a, Buffer.from("\n"), settei]);
+            // The content type does not depend on the extension
+            for (const fileName of ["LICENSE", "memo.txt"]) {
+                fs.writeFileSync(path.join(temporaryDirectory, fileName), createContent(secret));
+                const lint = await runBin([fileName, "--format=json"], temporaryDirectory);
+                assert.strictEqual(lint.exitCode, 1, lint.stderr);
+                const [result] = JSON.parse(lint.stdout);
+                assert.strictEqual(result.sourceContentType, "text");
+                assert.deepStrictEqual(
+                    result.messages.map((message: { ruleId: string }) => message.ruleId),
+                    ["@secretlint/secretlint-rule-basicauth"],
+                );
+                const mask = await runBin(
+                    [fileName, "--format=mask-result", `--output=${fileName}`],
+                    temporaryDirectory,
+                );
+                assert.strictEqual(mask.exitCode, 0, mask.stderr);
+                assert.deepStrictEqual(
+                    fs.readFileSync(path.join(temporaryDirectory, fileName)),
+                    createContent("*".repeat(secret.length)),
+                );
+            }
+        } finally {
+            fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+        }
+    });
     describe("without a configuration", () => {
         // os.tmpdir() and its parents have no .secretlintrc
         let temporaryDirectory: string;

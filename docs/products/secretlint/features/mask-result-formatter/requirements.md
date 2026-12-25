@@ -56,6 +56,18 @@ Scenario: When a binary file is linted, the command fails without output
 - When: The developer runs `secretlint` for the files with `--format=mask-result`.
 - Then: The standard error shows that a binary file is not supported. No masked content is output. The exit status is 2.
 
+Scenario: When a file that is not valid UTF-8 is masked in place, only the secrets are changed
+
+- Given: A text file has a secret and bytes that are not valid UTF-8, such as a `.zsh_history` that has commands in Japanese, or a text file in Shift_JIS.
+- When: The developer runs `secretlint` for the file with `--format=mask-result` and `--output` to the same file.
+- Then: The reported value is masked in the file. All other bytes of the file are the same as before. The exit status is 0.
+
+Scenario: When a file is changed during the lint, the command fails and writes nothing
+
+- Given: Another program changes the linted file while Secretlint lints it.
+- When: The developer runs `secretlint` for the file with `--format=mask-result` and `--output`.
+- Then: The standard error shows that the file was changed. The file of `--output` is not written. The exit status is 2.
+
 Scenario: When an empty file is linted, the output for the file is empty and the command succeeds
 
 - Given: An empty file and a text file without a secret are linted.
@@ -91,6 +103,7 @@ Messages about problems of the configuration file are not output with `mask-resu
 | Text file without a secret | The content as it is | 0 |
 | Empty file | Nothing | 0 |
 | Binary file | Nothing for all files. The standard error shows that a binary file is not supported | 2 |
+| Text file that is not valid UTF-8 | With `--output`, the bytes of the file with each reported value replaced by `*`. On the standard output, the same as text, where the bytes that are not valid UTF-8 are replaced | The same as other text files |
 | STDIN content | The content with each reported value replaced by `*` | 1 when a message has the severity error, otherwise 0 |
 | Configuration file with a problem | Nothing. The messages about the configuration are not output | Not changed by these messages |
 
@@ -102,6 +115,16 @@ With `--output`, the exit status is 0 unless the command fails with the status 2
 
 The command fails with an error, and outputs nothing for all files.
 `mask-result` is basically used for one file, so a binary file is treated as an error instead of being skipped.
+
+##### A file that is not valid UTF-8
+
+zsh saves some characters of its history in its own encoding, so a `.zsh_history` that has such characters is not valid UTF-8.
+With `--output`, only the reported values are changed, so replacing the file does not break it.
+The standard output is for reading, so it does not keep the bytes that are not valid UTF-8.
+
+##### A file that is changed during the lint
+
+With `--output`, the command fails with an error and writes nothing. The positions of the reported values are for the linted content, so masking another content could leave a secret.
 
 ## Data requirements
 

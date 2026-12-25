@@ -35,8 +35,10 @@ It reads each file into one buffer that is shared by all files, decides the cont
 The buffer has a file only until the next file is read, so the engine lints one file at a time and waits for the result before it reads the next file.
 `lintSource()` waits for the rules that return a promise before it returns, so the bytes stay valid for the whole lint of the file.
 
-The content type of a file comes from `istextorbinary`, which checks the file extension and then the bytes.
-A file that it calls binary is `binary`, a file that it calls text is `text`, and other files are `unknown`.
+The content type of a file comes from its bytes, in the same way as Git: a file that has a NUL byte in its first 8000 bytes is `binary`, and any other file is `text`.
+The check reads a fixed number of bytes, so its cost does not grow with the file, and it needs no list of file extensions.
+The file name is not used. The extension is only a name, so it can not tell whether the content can be read as text.
+A file is not required to be valid UTF-8 to be `text`. A source file in an encoding such as Shift_JIS can have a token in ASCII, and the rules for text find it.
 
 The `mask-result` formatter needs the content of every file, so for it the engine reads each file into its own buffer with `createRawSource()` and passes that source to the core, with its bytes.
 When the reader throws an error of the file system, the engine does not lint the file and creates its result by itself: the content type `unknown` and one message of the rule id `secretlint`, the message ID `UNREADABLE_FILE`, and the severity `error`, in the same form as the messages about the configuration file. The message has the code of the error, such as `EACCES`.
@@ -171,13 +173,13 @@ A thread claims the next 32 files with `Atomics.add`. Because the threads claim 
 
 The main thread does what it did before for the files that it claims: it reads a file and calls `lintSource()`.
 
-A worker does the part that narrows down. It reads a file into a buffer that it reuses, detects the content type from the name and the bytes as the source creator does, and scans the file if it is text. Then it does one of two things.
+A worker does the part that narrows down. It reads a file into a buffer that it reuses, detects the content type from the bytes as the source creator does, and scans the file if it is text. Then it does one of two things.
 
 - If no rule runs for the file, it only writes the state "no messages". This is the case when the file is text, the scan returns `runsRules: false`, and the plan has `requiresKeyword`. The file gets a result without messages, and nobody reads it again.
 - Otherwise it hands the file to the main thread: it copies the bytes into the memory of a batch, and when the 32 files are done it moves the batch to the main thread with the content type and the result of the scan. The memory is moved, not copied, and the main thread lints the file from these bytes with `lintSource({ source, keywordScanResult })`. It does not detect the content type or check the lines again.
 
 The check of the lines is in the worker because a keyword selects many more files than a pattern matches, and a line can be very long. If the main thread checked the lines, it would get every file that has a keyword, and it would be the limit.
-The content type is detected in the worker for the same reason: a file whose name does not tell the type would otherwise be scanned by the main thread.
+The content type is detected in the worker because it decides whether the worker scans the file, and the main thread does not detect it again.
 
 So a file is read once, by the thread that claimed it, and the main thread never reads a file that a worker read.
 This matters where reading is the main cost: on some machines, reading the files takes more than half of the time of the lint.
@@ -463,6 +465,16 @@ It was not chosen because what follows a short prefix is random characters of th
 
 The file names are listed as bytes, and a file whose name is not valid UTF-8 is opened by them.
 It was not chosen because a file path is a string in the whole of Secretlint: the patterns, the ignore files, the results, and the formatters. Two names in one directory can become the same string, so looking up the file again from the string can miss a file without telling it.
+
+### Decide the content type by the file extension
+
+A list of extensions, such as the one of `istextorbinary`, tells the type of a known extension without reading the bytes.
+It was not chosen because an extension can be wrong, the lists need updates, and the bytes are read for the lint anyway.
+
+### Treat only valid UTF-8 as text
+
+A file that is not valid UTF-8 would be binary.
+It was not chosen because the rules for text would then not run for a source file in an encoding such as Shift_JIS or Latin-1, and a secret in ASCII in it would be missed. It also has to read the whole file.
 
 ## Open questions
 

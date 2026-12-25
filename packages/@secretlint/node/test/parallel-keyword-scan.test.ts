@@ -147,13 +147,14 @@ describe("parallel keyword scan", () => {
     it("should hand a file that is not text without the result of the scan", async () => {
         const plan = await loadPlan();
         const binaryFilePath = path.join(files.dir, "secret.png");
-        fs.writeFileSync(binaryFilePath, "THIS IS SECRET");
+        // A NUL byte makes the file binary
+        fs.writeFileSync(binaryFilePath, "THIS IS SECRET\0");
         const { handed } = scan({ requiresKeyword: true, filePathList: [binaryFilePath] }, plan);
         assert.strictEqual(handed.length, 1);
         assert.strictEqual(handed[0]?.file.contentType, "binary");
         assert.strictEqual(handed[0]?.file.keywordScanResult, undefined);
     });
-    it("should detect the content type from the bytes if the name does not tell it", async () => {
+    it("should detect the content type from the bytes", async () => {
         const plan = await loadPlan();
         // The names have no known extension
         const textFilePath = path.join(files.dir, "text-without-extension");

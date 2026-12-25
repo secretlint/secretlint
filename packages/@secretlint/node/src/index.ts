@@ -16,6 +16,8 @@ import debug0 from "debug";
 import { CLAIM_SIZE, FileScanState, type HandedFiles } from "./keyword-scan-files.js";
 import { createKeywordScanWorkers, getMaxKeywordScanThreads } from "./parallel-keyword-scan.js";
 
+export { applyMask } from "@secretlint/core";
+
 const debug = debug0("@secretlint/node");
 export type SecretLintEngineOptionsBase = {
     /**
@@ -81,6 +83,24 @@ export type SecretLintEngineOptions = SecretLintEngineOptionsConfigFilePath | Se
 
 const isConfigFileJSON = (v: any): v is SecretLintEngineOptionsConfigFileJSON => {
     return "configFileJSON" in v && v.configFileJSON !== undefined;
+};
+/**
+ * The result of `executeOnFiles()` and `executeOnContent()`
+ */
+export type SecretLintEngineResult = {
+    /**
+     * false if a message has the severity "error"
+     */
+    ok: boolean;
+    /**
+     * The output of the formatter
+     */
+    output: string;
+    /**
+     * The lint results of the files in the order of `filePathList`, or the lint result of the content.
+     * The messages about the config file are only in `output`, because the config is not linted.
+     */
+    results: SecretLintCoreResult[];
 };
 type LintedFile = {
     result: SecretLintCoreResult;
@@ -238,7 +258,7 @@ const executeOnContent = async ({
     config: SecretLintCoreConfig;
     configResults: SecretLintCoreResult[];
     options: SecretLintEngineOptions;
-}) => {
+}): Promise<SecretLintEngineResult> => {
     debug("executeOnContent content: %s", `${content.slice(0, 24)}...`);
     debug("executeOnContent filePath: %s", filePath);
     const result = await lintSource({
@@ -270,6 +290,7 @@ const executeOnContent = async ({
     return {
         ok: !hasErrorMessage(result),
         output: output,
+        results: [result],
     };
 };
 
@@ -439,7 +460,7 @@ const executeOnFiles = async ({
     config: SecretLintCoreConfig;
     configResults: SecretLintCoreResult[];
     options: SecretLintEngineOptions;
-}) => {
+}): Promise<SecretLintEngineResult> => {
     const { results, contents } = await lintFiles({ filePathList, config, options });
     // Count after the lint: if the lint fails, the profile does not count the files that were not linted
     secretLintProfiler.count("@node>files", undefined, filePathList.length);
@@ -463,6 +484,7 @@ const executeOnFiles = async ({
     return {
         ok: !hasErrorAtLeastOne,
         output: output,
+        results,
     };
 };
 

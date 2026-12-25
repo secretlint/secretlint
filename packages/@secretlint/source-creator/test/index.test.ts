@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert";
-import { createFileSourceReader, createRawSource } from "../src/index.js";
+import { createFileSourceReader, createRawSource, detectContentType } from "../src/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const fixturesDir = path.join(__dirname, "snapshots");
@@ -50,6 +50,33 @@ describe("@secretlint/source-creator", () => {
                 assert.deepStrictEqual(JSON.parse(JSON.stringify(actual, createSnapshotReplacer())), expected);
             });
         });
+});
+
+describe("detectContentType", () => {
+    it("is text if the content has no NUL byte, whatever the extension is", () => {
+        assert.strictEqual(detectContentType("a.txt", Buffer.from("text")), "text");
+        assert.strictEqual(detectContentType("a.png", Buffer.from("text")), "text");
+        assert.strictEqual(detectContentType("no-extension", Buffer.from("日本語")), "text");
+        assert.strictEqual(detectContentType("empty.png", Buffer.alloc(0)), "text");
+    });
+    it("is binary if the content has a NUL byte, whatever the extension is", () => {
+        assert.strictEqual(detectContentType("a.png", Buffer.from("a\0b")), "binary");
+        assert.strictEqual(detectContentType("a.txt", Buffer.from("a\0b")), "binary");
+        assert.strictEqual(detectContentType("no-extension", Buffer.from("\0")), "binary");
+        // Secretlint reads text only as UTF-8
+        assert.strictEqual(detectContentType("utf16.txt", Buffer.from("\ufefftext", "utf16le")), "binary");
+    });
+    it("is text if the content is not valid UTF-8 but has no NUL byte", () => {
+        // "あ" in Shift_JIS
+        assert.strictEqual(detectContentType("sjis.txt", Buffer.from([0x82, 0xa0, 0x0a])), "text");
+    });
+    it("checks only the first 8000 bytes", () => {
+        const content = Buffer.alloc(8001, "a");
+        content[8000] = 0;
+        assert.strictEqual(detectContentType("a.txt", content), "text");
+        content[7999] = 0;
+        assert.strictEqual(detectContentType("a.txt", content), "binary");
+    });
 });
 
 describe("createRawSource content", () => {

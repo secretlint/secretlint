@@ -49,6 +49,7 @@
         "watch": "tsc --build --watch"
     },
     "dependencies": {
+        "@secretlint/core": "workspace:*",
         "@secretlint/resolver": "workspace:*",
         "@secretlint/types": "workspace:*",
         "debug": "catalog:",
