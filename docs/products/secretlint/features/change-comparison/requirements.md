@@ -13,13 +13,15 @@ The parent Product is [Secretlint](../../product.md). The numbers of a run come 
 
 - The comparison script: its inputs, the sets of files it uses, and its output as Markdown and JSON
 - The CI job that runs the script for a pull request, including a pull request from a fork
+- A comment on the pull request when the findings on many public repositories change
 - The instruction for AI agents to run the script and to put its output in the pull request
 
 ### Out of scope
 
 - Deciding if a change is acceptable. The comparison shows differences; a person decides.
 - Failing CI because of a difference. CI shows the result and does not fail on it.
-- A comment on the pull request and a history of results on `main`. They can be added later on top of the output of this feature.
+- A comment on a pull request from a fork. The job summary has its result.
+- A history of results on `main`. It can be added later on top of the output of this feature.
 - Measuring the run time many times by Secretlint itself. A benchmark tool such as hyperfine does it.
 - The existing benchmark of `master` (`benchmark.yml`).
 
@@ -66,6 +68,42 @@ Scenario: When a pull request changes only files that do not affect the lint, th
 - Given: A pull request changes only Markdown files under `docs/`.
 - When: CI runs for the pull request.
 - Then: The comparison job is skipped.
+
+### Notice a change of the findings on many repositories
+
+As a maintainer who reviews a change of a rule, I want to be told when the findings on many public repositories change so that I notice a false positive or a missed secret that the tests do not have.
+
+**Acceptance criteria:**
+
+Scenario: When the findings change, the pull request gets a comment
+
+- Given: A pull request from a branch of the repository changes a rule so that it reports fewer values in the public repositories.
+- When: CI runs for the pull request.
+- Then: The pull request has one comment with the number of added and removed findings of each rule, and the repository, the file, and the line of the findings. The comment does not have the value of a finding.
+
+Scenario: When the findings do not change, the pull request gets no comment
+
+- Given: A pull request from a branch of the repository does not change the findings, and it has no comment of an earlier push.
+- When: CI runs for the pull request.
+- Then: No comment is added.
+
+Scenario: When a later push removes the difference, the comment says so
+
+- Given: A pull request has the comment of an earlier push, and a new push makes the findings the same as the base.
+- When: CI runs for the new push.
+- Then: The same comment now says that the findings did not change. No second comment is added.
+
+Scenario: When the pull request is from a fork, the job summary has the difference
+
+- Given: A pull request from a fork changes the findings.
+- When: CI runs for the pull request.
+- Then: The job summary has the added and removed findings, and the pull request gets no comment.
+
+Scenario: When a repository disappeared, CI does not fail
+
+- Given: One of the public repositories was deleted.
+- When: CI runs for a pull request.
+- Then: The other repositories are compared, the job summary has the name of the skipped repository, and the deleted repository is not a difference of the findings.
 
 ### Read the comparison from an AI agent
 
@@ -150,11 +188,21 @@ The sets are repositories at fixed commits, so the base and the head and two run
 | medium | facebook/react | about 7,300 |
 | large | microsoft/vscode | about 21,000 |
 | huge | torvalds/linux | about 97,000 |
+| repositories | 300 public repositories | about 480,000 |
 
-A local run and CI use all sets. A developer can select some of the sets for a quicker local run.
+CI uses all sets. A local run uses all sets except repositories, which needs several GB of disk, unless the developer names it. A developer can also select some of the sets for a quicker local run.
 A set that is not on the machine is downloaded at its commit without the history of the repository, so preparing all sets takes a short time once.
 
 The configuration of the lint is the canary preset, so new rules are included.
+
+##### Repositories set
+
+One repository has few kinds of secrets, so it shows few changes of a rule. The repositories set has many repositories to compare the findings. The run time of this set is not measured.
+
+- The repositories are public, are used by many people, and are not archived, so they are unlikely to disappear.
+- They include repositories where the built-in rules find a value in a test or a document, because popular repositories alone are checked by few of the rules.
+- A repository where a rule finds a value that looks like a real secret is not in the set, except the test data of a secret scanner.
+- A repository that can not be downloaded is skipped for both the base and the head, and the output has its name and the reason.
 
 ##### Run time
 
@@ -170,6 +218,10 @@ The script stops and prints which build failed. No partial comparison is written
 ##### The run time can not be measured
 
 The tool that measures the run time is not on the machine. The script compares the work of the patterns and the findings, and it says that the run time was not measured.
+
+##### No repository of the repositories set can be downloaded
+
+Nothing was compared, so the script stops with an error. It does not say that the findings are the same.
 
 ### CI job
 
@@ -190,6 +242,30 @@ The job does not fail because of a difference. It fails only if the comparison c
 ##### The comparison can not run
 
 The job fails with the error, and the other checks of the pull request are not affected.
+
+### Comment on the pull request
+
+**Overview:** Tells the reviewers that the findings of the repositories set changed.
+
+**Input:** The JSON output of the repositories set.
+
+**Output:** One comment on the pull request.
+
+#### Applicable conditions
+
+A comment is added only when the findings differ, so a comment always means that there is something to look at. A pull request has at most one such comment, and each push updates it.
+The comment has the number of added and removed findings of each rule, and the rule, the repository, the file, and the line of the findings. It does not have the value of a finding.
+A pull request from a fork gets no comment, because its token can only read.
+
+#### Exceptional behavior
+
+##### The comparison has no result
+
+No comment is added or updated. The comment has the commits that it compared, so a reader can see that it is of an earlier push.
+
+##### The findings are too many for a comment
+
+The comment has the numbers of each rule and a link to the run, which has all findings.
 
 ### Instruction for AI agents
 
@@ -213,19 +289,20 @@ None is collected. The result has file paths and rule ids of public repositories
 ## External service dependencies
 
 - **GitHub Actions**
-  - **Related user stories:** Notice a large change in a pull request from someone else; Read the comparison from an AI agent
+  - **Related user stories:** Notice a large change in a pull request from someone else; Notice a change of the findings on many repositories; Read the comparison from an AI agent
   - **Reason for dependency:** It runs the comparison for each pull request and keeps the JSON output as an artifact
-  - **Contractual and usage decisions:** The job uses the hosted runners that the other checks of the repository use. The comparison runs two builds of the npm package in four jobs and of the binary in one job, so it adds runner time to a pull request that changes the code of the lint
+  - **Contractual and usage decisions:** The job uses the hosted runners that the other checks of the repository use. The comparison runs two builds of the npm package in five jobs and of the binary in one job, so it adds runner time to a pull request that changes the code of the lint
 - **GitHub**
-  - **Related user stories:** Notice a large change in a pull request from someone else; Measure on a large repository
-  - **Reason for dependency:** The sets other than small are public repositories on GitHub, downloaded at their fixed commits
+  - **Related user stories:** Notice a large change in a pull request from someone else; Notice a change of the findings on many repositories; Measure on a large repository
+  - **Reason for dependency:** The sets other than tiny and small are public repositories on GitHub, downloaded at their fixed commits. The comment is on a pull request of GitHub
   - **Contractual and usage decisions:** Only public repositories are downloaded. Their files are linted and not redistributed
 
 ## Security considerations
 
 The code of a pull request from a fork is run by the CI job, so the job must not have anything that the code can steal or change: no secret of the repository, and a token that can only read.
 A job that has a secret or write access, such as one that comments on the pull request, must not run the code of the pull request, and must treat the output of the comparison as untrusted data.
-The output must not have the value of a secret, because the job summary and the artifact can be read by anyone who can read the repository.
+The output must not have the value of a secret, because the job summary, the artifact, and the comment can be read by anyone who can read the repository.
+The list of the repositories must not say which repository has a finding or why it was chosen, because that would point to values in the repositories of other people.
 
 ## Open questions
 

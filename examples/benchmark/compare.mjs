@@ -2,23 +2,32 @@
 // Compare two builds of Secretlint (base and head) on fixed sets of files.
 // See docs/products/secretlint/features/change-comparison/
 // This script uses only the built-in modules of Node.js, so it runs without installing a package.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { escapeCell, markdownFindings } from "./findings-markdown.mjs";
 
 const BENCHMARK_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(BENCHMARK_DIR, "../..");
 const BINARY_DIR = "publish/binary-compiler";
-const SET_NAMES = ["tiny", "small", "medium", "large", "huge"];
+const DEFAULT_SET_NAMES = ["tiny", "small", "medium", "large", "huge"];
+// many repositories, only to compare the findings. It is large, so it is used only when it is named
+const REPOSITORIES_SET_NAME = "repositories";
+const SET_NAMES = [...DEFAULT_SET_NAMES, REPOSITORIES_SET_NAME];
 const TARGET_NAMES = ["node", "binary"];
 const TINY_RUNS = 30;
 const SMALL_RUNS = 10;
 const SLOWER_RATIO = 1.3;
 const FASTER_RATIO = 0.77;
-const MAX_FINDING_ROWS = 50;
+const DOWNLOAD_CONCURRENCY = 12;
+const DOWNLOAD_ATTEMPTS = 3;
+const DOWNLOAD_TIMEOUT_MS = 60_000;
 
 class CompareError extends Error {}
 
@@ -85,7 +94,8 @@ const parseOptions = () => {
                 "Usage: pnpm run compare [options]",
                 "",
                 "  --base <ref>        base Git ref or commit (default: origin/main, else main)",
-                `  --set <names>       sets separated by commas: ${SET_NAMES.join(",")} (default: all)`,
+                `  --set <names>       sets separated by commas: ${SET_NAMES.join(",")}`,
+                `                      (default: all but ${REPOSITORIES_SET_NAME})`,
                 "  --target <name>     what runs the lint: node (the npm package) or binary (the single-executable binary,",
                 "                      which needs Bun). Default: node",
                 "  --runs <n>          runs of each build for hyperfine (default: per set)",
@@ -99,7 +109,7 @@ const parseOptions = () => {
         );
         process.exit(0);
     }
-    const sets = values.set ? values.set.split(",").map((name) => name.trim()) : SET_NAMES;
+    const sets = values.set ? values.set.split(",").map((name) => name.trim()) : DEFAULT_SET_NAMES;
     for (const name of sets) {
         if (!SET_NAMES.includes(name)) {
             throw new CompareError(`Unknown set: ${name}. Sets: ${SET_NAMES.join(", ")}`);
@@ -158,7 +168,7 @@ const buildRepository = (description, dir) => {
  * The script never removes a lock that it did not make, so two comparisons never prepare the same entry.
  * A lock left by a comparison that was killed is removed by the user.
  */
-const withCacheLock = (dir, prepare) => {
+const withCacheLock = async (dir, prepare) => {
     const lockDir = `${dir}.lock`;
     fs.mkdirSync(path.dirname(dir), { recursive: true });
     try {
@@ -179,13 +189,13 @@ const withCacheLock = (dir, prepare) => {
     }
     try {
         fs.writeFileSync(path.join(lockDir, "pid"), String(process.pid));
-        return prepare();
+        return await prepare();
     } finally {
         fs.rmSync(lockDir, { recursive: true, force: true });
     }
 };
 
-const prepareBase = (base, cacheDir) => {
+const prepareBase = async (base, cacheDir) => {
     const dir = path.join(cacheDir, "builds", base.commit);
     const marker = `${dir}.built`;
     const isReady = () => fs.existsSync(marker) && fs.existsSync(dir);
@@ -193,7 +203,7 @@ const prepareBase = (base, cacheDir) => {
         log(`using the base build in ${dir}`);
         return dir;
     }
-    withCacheLock(dir, () => {
+    await withCacheLock(dir, () => {
         // check again: another comparison may have built it before this one got the lock
         if (isReady()) {
             return;
@@ -222,13 +232,13 @@ const buildBinary = (description, dir) => {
     });
 };
 
-const prepareBaseBinary = (baseDir) => {
+const prepareBaseBinary = async (baseDir) => {
     const marker = `${baseDir}.binary-built`;
     const isReady = () => fs.existsSync(marker) && fs.existsSync(path.join(baseDir, BINARY_DIR, "dist"));
     if (isReady()) {
         return;
     }
-    withCacheLock(baseDir, () => {
+    await withCacheLock(baseDir, () => {
         if (isReady()) {
             return;
         }
@@ -239,7 +249,125 @@ const prepareBaseBinary = (baseDir) => {
 
 const readSetDefinitions = () => JSON.parse(fs.readFileSync(path.join(BENCHMARK_DIR, "compare-sets.json"), "utf8"));
 
-const prepareSet = (name, definitions, cacheDir) => {
+class DownloadError extends Error {
+    constructor(message, { retry }) {
+        super(message);
+        this.retry = retry;
+    }
+}
+
+/**
+ * Download the files of a repository at a commit into a directory.
+ * An archive has no Git data, so many repositories take less time than `git fetch` of each.
+ */
+const downloadRepository = async (repository, commit, dir) => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    const response = await fetch(`https://codeload.github.com/${repository}/tar.gz/${commit}`, {
+        signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+        await response.body?.cancel();
+        throw new DownloadError(`HTTP ${response.status}`, {
+            retry: response.status >= 500 || response.status === 429,
+        });
+    }
+    const tar = spawn("tar", ["-xz", "--strip-components=1", "-C", dir], { stdio: ["pipe", "ignore", "ignore"] });
+    const closed = once(tar, "close");
+    const [download, extraction] = await Promise.allSettled([pipeline(response.body, tar.stdin), closed]);
+    if (extraction.status === "rejected") {
+        throw new CompareError(`tar can not run: ${extraction.reason.message}`);
+    }
+    if (download.status === "rejected") {
+        throw new DownloadError(download.reason.message, { retry: true });
+    }
+    if (extraction.value[0] !== 0) {
+        throw new DownloadError(`the archive can not be extracted (exit status ${extraction.value[0]})`, {
+            retry: true,
+        });
+    }
+};
+
+/**
+ * Returns null, or why the repository was not downloaded
+ */
+const tryDownloadRepository = async (repository, commit, dir) => {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            await downloadRepository(repository, commit, dir);
+            return null;
+        } catch (error) {
+            if (error instanceof CompareError) {
+                throw error;
+            }
+            // an error of fetch() has no `retry`: the connection failed
+            if (error.retry === false || attempt === DOWNLOAD_ATTEMPTS) {
+                return error.cause?.code ?? error.message;
+            }
+        }
+    }
+};
+
+/**
+ * Put all repositories in one directory, so one lint of each build checks all of them.
+ * A repository that can not be downloaded, such as a deleted one, is skipped:
+ * it is missing for both builds, so it never looks like a change of the findings.
+ */
+const prepareRepositoriesSet = async (cacheDir) => {
+    const list = fs.readFileSync(path.join(BENCHMARK_DIR, "repositories.json"), "utf8");
+    const entries = Object.entries(JSON.parse(list));
+    const listHash = createHash("sha256").update(list).digest("hex").slice(0, 12);
+    const dir = path.join(cacheDir, "sets", `${REPOSITORIES_SET_NAME}-${listHash}`);
+    const downloadDir = `${dir}.download`;
+    const repositories = await withCacheLock(dir, async () => {
+        log(`preparing ${entries.length} repositories in ${dir}`);
+        const results = [];
+        const queue = entries.entries();
+        const downloadNext = async () => {
+            for (const [index, [repository, commit]] of queue) {
+                const repositoryDir = path.join(dir, repository);
+                let skipped = null;
+                if (!fs.existsSync(repositoryDir)) {
+                    const temporaryDir = path.join(downloadDir, String(index));
+                    skipped = await tryDownloadRepository(repository, commit, temporaryDir);
+                    if (skipped === null) {
+                        // the directory of a repository exists only when it is complete
+                        fs.mkdirSync(path.dirname(repositoryDir), { recursive: true });
+                        fs.renameSync(temporaryDir, repositoryDir);
+                    } else {
+                        log(`skipped ${repository}: ${skipped}`);
+                    }
+                }
+                results[index] = { repository, commit, skipped };
+            }
+        };
+        try {
+            await Promise.all(Array.from({ length: DOWNLOAD_CONCURRENCY }, downloadNext));
+        } finally {
+            fs.rmSync(downloadDir, { recursive: true, force: true });
+        }
+        return results;
+    });
+    if (repositories.every(({ skipped }) => skipped !== null)) {
+        throw new CompareError(`No repository of the set ${REPOSITORIES_SET_NAME} can be downloaded`);
+    }
+    return {
+        name: REPOSITORIES_SET_NAME,
+        glob: "**/*",
+        repository: null,
+        commit: null,
+        label: null,
+        repositories,
+        dir,
+        // this set is only for the findings: the other sets measure the run time
+        runs: null,
+    };
+};
+
+const prepareSet = async (name, definitions, cacheDir) => {
+    if (name === REPOSITORIES_SET_NAME) {
+        return prepareRepositoriesSet(cacheDir);
+    }
     const targetsDir = path.join(BENCHMARK_DIR, "targets");
     if (name === "tiny") {
         // one small file: the time is the time to start
@@ -273,7 +401,7 @@ const prepareSet = (name, definitions, cacheDir) => {
     const marker = `${dir}.ready`;
     const isReady = () => fs.existsSync(marker) && fs.existsSync(dir);
     if (!isReady()) {
-        withCacheLock(dir, () => {
+        await withCacheLock(dir, () => {
             // check again: another comparison may have downloaded it before this one got the lock
             if (isReady()) {
                 return;
@@ -530,6 +658,7 @@ const compareSet = ({ target, set, baseDir, headDir, runs, hasHyperfine, tmpDir 
         repository: set.repository,
         commit: set.commit,
         label: set.label,
+        ...(set.repositories ? { repositories: set.repositories } : {}),
         files: { base: base.profile.files, head: head.profile.files },
         patterns: diffPatterns(base.profile, head.profile),
         rules: diffByKey(
@@ -546,45 +675,19 @@ const compareSet = ({ target, set, baseDir, headDir, runs, hasHyperfine, tmpDir 
         ),
         findings: diffFindings(base.findings, head.findings),
         profiles: { base: relativeProfile(base.profile), head: relativeProfile(head.profile) },
-        time: hasHyperfine ? measureTime(baseDir, headDir, target, set, runs ?? set.runs, tmpDir) : null,
+        time:
+            hasHyperfine && set.runs !== null
+                ? measureTime(baseDir, headDir, target, set, runs ?? set.runs, tmpDir)
+                : null,
     };
 };
 
 // Markdown
 
-const escapeCell = (value) =>
-    String(value)
-        .replaceAll("\\", "\\\\")
-        .replaceAll("|", "\\|")
-        .replaceAll("`", "'")
-        .replace(/[\r\n]+/g, " ");
-
 const formatCount = (value) => (value === null || value === undefined ? "-" : value.toLocaleString("en-US"));
 const formatMB = (value) => (value === undefined ? "-" : `${(value / 1024 / 1024).toFixed(1)} MB`);
 const formatMs = (value) => `${value.toFixed(1)} ms`;
 const shortCommit = (commit) => (commit ? commit.slice(0, 10) : "");
-
-const markdownFindings = (title, findings) => {
-    if (findings.length === 0) {
-        return [];
-    }
-    const rows = findings.slice(0, MAX_FINDING_ROWS).map((finding) => {
-        return `| ${escapeCell(finding.ruleId)} | ${escapeCell(finding.messageId)} | ${escapeCell(finding.file)}:${finding.line} |`;
-    });
-    const more =
-        findings.length > MAX_FINDING_ROWS
-            ? [`\n${findings.length - MAX_FINDING_ROWS} more rows are in the JSON.`]
-            : [];
-    return [
-        `**${title}** (${findings.length})`,
-        "",
-        "| Rule | Message ID | Location |",
-        "| --- | --- | --- |",
-        ...rows,
-        ...more,
-        "",
-    ];
-};
 
 const guardCounts = (value) => (value ? `${formatCount(value.found)} / ${formatCount(value.met)}` : "-");
 
@@ -639,7 +742,7 @@ const markdownSummaryTable = (result) => {
         rows.push(
             `| Run time (median of ${headTime.runs} runs) | ${formatMs(baseTime.median)} | ${formatMs(headTime.median)} | **${ratio.toFixed(2)}x**${markText(mark)} |`,
         );
-    } else {
+    } else if (!result.repositories) {
         rows.push("| Run time | - | - | not measured (hyperfine is not installed) |");
     }
     // a value of one run of each build. A build before the profile had the value shows "-"
@@ -705,8 +808,12 @@ const markdownChanges = (result) => {
             "",
         );
     }
-    lines.push(...markdownFindings("Findings only in the head", result.findings.added));
-    lines.push(...markdownFindings("Findings only in the base", result.findings.removed));
+    const findingOptions = {
+        commits: Object.fromEntries((result.repositories ?? []).map(({ repository, commit }) => [repository, commit])),
+        moreRowsIn: "the JSON",
+    };
+    lines.push(...markdownFindings("Findings only in the head", result.findings.added, findingOptions));
+    lines.push(...markdownFindings("Findings only in the base", result.findings.removed, findingOptions));
     return lines;
 };
 
@@ -823,12 +930,29 @@ const markdownProfile = (result) => {
     return lines;
 };
 
+/**
+ * The repositories that were not compared, so a repository that disappeared is noticed
+ */
+const markdownSkipped = (result) => {
+    const skipped = (result.repositories ?? []).filter((repository) => repository.skipped !== null);
+    if (skipped.length === 0) {
+        return [];
+    }
+    const names = skipped.map((repository) => `${repository.repository} (${escapeCell(repository.skipped)})`);
+    return [
+        `⚠️ Skipped ${skipped.length} of ${result.repositories.length} repositories that can not be downloaded: ${names.join(", ")}`,
+        "",
+    ];
+};
+
 const setSource = (result) =>
-    result.repository
-        ? `${result.repository.replace("https://github.com/", "")} ${result.label ?? ""} (${commitLink(result.repository, result.commit)})`
-        : result.name === "tiny"
-          ? "one file of examples/benchmark/targets"
-          : "examples/benchmark/targets";
+    result.repositories
+        ? `${result.repositories.filter(({ skipped }) => skipped === null).length} public repositories`
+        : result.repository
+          ? `${result.repository.replace("https://github.com/", "")} ${result.label ?? ""} (${commitLink(result.repository, result.commit)})`
+          : result.name === "tiny"
+            ? "one file of examples/benchmark/targets"
+            : "examples/benchmark/targets";
 
 const setTitle = (result) => (result.target === "binary" ? `${result.name} (binary)` : result.name);
 
@@ -837,6 +961,7 @@ const markdownSet = (result) => [
     "",
     verdictOf(result),
     "",
+    ...markdownSkipped(result),
     ...markdownSummaryTable(result),
     ...markdownChanges(result),
     ...markdownProfile(result),
@@ -926,13 +1051,16 @@ const main = async () => {
         log("hyperfine is not installed: the run time is not measured");
     }
     const definitions = readSetDefinitions();
-    const sets = options.sets.map((name) => prepareSet(name, definitions, options.cacheDir));
-    const baseDir = prepareBase(base, options.cacheDir);
+    const sets = [];
+    for (const name of options.sets) {
+        sets.push(await prepareSet(name, definitions, options.cacheDir));
+    }
+    const baseDir = await prepareBase(base, options.cacheDir);
     if (options.build) {
         buildRepository("head", REPO_ROOT);
     }
     if (options.target === "binary") {
-        prepareBaseBinary(baseDir);
+        await prepareBaseBinary(baseDir);
         if (options.build) {
             buildBinary("head", REPO_ROOT);
         }
