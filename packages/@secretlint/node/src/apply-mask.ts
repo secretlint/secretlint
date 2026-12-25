@@ -1,7 +1,7 @@
 import { isUtf8 } from "node:buffer";
 import type { SecretLintCoreResultMessage } from "@secretlint/types";
 
-const ASTERISK = "*";
+const ASTERISK = 0x2a;
 /**
  * Return the number of bytes of the valid UTF-8 character at the index, or 0 if no valid character starts there
  */
@@ -35,8 +35,11 @@ export const applyMask = (
         .map(({ range }) => range)
         .filter(([rangeStart, rangeEnd]) => rangeStart < rangeEnd)
         .sort((a, b) => a[0] - b[0]);
-    const chunks: Buffer[] = [];
-    // The start of the bytes that are not in `chunks` yet
+    // A mask is never longer than the bytes that it replaces, because a character is never longer than its bytes.
+    // A range can be the whole file, so do not create an object for each character
+    const output = Buffer.allocUnsafe(source.length);
+    let outputLength = 0;
+    // The start of the bytes that are not in `output` yet
     let copied = 0;
     const hasBOM = source[0] === 0xef && source[1] === 0xbb && source[2] === 0xbf;
     let start = hasBOM ? 3 : 0;
@@ -61,12 +64,14 @@ export const applyMask = (
             maskEnd = Math.max(maskEnd, range[1]);
         }
         if (index < maskEnd) {
-            chunks.push(source.subarray(copied, start), Buffer.from(ASTERISK.repeat(length)));
+            outputLength += source.copy(output, outputLength, copied, start);
+            output.fill(ASTERISK, outputLength, outputLength + length);
+            outputLength += length;
             copied = end;
         }
         index += length;
         start = end;
     }
-    chunks.push(source.subarray(copied));
-    return Buffer.concat(chunks);
+    outputLength += source.copy(output, outputLength, copied);
+    return output.subarray(0, outputLength);
 };

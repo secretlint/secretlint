@@ -64,4 +64,14 @@ describe("applyMask", () => {
         ]);
         assert.strictEqual(Buffer.from(masked).toString(), "0****56***");
     });
+    it("masks a whole large file without an object for each character", () => {
+        const size = 2 * 1024 * 1024;
+        const bytes = Buffer.alloc(size, "a");
+        const before = process.memoryUsage();
+        const masked = applyMask(bytes, [{ range: [0, size] }]);
+        const after = process.memoryUsage();
+        assert.ok(Buffer.from(masked).equals(Buffer.alloc(size, "*")));
+        const used = after.heapUsed + after.external - before.heapUsed - before.external;
+        assert.ok(used < 64 * 1024 * 1024, `${used} bytes are used`);
+    });
 });
