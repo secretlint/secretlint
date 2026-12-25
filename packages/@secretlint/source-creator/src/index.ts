@@ -86,6 +86,34 @@ export const createRawSourceFromBytes = (
 };
 
 /**
+ * Create the source of a file whose content type is already known, without reading the file.
+ * The file is read once, when `content` or `contentBytes` is accessed first. That access throws if it can not be read.
+ */
+export const createLazyRawSource = (
+    filePath: string,
+    contentType: SecretLintRawSource["contentType"],
+): SecretLintRawSource => {
+    let buffer: Buffer | undefined;
+    const readBuffer = (): Buffer => {
+        buffer ??= fs.readFileSync(filePath);
+        return buffer;
+    };
+    let decodedContent: string | undefined;
+    return defineContentBytes(
+        {
+            filePath,
+            get content(): string {
+                decodedContent ??= readBuffer().toString();
+                return decodedContent;
+            },
+            ext: path.extname(filePath),
+            contentType,
+        },
+        readBuffer,
+    );
+};
+
+/**
  * Read a file and return the source for linting. See {@link createFileSourceReader}.
  */
 export type FileSourceReader = (filePath: string) => SecretLintRawSource;

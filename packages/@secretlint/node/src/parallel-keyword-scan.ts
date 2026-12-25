@@ -12,6 +12,7 @@ import os from "node:os";
 import { Worker } from "node:worker_threads";
 import type { KeywordScanGuardCount, KeywordScanLineTests, KeywordScanPlan } from "@secretlint/core/keyword-scan";
 import {
+    createSharedFilePaths,
     createSharedScanBuffer,
     type HandedFiles,
     openSharedScanState,
@@ -120,7 +121,6 @@ export const createKeywordScanWorkers = ({
 }): KeywordScanWorkers => {
     const shared = createSharedScanBuffer(filePathList.length);
     const state = openSharedScanState(shared, filePathList.length);
-    const workerData: WorkerData = { plan, filePathList, shared, pendingBytesLimit: PENDING_BYTES_LIMIT, profile };
     const startedWorkers: Worker[] = [];
     const threads: KeywordScanWorkers["threads"] = [];
     let batches: HandedFiles[] = [];
@@ -131,7 +131,7 @@ export const createKeywordScanWorkers = ({
         wake?.();
         wake = undefined;
     };
-    const startWorker = (name: string) => {
+    const startWorker = (name: string, workerData: WorkerData) => {
         runningCount++;
         let ended = false;
         // A failed worker only ends: the main thread lints the files that the worker did not hand
@@ -201,8 +201,18 @@ export const createKeywordScanWorkers = ({
                 maxThreads,
             });
             debug("keyword scan workers: %d (%dms for %d files)", workerCount, elapsed, claimedCount - sampleCount);
+            if (workerCount === 0) {
+                return;
+            }
+            const workerData: WorkerData = {
+                plan,
+                filePaths: createSharedFilePaths(filePathList),
+                shared,
+                pendingBytesLimit: PENDING_BYTES_LIMIT,
+                profile,
+            };
             for (let i = 1; i <= workerCount; i++) {
-                startWorker(`worker ${i}`);
+                startWorker(`worker ${i}`, workerData);
             }
         },
         takeBatches() {

@@ -130,8 +130,18 @@ export type KeywordScanner = {
     /**
      * Scan UTF-8 bytes for the keywords of the plan, and check the lines that have a keyword of a pattern.
      * The byte order mark is not scanned.
+     *
+     * If `scansInParts` is true, the bytes can be a part of a source, so that the caller does not need
+     * the whole source in memory. Each part ends after a line feed or at the end of the source.
+     * No rule runs for the source if `runsRules` is false for all parts.
+     * Pass `continued: true` for the parts after the first one: they do not start with a byte order mark.
      */
-    scan(bytes: Uint8Array): KeywordScanResult;
+    scan(bytes: Uint8Array, options?: { continued?: boolean }): KeywordScanResult;
+    /**
+     * true if the scan of the parts of a source finds the same keywords as the scan of the whole source.
+     * It is false if a keyword, or the characters of a guard, can include a line feed.
+     */
+    readonly scansInParts: boolean;
     /**
      * The tests of lines that the scanner did for each pattern, if it was created with `profile: true`.
      * The duration is in milliseconds.
@@ -183,8 +193,11 @@ export const createKeywordScanner = (plan: KeywordScanPlan, options: { profile?:
         }),
     };
     return {
-        scan(bytes) {
-            const contentStart = hasUtf8BOM(bytes) ? 3 : 0;
+        scansInParts:
+            !plan.keywords.some((keyword) => keyword.includes("\n")) &&
+            !guards.some((guard) => guard?.chars.includes("\n")),
+        scan(bytes, { continued = false } = {}) {
+            const contentStart = !continued && hasUtf8BOM(bytes) ? 3 : 0;
             const hits = matcher.scan(bytes, contentStart);
             const hasKeyword = hits.count > 0;
             // The lines are always checked here, with the matcher that created the hits

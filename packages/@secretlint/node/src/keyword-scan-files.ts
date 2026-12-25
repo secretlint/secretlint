@@ -13,6 +13,7 @@
 import fs from "node:fs";
 import {
     createKeywordScanner,
+    type KeywordScanner,
     type KeywordScanGuardCount,
     type KeywordScanLineTests,
     type KeywordScanPlan,
@@ -36,6 +37,10 @@ export const FileScanState = {
      * A worker hands the bytes of the file to the main thread
      */
     Handed: 2,
+    /**
+     * A worker found that the file is binary. The main thread lints it, and reads it only if a rule reads its content
+     */
+    Binary: 3,
 } as const;
 /**
  * The number of the files that a thread claims at once
@@ -43,6 +48,11 @@ export const FileScanState = {
 export const CLAIM_SIZE = 32;
 const INITIAL_BUFFER_SIZE = 64 * 1024;
 const INITIAL_BATCH_SIZE = 256 * 1024;
+/**
+ * A file larger than this size is scanned in parts of this size, so a large file does not need memory of its size
+ */
+export const FILE_PART_SIZE = 512 * 1024;
+const LINE_FEED = 0x0a;
 /**
  * The layout of the shared buffer: Int32 values, and then one byte of state for each file
  */
@@ -97,6 +107,108 @@ export const openSharedScanState = (shared: SharedArrayBuffer, fileCount: number
 };
 
 /**
+ * The paths of the files in memory that the threads share, so that a worker does not have its own copy of the list.
+ */
+export type SharedFilePaths = {
+    /**
+     * The UTF-8 bytes of all paths, one after another
+     */
+    bytes: SharedArrayBuffer;
+    /**
+     * Int32 values: where each path ends in `bytes`
+     */
+    ends: SharedArrayBuffer;
+};
+export const createSharedFilePaths = (filePathList: readonly string[]): SharedFilePaths => {
+    // A path of Windows can have a lone surrogate, which UTF-8 can not have.
+    // It is shared as an empty path: a worker can not read it, so the main thread lints the file
+    const paths = filePathList.map((filePath) => (filePath.isWellFormed() ? filePath : ""));
+    const bytes = new SharedArrayBuffer(paths.reduce((total, filePath) => total + Buffer.byteLength(filePath), 0));
+    const ends = new SharedArrayBuffer(paths.length * Int32Array.BYTES_PER_ELEMENT);
+    const bytesView = Buffer.from(bytes);
+    const endsView = new Int32Array(ends);
+    let end = 0;
+    paths.forEach((filePath, index) => {
+        end += bytesView.write(filePath, end);
+        endsView[index] = end;
+    });
+    return { bytes, ends };
+};
+const openSharedFilePaths = (shared: SharedFilePaths): { count: number; pathOf(fileIndex: number): string } => {
+    const bytes = Buffer.from(shared.bytes);
+    const ends = new Int32Array(shared.ends);
+    return {
+        count: ends.length,
+        pathOf: (fileIndex) => bytes.toString("utf8", fileIndex === 0 ? 0 : ends[fileIndex - 1], ends[fileIndex]),
+    };
+};
+
+/**
+ * What the scan in parts tells about a large file:
+ *
+ * - "no-messages": the file is text, and no rule runs for it
+ * - "binary": the file is binary. Only its first part was read
+ * - "unknown": a rule runs for the file, or the file can not be scanned in parts. Read the whole file
+ */
+export type LargeFileScanResult = "no-messages" | "binary" | "unknown";
+/**
+ * Create a function that scans a file larger than {@link FILE_PART_SIZE} for the keywords in parts.
+ * A part ends after its last line feed, and the rest of it is moved to the start of the next part.
+ * The caller opens the file, and the position of the file does not change.
+ */
+export const createLargeFileScanner = ({
+    plan,
+    getScanner,
+}: {
+    plan: KeywordScanPlan;
+    getScanner: () => KeywordScanner;
+}): ((fd: number, filePath: string) => LargeFileScanResult) => {
+    let part: Buffer | undefined;
+    return (fd, filePath) => {
+        // It is kept for the next large file
+        part ??= Buffer.allocUnsafeSlow(FILE_PART_SIZE);
+        let restLength = 0;
+        let position = 0;
+        // true after the first part was scanned
+        let continued = false;
+        while (true) {
+            const bytesRead = fs.readSync(fd, part, restLength, part.length - restLength, position);
+            const isFirst = position === 0;
+            const isLast = bytesRead === 0;
+            const length = restLength + bytesRead;
+            position += bytesRead;
+            if (isFirst) {
+                if (detectContentType(filePath, part.subarray(0, length)) === "binary") {
+                    return "binary";
+                }
+                if (!plan.requiresKeyword || !getScanner().scansInParts) {
+                    return "unknown";
+                }
+            }
+            const end = isLast ? length : part.lastIndexOf(LINE_FEED, length - 1) + 1;
+            if (end === 0 && !isLast) {
+                if (length < part.length) {
+                    // A short read
+                    restLength = length;
+                    continue;
+                }
+                // The line is longer than a part
+                return "unknown";
+            }
+            if (getScanner().scan(part.subarray(0, end), { continued }).runsRules) {
+                return "unknown";
+            }
+            continued = true;
+            if (isLast) {
+                return "no-messages";
+            }
+            part.copyWithin(0, end, length);
+            restLength = length - end;
+        }
+    };
+};
+
+/**
  * The files of one claim that a worker hands to the main thread
  */
 export type HandedFiles = {
@@ -112,12 +224,8 @@ export type HandedFiles = {
         offset: number;
         byteLength: number;
         /**
-         * The content type that the worker detected from the name and the bytes of the file
-         */
-        contentType: "text" | "binary" | "unknown";
-        /**
-         * The result of the keyword scan for the text content type.
-         * undefined if the file has no keyword, or if the file is not text
+         * The result of the keyword scan. undefined if the file has no keyword.
+         * A file that a worker hands is text
          */
         keywordScanResult: KeywordScanResult | undefined;
     }[];
@@ -145,7 +253,7 @@ export type WorkerMessage =
       };
 export type WorkerData = {
     plan: KeywordScanPlan;
-    filePathList: readonly string[];
+    filePaths: SharedFilePaths;
     shared: SharedArrayBuffer;
     /**
      * A worker waits while the main thread has more bytes than this to lint
@@ -158,23 +266,35 @@ export type WorkerData = {
 };
 
 export const scanFilesInWorker = (
-    { plan, filePathList, shared, pendingBytesLimit, profile }: WorkerData,
+    { plan, filePaths, shared, pendingBytesLimit, profile }: WorkerData,
     post: (message: WorkerMessage, transfer: ArrayBuffer[]) => void,
 ): void => {
     const startTime = performance.now();
     const scanner = createKeywordScanner(plan, { profile });
-    const state = openSharedScanState(shared, filePathList.length);
+    const { count: fileCount, pathOf } = openSharedFilePaths(filePaths);
+    const state = openSharedScanState(shared, fileCount);
+    const scanLargeFile = createLargeFileScanner({ plan, getScanner: () => scanner });
     let scannedCount = 0;
-    let buffer = Buffer.allocUnsafe(INITIAL_BUFFER_SIZE);
-    // Read the file into the buffer, and return the size of the content
-    const readFile = (filePath: string): number => {
+    // The buffer that is reused for the files. It does not grow for a large file
+    let sharedBuffer = Buffer.allocUnsafeSlow(INITIAL_BUFFER_SIZE);
+    // Return the content of the file, or what the scan in parts tells if the content is not needed.
+    // The content is available until the next file is read
+    const readFile = (filePath: string): Buffer | "no-messages" | "binary" => {
         const fd = fs.openSync(filePath, "r");
         try {
             const size = fs.fstatSync(fd).size;
+            let buffer = sharedBuffer;
+            if (size > FILE_PART_SIZE) {
+                const result = scanLargeFile(fd, filePath);
+                if (result !== "unknown") {
+                    return result;
+                }
+                buffer = Buffer.allocUnsafeSlow(size);
+            }
             let length = 0;
             while (true) {
                 if (length === buffer.length) {
-                    const grown = Buffer.allocUnsafe(buffer.length * 2);
+                    const grown = Buffer.allocUnsafeSlow(buffer.length * 2);
                     buffer.copy(grown, 0, 0, length);
                     buffer = grown;
                 }
@@ -188,7 +308,10 @@ export const scanFilesInWorker = (
                     break;
                 }
             }
-            return length;
+            if (buffer.length <= FILE_PART_SIZE) {
+                sharedBuffer = buffer;
+            }
+            return buffer.subarray(0, length);
         } finally {
             fs.closeSync(fd);
         }
@@ -196,7 +319,7 @@ export const scanFilesInWorker = (
     while (true) {
         state.waitForPendingBytes(pendingBytesLimit);
         const start = state.claim();
-        if (start >= filePathList.length) {
+        if (start >= fileCount) {
             post(
                 {
                     type: "done",
@@ -209,31 +332,40 @@ export const scanFilesInWorker = (
             );
             return;
         }
-        const end = Math.min(start + CLAIM_SIZE, filePathList.length);
-        // The batch has its own memory, because it is moved to the main thread
-        let batchBytes = new Uint8Array(new ArrayBuffer(INITIAL_BATCH_SIZE));
+        const end = Math.min(start + CLAIM_SIZE, fileCount);
+        // The batch has its own memory, because it is moved to the main thread.
+        // It is created for the first file that is handed: most claims hand no file
+        let batchBytes: Uint8Array<ArrayBuffer> | undefined;
         let batchLength = 0;
         const files: HandedFiles["files"] = [];
-        const transfer: ArrayBuffer[] = [];
         for (let fileIndex = start; fileIndex < end; fileIndex++) {
-            const filePath = filePathList[fileIndex] as string;
-            let byteLength: number;
+            const filePath = pathOf(fileIndex);
+            let content: ReturnType<typeof readFile>;
             try {
-                byteLength = readFile(filePath);
+                content = readFile(filePath);
             } catch {
                 // The state stays NotScanned: the main thread reads the file and reports the error
                 continue;
             }
             scannedCount++;
-            const contentType = detectContentType(filePath, buffer.subarray(0, byteLength));
-            // The plan is for the text content type
-            const scan = contentType === "text" ? scanner.scan(buffer.subarray(0, byteLength)) : undefined;
-            const hasKeyword = scan !== undefined && scan.hasKeyword;
-            if (scan !== undefined && !scan.runsRules && plan.requiresKeyword) {
+            if (content === "no-messages") {
+                state.states[fileIndex] = FileScanState.NoMessages;
+                continue;
+            }
+            // The plan is for the text content type, so a binary file is not scanned.
+            // Its bytes are not handed, because most rules for binary files check the file name first
+            if (content === "binary" || detectContentType(filePath, content) === "binary") {
+                state.states[fileIndex] = FileScanState.Binary;
+                continue;
+            }
+            const byteLength = content.length;
+            const scan = scanner.scan(content);
+            if (!scan.runsRules && plan.requiresKeyword) {
                 // No rule runs for the file
                 state.states[fileIndex] = FileScanState.NoMessages;
                 continue;
             }
+            batchBytes ??= new Uint8Array(new ArrayBuffer(Math.max(INITIAL_BATCH_SIZE, byteLength)));
             if (batchLength + byteLength > batchBytes.length) {
                 const grown = new Uint8Array(
                     new ArrayBuffer(Math.max(batchBytes.length * 2, batchLength + byteLength)),
@@ -241,20 +373,19 @@ export const scanFilesInWorker = (
                 grown.set(batchBytes.subarray(0, batchLength));
                 batchBytes = grown;
             }
-            batchBytes.set(buffer.subarray(0, byteLength), batchLength);
+            batchBytes.set(content, batchLength);
             // A file without keywords has no result: the main thread knows what the result is
-            const keywordScanResult = hasKeyword ? scan : undefined;
-            files.push({ fileIndex, offset: batchLength, byteLength, keywordScanResult, contentType });
+            const keywordScanResult = scan.hasKeyword ? scan : undefined;
+            files.push({ fileIndex, offset: batchLength, byteLength, keywordScanResult });
             batchLength += byteLength;
             state.states[fileIndex] = FileScanState.Handed;
         }
-        if (files.length > 0) {
-            const bytes = batchBytes.buffer as ArrayBuffer;
+        if (batchBytes !== undefined) {
+            const bytes = batchBytes.buffer;
             // Count the memory that is moved, which can be more than the bytes of the files.
             // The main thread subtracts the same number after it lints the batch
             state.addPendingBytes(bytes.byteLength);
-            transfer.push(bytes);
-            post({ type: "files", batch: { bytes, files } }, transfer);
+            post({ type: "files", batch: { bytes, files } }, [bytes]);
         }
     }
 };

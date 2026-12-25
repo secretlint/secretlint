@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert";
-import { createFileSourceReader, createRawSource, detectContentType } from "../src/index.js";
+import { createFileSourceReader, createLazyRawSource, createRawSource, detectContentType } from "../src/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const fixturesDir = path.join(__dirname, "snapshots");
@@ -184,6 +184,25 @@ describe("createFileSourceReader", () => {
             // the reader does not read the file again: the file may have been changed after the lint
             assert.throws(() => source.content, /The content is not available after the reader has read the next file/);
             assert.strictEqual(other.content, "other");
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+});
+describe("createLazyRawSource", () => {
+    it("reads the file only when the content is accessed, and only once", () => {
+        const dir = fs.mkdtempSync(path.join(fixturesDir, "..", ".tmp-lazy-"));
+        try {
+            const filePath = path.join(dir, "file.bin");
+            // The file does not exist yet
+            const source = createLazyRawSource(filePath, "binary");
+            assert.strictEqual(source.contentType, "binary");
+            assert.strictEqual(source.ext, ".bin");
+            assert.throws(() => source.contentBytes, /ENOENT/);
+            fs.writeFileSync(filePath, "a\0b");
+            assert.deepStrictEqual(Buffer.from(source.contentBytes ?? []), Buffer.from("a\0b"));
+            fs.writeFileSync(filePath, "changed");
+            assert.strictEqual(source.content, "a\0b");
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }

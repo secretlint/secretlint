@@ -15,6 +15,7 @@ import type {
 import { SecretLintSourceCodeImpl } from "./SecretLintSourceCodeImpl.js";
 import { type ContextEvents, createRuleContext } from "./RuleContext.js";
 import { secretLintProfiler } from "@secretlint/profiler";
+import { lazy } from "./helper/lazy.js";
 import { cleanupMessages } from "./messages/index.js";
 import { isDummyValue } from "./helper/dummy-value.js";
 import { getLintPlan, getPlanView, type LintPlan, type PlanPattern, type PlanView, type ViewRule } from "./LintPlan.js";
@@ -295,8 +296,10 @@ const lintWithPlan = (
     const contentType = source.contentType;
     const view = getPlanView(plan, contentType);
     const matcher = view.matcher;
-    // The bytes may be available only at the start of the lint. See createFileSourceReader() of source-creator
-    const bytes = source.contentBytes;
+    // The bytes may be available only at the start of the lint. See createFileSourceReader() of source-creator.
+    // Without a matcher there is nothing to scan, so the bytes are read only if a rule reads them:
+    // a binary file is not read for a rule that checks only the file name. See createLazyRawSource() of source-creator
+    const bytes = matcher === undefined ? undefined : source.contentBytes;
     // Check the bytes if the source has them, because decoding the content costs more than scanning it.
     const bytesCheck = bytes === undefined ? undefined : checkBytes(view, bytes, keywordScanResult);
     const isPathPatternTarget = (pattern: PlanPattern): boolean => {
@@ -305,7 +308,7 @@ const lintWithPlan = (
     // A path pattern reports the file by its path, so it runs without keywords
     const hasPathMatch = view.pathPatterns.some(isPathPatternTarget);
     if (
-        bytes !== undefined &&
+        (bytes !== undefined || matcher === undefined) &&
         !bytesCheck?.hasKeyword &&
         !view.hasAlwaysPattern &&
         !view.hasAlwaysRule &&
@@ -316,13 +319,18 @@ const lintWithPlan = (
     }
     // Create a SourceCode for linting.
     // Defer reading the content, because it may be decoded lazily and most files do not need it
+    const lazyBytes = lazy(() => ({ contentBytes: bytes ?? source.contentBytes }));
     const sourceCode = new SecretLintSourceCodeImpl({
-        content: () => source.content,
+        content: () => {
+            // A source can drop its bytes when it decodes them, so take the bytes first
+            lazyBytes();
+            return source.content;
+        },
         filePath: source.filePath,
         physicalFilePath: options.noPhysicFilePath ? undefined : source.filePath,
         ext: source.ext || "",
         contentType,
-        contentBytes: bytes,
+        contentBytes: () => lazyBytes().contentBytes,
     });
     // Scan the text if the source has no bytes, or if the patterns run:
     // the patterns need the indexes in the text, which are different from the indexes in the bytes.

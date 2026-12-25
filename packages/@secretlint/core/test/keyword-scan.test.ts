@@ -42,6 +42,63 @@ const createBytesSource = (content: string): SecretLintRawSource => {
 const tokenConfig = toConfig(createRule("token", "tok_"));
 
 describe("keyword scan", () => {
+    it("should tell if a source can be scanned in parts", () => {
+        const scannerOf = (keywords: NonNullable<SecretLintRuleCreator["patterns"]>[number]["keywords"]) => {
+            const rule = createRule("parts", "tok_");
+            (rule.patterns as NonNullable<SecretLintRuleCreator["patterns"]>)[0]!.keywords = keywords;
+            const plan = getKeywordScanPlan({ config: toConfig(rule) });
+            assert.ok(plan);
+            return createKeywordScanner(plan);
+        };
+        assert.strictEqual(scannerOf(["tok_", { keyword: "key_", after: "[a-z0-9]{4,}" }]).scansInParts, true);
+        assert.strictEqual(scannerOf(["tok_", "a\nb"]).scansInParts, false);
+        assert.strictEqual(scannerOf([{ keyword: "key_", after: "[a-z\n]{4,}" }]).scansInParts, false);
+    });
+    it("should skip a byte order mark only at the start of the source", () => {
+        const rule = createRule("bom", "tok_");
+        (rule.patterns as NonNullable<SecretLintRuleCreator["patterns"]>)[0]!.pattern = /(?<!\uFEFF)tok_[a-z0-9]{4}/g;
+        const plan = getKeywordScanPlan({ config: toConfig(rule) });
+        assert.ok(plan);
+        const scanner = createKeywordScanner(plan);
+        const bytes = new TextEncoder().encode("\uFEFFtok_ab12");
+        assert.strictEqual(scanner.scan(bytes).runsRules, true);
+        assert.strictEqual(scanner.scan(bytes, { continued: true }).runsRules, false);
+    });
+    it("should read the bytes of a binary source only if a rule reads them", async () => {
+        const read: string[] = [];
+        const createSource = (ext: string): SecretLintRawSource => ({
+            filePath: `/path/to/file${ext}`,
+            ext,
+            contentType: "binary",
+            get content(): string {
+                read.push(`content ${ext}`);
+                return "";
+            },
+            get contentBytes(): Uint8Array {
+                read.push(`bytes ${ext}`);
+                return new Uint8Array([0]);
+            },
+        });
+        const seen: (Uint8Array | undefined)[] = [];
+        const rule: SecretLintRuleCreator = {
+            messages,
+            meta: { id: "binary", recommended: true, type: "scanner", supportedContentTypes: ["binary"] },
+            create() {
+                return {
+                    file(source) {
+                        if (source.ext === ".key") {
+                            seen.push(source.contentBytes, source.contentBytes);
+                        }
+                    },
+                };
+            },
+        };
+        await lintSource({ source: createSource(".png"), options: { config: toConfig(rule) } });
+        assert.deepStrictEqual(read, []);
+        await lintSource({ source: createSource(".key"), options: { config: toConfig(rule) } });
+        assert.deepStrictEqual(read, ["bytes .key"]);
+        assert.deepStrictEqual(seen, [new Uint8Array([0]), new Uint8Array([0])]);
+    });
     it("should return the plan as data that can be cloned", () => {
         const plan = getKeywordScanPlan({ config: tokenConfig });
         assert.ok(plan);
