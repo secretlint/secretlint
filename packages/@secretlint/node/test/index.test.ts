@@ -1,4 +1,4 @@
-import { createEngine } from "../src/index.js";
+import { applyMask, createEngine } from "../src/index.js";
 import { secretLintProfiler } from "@secretlint/profiler";
 import fs from "node:fs";
 import assert from "node:assert";
@@ -238,27 +238,32 @@ describe("createEngine", () => {
         assert.notStrictEqual(masked, content);
         assert.strictEqual(await mask(`\ufeff${content}`), `\ufeff${masked}`);
     });
-    it("should keep the bytes of a file that is not valid UTF-8 with mask-result formatter", async () => {
+    it("should return the lint results in the order of the files, without the secrets", async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-node-test-"));
         try {
-            // It has no NUL byte, so it is text
-            const invalidFilePath = path.join(dir, "history");
-            const invalidBytes = Buffer.from([0xe6, 0x83, 0xb7, 0xa5, 0x0a]);
-            fs.writeFileSync(invalidFilePath, invalidBytes);
+            const secretFilePath = path.join(dir, "secret.txt");
+            const content = "https://user:passw0rdabc@example.com/\n";
+            fs.writeFileSync(secretFilePath, content);
             const cleanFilePath = path.join(__dirname, "fixtures/valid-config/.secretlintrc.json");
             const engine = await createEngine({
                 color: false,
-                cwd: path.join(__dirname, "fixtures/valid-config"),
-                formatter: "mask-result",
+                configFileJSON: { rules: [{ id: "@secretlint/secretlint-rule-preset-recommend" }] },
+                formatter: "stylish",
             });
-            const result = await engine.executeOnFiles({ filePathList: [invalidFilePath, cleanFilePath] });
-            assert.ok(result.outputBytes);
+            const { results } = await engine.executeOnFiles({ filePathList: [cleanFilePath, secretFilePath] });
             assert.deepStrictEqual(
-                Buffer.from(result.outputBytes),
-                Buffer.concat([invalidBytes, fs.readFileSync(cleanFilePath)]),
+                results.map((result) => [result.filePath, result.messages.length]),
+                [
+                    [cleanFilePath, 0],
+                    [secretFilePath, 1],
+                ],
             );
-            const validResult = await engine.executeOnFiles({ filePathList: [cleanFilePath] });
-            assert.strictEqual(validResult.outputBytes, undefined);
+            assert.ok(!JSON.stringify(results).includes("passw0rdabc"));
+            // The results have what is needed to mask the file
+            const masked = applyMask(Buffer.from(content), results[1]?.messages ?? []);
+            assert.ok(!Buffer.from(masked).includes("passw0rdabc"));
+            const contentResult = await engine.executeOnContent({ content, filePath: secretFilePath });
+            assert.deepStrictEqual(contentResult.results, [results[1]]);
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }

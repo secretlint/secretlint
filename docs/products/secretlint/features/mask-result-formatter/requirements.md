@@ -62,6 +62,12 @@ Scenario: When a file that is not valid UTF-8 is masked in place, only the secre
 - When: The developer runs `secretlint` for the file with `--format=mask-result` and `--output` to the same file.
 - Then: The reported value is masked in the file. All other bytes of the file are the same as before. The exit status is 0.
 
+Scenario: When a file is changed during the lint, the command fails and writes nothing
+
+- Given: Another program changes the linted file while Secretlint lints it.
+- When: The developer runs `secretlint` for the file with `--format=mask-result` and `--output`.
+- Then: The standard error shows that the file was changed. The file of `--output` is not written. The exit status is 2.
+
 Scenario: When an empty file is linted, the output for the file is empty and the command succeeds
 
 - Given: An empty file and a text file without a secret are linted.
@@ -115,6 +121,10 @@ The command fails with an error, and outputs nothing for all files.
 zsh saves some characters of its history in its own encoding, so a `.zsh_history` that has such characters is not valid UTF-8.
 With `--output`, only the reported values are changed, so replacing the file does not break it.
 The standard output is for reading, so it does not keep the bytes that are not valid UTF-8.
+
+##### A file that is changed during the lint
+
+With `--output`, the command fails with an error and writes nothing. The positions of the reported values are for the linted content, so masking another content could leave a secret.
 
 ## Data requirements
 

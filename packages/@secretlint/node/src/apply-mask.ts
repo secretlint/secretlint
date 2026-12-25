@@ -1,7 +1,7 @@
 import { isUtf8 } from "node:buffer";
 import type { SecretLintCoreResultMessage } from "@secretlint/types";
 
-const ASTERISK = 0x2a;
+const ASTERISK = "*";
 /**
  * Return the number of bytes of the valid UTF-8 character at the index, or 0 if no valid character starts there
  */
@@ -15,43 +15,58 @@ const validCharacterSize = (bytes: Buffer, index: number): number => {
 };
 
 /**
- * Mask the ranges of the messages in the bytes of a file that is not valid UTF-8, and keep all other bytes.
+ * Return the bytes of a text file with the ranges of the lint messages replaced by `*`.
+ *
+ * `bytes` must be the same content as the linted one, because a range is a position in it.
+ * It only returns new bytes: it does not change `bytes`, and does not read or write a file.
+ * All bytes outside the ranges are kept, also in a file that is not valid UTF-8.
  *
  * A range has indexes in the content that was decoded as UTF-8 without the byte order mark,
  * and the decoding replaces invalid bytes, so an index is not a position in the bytes.
  * So the bytes are divided into valid characters and runs of invalid bytes, and the length of each decoded part is added.
- * The bytes of a part are masked if a range has any of it.
+ * A part is masked if a range has any of it.
  */
-export const maskBytes = (
+export const applyMask = (
     bytes: Uint8Array,
     messages: readonly Pick<SecretLintCoreResultMessage, "range">[],
 ): Uint8Array => {
     const source = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const masked = Buffer.from(source);
-    if (messages.length === 0) {
-        return masked;
-    }
+    const ranges = messages
+        .map(({ range }) => range)
+        .filter(([rangeStart, rangeEnd]) => rangeStart < rangeEnd)
+        .sort((a, b) => a[0] - b[0]);
+    const chunks: Buffer[] = [];
+    // The start of the bytes that are not in `chunks` yet
+    let copied = 0;
     const hasBOM = source[0] === 0xef && source[1] === 0xbb && source[2] === 0xbf;
     let start = hasBOM ? 3 : 0;
     // The index of the start of the part in the decoded content
     let index = 0;
-    while (start < source.length) {
+    let rangeCursor = 0;
+    // The largest end of the ranges that start before the end of the part
+    let maskEnd = 0;
+    while (start < source.length && (rangeCursor < ranges.length || index < maskEnd)) {
         const size = validCharacterSize(source, start);
         let end = start + size;
-        let nextIndex = index + (size === 4 ? 2 : 1);
+        let length = size === 4 ? 2 : 1;
         if (size === 0) {
             end = start + 1;
             while (end < source.length && validCharacterSize(source, end) === 0) {
                 end++;
             }
             // How many characters replace the invalid bytes is up to the decoder
-            nextIndex = index + source.toString("utf8", start, end).length;
+            length = source.toString("utf8", start, end).length;
         }
-        if (messages.some(({ range }) => range[0] < nextIndex && index < range[1])) {
-            masked.fill(ASTERISK, start, end);
+        for (let range = ranges[rangeCursor]; range && range[0] < index + length; range = ranges[++rangeCursor]) {
+            maskEnd = Math.max(maskEnd, range[1]);
         }
-        index = nextIndex;
+        if (index < maskEnd) {
+            chunks.push(source.subarray(copied, start), Buffer.from(ASTERISK.repeat(length)));
+            copied = end;
+        }
+        index += length;
         start = end;
     }
-    return masked;
+    chunks.push(source.subarray(copied));
+    return Buffer.concat(chunks);
 };

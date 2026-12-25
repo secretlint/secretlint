@@ -1,13 +1,13 @@
 import assert from "node:assert";
 import { describe, it } from "vitest";
-import { maskBytes } from "../src/mask-bytes.js";
+import { applyMask } from "../src/apply-mask.js";
 
 const mask = (bytes: Buffer, secret: string) => {
     const content = bytes.toString().replace(/^\ufeff/, "");
     const start = content.indexOf(secret);
-    return Buffer.from(maskBytes(bytes, [{ range: [start, start + secret.length] }]));
+    return Buffer.from(applyMask(bytes, [{ range: [start, start + secret.length] }]));
 };
-describe("maskBytes", () => {
+describe("applyMask", () => {
     // Bytes that are not valid UTF-8, with a cut-off sequence, a lone continuation byte, and valid characters
     const invalid = Buffer.from([0xe3, 0x82, 0x83, 0xa0, 0xff, 0xf0, 0x9f, 0xe3, 0x81, 0x82, 0xf0, 0x9f, 0x98, 0x80]);
     it("masks only the range and keeps the other bytes", () => {
@@ -22,13 +22,14 @@ describe("maskBytes", () => {
     });
     it("keeps the valid characters next to a value that is not ASCII", () => {
         const bytes = Buffer.concat([Buffer.from("😀秘密。"), invalid]);
-        const expected = Buffer.concat([Buffer.from("😀******。"), invalid]);
+        const expected = Buffer.concat([Buffer.from("😀**。"), invalid]);
         assert.deepStrictEqual(mask(bytes, "秘密"), expected);
     });
     it("masks the whole run of invalid bytes if the range has a part of it", () => {
         const bytes = Buffer.concat([Buffer.from("あ"), Buffer.from([0x83, 0xff, 0xf0, 0x9f]), Buffer.from("い")]);
-        const masked = Buffer.from(maskBytes(bytes, [{ range: [1, 2] }]));
-        assert.strictEqual(masked.toString(), "あ****い");
+        const masked = Buffer.from(applyMask(bytes, [{ range: [1, 2] }]));
+        const length = bytes.toString().length - 2;
+        assert.strictEqual(masked.toString(), `あ${"*".repeat(length)}い`);
     });
     it("finds the same positions as the decoder for any bytes", () => {
         // A fixed sequence of numbers, so that the test has the same input every time
@@ -50,8 +51,17 @@ describe("maskBytes", () => {
     });
     it("returns the same bytes without messages, and does not change the input", () => {
         const input = Buffer.from(invalid);
-        assert.deepStrictEqual(Buffer.from(maskBytes(input, [])), invalid);
-        maskBytes(input, [{ range: [0, 100] }]);
+        assert.deepStrictEqual(Buffer.from(applyMask(input, [])), invalid);
+        applyMask(input, [{ range: [0, 100] }]);
         assert.deepStrictEqual(input, invalid);
+    });
+    it("masks ranges in any order, ranges that overlap, and ranges past the end", () => {
+        const masked = applyMask(Buffer.from("0123456789"), [
+            { range: [7, 100] },
+            { range: [1, 5] },
+            { range: [2, 3] },
+            { range: [6, 6] },
+        ]);
+        assert.strictEqual(Buffer.from(masked).toString(), "0****56***");
     });
 });

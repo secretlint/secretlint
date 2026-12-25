@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { createEngine, type SecretLintEngineOptions, type SecretLintEngineResult } from "@secretlint/node";
+import { lintAndMaskFiles } from "./masked-content.js";
 import { searchFiles } from "./search.js";
 import { secretLintProfiler } from "@secretlint/profiler";
 
@@ -31,7 +32,7 @@ const lintFileOrText = async ({
 }: {
     cliOptions: SecretLintOptions;
     engineOptions: SecretLintEngineOptions;
-}): Promise<SecretLintEngineResult> => {
+}): Promise<SecretLintEngineResult & { maskedContent?: Uint8Array }> => {
     const engine = await createEngine(engineOptions);
     if ("filePathOrGlobList" in cliOptions) {
         secretLintProfiler.mark({ type: "secretlint>search-files::start" });
@@ -45,9 +46,13 @@ const lintFileOrText = async ({
         if (!ok) {
             throw new Error("Not found target files");
         }
-        return engine.executeOnFiles({
-            filePathList: items,
-        });
+        const lint = () => engine.executeOnFiles({ filePathList: items });
+        // `output` is a string, so it can not keep the bytes of a file that is not valid UTF-8.
+        // The file of `--output` can be the linted file, so write the masked bytes to it
+        if (engineOptions.formatter === "mask-result" && cliOptions.outputFilePath !== undefined) {
+            return lintAndMaskFiles(items, lint);
+        }
+        return lint();
     } else if ("stdinFileName" in cliOptions) {
         return engine.executeOnContent({
             content: cliOptions.stdinContent,
@@ -67,15 +72,14 @@ export const runSecretLint = async ({
     cliOptions: SecretLintOptions;
     engineOptions: SecretLintEngineOptions;
 }): Promise<{ exitStatus: number; stdout: string | null; stderr: Error | null }> => {
-    const { ok, output, outputBytes } = await lintFileOrText({
+    const { ok, output, maskedContent } = await lintFileOrText({
         cliOptions,
         engineOptions,
     });
     // TODO: if has error, this should be stderr
     const outputFilePath = cliOptions.outputFilePath;
     if (outputFilePath !== undefined) {
-        // A file that is not valid UTF-8 keeps its bytes with "mask-result"
-        fs.writeFileSync(outputFilePath, outputBytes ?? output);
+        fs.writeFileSync(outputFilePath, maskedContent ?? output);
         // Return empty to console with exit code 0
         // because output is success
         return {
