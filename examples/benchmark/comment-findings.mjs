@@ -6,7 +6,7 @@
 // - CI runs the copy of the base branch, not of the pull request.
 // - The JSON comes from a job that ran the code of the pull request, so it is untrusted: only values of the expected form are used.
 import fs from "node:fs";
-import { escapeCell, markdownFindings } from "./findings-markdown.mjs";
+import { codeCell, markdownFindings } from "./findings-markdown.mjs";
 
 const SET_NAME = "repositories";
 // finds the comment of an earlier push
@@ -27,14 +27,18 @@ const RULE_ID = /^[\w@/.-]{1,200}$/;
 const MESSAGE_ID = /^[\w.-]{1,200}$/;
 const FILE = /^[^\0\r\n]{1,4096}$/;
 
-const readFinding = (finding) => {
+const readFinding = (finding, commits) => {
+    const file = requireForm(finding.file, FILE, "file");
+    if (!Object.hasOwn(commits, file.split("/", 2).join("/"))) {
+        throw new Error("Unexpected repository of a finding in the comparison");
+    }
     if (!Number.isSafeInteger(finding.line) || finding.line < 0) {
         throw new Error("Unexpected line in the comparison");
     }
     return {
         ruleId: requireForm(finding.ruleId, RULE_ID, "rule id"),
         messageId: requireForm(finding.messageId, MESSAGE_ID, "message id"),
-        file: requireForm(finding.file, FILE, "file"),
+        file,
         line: finding.line,
     };
 };
@@ -45,18 +49,19 @@ const readComparison = (jsonPath) => {
     if (!set) {
         throw new Error(`The comparison has no set: ${SET_NAME}`);
     }
+    const commits = Object.fromEntries(
+        set.repositories
+            .filter(({ skipped }) => skipped === null)
+            .map(({ repository, commit }) => [
+                requireForm(repository, REPOSITORY, "repository"),
+                requireForm(commit, COMMIT, "commit"),
+            ]),
+    );
     return {
         base: requireForm(base.commit, COMMIT, "commit"),
-        commits: Object.fromEntries(
-            set.repositories
-                .filter(({ skipped }) => skipped === null)
-                .map(({ repository, commit }) => [
-                    requireForm(repository, REPOSITORY, "repository"),
-                    requireForm(commit, COMMIT, "commit"),
-                ]),
-        ),
-        added: set.findings.added.map(readFinding),
-        removed: set.findings.removed.map(readFinding),
+        commits,
+        added: set.findings.added.map((finding) => readFinding(finding, commits)),
+        removed: set.findings.removed.map((finding) => readFinding(finding, commits)),
     };
 };
 
@@ -64,7 +69,7 @@ const countByRule = (findings) => Map.groupBy(findings, ({ ruleId }) => ruleId);
 
 const toBody = ({ base, commits, added, removed }, headCommit, runUrl) => {
     const repositories = `${Object.keys(commits).length} public repositories`;
-    const source = `Base: ${base}, head: ${headCommit}. [All results](${runUrl})`;
+    const source = `Base: ${base}, head: ${headCommit} merged into the base branch. [All results](${runUrl})`;
     if (added.length === 0 && removed.length === 0) {
         return [MARKER, `### ✅ No change in the findings on ${repositories}`, "", source].join("\n");
     }
@@ -81,7 +86,7 @@ const toBody = ({ base, commits, added, removed }, headCommit, runUrl) => {
         "| --- | ---: | ---: |",
         ...ruleIds.map(
             (ruleId) =>
-                `| ${escapeCell(ruleId)} | ${addedByRule.get(ruleId)?.length ?? 0} | ${removedByRule.get(ruleId)?.length ?? 0} |`,
+                `| ${codeCell(ruleId)} | ${addedByRule.get(ruleId)?.length ?? 0} | ${removedByRule.get(ruleId)?.length ?? 0} |`,
         ),
         "",
     ];

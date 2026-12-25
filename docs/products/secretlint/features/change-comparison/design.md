@@ -185,7 +185,7 @@ Exit status: 0 when the comparison is written, whatever the differences are; 2 w
 `comment-findings.mjs <json>` reads the pull request from the environment variables `GITHUB_REPOSITORY`, `PULL_REQUEST_NUMBER`, and `HEAD_SHA`, and uses the REST API with `GITHUB_TOKEN`.
 
 - The body starts with the HTML comment `<!-- secretlint-repository-findings -->`. The comment of an earlier push is the one of `github-actions[bot]` that starts with it. Checking the author keeps a comment of someone else with the same text from being edited.
-- When the findings differ, the body has the number of added and removed findings, the commits, a link to the run, the numbers of each rule, and the tables of the findings, folded, at most 50 rows each. When the body is longer than 60,000 characters (GitHub accepts 65,536), the tables are left out.
+- When the findings differ, the body has the number of added and removed findings, the commits (the head is merged into the base branch for the comparison), a link to the run, the numbers of each rule, and the tables of the findings, folded, at most 50 rows each. When the body is longer than 60,000 characters (GitHub accepts 65,536), the tables are left out.
 - When they do not differ, the comment of an earlier push is changed to say so. Without such a comment, nothing is written.
 
 A new push cancels the run of the earlier push (`concurrency`), so an older result does not replace a newer one.
@@ -232,7 +232,7 @@ The jobs that run the code of the pull request have the read-only `GITHUB_TOKEN`
 ## Security considerations
 
 The workflow runs the code of the pull request, including a pull request from a fork, so it uses `pull_request` and not `pull_request_target`: GitHub gives a pull request from a fork no secret and a read-only token on `pull_request`. The job `comment` is the only one with write access, and it can only write to pull requests. It installs no package and runs the script of the base branch, not of the pull request, so a changed dependency or script of a pull request does not run with the token.
-The JSON that it reads comes from a job that ran the code of the pull request, so it is untrusted data. The script checks the form of each commit, repository name, rule id, message id, file, and line, and stops when one is not as expected. A file name can have any character, so it is written in a code span with the characters of Markdown escaped, and a link is made only to a listed repository on github.com.
+The JSON that it reads comes from a job that ran the code of the pull request, so it is untrusted data. The script checks the form of each commit, repository name, rule id, message id, file, and line, and stops when one is not as expected or when a finding is not in a listed repository. A file name can have any character, so the text of the JSON is written in code spans, where GitHub makes no link, mention, or HTML, and a link is made only to a listed repository on github.com.
 
 The archives of the repositories set are only extracted and linted. No file in them is run.
 

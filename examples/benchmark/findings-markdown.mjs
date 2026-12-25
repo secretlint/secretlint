@@ -1,6 +1,11 @@
 // The Markdown of findings, for the job summary (compare.mjs) and the comment on a pull request (comment-findings.mjs).
 const MAX_FINDING_ROWS = 50;
 
+/**
+ * A code span in a table cell. GitHub does not make a link, a mention, or HTML of the text in it.
+ */
+export const codeCell = (value) => `\`${escapeCell(value)}\``;
+
 export const escapeCell = (value) =>
     String(value)
         .replaceAll("\\", "\\\\")
@@ -10,10 +15,9 @@ export const escapeCell = (value) =>
 
 /**
  * The files of the repositories set are at `<owner>/<name>/<path>`: link them to the pinned commit.
- * The text is a code span, so a name in a path does not mention a user.
  */
 const locationCell = (finding, commits) => {
-    const text = `${escapeCell(finding.file)}:${finding.line}`;
+    const text = codeCell(`${finding.file}:${finding.line}`);
     const [owner, name, ...paths] = finding.file.split("/");
     const commit = commits[`${owner}/${name}`];
     if (!commit) {
@@ -24,7 +28,7 @@ const locationCell = (finding, commits) => {
         .map((part) => encodeURIComponent(part).replaceAll("(", "%28").replaceAll(")", "%29"))
         .join("/");
     // plain=1 shows the lines of a file that GitHub renders, such as Markdown
-    return `[\`${text}\`](https://github.com/${owner}/${name}/blob/${commit}/${encodedPath}?plain=1#L${finding.line})`;
+    return `[${text}](https://github.com/${owner}/${name}/blob/${commit}/${encodedPath}?plain=1#L${finding.line})`;
 };
 
 /**
@@ -40,7 +44,7 @@ export const markdownFindings = (title, findings, { commits = {}, moreRowsIn }) 
         .slice(0, MAX_FINDING_ROWS)
         .map(
             (finding) =>
-                `| ${escapeCell(finding.ruleId)} | ${escapeCell(finding.messageId)} | ${locationCell(finding, commits)} |`,
+                `| ${codeCell(finding.ruleId)} | ${codeCell(finding.messageId)} | ${locationCell(finding, commits)} |`,
         );
     const more =
         findings.length > MAX_FINDING_ROWS
