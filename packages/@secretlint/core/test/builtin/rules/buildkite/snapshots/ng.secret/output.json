@@ -25,8 +25,58 @@
             "data": {
                 "TOKEN": "bkua_3d8ad72471ce1b68b5025facf94693e03d8ad724"
             }
+        },
+        {
+            "message": "found Buildkite API access token: bkua_3rsRt2bz6EU_3-OH21Vj1UmN8hj3SN3kD4FjT6S9x5dDa6AS-sqGR",
+            "range": [
+                86,
+                144
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 20
+                },
+                "end": {
+                    "line": 2,
+                    "column": 78
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_API_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_API_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "bkua_3rsRt2bz6EU_3-OH21Vj1UmN8hj3SN3kD4FjT6S9x5dDa6AS-sqGR"
+            }
+        },
+        {
+            "message": "found Buildkite API access token: bkua_zea5mR7fzpFK8iRg9Azq6fvjtLI4ycE9rwaXkIn0l_S1ooDv2-YlW",
+            "range": [
+                158,
+                216
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 3,
+                    "column": 13
+                },
+                "end": {
+                    "line": 3,
+                    "column": 71
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_API_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_API_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "bkua_zea5mR7fzpFK8iRg9Azq6fvjtLI4ycE9rwaXkIn0l_S1ooDv2-YlW"
+            }
         }
     ],
-    "sourceContent": "BUILDKITE_API_TOKEN=bkua_3d8ad72471ce1b68b5025facf94693e03d8ad724\n",
+    "sourceContent": "BUILDKITE_API_TOKEN=bkua_3d8ad72471ce1b68b5025facf94693e03d8ad724\nBUILDKITE_API_TOKEN=bkua_3rsRt2bz6EU_3-OH21Vj1UmN8hj3SN3kD4FjT6S9x5dDa6AS-sqGR\nThe token is bkua_zea5mR7fzpFK8iRg9Azq6fvjtLI4ycE9rwaXkIn0l_S1ooDv2-YlW.\n",
     "sourceContentType": "text"
 }

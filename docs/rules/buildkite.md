@@ -23,7 +23,7 @@ Via `.secretlintrc.json`
 
 ### BUILDKITE_API_ACCESS_TOKEN
 
-Buildkite API access token is detected. The token is `bkua_` followed by 40 characters of `[a-z0-9]`.
+Buildkite API access token is detected. The token is `bkua_` followed by 38 or more characters of `[A-Za-z0-9_.-]`.
 
 **NG** examples (`****` is the rest of the token):
 
@@ -39,4 +39,5 @@ bkua_****
 ## References
 
 - [Buildkite Docs: Tokens](https://buildkite.com/docs/platform/security/tokens)
+- [buildkite/agent: token prefixes and characters](https://github.com/buildkite/agent/blob/11987879900ddc8e83d86862b951d3219b0f0275/internal/redact/redact.go)
 - [GitHub Docs: Supported secret scanning patterns](https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns)

@@ -29,10 +29,13 @@ export const creator: SecretLintRuleCreator<Options> = {
     },
     patterns: [
         {
-            // Buildkite API access tokens: "bkua_" + 40 hex characters.
+            // Buildkite API access tokens: "bkua_" + 40 hex characters, or the longer form (53 characters in the docs).
+            // The official redactor says that a token body has 38 or more characters of base64url and ".".
+            // A "." at the end is left out, because it is the end of a sentence.
             // https://buildkite.com/docs/platform/security/tokens
+            // https://github.com/buildkite/agent/blob/11987879900ddc8e83d86862b951d3219b0f0275/internal/redact/redact.go
             // https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns
-            pattern: /(?<![\p{L}\p{N}_])bkua_[a-z0-9]{40}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<![\p{L}\p{N}_])bkua_[A-Za-z0-9_.-]{37,}[A-Za-z0-9_-]/gu,
             keywords: ["bkua_"],
             scope: "line",
             report(match, context) {
