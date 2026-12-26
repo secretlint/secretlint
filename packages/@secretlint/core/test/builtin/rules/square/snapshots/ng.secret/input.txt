@@ -1,0 +1,2 @@
+SQUARE_KEY=sq0csp-cTxJg3Zkv8VHwCmqecF_luXsk1luyhrLsU_XBq4t38o
+SQUARE_KEY=sandbox-sq0csb-WVxVAF8F3AjVYZRdBz7KqBVurow7e_AaAC0x_RxoxBX

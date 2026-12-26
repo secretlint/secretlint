@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Contentful personal access token: CFPAT-lOqRjNo5oUrAs0iilzSqDvSYFpLuzI2oIEqXMWgEq5R",
+            "range": [
+                15,
+                64
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-contentful",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 15
+                },
+                "end": {
+                    "line": 1,
+                    "column": 64
+                }
+            },
+            "severity": "error",
+            "messageId": "CONTENTFUL_PERSONAL_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/contentful.md#CONTENTFUL_PERSONAL_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "CFPAT-lOqRjNo5oUrAs0iilzSqDvSYFpLuzI2oIEqXMWgEq5R"
+            }
+        }
+    ],
+    "sourceContent": "CONTENTFUL_KEY=CFPAT-lOqRjNo5oUrAs0iilzSqDvSYFpLuzI2oIEqXMWgEq5R\n",
+    "sourceContentType": "text"
+}

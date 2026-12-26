@@ -1,0 +1,6 @@
+{
+    "filePath": "[SNAPSHOT]/ok.valid/input.txt",
+    "messages": [],
+    "sourceContent": "prod:qualified-jaguar-123|eyJ\nCONVEX_KEY=prod:qualified-jaguar-123|eyJxxxxxxxx\npreview:team-slug:project-slug|eyJ2\nxpreview:team-slug:project-slug|eyJ2MiI6ICIyOTdmODVlODBlNGVhYzkyY2RjNTFjYmJhYmQ2MDc5MCJ9\n",
+    "sourceContentType": "text"
+}

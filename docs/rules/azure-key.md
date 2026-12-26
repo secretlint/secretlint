@@ -33,6 +33,14 @@ Older keys without the signature are not detected.
 ****JQQJ99****
 ```
 
+### AZURE_ENTRA_CLIENT_SECRET
+
+Client secret of a Microsoft Entra ID (Azure AD) application is detected. The secret has `7Q~` or `8Q~` after the first 3 characters.
+
+### AZURE_STORAGE_ACCOUNT_KEY
+
+Account key of Azure Storage is detected. The key is 88 characters of Base64 that has the signature `+ASt`. The older keys do not have the signature, so the rule does not detect them.
+
 ## Options
 
 - `allows: string[]`
@@ -42,3 +50,4 @@ Older keys without the signature are not detected.
 
 - [Microsoft Security Utilities: high confidence patterns](https://github.com/microsoft/security-utilities/blob/main/GeneratedRegexPatterns/HighConfidenceSecurityModels.json)
 - [Azure DevOps: Use personal access tokens](https://learn.microsoft.com/en-us/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate)
+- [microsoft/security-utilities: patterns of the keys](https://github.com/microsoft/security-utilities/blob/0a3df267d62030a6eb89acc913a9a0a4c8b709bc/GeneratedRegexPatterns/PreciselyClassifiedSecurityKeys.json)

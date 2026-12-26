@@ -530,6 +530,20 @@ These rules are in [@secretlint/secretlint-rule-preset-canary](./docs/rules/pres
 - [@secretlint/secretlint-rule-tavily](./docs/rules/tavily.md)
 - [@secretlint/secretlint-rule-firecrawl](./docs/rules/firecrawl.md)
 - [@secretlint/secretlint-rule-discord](./docs/rules/discord.md)
+- [@secretlint/secretlint-rule-nuget](./docs/rules/nuget.md)
+- [@secretlint/secretlint-rule-pinecone](./docs/rules/pinecone.md)
+- [@secretlint/secretlint-rule-pulumi](./docs/rules/pulumi.md)
+- [@secretlint/secretlint-rule-wandb](./docs/rules/wandb.md)
+- [@secretlint/secretlint-rule-runpod](./docs/rules/runpod.md)
+- [@secretlint/secretlint-rule-prefect](./docs/rules/prefect.md)
+- [@secretlint/secretlint-rule-circleci](./docs/rules/circleci.md)
+- [@secretlint/secretlint-rule-brevo](./docs/rules/brevo.md)
+- [@secretlint/secretlint-rule-hubspot](./docs/rules/hubspot.md)
+- [@secretlint/secretlint-rule-newrelic](./docs/rules/newrelic.md)
+- [@secretlint/secretlint-rule-contentful](./docs/rules/contentful.md)
+- [@secretlint/secretlint-rule-airtable](./docs/rules/airtable.md)
+- [@secretlint/secretlint-rule-square](./docs/rules/square.md)
+- [@secretlint/secretlint-rule-convex](./docs/rules/convex.md)
 
 These rules are not in a preset. They run only when the configuration file lists their rule id.
 
