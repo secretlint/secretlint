@@ -24,6 +24,31 @@ lintは2つの側に分かれる。呼び出し元がソースを作り、core�
 内容がファイル、STDIN、ツールのメモリのどこから来たかを知っているのは呼び出し元で、coreは自分では何も読まない。
 この分担によって、Productが求めるとおりcoreがブラウザで動く。
 
+全体の流れ:
+
+```mermaid
+sequenceDiagram
+    participant Caller as 呼び出し元（エンジンなど）
+    participant Core as @secretlint/core
+    participant Rule as ルール
+    Caller->>Core: 設定を渡す
+    Core->>Core: 設定のルールからキーワードを集める
+    loop ファイルごと
+        Caller->>Caller: ファイルを読み、テキストかバイナリかを決める
+        Caller->>Core: ソースを渡す
+        Core->>Core: テキストなら、キーワードを探す
+        opt 実行するルールがある
+            Core->>Rule: ルールを実行する
+            Rule-->>Core: 見つけた秘密情報を報告する
+        end
+        Core-->>Caller: 結果
+    end
+```
+
+lintに時間がかかるときは、ファイルの読み込みとキーワード探しをワーカースレッドも行う。ルールを実行するのはメインスレッドだけである。
+
+それぞれの処理は、以下の節で説明する。詳しい図は、[キーワードを探す](#キーワードを探す)と[アーキテクチャ・シーケンス図](#アーキテクチャシーケンス図)にある。
+
 ### ソースを作る
 
 ソース（`SecretLintRawSource`）は、文字列としての内容、ファイルパス、拡張子、内容の種類を持つ。

@@ -24,6 +24,31 @@ A lint has two sides: the caller creates a source, and the core (`@secretlint/co
 The caller knows where the content comes from, such as a file, STDIN, or the memory of a tool, and the core does not read anything by itself.
 This split is what lets the core run in browsers, as the Product requires.
 
+The whole flow:
+
+```mermaid
+sequenceDiagram
+    participant Caller as caller (such as the engine)
+    participant Core as @secretlint/core
+    participant Rule as rules
+    Caller->>Core: give the config
+    Core->>Core: collect the keywords of the rules in the config
+    loop each file
+        Caller->>Caller: read the file, decide if it is text or binary
+        Caller->>Core: give the source
+        Core->>Core: look for the keywords if it is text
+        opt a rule has to run
+            Core->>Rule: run the rules
+            Rule-->>Core: report the secrets that are found
+        end
+        Core-->>Caller: result
+    end
+```
+
+If the lint takes long, worker threads also read files and look for the keywords. The rules run only on the main thread.
+
+The sections below describe each step. The detailed diagrams are in [Looking for keywords](#looking-for-keywords) and [Architecture and sequence diagrams](#architecture-and-sequence-diagrams).
+
 ### Creating a source
 
 A source (`SecretLintRawSource`) has the content as a string, the file path, the file extension, and the content type.
