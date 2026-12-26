@@ -218,6 +218,9 @@ The review for about every ten rules uses `--profile` and the same comparison. I
 
 `@secretlint/core/builtin` exports the lists `builtinRules`, `recommendedRules`, and `canaryRules`, the presets `presetRecommend` and `presetCanary`, and `getBuiltinRule(id)`, which returns the rule or preset for a full rule id, or `undefined`.
 
+`@secretlint/core/builtin/recommend` exports the part for the recommended preset: `recommendedRules`, `presetRecommend`, and `getRecommendedRule(id)`. It imports only the files of the recommended rules. Each rule is a file, and the time to load the files grows with the number of rules, so a run with the recommended preset does not load the other rules.
+`@secretlint/core/builtin` imports this module and exports the same objects, so a creator is the same object from both modules.
+
 Both presets are made by one `createPreset(id, rules)`. A preset has `meta.type: "preset"`, its list of rules as `rules`, and a `create()` that calls `context.registerRule()` for each rule in order.
 `@secretlint/core` matches each registered rule with the `rules` entries of the preset entry by rule id, and applies its `options`, `severity`, and `allowMessageIds`.
 A rule whose entry has `disabled: true` is not registered, in the same way as a top-level entry with `disabled: true`.
@@ -285,6 +288,7 @@ No diagram is needed: a preset is a list of rules, and its only interaction is `
 ## APIs and interfaces
 
 - `@secretlint/core/builtin`: `builtinRules`, `recommendedRules`, `canaryRules`, `presetRecommend`, `presetCanary`, `getBuiltinRule(id)`, and `builtinRuleIds`.
+- `@secretlint/core/builtin/recommend`: `recommendedRules`, `presetRecommend`, and `getRecommendedRule(id)`, without loading the other built-in rules.
 - `@secretlint/core/builtin/rules/<name>`: `creator` and `messages` of one rule.
 - `@secretlint/core/testing`: `createSnapshotTestCases(options)`, which returns the test cases of a snapshot directory.
 - `docs.url` of a rule: `https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/<name>.md`.

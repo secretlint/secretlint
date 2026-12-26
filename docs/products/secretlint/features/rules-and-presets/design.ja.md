@@ -218,6 +218,9 @@ planにないパターンは、キーワードを探す処理に登録されま�
 
 `@secretlint/core/builtin`は、ルールの一覧`builtinRules`、`recommendedRules`、`canaryRules`、プリセット`presetRecommend`と`presetCanary`、そして`getBuiltinRule(id)`をexportします。`getBuiltinRule(id)`は、完全なルールIDに対応するルールかプリセットを返し、見つからなければ`undefined`を返します。
 
+`@secretlint/core/builtin/recommend`は、このうちrecommendプリセットの分である`recommendedRules`、`presetRecommend`、`getRecommendedRule(id)`をexportします。importするのはrecommendプリセットのルールのファイルだけです。ルールは1つずつ別のファイルで、読み込む時間はルールの数に応じて増えるので、recommendプリセットでの実行ではほかのルールを読み込みません。
+`@secretlint/core/builtin`はこのモジュールをimportして同じオブジェクトをexportするので、どちらから取得しても同じcreatorになります。
+
 2つのプリセットは、どちらも同じ`createPreset(id, rules)`で作ります。プリセットは、`meta.type: "preset"`、ルールの一覧`rules`、各ルールについて順に`context.registerRule()`を呼ぶ`create()`を持ちます。
 `@secretlint/core`は、登録された各ルールをプリセットの項目の`rules`とルールIDで対応づけ、その`options`、`severity`、`allowMessageIds`を適用します。
 `disabled: true`を指定したルールは、最上位の項目で`disabled: true`を指定した場合と同じく、登録されません。
@@ -285,6 +288,7 @@ recommendプリセットに入れる予定のないルールは、`builtinRules`
 ## API・インターフェース
 
 - `@secretlint/core/builtin`: `builtinRules`、`recommendedRules`、`canaryRules`、`presetRecommend`、`presetCanary`、`getBuiltinRule(id)`、`builtinRuleIds`。
+- `@secretlint/core/builtin/recommend`: `recommendedRules`、`presetRecommend`、`getRecommendedRule(id)`。ほかの組み込みルールは読み込みません。
 - `@secretlint/core/builtin/rules/<name>`: 1つのルールの`creator`と`messages`。
 - `@secretlint/core/testing`: スナップショットのディレクトリからテストケースを作る`createSnapshotTestCases(options)`。
 - ルールの`docs.url`: `https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/<name>.md`。

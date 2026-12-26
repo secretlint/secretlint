@@ -138,6 +138,10 @@ import { creator as ruleUnkey } from "./rules/unkey/index.js";
 import { creator as ruleFilterComments } from "./rules/filter-comments/index.js";
 import { creator as ruleAzure } from "./rules/azure/index.js";
 import { creator as rulePattern } from "./rules/pattern/index.js";
+import { createPreset } from "./create-preset.js";
+import { presetRecommend, recommendedRules } from "./recommend.js";
+
+export { presetRecommend, recommendedRules };
 
 /**
  * Built-in rules of secretlint.
@@ -289,50 +293,6 @@ export const builtinRules: readonly SecretLintRuleCreator<unknown>[] = [
 ];
 
 /**
- * Rules of `@secretlint/secretlint-rule-preset-recommend`, in the order the preset registers them.
- */
-export const recommendedRules: readonly SecretLintRuleCreator<unknown>[] = [
-    ruleAws,
-    ruleGcp,
-    rulePrivatekey,
-    ruleNpm,
-    ruleBasicauth,
-    ruleSlack,
-    ruleSendgrid,
-    ruleShopify,
-    ruleStripe,
-    ruleGithub,
-    ruleGitlab,
-    ruleGrafana,
-    ruleOpenai,
-    ruleAnthropic,
-    ruleGroq,
-    ruleHuggingface,
-    ruleLinear,
-    ruleNotion,
-    rule1password,
-    ruleDatabaseConnectionString,
-    ruleHashicorpVault,
-    ruleVercel,
-    ruleDatabricks,
-    ruleDocker,
-    ruleFigma,
-    ruleCloudflare,
-    ruleTailscale,
-    ruleDigitalocean,
-    ruleDoppler,
-    ruleNuntiq,
-    rulePostman,
-    rulePypi,
-    ruleReplicate,
-    ruleRubygems,
-    ruleSentry,
-    ruleSupabase,
-    ruleTelegram,
-    ruleFilterComments,
-];
-
-/**
  * Built-in rules that are only in the canary preset, not in the recommended preset yet.
  * A new rule is added here first, and is moved to `recommendedRules` at a major release.
  */
@@ -448,29 +408,6 @@ export const canaryRules: readonly SecretLintRuleCreator<unknown>[] = [
     ruleFilterComments,
 ];
 
-const createPreset = (id: string, rules: readonly SecretLintRuleCreator<unknown>[]): SecretLintRulePresetCreator => {
-    return {
-        meta: {
-            id,
-            recommended: true,
-            type: "preset",
-        },
-        rules: [...rules],
-        create(context) {
-            rules.forEach((rule) => {
-                context.registerRule(rule);
-            });
-        },
-    };
-};
-
-/**
- * `@secretlint/secretlint-rule-preset-recommend`
- */
-export const presetRecommend: SecretLintRulePresetCreator = createPreset(
-    "@secretlint/secretlint-rule-preset-recommend",
-    recommendedRules,
-);
 /**
  * `@secretlint/secretlint-rule-preset-canary`
  */
