@@ -197,7 +197,7 @@ If a rule runs for every file, a large text file is not scanned in parts, becaus
 
 - **No rule runs for it.** The file is text, the scan returns `runsRules: false`, and the plan has `requiresKeyword`. The file gets a result without messages. A worker only writes the state "no messages".
 - **It is binary.** The main thread lints it with a source that reads the file when a rule reads its content. Most rules for binary files check only the file name, so most binary files are not read again. A worker only writes the state "binary", and the main thread lints the file after the workers end.
-- **It is text, and a rule may run for it.** The main thread lints it with `lintSource()`. A worker hands the file to the main thread: it copies the bytes into the memory of a batch, and after the 32 files it moves the batch to the main thread with the results of the scan. The memory is moved, not copied, and it is created only when there is a file to hand, because most claims have none. The main thread passes the result of the scan as `keywordScanResult`, so it does not detect the content type or check the lines again.
+- **It is text, and a rule may run for it.** The main thread lints it with `lintSource()`. A worker hands the file to the main thread: it copies the bytes into the memory of a batch, and moves the batch to the main thread with the results of the scan after the 32 files, or before the batch gets larger than 1MB. A file larger than 1MB is a batch by itself. The memory is moved, not copied, and it is created only when there is a file to hand, because most claims have none. The main thread passes the result of the scan as `keywordScanResult`, so it does not detect the content type or check the lines again.
 
 The check of the lines is in the worker because a keyword selects many more files than a pattern matches, and a line can be very long. If the main thread checked the lines, it would get every file that has a keyword, and it would be the limit.
 
@@ -206,7 +206,9 @@ The main thread does not read a text file that a worker read. This matters where
 A rule without keywords, such as a rule of patterns that a user writes, runs for every file. Then `requiresKeyword` is false, and the workers hand every text file. The reads, the scans, and the checks of the lines are still done by the workers, and the main thread runs the rules. In this case the main thread is the limit, because the rules run only there.
 
 Between its own claims, the main thread lets the messages of the workers arrive and lints the handed files first, because they hold memory.
-A worker waits before it claims files while the main thread has more than 256MB of handed bytes to lint. So the memory has a limit when the main thread is slower than the workers. Both threads count the size of the memory that is moved, not the size of the files in it, so the count returns to zero.
+It claims files only when no handed file is left. If it claimed files while the workers wait for it, it would read them and look for keywords by itself, although it is the slowest part.
+A worker waits before it claims files, and after it hands a batch in the middle of a claim, while the main thread has more than 32MB of handed bytes to lint. So the memory has a limit when the main thread is slower than the workers, as with a rule without keywords.
+The limit works only if a batch is small and its memory is freed soon. Without a limit of the batch, 32 large files in a row would be one batch that is much larger than the limit. The main thread frees the memory of a batch when it has linted the batch, because the garbage collector can free it much later, while the workers hand more. Both threads count the size of the memory that is moved, not the size of the files in it, so the count returns to zero.
 
 #### The number of threads
 

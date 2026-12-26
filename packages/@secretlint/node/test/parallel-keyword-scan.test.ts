@@ -11,6 +11,7 @@ import {
     createSharedScanBuffer,
     FILE_PART_SIZE,
     FileScanState,
+    MAX_BATCH_SIZE,
     type HandedFiles,
     openSharedScanState,
     scanFilesInWorker,
@@ -336,6 +337,31 @@ describe("parallel keyword scan", () => {
         // The main thread subtracts the size of the memory of each batch, so the worker adds the same number
         assert.strictEqual(pendingBytes, movedBytes);
         assert.ok(movedBytes > fileBytes);
+    });
+    it("should divide the files of a claim into batches by their size", async () => {
+        const plan = await loadPlan();
+        const sizes = [300, 300, 300, 400, 3000, 10].map((kilobytes) => kilobytes * 1024);
+        const filePathList = sizes.map((size, index) => {
+            const filePath = path.join(files.dir, `size-${index}.txt`);
+            fs.writeFileSync(filePath, String(index).repeat(size));
+            return filePath;
+        });
+        const { batches, pendingBytes } = scan({ requiresKeyword: false, filePathList }, plan);
+        // The fourth file does not fit in the first batch, and the file larger than a batch is alone
+        assert.deepStrictEqual(
+            batches.map((batch) => batch.files.map((file) => file.fileIndex)),
+            [[0, 1, 2], [3], [4], [5]],
+        );
+        for (const batch of batches) {
+            assert.ok(batch.files.length === 1 || batch.bytes.byteLength <= MAX_BATCH_SIZE);
+            for (const file of batch.files) {
+                assert.ok(contentOf(batch, file) === String(file.fileIndex).repeat(sizes[file.fileIndex] as number));
+            }
+        }
+        assert.strictEqual(
+            pendingBytes,
+            batches.reduce((total, batch) => total + batch.bytes.byteLength, 0),
+        );
     });
     it("should return the tests of lines of the worker with the profile", async () => {
         const { config } = await loadPackagesFromConfigDescriptor({

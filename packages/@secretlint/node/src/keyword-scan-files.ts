@@ -49,6 +49,11 @@ export const CLAIM_SIZE = 32;
 const INITIAL_BUFFER_SIZE = 64 * 1024;
 const INITIAL_BATCH_SIZE = 256 * 1024;
 /**
+ * A batch is handed before it gets larger than this size, so that a claim of large files is not one large batch.
+ * A file larger than this size is a batch by itself
+ */
+export const MAX_BATCH_SIZE = 1024 * 1024;
+/**
  * A file larger than this size is scanned in parts of this size, so a large file does not need memory of its size
  */
 export const FILE_PART_SIZE = 512 * 1024;
@@ -76,6 +81,10 @@ export type SharedScanState = {
      */
     addPendingBytes(bytes: number): void;
     /**
+     * true if the workers handed bytes that the main thread has not linted yet
+     */
+    hasPendingBytes(): boolean;
+    /**
      * Wait while the pending bytes are more than the limit. Only a worker thread can wait
      */
     waitForPendingBytes(limit: number): void;
@@ -93,6 +102,7 @@ export const openSharedScanState = (shared: SharedArrayBuffer, fileCount: number
             Atomics.add(header, PENDING_BYTES, bytes);
             Atomics.notify(header, PENDING_BYTES);
         },
+        hasPendingBytes: () => Atomics.load(header, PENDING_BYTES) > 0,
         waitForPendingBytes(limit) {
             while (true) {
                 const pending = Atomics.load(header, PENDING_BYTES);
@@ -351,7 +361,20 @@ export const scanFilesInWorker = (
         // It is created for the first file that is handed: most claims hand no file
         let batchBytes: Uint8Array<ArrayBuffer> | undefined;
         let batchLength = 0;
-        const files: HandedFiles["files"] = [];
+        let files: HandedFiles["files"] = [];
+        const handBatch = () => {
+            if (batchBytes === undefined) {
+                return;
+            }
+            const bytes = batchBytes.buffer;
+            // Count the memory that is moved, which can be more than the bytes of the files.
+            // The main thread subtracts the same number after it lints the batch
+            state.addPendingBytes(bytes.byteLength);
+            post({ type: "files", batch: { bytes, files } }, [bytes]);
+            batchBytes = undefined;
+            batchLength = 0;
+            files = [];
+        };
         for (let fileIndex = start; fileIndex < end; fileIndex++) {
             const filePath = pathOf(fileIndex);
             let content: ClaimedFile;
@@ -377,10 +400,17 @@ export const scanFilesInWorker = (
                 state.states[fileIndex] = FileScanState.NoMessages;
                 continue;
             }
+            if (batchLength > 0 && batchLength + byteLength > MAX_BATCH_SIZE) {
+                handBatch();
+                state.waitForPendingBytes(pendingBytesLimit);
+            }
             batchBytes ??= new Uint8Array(new ArrayBuffer(Math.max(INITIAL_BATCH_SIZE, byteLength)));
             if (batchLength + byteLength > batchBytes.length) {
+                // The files fit in the max size here, because a batch that does not fit is already handed
                 const grown = new Uint8Array(
-                    new ArrayBuffer(Math.max(batchBytes.length * 2, batchLength + byteLength)),
+                    new ArrayBuffer(
+                        Math.max(Math.min(batchBytes.length * 2, MAX_BATCH_SIZE), batchLength + byteLength),
+                    ),
                 );
                 grown.set(batchBytes.subarray(0, batchLength));
                 batchBytes = grown;
@@ -392,12 +422,6 @@ export const scanFilesInWorker = (
             batchLength += byteLength;
             state.states[fileIndex] = FileScanState.Handed;
         }
-        if (batchBytes !== undefined) {
-            const bytes = batchBytes.buffer;
-            // Count the memory that is moved, which can be more than the bytes of the files.
-            // The main thread subtracts the same number after it lints the batch
-            state.addPendingBytes(bytes.byteLength);
-            post({ type: "files", batch: { bytes, files } }, [bytes]);
-        }
+        handBatch();
     }
 };
