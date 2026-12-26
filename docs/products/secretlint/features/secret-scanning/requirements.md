@@ -342,16 +342,16 @@ The place where the rules run gets only the files that a rule runs for, so it do
 ##### A file is read once
 
 Reading files can be the largest part of the time, more than looking for keywords, depending on the machine.
-So reading is also done on several CPU cores, and a file is not read again in another place.
-Only a part of a file may be read again: when a rule runs for a very large text file, or when a rule reads the content of a binary file.
+So reading is also done on several CPU cores, and most files are read only once.
+Two kinds of files can be read again: a very large text file that a rule runs for, and a binary file whose content a rule reads.
 
 ##### The memory
 
 A CI runner and a container have a limit of memory, so the memory that the lint needs is kept small:
 
 - Using another CPU core does not need another copy of the list of files.
-- A large text file is not read into memory as a whole to look for keywords. The whole file is read when a rule runs for it, or when it has a very long line.
-- The content of a binary file is read as a whole only if a rule reads it.
+- A large text file is read as a whole only if a rule runs for it, or if it has a very long line.
+- A large binary file is read as a whole only if a rule reads its content.
 
 This does not change the results.
 It does not apply to the `mask-result` formatter, which needs the content of every file.

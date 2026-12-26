@@ -173,29 +173,34 @@ The core does not start workers by itself. A worker needs the URL of a script fi
 
 #### Reading and scanning the files
 
-The engine (`@secretlint/node`) lints files in one pass. The main thread and the workers share the paths of the files and a `SharedArrayBuffer` that has the index of the next file and one byte of state for each file.
-A thread claims the next 32 files with `Atomics.add`. Because the threads claim from one list, a thread that starts late or fails only handles fewer files, and no file is given to a thread ahead of time.
-The paths are also in a `SharedArrayBuffer`, as the UTF-8 bytes of all paths and the end of each path, and a worker decodes a path when it claims the file. A list of strings would be copied for each worker. A path that UTF-8 can not have, such as a path of Windows with a lone surrogate, is shared as an empty path, so the main thread lints that file.
+The engine (`@secretlint/node`) lints files in one pass. The main thread and the workers claim files from one list, read them in the same way, and only the main thread runs the rules.
 
-The main thread reads the files that it claims in the same way as a worker, with the same function, and calls `lintSource()` for a file that a rule may run for. So a large file is scanned in parts first, as described below, and a file is opened once.
+**Claim.** A thread claims the next 32 files with `Atomics.add`. Because the threads claim from one list, a thread that starts late or fails only handles fewer files, and no file is given to a thread ahead of time.
+The threads share two things in `SharedArrayBuffer`s, so that a worker does not have its own copy of the list:
 
-A worker does the part that narrows down. It reads a file into a buffer that it reuses, detects the content type from the bytes as the source creator does, and scans the file if it is text. Then it does one of three things.
+- The index of the next file, and one byte of state for each file.
+- The paths of the files as UTF-8. A path that UTF-8 can not have, such as a path of Windows with a lone surrogate, is shared as an empty path, and the main thread lints that file.
 
-- If no rule runs for the file, it only writes the state "no messages". This is the case when the file is text, the scan returns `runsRules: false`, and the plan has `requiresKeyword`. The file gets a result without messages, and nobody reads it again.
-- If the file is binary, it only writes the state "binary". The main thread lints the file after the workers end, with a source that reads the file when a rule reads `content` or `contentBytes`. Most rules for binary content decide from the file name, so most binary files are never read as a whole, and their bytes are not handed.
-- Otherwise it hands the file to the main thread: it copies the bytes into the memory of a batch, and when the 32 files are done it moves the batch to the main thread with the result of the scan. The memory is moved, not copied, and the main thread lints the file from these bytes with `lintSource({ source, keywordScanResult })`. It does not check the lines again. The memory of a batch is created for the first file that is handed, because most claims hand no file.
+**Read.** The main thread and the workers read a claimed file with the same function. It detects the content type from the bytes as the source creator does, and it keeps the memory of a thread small whatever the size of the file is.
 
-A text file larger than 512KB is scanned in parts of 512KB, by a worker and by the main thread. Each part ends after its last line feed, and the rest is moved to the start of the next part.
-If a rule runs for a part, or if a line is longer than a part, the same thread reads the whole file and handles it as any other file. This is rare, so the second read costs little.
-The memory for a whole large file is not kept for the next file. So the memory of a thread does not depend on the largest file that it has read.
-The content type is known from the first part, so a large binary file is not read further.
-If a rule runs for every file, a text file is not scanned in parts, because the rule needs the whole content.
+| File | What is read |
+| --- | --- |
+| Up to 512KB | The whole file, into a buffer that the thread reuses |
+| Larger, and text | Parts of 512KB, which are scanned for the keywords one by one. A part ends after its last line feed, and the rest is moved to the start of the next part |
+| Larger, and binary | The first part, which tells that the file is binary |
+
+A large text file is read again as a whole, into memory that is not kept, only if a rule runs for one of its parts or if a line is longer than a part. This is rare, so the second read costs little.
+If a rule runs for every file, a large text file is not scanned in parts, because the rule needs the whole content.
+
+**Lint.** What happens next depends on the file.
+
+- **No rule runs for it.** The file is text, the scan returns `runsRules: false`, and the plan has `requiresKeyword`. The file gets a result without messages. A worker only writes the state "no messages".
+- **It is binary.** The main thread lints it with a source that reads the file when a rule reads its content. Most rules for binary files check only the file name, so most binary files are not read again. A worker only writes the state "binary", and the main thread lints the file after the workers end.
+- **It is text, and a rule may run for it.** The main thread lints it with `lintSource()`. A worker hands the file to the main thread: it copies the bytes into the memory of a batch, and after the 32 files it moves the batch to the main thread with the results of the scan. The memory is moved, not copied, and it is created only when there is a file to hand, because most claims have none. The main thread passes the result of the scan as `keywordScanResult`, so it does not detect the content type or check the lines again.
 
 The check of the lines is in the worker because a keyword selects many more files than a pattern matches, and a line can be very long. If the main thread checked the lines, it would get every file that has a keyword, and it would be the limit.
-The content type is detected in the worker because it decides whether the worker scans the file, and the main thread does not detect it again.
 
-So a text file is read by the thread that claimed it, and the main thread does not read it again after a worker read it.
-This matters where reading is the main cost: on some machines, reading the files takes more than half of the time of the lint.
+The main thread does not read a text file that a worker read. This matters where reading is the main cost: on some machines, reading the files takes more than half of the time of the lint.
 
 A rule without keywords, such as a rule of patterns that a user writes, runs for every file. Then `requiresKeyword` is false, and the workers hand every text file. The reads, the scans, and the checks of the lines are still done by the workers, and the main thread runs the rules. In this case the main thread is the limit, because the rules run only there.
 
@@ -247,7 +252,7 @@ The bytes are given to rules because a rule that checks binary content needs the
 Before this, such a rule had to read the file again with `node:fs`, which does not work in browsers and makes the same rule give different results by environment.
 With the bytes on the source code object, a rule depends only on what the caller gives, which is how the core already treats the content.
 
-If the content type has keywords to look for, the core reads `source.contentBytes` once at the start of `lintSource()`, and the same value is used for the keyword scan and for the source code object. If it has none, which is the case for binary content, the core does not read the bytes by itself, and the source code object reads them from the source when a rule reads them.
+The core reads `source.contentBytes` once at the start of `lintSource()`, and uses the same value for the keyword scan and for the source code object. If there are no keywords to look for, as for binary content, it leaves the bytes to the rules: they are read from the source when a rule reads them.
 The bytes of the shared buffer of source-creator stay valid until `lintSource()` returns, because the engine waits for the result before it reads the next file and `lintSource()` waits for the rules that return a promise.
 So a rule can read `contentBytes` at any time during its handler, including after an `await`.
 A rule that keeps the bytes after the lint copies them, because the buffer is reused for the next file. The rules that Secretlint provides do not keep them.
@@ -358,7 +363,7 @@ A rule returns handlers, and the `file(source)` handler receives the source code
 ### `@secretlint/source-creator`
 
 `createRawSource(filePath)` reads a file into its own buffer. `createFileSourceReader()` returns a reader that reads files into one shared buffer; `contentBytes` of a source is `undefined` after the reader reads the next file, and reading `content` for the first time after that throws.
-`createLazyRawSource(filePath, contentType)` does not read the file. The file is read once, when `content` or `contentBytes` is read first. If the file can not be read, that access does not throw: the source has an empty content and calls `onReadError` with the error. A rule could catch an error that is thrown in its own code, and then nobody would know that the file was not checked. The engine reports the file as unreadable after the lint, whatever the rules did, and goes on with the other files. `lintSource()` does not read the bytes by itself when there is no keyword to look for, which is the case for binary content.
+`createLazyRawSource(filePath, contentType, onReadError)` returns a source that reads the file once, when `content` or `contentBytes` is read first. If the read fails, the content is empty and `onReadError` gets the error, and the engine reports the file as unreadable after the lint. The source does not throw, because a rule could catch the error and nobody would know that the file was not checked.
 
 ### `@secretlint/core/keyword-scan`
 

@@ -26,7 +26,7 @@ import { secretLintProfiler } from "@secretlint/profiler";
 import debug0 from "debug";
 import {
     CLAIM_SIZE,
-    type ClaimedFileContent,
+    type ClaimedFile,
     createClaimedFileReader,
     FileScanState,
     type HandedFiles,
@@ -388,15 +388,15 @@ const lintFiles = async ({
         const filePath = filePathList[fileIndex] as string;
         debug("executeOnFiles file: %s", filePath);
         const startTime = secretLintProfiler.isEnabled ? secretLintProfiler.now() : 0;
-        let content: ClaimedFileContent;
+        let content: ClaimedFile;
         try {
             content = readClaimedFile(filePath);
         } catch (error) {
             return createReadErrorResult(filePath, error);
         }
         if (secretLintProfiler.isEnabled) {
-            // A large file whose content is not needed was scanned in parts, and not read as a whole
-            const phase = typeof content === "string" ? "@core>keyword-scan" : "@node>read-file";
+            // "no-messages" is the result of the scan of a large file
+            const phase = content === "no-messages" ? "@core>keyword-scan" : "@node>read-file";
             secretLintProfiler.record(phase, undefined, startTime);
         }
         if (content === "no-messages") {
@@ -406,9 +406,9 @@ const lintFiles = async ({
             return lintBinaryFile(filePath);
         }
         // Start the lint in the same turn as the read: the next read reuses the memory of the content
-        const source = createRawSourceFromBytes(filePath, content);
+        const source = createRawSourceFromBytes(filePath, content, "text");
         const result = await lintSource({ source, options: lintOptions });
-        if (source.contentType === "text" && result.messages.length > 0) {
+        if (result.messages.length > 0) {
             contents.set(result.filePath, source.content);
         }
         return result;

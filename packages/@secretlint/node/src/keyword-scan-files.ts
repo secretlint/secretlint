@@ -144,13 +144,13 @@ const openSharedFilePaths = (shared: SharedFilePaths): { count: number; pathOf(f
 };
 
 /**
- * What a thread gets when it reads a file that it claimed. It is the content of the file,
- * or what the scan in parts tells about a large file whose content is not needed:
+ * What a thread gets when it reads a file that it claimed:
  *
- * - "no-messages": the file is text, and no rule runs for it
- * - "binary": the file is binary. Only its first part was read
+ * - The bytes, if the file is text and a rule may run for it
+ * - "no-messages", if the file is text and the scan in parts found that no rule runs for it
+ * - "binary", if the file is binary. Most rules for binary files check only the file name, so nobody needs the bytes yet
  */
-export type ClaimedFileContent = Buffer | "no-messages" | "binary";
+export type ClaimedFile = Buffer | "no-messages" | "binary";
 /**
  * Read the file into the buffer from `length`, until the buffer is full or the file ends.
  * Return the number of the bytes that the buffer has
@@ -173,7 +173,7 @@ const fillBuffer = (fd: number, buffer: Buffer, length: number, position: number
  *
  * - A file up to {@link FILE_PART_SIZE} is read into a buffer that is reused:
  *   the content is available until the next file is read
- * - A larger file is scanned for the keywords in parts. It is read as a whole, into its own memory,
+ * - A larger text file is scanned for the keywords in parts. It is read as a whole, into its own memory,
  *   only if a rule may run for it. So the memory of a thread does not depend on the largest file that it has read
  */
 export const createClaimedFileReader = ({
@@ -182,7 +182,7 @@ export const createClaimedFileReader = ({
 }: {
     plan: KeywordScanPlan;
     getScanner: () => KeywordScanner;
-}): ((filePath: string) => ClaimedFileContent) => {
+}): ((filePath: string) => ClaimedFile) => {
     // The memory of the parts. It is created for the first large file
     let part: Buffer | undefined;
     /**
@@ -255,7 +255,8 @@ export const createClaimedFileReader = ({
             if (buffer.length <= FILE_PART_SIZE) {
                 sharedBuffer = buffer;
             }
-            return buffer.subarray(0, length);
+            const content = buffer.subarray(0, length);
+            return detectContentType(filePath, content) === "binary" ? "binary" : content;
         } finally {
             fs.closeSync(fd);
         }
@@ -353,7 +354,7 @@ export const scanFilesInWorker = (
         const files: HandedFiles["files"] = [];
         for (let fileIndex = start; fileIndex < end; fileIndex++) {
             const filePath = pathOf(fileIndex);
-            let content: ClaimedFileContent;
+            let content: ClaimedFile;
             try {
                 content = readFile(filePath);
             } catch {
@@ -365,9 +366,7 @@ export const scanFilesInWorker = (
                 state.states[fileIndex] = FileScanState.NoMessages;
                 continue;
             }
-            // The plan is for the text content type, so a binary file is not scanned.
-            // Its bytes are not handed, because most rules for binary files check the file name first
-            if (content === "binary" || detectContentType(filePath, content) === "binary") {
+            if (content === "binary") {
                 state.states[fileIndex] = FileScanState.Binary;
                 continue;
             }

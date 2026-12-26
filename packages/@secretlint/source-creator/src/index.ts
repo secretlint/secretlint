@@ -30,30 +30,36 @@ const defineContentBytes = (
         configurable: true,
     });
 };
-export const createRawSource = async (filePath: string): Promise<SecretLintRawSource> => {
-    // Use readFileSync instead of fs/promises's readFile.
-    // fs/promises's readFile needs several round trips to the thread pool (open, fstat, read, close) per file,
-    // and it is much slower than readFileSync when reading many small files.
-    // https://github.com/nodejs/node/issues/37583
-    const buffer = fs.readFileSync(filePath);
-    const contentType = detectContentType(filePath, buffer);
-    // Decoding the content as UTF-8 costs more than scanning the bytes for the keywords of the rules,
-    // and most files have no keyword. So pass the bytes, and decode them lazily when `content` is accessed.
+/**
+ * Create a source that gets its bytes from `getBuffer`.
+ * Decoding the content as UTF-8 costs more than scanning the bytes for the keywords of the rules,
+ * and most files have no keyword. So the bytes are decoded when `content` is accessed first.
+ */
+const createSourceOfBuffer = (
+    filePath: string,
+    contentType: SecretLintRawSource["contentType"],
+    getBuffer: () => Buffer,
+): SecretLintRawSource => {
     let decodedContent: string | undefined;
     return defineContentBytes(
         {
             filePath,
             get content(): string {
-                if (decodedContent === undefined) {
-                    decodedContent = buffer.toString();
-                }
+                decodedContent ??= getBuffer().toString();
                 return decodedContent;
             },
             ext: path.extname(filePath),
             contentType,
         },
-        () => buffer,
+        getBuffer,
     );
+};
+export const createRawSource = async (filePath: string): Promise<SecretLintRawSource> => {
+    // Use readFileSync instead of fs/promises's readFile.
+    // fs/promises's readFile needs several round trips to the thread pool (open, fstat, read, close) per file,
+    // and it is much slower than readFileSync when reading many small files.
+    // https://github.com/nodejs/node/issues/37583
+    return createRawSourceFromBytes(filePath, fs.readFileSync(filePath));
 };
 
 /**
@@ -68,30 +74,15 @@ export const createRawSourceFromBytes = (
     const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     // The caller passes the content type if it detected the type from the same bytes
     const contentType = detectedContentType ?? detectContentType(filePath, buffer);
-    let decodedContent: string | undefined;
-    return defineContentBytes(
-        {
-            filePath,
-            get content(): string {
-                if (decodedContent === undefined) {
-                    decodedContent = buffer.toString();
-                }
-                return decodedContent;
-            },
-            ext: path.extname(filePath),
-            contentType,
-        },
-        () => buffer,
-    );
+    return createSourceOfBuffer(filePath, contentType, () => buffer);
 };
 
 /**
  * Create the source of a file whose content type is already known, without reading the file.
- * The file is read once, when `content` or `contentBytes` is accessed first.
+ * The file is read once, when a rule accesses `content` or `contentBytes` first.
  *
- * That access does not throw if the file can not be read: a rule could catch the error, and nobody would know
- * that the file was not checked. The source calls `onReadError` with the error instead, and has an empty content.
- * The caller reports the file after the lint.
+ * If the read fails, the content is empty and `onReadError` gets the error, so that the caller can report the file.
+ * The access does not throw, because a rule could catch the error and nobody would know that the file was not checked.
  */
 export const createLazyRawSource = (
     filePath: string,
@@ -99,7 +90,7 @@ export const createLazyRawSource = (
     onReadError: (error: unknown) => void,
 ): SecretLintRawSource => {
     let buffer: Buffer | undefined;
-    const readBuffer = (): Buffer => {
+    return createSourceOfBuffer(filePath, contentType, () => {
         if (buffer === undefined) {
             try {
                 buffer = fs.readFileSync(filePath);
@@ -109,20 +100,7 @@ export const createLazyRawSource = (
             }
         }
         return buffer;
-    };
-    let decodedContent: string | undefined;
-    return defineContentBytes(
-        {
-            filePath,
-            get content(): string {
-                decodedContent ??= readBuffer().toString();
-                return decodedContent;
-            },
-            ext: path.extname(filePath),
-            contentType,
-        },
-        readBuffer,
-    );
+    });
 };
 
 /**
