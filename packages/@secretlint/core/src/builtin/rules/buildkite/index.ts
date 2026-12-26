@@ -6,6 +6,10 @@ export const messages = {
         en: (props: { TOKEN: string }) => `found Buildkite API access token: ${props.TOKEN}`,
         ja: (props: { TOKEN: string }) => `BuildkiteのAPIアクセストークン: ${props.TOKEN} がみつかりました`,
     },
+    BUILDKITE_TOKEN: {
+        en: (props: { TOKEN: string }) => `found Buildkite token: ${props.TOKEN}`,
+        ja: (props: { TOKEN: string }) => `Buildkiteのトークン: ${props.TOKEN} がみつかりました`,
+    },
 };
 
 export type Options = {
@@ -45,6 +49,42 @@ export const creator: SecretLintRuleCreator<Options> = {
                 const t = context.createTranslator(messages);
                 context.report({
                     message: t("BUILDKITE_API_ACCESS_TOKEN", { TOKEN: match.text }),
+                    range: match.range,
+                });
+            },
+        },
+        {
+            // Other Buildkite tokens, such as the ones of agents, clusters, and packages.
+            // The prefixes are the ones of the official redactor. The longest token in the docs has 333 characters after the prefix, and job acquisition tokens are JWTs.
+            // https://github.com/buildkite/agent/blob/11987879900ddc8e83d86862b951d3219b0f0275/internal/redact/redact.go
+            pattern:
+                /(?<![\p{L}\p{N}_])bk(?:aa|jat|aj|ar|awi|ur|tx|cqt|ct|pt|rt|tr|at|pat|ps|wi)_[A-Za-z0-9_.-]{37,2047}[A-Za-z0-9_-](?![A-Za-z0-9_-])/gu,
+            keywords: [
+                "bkaa_",
+                "bkjat_",
+                "bkaj_",
+                "bkar_",
+                "bkawi_",
+                "bkur_",
+                "bktx_",
+                "bkcqt_",
+                "bkct_",
+                "bkpt_",
+                "bkrt_",
+                "bktr_",
+                "bkat_",
+                "bkpat_",
+                "bkps_",
+                "bkwi_",
+            ],
+            scope: "line",
+            report(match, context) {
+                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("BUILDKITE_TOKEN", { TOKEN: match.text }),
                     range: match.range,
                 });
             },

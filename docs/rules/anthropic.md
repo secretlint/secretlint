@@ -37,6 +37,12 @@ Anthropic Admin API key is detected. The key is `sk-ant-admin01-` and 95 charact
 
 - [Admin API | Claude Docs](https://platform.claude.com/docs/en/manage-claude/admin-api)
 
+### ANTHROPIC_OAUTH_TOKEN
+
+Anthropic OAuth token is detected. An access token starts with `sk-ant-oat01-`, and a refresh token starts with `sk-ant-ort01-`. Both have 95 characters that end with `AA` after the prefix.
+
+- [Workload identity federation reference | Claude Docs](https://platform.claude.com/docs/en/manage-claude/wif-reference)
+
 ## Options
 
 - `allows: string[]`

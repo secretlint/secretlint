@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.oauth-secret/input.txt",
+    "messages": [
+        {
+            "message": "found Databricks OAuth secret: dose22ecff61f8b43f09433dfe09cf9967da",
+            "range": [
+                25,
+                61
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-databricks",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 25
+                },
+                "end": {
+                    "line": 1,
+                    "column": 61
+                }
+            },
+            "severity": "error",
+            "messageId": "DATABRICKS_OAUTH_SECRET",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/databricks.md#DATABRICKS_OAUTH_SECRET",
+            "data": {
+                "SECRET": "dose22ecff61f8b43f09433dfe09cf9967da"
+            }
+        }
+    ],
+    "sourceContent": "DATABRICKS_CLIENT_SECRET=dose22ecff61f8b43f09433dfe09cf9967da\n",
+    "sourceContentType": "text"
+}

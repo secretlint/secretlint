@@ -38,6 +38,14 @@ AWS's Access key is credential data. It should be private.
 
 [git-secrets](https://github.com/awslabs/git-secrets) detect it as secret.
 
+### AWSBedrockAPIKey
+> found Amazon Bedrock API key: {{KEY}}
+
+[Amazon Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html) is a bearer token of Amazon Bedrock. The rule detects both types:
+
+- Long-term keys: `ABSK` followed by 109 or more characters of Base64
+- Short-term keys: `bedrock-api-key-` followed by the Base64 of a presigned URL
+
 ## Options
 
 - `allows: string[]`

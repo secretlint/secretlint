@@ -1,0 +1,407 @@
+{
+    "filePath": "[SNAPSHOT]/ng.other-tokens/input.txt",
+    "messages": [
+        {
+            "message": "found Buildkite token: bkaa_mwhkeOxDMiw9iAAzmDIAtW9RKRA8C2NSXqOleeLu0w8-wVwesYZPDbCCZkqO0ORrZK3Y0m9yUaZ",
+            "range": [
+                18,
+                98
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 18
+                },
+                "end": {
+                    "line": 1,
+                    "column": 98
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_TOKEN",
+            "data": {
+                "TOKEN": "bkaa_mwhkeOxDMiw9iAAzmDIAtW9RKRA8C2NSXqOleeLu0w8-wVwesYZPDbCCZkqO0ORrZK3Y0m9yUaZ"
+            }
+        },
+        {
+            "message": "found Buildkite token: bkjat_p33xZqZecoDckyYb3rFaRCtvjq5ymsi7vhN3eQezt4BxwuRjc1U23",
+            "range": [
+                117,
+                176
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 18
+                },
+                "end": {
+                    "line": 2,
+                    "column": 77
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_TOKEN",
+            "data": {
+                "TOKEN": "bkjat_p33xZqZecoDckyYb3rFaRCtvjq5ymsi7vhN3eQezt4BxwuRjc1U23"
+            }
+        },
+        {
+            "message": "found Buildkite token: bkaj_DcqjSkWgCwpSOq5fGEF9bVLD6ROTy8_zdtvaKNIAG6PDnUAgrM0GTfOqXypyOVdQjsHFWRm5Rg4KMfnptHs08QeyUQNQJBc3mBLgmYVytHDYkydoBPRz3vTcj7ilx9VVgQMvLV4SB50DSyGwK4t0kMuPi2xOcWwvT_BL-2KDZiw_Yg2EDFRRpbAw7INWtah1NB84fhYpm_Y2iCv8y3YZf158eLr0PtlMHMFeZrSGqjqkpcXYwAxAendUr1yQNg4c9wPHLgb_3s6-Z3AfRqR1I3gxUC0Tj8vX1ZNmQtG77DYYnPiSTfyHPPi4ePdnZAlf99vUgQskfVwqs",
+            "range": [
+                195,
+                533
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 3,
+                    "column": 18
+                },
+                "end": {
+                    "line": 3,
+                    "column": 356
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_TOKEN",
+            "data": {
+                "TOKEN": "bkaj_DcqjSkWgCwpSOq5fGEF9bVLD6ROTy8_zdtvaKNIAG6PDnUAgrM0GTfOqXypyOVdQjsHFWRm5Rg4KMfnptHs08QeyUQNQJBc3mBLgmYVytHDYkydoBPRz3vTcj7ilx9VVgQMvLV4SB50DSyGwK4t0kMuPi2xOcWwvT_BL-2KDZiw_Yg2EDFRRpbAw7INWtah1NB84fhYpm_Y2iCv8y3YZf158eLr0PtlMHMFeZrSGqjqkpcXYwAxAendUr1yQNg4c9wPHLgb_3s6-Z3AfRqR1I3gxUC0Tj8vX1ZNmQtG77DYYnPiSTfyHPPi4ePdnZAlf99vUgQskfVwqs"
+            }
+        },
+        {
+            "message": "found Buildkite token: bkar_StdeskH5xj6vAdljVtbqDaRSWlOLLhnIj6RKC_vAsqeN2nEQFEpvawGvGJIbYrs2zx4hwhase",
+            "range": [
+                552,
+                630
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 4,
+                    "column": 18
+                },
+                "end": {
+                    "line": 4,
+                    "column": 96
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_TOKEN",
+            "data": {
+                "TOKEN": "bkar_StdeskH5xj6vAdljVtbqDaRSWlOLLhnIj6RKC_vAsqeN2nEQFEpvawGvGJIbYrs2zx4hwhase"
+            }
+        },
+        {
+            "message": "found Buildkite token: bkawi_OEy3mOMJsBxZ978StEtIbymMcVtJFzYv5qETn-eJQPJv8TZOxCD5xkOGnmvrnmc7vrerZ7tY5",
+            "range": [
+                649,
+                728
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 5,
+                    "column": 18
+                },
+                "end": {
+                    "line": 5,
+                    "column": 97
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_TOKEN",
+            "data": {
+                "TOKEN": "bkawi_OEy3mOMJsBxZ978StEtIbymMcVtJFzYv5qETn-eJQPJv8TZOxCD5xkOGnmvrnmc7vrerZ7tY5"
+            }
+        },
+        {
+            "message": "found Buildkite token: bkur_NSx90pVzMLtUBNOf0RkyiE4Pop0gfJu0_1B9neQrZzogth6EvhtFjvsQsKFliB1U560qhzrO6",
+            "range": [
+                747,
+                825
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 6,
+                    "column": 18
+                },
+                "end": {
+                    "line": 6,
+                    "column": 96
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_TOKEN",
+            "data": {
+                "TOKEN": "bkur_NSx90pVzMLtUBNOf0RkyiE4Pop0gfJu0_1B9neQrZzogth6EvhtFjvsQsKFliB1U560qhzrO6"
+            }
+        },
+        {
+            "message": "found Buildkite token: bktx_0ThL-FtssfhsNsyIdMPwktulIYdzu32lgPl8Idva_vU2MW8xQe6Je-o-JqRXF2gWjvP4S7ydm",
+            "range": [
+                844,
+                922
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 7,
+                    "column": 18
+                },
+                "end": {
+                    "line": 7,
+                    "column": 96
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_TOKEN",
+            "data": {
+                "TOKEN": "bktx_0ThL-FtssfhsNsyIdMPwktulIYdzu32lgPl8Idva_vU2MW8xQe6Je-o-JqRXF2gWjvP4S7ydm"
+            }
+        },
+        {
+            "message": "found Buildkite token: bkcqt_urLUL-EeJxiVMRuzvH6yBGzef2GIgzjnDaWHMy2AtfFr8adS1xUTbxbF6bVNp_xuEqhkuPChB",
+            "range": [
+                941,
+                1020
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 8,
+                    "column": 18
+                },
+                "end": {
+                    "line": 8,
+                    "column": 97
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_TOKEN",
+            "data": {
+                "TOKEN": "bkcqt_urLUL-EeJxiVMRuzvH6yBGzef2GIgzjnDaWHMy2AtfFr8adS1xUTbxbF6bVNp_xuEqhkuPChB"
+            }
+        },
+        {
+            "message": "found Buildkite token: bkct_qN5VTQeGOg5GdJ0i-zoOTm1smJrZAPQaGOw0Il3JVaLL7Ekbeapp6z4-zuBW1HzCKJLHpXL0c",
+            "range": [
+                1039,
+                1117
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 9,
+                    "column": 18
+                },
+                "end": {
+                    "line": 9,
+                    "column": 96
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_TOKEN",
+            "data": {
+                "TOKEN": "bkct_qN5VTQeGOg5GdJ0i-zoOTm1smJrZAPQaGOw0Il3JVaLL7Ekbeapp6z4-zuBW1HzCKJLHpXL0c"
+            }
+        },
+        {
+            "message": "found Buildkite token: bkpt_gU2LBg1f3acpSPiCM74Ma_HqFx7EbwYKUwRjfFcUTvuldO-iUyH0_cQki_lov77hLgd8ze8HhZB4q5Jdb4xeKtdUwULiLxJQMGYfNSBbEiyQNfjrgWUzK1I9mONv0IXfQPmS7i4GuHfxApY3fjLxrb3TJXGSYP5udjvXv3uXaKHN0AlyIjtSj2UFTPlZ5WmdKWXu2UU",
+            "range": [
+                1136,
+                1340
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 10,
+                    "column": 18
+                },
+                "end": {
+                    "line": 10,
+                    "column": 222
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_TOKEN",
+            "data": {
+                "TOKEN": "bkpt_gU2LBg1f3acpSPiCM74Ma_HqFx7EbwYKUwRjfFcUTvuldO-iUyH0_cQki_lov77hLgd8ze8HhZB4q5Jdb4xeKtdUwULiLxJQMGYfNSBbEiyQNfjrgWUzK1I9mONv0IXfQPmS7i4GuHfxApY3fjLxrb3TJXGSYP5udjvXv3uXaKHN0AlyIjtSj2UFTPlZ5WmdKWXu2UU"
+            }
+        },
+        {
+            "message": "found Buildkite token: bkrt_S_mUXYSaE9Ak4GEqfCTfTS_aU7-Zu5Aldrx-vwtGNz1kf01jYnftV8T2MoEgu-bKhVcnv_vKu",
+            "range": [
+                1360,
+                1438
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 11,
+                    "column": 19
+                },
+                "end": {
+                    "line": 11,
+                    "column": 97
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_TOKEN",
+            "data": {
+                "TOKEN": "bkrt_S_mUXYSaE9Ak4GEqfCTfTS_aU7-Zu5Aldrx-vwtGNz1kf01jYnftV8T2MoEgu-bKhVcnv_vKu"
+            }
+        },
+        {
+            "message": "found Buildkite token: bktr_lT_OUV6BzCQN8xO6yipLKXiZkLhlasJFF7St-AE-wy0exq95dTJFUwkg00jJupfL8tJ7vxe2f",
+            "range": [
+                1458,
+                1536
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 12,
+                    "column": 19
+                },
+                "end": {
+                    "line": 12,
+                    "column": 97
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_TOKEN",
+            "data": {
+                "TOKEN": "bktr_lT_OUV6BzCQN8xO6yipLKXiZkLhlasJFF7St-AE-wy0exq95dTJFUwkg00jJupfL8tJ7vxe2f"
+            }
+        },
+        {
+            "message": "found Buildkite token: bkat_HMwmINQ00oPrb2rchGtBoR7ZrrMhrv7lBBvXZ6qZRsQfl8tjK7OgKKaOqI561CaX1NsNEgMRM",
+            "range": [
+                1556,
+                1634
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 13,
+                    "column": 19
+                },
+                "end": {
+                    "line": 13,
+                    "column": 97
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_TOKEN",
+            "data": {
+                "TOKEN": "bkat_HMwmINQ00oPrb2rchGtBoR7ZrrMhrv7lBBvXZ6qZRsQfl8tjK7OgKKaOqI561CaX1NsNEgMRM"
+            }
+        },
+        {
+            "message": "found Buildkite token: bkpat_brXNHKIfUyQRFt5g3RYdsMQWXjDI_8d6PhMGn_gyrB6OvgyqM0Exw2",
+            "range": [
+                1654,
+                1714
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 14,
+                    "column": 19
+                },
+                "end": {
+                    "line": 14,
+                    "column": 79
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_TOKEN",
+            "data": {
+                "TOKEN": "bkpat_brXNHKIfUyQRFt5g3RYdsMQWXjDI_8d6PhMGn_gyrB6OvgyqM0Exw2"
+            }
+        },
+        {
+            "message": "found Buildkite token: bkps_22UrqldIAt0w7lrtO_UNyi6Nd8pBZW_J_f1hsrHEfKzBxZeQu-ZrBXBm7ewE3irt",
+            "range": [
+                1734,
+                1803
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 15,
+                    "column": 19
+                },
+                "end": {
+                    "line": 15,
+                    "column": 88
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_TOKEN",
+            "data": {
+                "TOKEN": "bkps_22UrqldIAt0w7lrtO_UNyi6Nd8pBZW_J_f1hsrHEfKzBxZeQu-ZrBXBm7ewE3irt"
+            }
+        },
+        {
+            "message": "found Buildkite token: bkwi_C7VrNKTJi3MCeom1MTeoCMSg_nn29m5Omn9wuLapM928xpOuSjgWU_eHwYb9FB_y1mAD4kHYb",
+            "range": [
+                1823,
+                1901
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-buildkite",
+            "loc": {
+                "start": {
+                    "line": 16,
+                    "column": 19
+                },
+                "end": {
+                    "line": 16,
+                    "column": 97
+                }
+            },
+            "severity": "error",
+            "messageId": "BUILDKITE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md#BUILDKITE_TOKEN",
+            "data": {
+                "TOKEN": "bkwi_C7VrNKTJi3MCeom1MTeoCMSg_nn29m5Omn9wuLapM928xpOuSjgWU_eHwYb9FB_y1mAD4kHYb"
+            }
+        }
+    ],
+    "sourceContent": "BUILDKITE_TOKEN_0=bkaa_mwhkeOxDMiw9iAAzmDIAtW9RKRA8C2NSXqOleeLu0w8-wVwesYZPDbCCZkqO0ORrZK3Y0m9yUaZ\nBUILDKITE_TOKEN_1=bkjat_p33xZqZecoDckyYb3rFaRCtvjq5ymsi7vhN3eQezt4BxwuRjc1U23\nBUILDKITE_TOKEN_2=bkaj_DcqjSkWgCwpSOq5fGEF9bVLD6ROTy8_zdtvaKNIAG6PDnUAgrM0GTfOqXypyOVdQjsHFWRm5Rg4KMfnptHs08QeyUQNQJBc3mBLgmYVytHDYkydoBPRz3vTcj7ilx9VVgQMvLV4SB50DSyGwK4t0kMuPi2xOcWwvT_BL-2KDZiw_Yg2EDFRRpbAw7INWtah1NB84fhYpm_Y2iCv8y3YZf158eLr0PtlMHMFeZrSGqjqkpcXYwAxAendUr1yQNg4c9wPHLgb_3s6-Z3AfRqR1I3gxUC0Tj8vX1ZNmQtG77DYYnPiSTfyHPPi4ePdnZAlf99vUgQskfVwqs\nBUILDKITE_TOKEN_3=bkar_StdeskH5xj6vAdljVtbqDaRSWlOLLhnIj6RKC_vAsqeN2nEQFEpvawGvGJIbYrs2zx4hwhase\nBUILDKITE_TOKEN_4=bkawi_OEy3mOMJsBxZ978StEtIbymMcVtJFzYv5qETn-eJQPJv8TZOxCD5xkOGnmvrnmc7vrerZ7tY5\nBUILDKITE_TOKEN_5=bkur_NSx90pVzMLtUBNOf0RkyiE4Pop0gfJu0_1B9neQrZzogth6EvhtFjvsQsKFliB1U560qhzrO6\nBUILDKITE_TOKEN_6=bktx_0ThL-FtssfhsNsyIdMPwktulIYdzu32lgPl8Idva_vU2MW8xQe6Je-o-JqRXF2gWjvP4S7ydm\nBUILDKITE_TOKEN_7=bkcqt_urLUL-EeJxiVMRuzvH6yBGzef2GIgzjnDaWHMy2AtfFr8adS1xUTbxbF6bVNp_xuEqhkuPChB\nBUILDKITE_TOKEN_8=bkct_qN5VTQeGOg5GdJ0i-zoOTm1smJrZAPQaGOw0Il3JVaLL7Ekbeapp6z4-zuBW1HzCKJLHpXL0c\nBUILDKITE_TOKEN_9=bkpt_gU2LBg1f3acpSPiCM74Ma_HqFx7EbwYKUwRjfFcUTvuldO-iUyH0_cQki_lov77hLgd8ze8HhZB4q5Jdb4xeKtdUwULiLxJQMGYfNSBbEiyQNfjrgWUzK1I9mONv0IXfQPmS7i4GuHfxApY3fjLxrb3TJXGSYP5udjvXv3uXaKHN0AlyIjtSj2UFTPlZ5WmdKWXu2UU\nBUILDKITE_TOKEN_10=bkrt_S_mUXYSaE9Ak4GEqfCTfTS_aU7-Zu5Aldrx-vwtGNz1kf01jYnftV8T2MoEgu-bKhVcnv_vKu\nBUILDKITE_TOKEN_11=bktr_lT_OUV6BzCQN8xO6yipLKXiZkLhlasJFF7St-AE-wy0exq95dTJFUwkg00jJupfL8tJ7vxe2f\nBUILDKITE_TOKEN_12=bkat_HMwmINQ00oPrb2rchGtBoR7ZrrMhrv7lBBvXZ6qZRsQfl8tjK7OgKKaOqI561CaX1NsNEgMRM\nBUILDKITE_TOKEN_13=bkpat_brXNHKIfUyQRFt5g3RYdsMQWXjDI_8d6PhMGn_gyrB6OvgyqM0Exw2\nBUILDKITE_TOKEN_14=bkps_22UrqldIAt0w7lrtO_UNyi6Nd8pBZW_J_f1hsrHEfKzBxZeQu-ZrBXBm7ewE3irt\nBUILDKITE_TOKEN_15=bkwi_C7VrNKTJi3MCeom1MTeoCMSg_nn29m5Omn9wuLapM928xpOuSjgWU_eHwYb9FB_y1mAD4kHYb\n",
+    "sourceContentType": "text"
+}
