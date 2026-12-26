@@ -23,7 +23,7 @@ Via `.secretlintrc.json`
 
 ### FLUTTERWAVE_SECRET_KEY
 
-Flutterwave secret key is detected. The format is `FLWSECK-` (live) or `FLWSECK_TEST-` (test) followed by 32 alphanumeric characters and `-X`.
+Flutterwave secret key is detected. The format is `FLWSECK-` (live) or `FLWSECK_TEST-` (test) followed by 32 alphanumeric characters and `-X`. `-`, 10 or 11 hexadecimal characters, and `vt` can be before `-X`.
 
 **NG** examples (`****` is the rest of the token):
 
