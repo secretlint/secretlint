@@ -19,8 +19,8 @@ catalogs:
       specifier: ^4.1.13
       version: 4.1.13
     '@types/node':
-      specifier: ^25.9.9
-      version: 25.9.9
+      specifier: ^25.9.13
+      version: 25.9.13
     '@types/picomatch':
       specifier: ^4.0.3
       version: 4.0.3
@@ -37,8 +37,8 @@ catalogs:
       specifier: ^5.0.0
       version: 5.0.0
     js-yaml:
-      specifier: ^5.5.0
-      version: 5.5.0
+      specifier: ^5.5.1
+      version: 5.6.1
     lint-staged:
       specifier: ^16.4.0
       version: 16.4.0
@@ -55,8 +55,8 @@ catalogs:
       specifier: ^1.94.0
       version: 1.94.0
     oxlint-tsgolint:
-      specifier: ^7.0.2007
-      version: 7.0.2007
+      specifier: ^7.0.2009
+      version: 7.1.2000
     picomatch:
       specifier: ^4.0.7
       version: 4.0.7
@@ -94,19 +94,19 @@ importers:
         version: 0.79.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.94.0(oxlint-tsgolint@7.0.2007)
+        version: 1.94.0(oxlint-tsgolint@7.1.2000)
       oxlint-tsgolint:
         specifier: 'catalog:'
-        version: 7.0.2007
+        version: 7.1.2000
       scaffdog:
         specifier: 'catalog:'
-        version: 4.1.0(@types/node@25.9.9)
+        version: 4.1.0(@types/node@25.9.13)
       turbo:
         specifier: 'catalog:'
         version: 2.11.11
       vitest:
         specifier: 'catalog:'
-        version: 4.1.12(@types/node@25.9.9)(vite@7.3.8(@types/node@25.9.9)(jiti@1.21.7)(yaml@2.8.3))
+        version: 4.1.12(@types/node@25.9.13)(vite@7.3.8(@types/node@25.9.13)(jiti@1.21.7)(yaml@2.8.3))
 
   e2e/core-browser:
     devDependencies:
@@ -121,13 +121,13 @@ importers:
         version: link:../../packages/@secretlint/types
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
       vite:
         specifier: 'catalog:'
-        version: 7.3.8(@types/node@25.9.9)(jiti@1.21.7)(yaml@2.8.3)
+        version: 7.3.8(@types/node@25.9.13)(jiti@1.21.7)(yaml@2.8.3)
 
   examples/benchmark:
     dependencies:
@@ -161,7 +161,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -198,7 +198,7 @@ importers:
         version: 4.1.13
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -232,7 +232,7 @@ importers:
         version: 4.1.13
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       '@types/picomatch':
         specifier: 'catalog:'
         version: 4.0.3
@@ -259,14 +259,14 @@ importers:
         version: 4.4.3
       js-yaml:
         specifier: 'catalog:'
-        version: 5.5.0
+        version: 5.6.1
     devDependencies:
       '@types/debug':
         specifier: 'catalog:'
         version: 4.1.13
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       escape-string-regexp:
         specifier: 'catalog:'
         version: 5.0.0
@@ -285,7 +285,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -322,7 +322,7 @@ importers:
         version: 4.1.13
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -331,7 +331,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -340,7 +340,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -356,7 +356,7 @@ importers:
         version: link:../types
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       escape-string-regexp:
         specifier: 'catalog:'
         version: 5.0.0
@@ -375,7 +375,7 @@ importers:
         version: link:../tester
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -388,7 +388,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -401,7 +401,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -417,7 +417,7 @@ importers:
         version: link:../tester
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -439,7 +439,7 @@ importers:
         version: link:../tester
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -451,14 +451,14 @@ importers:
         version: link:../types
       js-yaml:
         specifier: 'catalog:'
-        version: 5.5.0
+        version: 5.6.1
     devDependencies:
       '@secretlint/tester':
         specifier: workspace:*
         version: link:../tester
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -477,7 +477,7 @@ importers:
         version: link:../tester
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -490,7 +490,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -512,7 +512,7 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -521,19 +521,19 @@ importers:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
       vitest:
         specifier: 'catalog:'
-        version: 4.1.12(@types/node@25.9.9)(vite@7.3.8(@types/node@25.9.9)(jiti@1.21.7)(yaml@2.8.3))
+        version: 4.1.12(@types/node@25.9.13)(vite@7.3.8(@types/node@25.9.13)(jiti@1.21.7)(yaml@2.8.3))
 
   packages/@secretlint/walker:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       minimatch:
         specifier: 'catalog:'
         version: 10.2.6
@@ -542,7 +542,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: 'catalog:'
-        version: 4.1.12(@types/node@25.9.9)(vite@7.3.8(@types/node@25.9.9)(jiti@1.21.7)(yaml@2.8.3))
+        version: 4.1.12(@types/node@25.9.13)(vite@7.3.8(@types/node@25.9.13)(jiti@1.21.7)(yaml@2.8.3))
 
   packages/secretlint:
     dependencies:
@@ -579,7 +579,7 @@ importers:
         version: 4.1.13
       '@types/node':
         specifier: 'catalog:'
-        version: 25.9.9
+        version: 25.9.13
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -917,33 +917,33 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@oxlint-tsgolint/darwin-arm64@7.0.2007':
-    resolution: {integrity: sha512-bjNxPFyu1wNK74epHzXrtVLrj7oEuB8jQvJZDSia2d5EZ/0YgnyhI37E9U530IUZlNCqlTWjko1iT3CKAYF9+A==}
+  '@oxlint-tsgolint/darwin-arm64@7.1.2000':
+    resolution: {integrity: sha512-9HsBJhnfuM/om/Dv6Slh1YQI0zNQ5JWEMqyD3/FhhefyCJRgY6UM1mYy1yRU27nE14ZGtkEN3dA8aRSRjYcikw==}
     cpu: [arm64]
     os: [darwin]
 
-  '@oxlint-tsgolint/darwin-x64@7.0.2007':
-    resolution: {integrity: sha512-dCd7mzk2FeTaU46LLeXy5mQyEFICaPqlew/LpehNzEuL86D0jTYlwZHbibRqdRrvkSNgq1szz/7014FIHgyV1g==}
+  '@oxlint-tsgolint/darwin-x64@7.1.2000':
+    resolution: {integrity: sha512-58476Lr32QKcKsp1RfkpGaph+O0j71U6N4eyyzc+KaaZmIE5sXIoxbXvSPAACwzbGCiTop8BMWB0rLGUNruQZQ==}
     cpu: [x64]
     os: [darwin]
 
-  '@oxlint-tsgolint/linux-arm64@7.0.2007':
-    resolution: {integrity: sha512-qb0XUQXuTmQ8H++zsx/tQitG0/fU3BE16KGp1qXExeDgRzEc7WIlCuN1i+rmA40lty9gQs+x3a73BFODVhTZqA==}
+  '@oxlint-tsgolint/linux-arm64@7.1.2000':
+    resolution: {integrity: sha512-JD1BQfmd3ENjR941i+C++xlpESnqh8XbIG1xODNrFapvuoH7ve4RR0xd07S5msWEiVZ9Y+mFtpGqxDhxWlky5A==}
     cpu: [arm64]
     os: [linux]
 
-  '@oxlint-tsgolint/linux-x64@7.0.2007':
-    resolution: {integrity: sha512-75vx0067HSgxq/HEZzlHwqhcujn3bshg43fVLTx604jZdZZMQfPVCcxTh2RTEShP7ACT1PRty6vboZlWh5RtEA==}
+  '@oxlint-tsgolint/linux-x64@7.1.2000':
+    resolution: {integrity: sha512-9UkgNpSSmm4QxRWagynzpqqpsECyG7o2JzyR6185rXmaOZgDIRr4/TIM9s2K1mcmWut4YWJso/fnQibK1XHQKw==}
     cpu: [x64]
     os: [linux]
 
-  '@oxlint-tsgolint/win32-arm64@7.0.2007':
-    resolution: {integrity: sha512-6zl7I+BvScfOPtnPtSEP5JA+z8NkDPGd47YnQChL5lLF/Dzs7Rasr1G+q0zGlQcP8OEgW43hW4QlUTXxPfD13Q==}
+  '@oxlint-tsgolint/win32-arm64@7.1.2000':
+    resolution: {integrity: sha512-H/lFX0I2LQCD1iZpiaInQb6PYwKa/Lk3S5BooIsKXPoSPXKMrFR1C5skVmkuuM9IHRTpQQoFuYFaUzhW2a/2RQ==}
     cpu: [arm64]
     os: [win32]
 
-  '@oxlint-tsgolint/win32-x64@7.0.2007':
-    resolution: {integrity: sha512-VptFHYhBm0SIWCUkx89hmTrKVOQsDg0iB1YE3EBlvRRtCHGUd3pU1kMxPBg1wOd83ZMmIn7zB6maBROtpmrP5g==}
+  '@oxlint-tsgolint/win32-x64@7.1.2000':
+    resolution: {integrity: sha512-r2LT/VkIZfahOqWRxQUg1/Lfx0qtGDE4Ea05GaXSIcNuBOBgTVNeRd7c1agiUOLE5ej3sVMdL6jbbaIu503CLw==}
     cpu: [x64]
     os: [win32]
 
@@ -1311,6 +1311,9 @@ packages:
 
   '@types/ms@2.1.0':
     resolution: {integrity: sha512-GsCCIZDE/p3i96vtEqx+7dBUGXrc7zeSK3wwPHIaRThS+9OhWIXRqzs4d6k1SVU8g91DrNRWxWUGhp5KXQb2VA==}
+
+  '@types/node@25.9.13':
+    resolution: {integrity: sha512-vzPPlEs2Veumo9M6+khDmALe3ToEonwvctSNFye/nwEFS3KhUzyxCKfZkbZLnDi03qF4PfUiB81X7thgjAbntg==}
 
   '@types/node@25.9.9':
     resolution: {integrity: sha512-b4e2xxj/yMeT2hNlD6x7zNFiQK2Dlmkb9CQ6v3/1G2RezKN4YS2lcEv8lzGm1mhs4f2lM4yNAMI/zUDBZBBt7w==}
@@ -1816,6 +1819,10 @@ packages:
     resolution: {integrity: sha512-paNr4LFIFPjeeSmwNYdrb8FafLLG/Cr2Af3GjbsHJ5CxIjH4r0c2emlmRdAtpPAieP1gRVzk6buBbVP5gBMGAg==}
     hasBin: true
 
+  js-yaml@5.6.1:
+    resolution: {integrity: sha512-4JvNA7WykflevZVCbqF7eXF6rlAf6MJnjaHtglP4ZL5IILblKtqDvlrQPoGZ9UayRXn+C8SRMCMj7YV7YJlPrw==}
+    hasBin: true
+
   json5@2.2.3:
     resolution: {integrity: sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==}
     engines: {node: '>=6'}
@@ -2013,8 +2020,8 @@ packages:
       vite-plus:
         optional: true
 
-  oxlint-tsgolint@7.0.2007:
-    resolution: {integrity: sha512-i8X2qf6VVqFzoNVP34joMKuZpO6T2uXMOgKJaSPFc6p+E3FTnbIGPRbI8K4ZApmtDTMu2CIeGfpzeK1zzGwfnA==}
+  oxlint-tsgolint@7.1.2000:
+    resolution: {integrity: sha512-68l34ESlIXFn0JtCinOxbQbGQLBUW26FNXMzyNFjNdpRdHcKGuWF9hbalDC5qaZyc9X1O4Uo3pIQj76GUJIHaA==}
     hasBin: true
 
   oxlint@1.94.0:
@@ -2586,12 +2593,12 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@inquirer/external-editor@1.0.3(@types/node@25.9.9)':
+  '@inquirer/external-editor@1.0.3(@types/node@25.9.13)':
     dependencies:
       chardet: 2.1.1
       iconv-lite: 0.7.2
     optionalDependencies:
-      '@types/node': 25.9.9
+      '@types/node': 25.9.13
 
   '@inquirer/figures@1.0.15': {}
 
@@ -2666,22 +2673,22 @@ snapshots:
   '@oxfmt/binding-win32-x64-msvc@0.79.0':
     optional: true
 
-  '@oxlint-tsgolint/darwin-arm64@7.0.2007':
+  '@oxlint-tsgolint/darwin-arm64@7.1.2000':
     optional: true
 
-  '@oxlint-tsgolint/darwin-x64@7.0.2007':
+  '@oxlint-tsgolint/darwin-x64@7.1.2000':
     optional: true
 
-  '@oxlint-tsgolint/linux-arm64@7.0.2007':
+  '@oxlint-tsgolint/linux-arm64@7.1.2000':
     optional: true
 
-  '@oxlint-tsgolint/linux-x64@7.0.2007':
+  '@oxlint-tsgolint/linux-x64@7.1.2000':
     optional: true
 
-  '@oxlint-tsgolint/win32-arm64@7.0.2007':
+  '@oxlint-tsgolint/win32-arm64@7.1.2000':
     optional: true
 
-  '@oxlint-tsgolint/win32-x64@7.0.2007':
+  '@oxlint-tsgolint/win32-x64@7.1.2000':
     optional: true
 
   '@oxlint/binding-android-arm-eabi@1.94.0':
@@ -2924,6 +2931,10 @@ snapshots:
 
   '@types/ms@2.1.0': {}
 
+  '@types/node@25.9.13':
+    dependencies:
+      undici-types: 7.24.6
+
   '@types/node@25.9.9':
     dependencies:
       undici-types: 7.24.6
@@ -2945,13 +2956,13 @@ snapshots:
       chai: 6.2.2
       tinyrainbow: 3.1.0
 
-  '@vitest/mocker@4.1.12(vite@7.3.8(@types/node@25.9.9)(jiti@1.21.7)(yaml@2.8.3))':
+  '@vitest/mocker@4.1.12(vite@7.3.8(@types/node@25.9.13)(jiti@1.21.7)(yaml@2.8.3))':
     dependencies:
       '@vitest/spy': 4.1.12
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 7.3.8(@types/node@25.9.9)(jiti@1.21.7)(yaml@2.8.3)
+      vite: 7.3.8(@types/node@25.9.13)(jiti@1.21.7)(yaml@2.8.3)
 
   '@vitest/pretty-format@4.1.12':
     dependencies:
@@ -3313,18 +3324,18 @@ snapshots:
 
   ini@4.1.1: {}
 
-  inquirer-autocomplete-prompt@3.0.1(inquirer@9.3.8(@types/node@25.9.9)):
+  inquirer-autocomplete-prompt@3.0.1(inquirer@9.3.8(@types/node@25.9.13)):
     dependencies:
       ansi-escapes: 6.2.1
       figures: 5.0.0
-      inquirer: 9.3.8(@types/node@25.9.9)
+      inquirer: 9.3.8(@types/node@25.9.13)
       picocolors: 1.1.1
       run-async: 2.4.1
       rxjs: 7.8.2
 
-  inquirer@9.3.8(@types/node@25.9.9):
+  inquirer@9.3.8(@types/node@25.9.13):
     dependencies:
-      '@inquirer/external-editor': 1.0.3(@types/node@25.9.9)
+      '@inquirer/external-editor': 1.0.3(@types/node@25.9.13)
       '@inquirer/figures': 1.0.15
       ansi-escapes: 4.3.2
       cli-width: 4.1.0
@@ -3388,6 +3399,10 @@ snapshots:
       esprima: 4.0.1
 
   js-yaml@5.5.0:
+    dependencies:
+      argparse: 3.0.4
+
+  js-yaml@5.6.1:
     dependencies:
       argparse: 3.0.4
 
@@ -3690,16 +3705,16 @@ snapshots:
       '@oxfmt/binding-win32-ia32-msvc': 0.79.0
       '@oxfmt/binding-win32-x64-msvc': 0.79.0
 
-  oxlint-tsgolint@7.0.2007:
+  oxlint-tsgolint@7.1.2000:
     optionalDependencies:
-      '@oxlint-tsgolint/darwin-arm64': 7.0.2007
-      '@oxlint-tsgolint/darwin-x64': 7.0.2007
-      '@oxlint-tsgolint/linux-arm64': 7.0.2007
-      '@oxlint-tsgolint/linux-x64': 7.0.2007
-      '@oxlint-tsgolint/win32-arm64': 7.0.2007
-      '@oxlint-tsgolint/win32-x64': 7.0.2007
+      '@oxlint-tsgolint/darwin-arm64': 7.1.2000
+      '@oxlint-tsgolint/darwin-x64': 7.1.2000
+      '@oxlint-tsgolint/linux-arm64': 7.1.2000
+      '@oxlint-tsgolint/linux-x64': 7.1.2000
+      '@oxlint-tsgolint/win32-arm64': 7.1.2000
+      '@oxlint-tsgolint/win32-x64': 7.1.2000
 
-  oxlint@1.94.0(oxlint-tsgolint@7.0.2007):
+  oxlint@1.94.0(oxlint-tsgolint@7.1.2000):
     optionalDependencies:
       '@oxlint/binding-android-arm-eabi': 1.94.0
       '@oxlint/binding-android-arm64': 1.94.0
@@ -3720,7 +3735,7 @@ snapshots:
       '@oxlint/binding-win32-arm64-msvc': 1.94.0
       '@oxlint/binding-win32-ia32-msvc': 1.94.0
       '@oxlint/binding-win32-x64-msvc': 1.94.0
-      oxlint-tsgolint: 7.0.2007
+      oxlint-tsgolint: 7.1.2000
 
   package-json@10.0.1:
     dependencies:
@@ -3870,7 +3885,7 @@ snapshots:
 
   safer-buffer@2.1.2: {}
 
-  scaffdog@4.1.0(@types/node@25.9.9):
+  scaffdog@4.1.0(@types/node@25.9.13):
     dependencies:
       '@scaffdog/config': 4.1.0
       '@scaffdog/core': 4.1.0
@@ -3887,8 +3902,8 @@ snapshots:
       fuse.js: 7.3.0
       globby: 14.1.0
       indent-string: 5.0.0
-      inquirer: 9.3.8(@types/node@25.9.9)
-      inquirer-autocomplete-prompt: 3.0.1(inquirer@9.3.8(@types/node@25.9.9))
+      inquirer: 9.3.8(@types/node@25.9.13)
+      inquirer-autocomplete-prompt: 3.0.1(inquirer@9.3.8(@types/node@25.9.13))
       is-plain-obj: 4.1.0
       log-symbols: 7.0.1
       micromatch: 4.0.8
@@ -4108,7 +4123,7 @@ snapshots:
       unist-util-stringify-position: 3.0.3
       vfile-message: 3.1.4
 
-  vite@7.3.8(@types/node@25.9.9)(jiti@1.21.7)(yaml@2.8.3):
+  vite@7.3.8(@types/node@25.9.13)(jiti@1.21.7)(yaml@2.8.3):
     dependencies:
       esbuild: 0.28.2
       fdir: 6.5.0(picomatch@4.0.7)
@@ -4117,15 +4132,15 @@ snapshots:
       rollup: 4.68.2
       tinyglobby: 0.2.17
     optionalDependencies:
-      '@types/node': 25.9.9
+      '@types/node': 25.9.13
       fsevents: 2.3.3
       jiti: 1.21.7
       yaml: 2.8.3
 
-  vitest@4.1.12(@types/node@25.9.9)(vite@7.3.8(@types/node@25.9.9)(jiti@1.21.7)(yaml@2.8.3)):
+  vitest@4.1.12(@types/node@25.9.13)(vite@7.3.8(@types/node@25.9.13)(jiti@1.21.7)(yaml@2.8.3)):
     dependencies:
       '@vitest/expect': 4.1.12
-      '@vitest/mocker': 4.1.12(vite@7.3.8(@types/node@25.9.9)(jiti@1.21.7)(yaml@2.8.3))
+      '@vitest/mocker': 4.1.12(vite@7.3.8(@types/node@25.9.13)(jiti@1.21.7)(yaml@2.8.3))
       '@vitest/pretty-format': 4.1.12
       '@vitest/runner': 4.1.12
       '@vitest/snapshot': 4.1.12
@@ -4142,10 +4157,10 @@ snapshots:
       tinyexec: 1.1.1
       tinyglobby: 0.2.17
       tinyrainbow: 3.1.0
-      vite: 7.3.8(@types/node@25.9.9)(jiti@1.21.7)(yaml@2.8.3)
+      vite: 7.3.8(@types/node@25.9.13)(jiti@1.21.7)(yaml@2.8.3)
       why-is-node-running: 2.3.0
     optionalDependencies:
-      '@types/node': 25.9.9
+      '@types/node': 25.9.13
     transitivePeerDependencies:
       - msw
 
