@@ -29,10 +29,10 @@ export const creator: SecretLintRuleCreator<Options> = {
     },
     patterns: [
         {
-            // WakaTime API keys: "waka_" followed by a UUID.
+            // WakaTime API keys: "waka_" followed by a UUID. The client of WakaTime accepts uppercase digits too.
             // https://github.com/wakatime/browser-wakatime/blob/c8ff484f00c87bbf79f06b91ffac201328cb1da4/src/utils/apiKey.ts
             pattern:
-                /(?<![\p{Alphabetic}0-9_])waka_[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}(?![A-Za-z0-9_-])/gu,
+                /(?<![\p{Alphabetic}0-9_])waka_[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12}(?![A-Za-z0-9_-])/gu,
             keywords: ["waka_"],
             scope: "line",
             report(match, context) {

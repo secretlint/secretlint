@@ -31,8 +31,9 @@ export const creator: SecretLintRuleCreator<Options> = {
         {
             // Xendit secret API keys: "xnd_production_" followed by 30 to 72 characters of Base64.
             // The scanner of Xendit has 30 to 60 characters. Betterleaks has up to 72 characters.
+            // Both also accept "\", but it is not Base64. It is the escape of a quote after the key, so it is not a part of the key.
             // https://github.com/xendit/xendit-api-key-scanner-action/blob/62456ad3ec59f72626cf16f2788ad9147f31a1bd/src/detect.js
-            pattern: /(?<![\p{Alphabetic}0-9_])xnd_production_[A-Za-z0-9/=\\+]{30,72}(?![A-Za-z0-9/=\\+_-])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])xnd_production_[A-Za-z0-9/=+]{30,72}(?![A-Za-z0-9/=+_-])/gu,
             keywords: ["xnd_production_"],
             scope: "line",
             report(match, context) {
