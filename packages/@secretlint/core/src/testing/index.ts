@@ -10,6 +10,7 @@ import type {
     SecretLintCoreConfigUnionRule,
     SecretLintRawSource,
     SecretLintRuleCreator,
+    SecretLintRuleLocaleTag,
     SecretLintRulePatternKeyword,
     SecretLintRulePresetCreator,
 } from "@secretlint/types";
@@ -27,7 +28,7 @@ import { creator as rulePattern, type Options as RulePatternOptions } from "../b
  * Each directory in the snapshot directory is a test case:
  * - `input*`: the file to lint
  * - `.secretlintrc.json` (optional): the config. Otherwise, `defaultConfig` is used
- * - `options.{js,json,ts}` (optional): `{ inputFilePath }`
+ * - `options.{js,json,ts}` (optional): `{ inputFilePath, locale }`
  * - `output.json`: the expected result. `UPDATE_SNAPSHOT=1` or `updateSnapshot: true` writes it
  */
 export type SnapshotOptions = {
@@ -55,6 +56,10 @@ export type SnapshotOptions = {
 };
 export type SecretLintTestCaseOptions = {
     inputFilePath?: string;
+    /**
+     * The locale of the messages. Default: "en"
+     */
+    locale?: SecretLintRuleLocaleTag;
 };
 
 const canResolve = (filePath: string): boolean => {
@@ -505,6 +510,7 @@ export const createSnapshotTestCases = (options: SnapshotOptions): SnapshotTestC
                     const testCaseDir = path.join(snapshotDirectory, caseName);
                     const secretlintrcFilePath = path.join(testCaseDir, ".secretlintrc.json");
                     const testCaseOptions = await loadTestCaseOptions(testCaseDir);
+                    const { locale } = testCaseOptions;
                     const inputFileName =
                         testCaseOptions.inputFilePath ??
                         fs.readdirSync(testCaseDir).find((fileName) => fileName.startsWith("input"));
@@ -515,15 +521,15 @@ export const createSnapshotTestCases = (options: SnapshotOptions): SnapshotTestC
                         ? await loadConfig(secretlintrcFilePath)
                         : defaultConfig;
                     const rawSource = await createRawSource(path.join(testCaseDir, inputFileName));
-                    const bytesResult = await lintSource({ source: rawSource, options: { config } });
+                    const bytesResult = await lintSource({ source: rawSource, options: { config, locale } });
                     // `patterns` and `meta.keywords` are optimizations. They should not change the result.
                     // - Lint the content as a string. A browser does not pass the bytes of the content.
                     // - Lint without `patterns` and `meta.keywords`: the rule checks the whole content.
                     const { contentBytes: _contentBytes, ...textSource } = rawSource;
-                    const textResult = await lintSource({ source: textSource, options: { config } });
+                    const textResult = await lintSource({ source: textSource, options: { config, locale } });
                     const unoptimizedResult = await lintSource({
                         source: textSource,
-                        options: { config: toUnoptimizedConfig(config) },
+                        options: { config: toUnoptimizedConfig(config), locale },
                     });
                     // A guard of a keyword is checked by itself, before the comparison with the unoptimized result,
                     // so that the error names the guard.
@@ -534,7 +540,7 @@ export const createSnapshotTestCases = (options: SnapshotOptions): SnapshotTestC
                         if (guardedKeywords.length > 0 || hasPreset) {
                             const unguardedResult = await lintSource({
                                 source: textSource,
-                                options: { config: unguardedConfig },
+                                options: { config: unguardedConfig, locale },
                             });
                             assertGuards(textSource.content, textResult, unguardedResult, guardedKeywords);
                             recordGuardUse(guardUse, config, textSource.content, textResult, guardedKeywords);

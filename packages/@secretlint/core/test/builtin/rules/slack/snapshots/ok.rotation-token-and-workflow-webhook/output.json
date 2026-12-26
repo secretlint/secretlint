@@ -1,0 +1,6 @@
+{
+    "filePath": "[SNAPSHOT]/ok.rotation-token-and-workflow-webhook/input.txt",
+    "messages": [],
+    "sourceContent": "xoxe.xoxb-1-...\nxoxe-1-your-refresh-token\nxoxe.xoxp-1-short\nhttps://hooks.slack.com/triggers/T123ABC456/.../...\nhttps://hooks.slack.com/triggers/T0123ABCD/1234567890123/\nhttps://hooks.slack.com/workflows/T0123ABCD/A0123ABCD/123456789012345678/xxx\nhttps://hooks.slack.com/workflows/TXXXXX/AXXXXX/XXXXXXXX/OLJv5AOVnHjmnEprE8oaJGR2\n",
+    "sourceContentType": "text"
+}

@@ -1,0 +1,157 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Trigger.dev secret key: tr_dev_msqA1uri5YtYNcydr0ZB",
+            "range": [
+                16,
+                43
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-trigger-dev",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 16
+                },
+                "end": {
+                    "line": 1,
+                    "column": 43
+                }
+            },
+            "severity": "error",
+            "messageId": "TRIGGER_DEV_SECRET_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/trigger-dev.md#TRIGGER_DEV_SECRET_KEY",
+            "data": {
+                "TOKEN": "tr_dev_msqA1uri5YtYNcydr0ZB"
+            }
+        },
+        {
+            "message": "found Trigger.dev secret key: tr_prod_Ovqw6rL3gJ3We18N99sd9SUc",
+            "range": [
+                60,
+                92
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-trigger-dev",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 16
+                },
+                "end": {
+                    "line": 2,
+                    "column": 48
+                }
+            },
+            "severity": "error",
+            "messageId": "TRIGGER_DEV_SECRET_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/trigger-dev.md#TRIGGER_DEV_SECRET_KEY",
+            "data": {
+                "TOKEN": "tr_prod_Ovqw6rL3gJ3We18N99sd9SUc"
+            }
+        },
+        {
+            "message": "found Trigger.dev secret key: tr_stg_OrEFxjubc5q6wGwdeMfgNyeC1nEk4n",
+            "range": [
+                109,
+                146
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-trigger-dev",
+            "loc": {
+                "start": {
+                    "line": 3,
+                    "column": 16
+                },
+                "end": {
+                    "line": 3,
+                    "column": 53
+                }
+            },
+            "severity": "error",
+            "messageId": "TRIGGER_DEV_SECRET_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/trigger-dev.md#TRIGGER_DEV_SECRET_KEY",
+            "data": {
+                "TOKEN": "tr_stg_OrEFxjubc5q6wGwdeMfgNyeC1nEk4n"
+            }
+        },
+        {
+            "message": "found Trigger.dev secret key: tr_preview_sk_P3qaVG90A5OeFry6MuKvafl00xPLPn",
+            "range": [
+                163,
+                207
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-trigger-dev",
+            "loc": {
+                "start": {
+                    "line": 4,
+                    "column": 16
+                },
+                "end": {
+                    "line": 4,
+                    "column": 60
+                }
+            },
+            "severity": "error",
+            "messageId": "TRIGGER_DEV_SECRET_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/trigger-dev.md#TRIGGER_DEV_SECRET_KEY",
+            "data": {
+                "TOKEN": "tr_preview_sk_P3qaVG90A5OeFry6MuKvafl00xPLPn"
+            }
+        },
+        {
+            "message": "found Trigger.dev access token: tr_pat_vnn4sfmi2wc2wggcv535a5gvar6h1twv2kiypwwi",
+            "range": [
+                224,
+                271
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-trigger-dev",
+            "loc": {
+                "start": {
+                    "line": 5,
+                    "column": 16
+                },
+                "end": {
+                    "line": 5,
+                    "column": 63
+                }
+            },
+            "severity": "error",
+            "messageId": "TRIGGER_DEV_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/trigger-dev.md#TRIGGER_DEV_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "tr_pat_vnn4sfmi2wc2wggcv535a5gvar6h1twv2kiypwwi"
+            }
+        },
+        {
+            "message": "found Trigger.dev access token: tr_oat_lqWX8stLI1lIhWjDkcJn7y6viGoVaSnnRVW008Wo2R",
+            "range": [
+                288,
+                337
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-trigger-dev",
+            "loc": {
+                "start": {
+                    "line": 6,
+                    "column": 16
+                },
+                "end": {
+                    "line": 6,
+                    "column": 65
+                }
+            },
+            "severity": "error",
+            "messageId": "TRIGGER_DEV_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/trigger-dev.md#TRIGGER_DEV_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "tr_oat_lqWX8stLI1lIhWjDkcJn7y6viGoVaSnnRVW008Wo2R"
+            }
+        }
+    ],
+    "sourceContent": "TRIGGER_DEV_KEY=tr_dev_msqA1uri5YtYNcydr0ZB\nTRIGGER_DEV_KEY=tr_prod_Ovqw6rL3gJ3We18N99sd9SUc\nTRIGGER_DEV_KEY=tr_stg_OrEFxjubc5q6wGwdeMfgNyeC1nEk4n\nTRIGGER_DEV_KEY=tr_preview_sk_P3qaVG90A5OeFry6MuKvafl00xPLPn\nTRIGGER_DEV_KEY=tr_pat_vnn4sfmi2wc2wggcv535a5gvar6h1twv2kiypwwi\nTRIGGER_DEV_KEY=tr_oat_lqWX8stLI1lIhWjDkcJn7y6viGoVaSnnRVW008Wo2R\n",
+    "sourceContentType": "text"
+}

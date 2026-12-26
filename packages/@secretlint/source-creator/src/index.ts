@@ -2,19 +2,19 @@ import fs from "node:fs";
 import path from "node:path";
 import type { SecretLintRawSource } from "@secretlint/types";
 
-import { isBinary, isText } from "istextorbinary";
-
 /**
- * Detect the content type of a file from its name and its bytes, as the source of the file has.
+ * The number of bytes at the start of a file that decide its content type. It is the same number as Git has
  */
-export const detectContentType = (filePath: string, content: Buffer): SecretLintRawSource["contentType"] => {
-    if (isBinary(filePath, content)) {
-        return "binary";
-    } else if (isText(filePath, content)) {
-        return "text";
-    } else {
-        return "unknown";
-    }
+const CONTENT_TYPE_CHECK_SIZE = 8000;
+/**
+ * Detect the content type of a file from its bytes, in the same way as Git:
+ * a file that has a NUL byte near the start is binary, and any other file is text.
+ *
+ * The file name is not used, because an extension does not tell whether the content can be read as text.
+ * The bytes do not have to be valid UTF-8: a source file in another encoding can still have a secret in ASCII.
+ */
+export const detectContentType = (_filePath: string, content: Buffer): SecretLintRawSource["contentType"] => {
+    return content.subarray(0, CONTENT_TYPE_CHECK_SIZE).includes(0) ? "binary" : "text";
 };
 /**
  * Define `contentBytes` of the source as a non-enumerable property.
@@ -30,30 +30,36 @@ const defineContentBytes = (
         configurable: true,
     });
 };
-export const createRawSource = async (filePath: string): Promise<SecretLintRawSource> => {
-    // Use readFileSync instead of fs/promises's readFile.
-    // fs/promises's readFile needs several round trips to the thread pool (open, fstat, read, close) per file,
-    // and it is much slower than readFileSync when reading many small files.
-    // https://github.com/nodejs/node/issues/37583
-    const buffer = fs.readFileSync(filePath);
-    const contentType = detectContentType(filePath, buffer);
-    // Decoding the content as UTF-8 costs more than scanning the bytes for the keywords of the rules,
-    // and most files have no keyword. So pass the bytes, and decode them lazily when `content` is accessed.
+/**
+ * Create a source that gets its bytes from `getBuffer`.
+ * Decoding the content as UTF-8 costs more than scanning the bytes for the keywords of the rules,
+ * and most files have no keyword. So the bytes are decoded when `content` is accessed first.
+ */
+const createSourceOfBuffer = (
+    filePath: string,
+    contentType: SecretLintRawSource["contentType"],
+    getBuffer: () => Buffer,
+): SecretLintRawSource => {
     let decodedContent: string | undefined;
     return defineContentBytes(
         {
             filePath,
             get content(): string {
-                if (decodedContent === undefined) {
-                    decodedContent = buffer.toString();
-                }
+                decodedContent ??= getBuffer().toString();
                 return decodedContent;
             },
             ext: path.extname(filePath),
             contentType,
         },
-        () => buffer,
+        getBuffer,
     );
+};
+export const createRawSource = async (filePath: string): Promise<SecretLintRawSource> => {
+    // Use readFileSync instead of fs/promises's readFile.
+    // fs/promises's readFile needs several round trips to the thread pool (open, fstat, read, close) per file,
+    // and it is much slower than readFileSync when reading many small files.
+    // https://github.com/nodejs/node/issues/37583
+    return createRawSourceFromBytes(filePath, fs.readFileSync(filePath));
 };
 
 /**
@@ -68,21 +74,33 @@ export const createRawSourceFromBytes = (
     const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     // The caller passes the content type if it detected the type from the same bytes
     const contentType = detectedContentType ?? detectContentType(filePath, buffer);
-    let decodedContent: string | undefined;
-    return defineContentBytes(
-        {
-            filePath,
-            get content(): string {
-                if (decodedContent === undefined) {
-                    decodedContent = buffer.toString();
-                }
-                return decodedContent;
-            },
-            ext: path.extname(filePath),
-            contentType,
-        },
-        () => buffer,
-    );
+    return createSourceOfBuffer(filePath, contentType, () => buffer);
+};
+
+/**
+ * Create the source of a file whose content type is already known, without reading the file.
+ * The file is read once, when a rule accesses `content` or `contentBytes` first.
+ *
+ * If the read fails, the content is empty and `onReadError` gets the error, so that the caller can report the file.
+ * The access does not throw, because a rule could catch the error and nobody would know that the file was not checked.
+ */
+export const createLazyRawSource = (
+    filePath: string,
+    contentType: SecretLintRawSource["contentType"],
+    onReadError: (error: unknown) => void,
+): SecretLintRawSource => {
+    let buffer: Buffer | undefined;
+    return createSourceOfBuffer(filePath, contentType, () => {
+        if (buffer === undefined) {
+            try {
+                buffer = fs.readFileSync(filePath);
+            } catch (error) {
+                buffer = Buffer.alloc(0);
+                onReadError(error);
+            }
+        }
+        return buffer;
+    });
 };
 
 /**
@@ -150,7 +168,7 @@ export const createFileSourceReader = (): FileSourceReader => {
     return (filePath: string): SecretLintRawSource => {
         generation++;
         const sourceGeneration = generation;
-        let bytes: Buffer | undefined = readFile(filePath);
+        const bytes = readFile(filePath);
         const contentType = detectContentType(filePath, bytes);
         let decodedContent: string | undefined;
         const source: SecretLintRawSource = {
@@ -159,13 +177,12 @@ export const createFileSourceReader = (): FileSourceReader => {
                 if (decodedContent !== undefined) {
                     return decodedContent;
                 }
-                if (bytes === undefined || generation !== sourceGeneration) {
+                if (generation !== sourceGeneration) {
                     throw new Error(
                         `The content is not available after the reader has read the next file: ${filePath}`,
                     );
                 }
                 decodedContent = bytes.toString();
-                bytes = undefined;
                 return decodedContent;
             },
             ext: path.extname(filePath),

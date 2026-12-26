@@ -12,6 +12,13 @@ This rule is in [@secretlint/secretlint-rule-preset-recommend](./preset-recommen
 
 Linear API tokens should be private.
 
+### LINEAR_OAUTH_ACCESS_TOKEN
+> found Linear OAuth access token: ${props.TOKEN}
+
+Linear OAuth access tokens start with `lin_oauth_`.
+
+- [Linear Changelog: GitHub secret scanning](https://linear.app/changelog/2021-08-19-github-secret-scanning)
+
 ## Options
 
 - `allows: string[]`

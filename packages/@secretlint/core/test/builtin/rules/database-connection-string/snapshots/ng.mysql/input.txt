@@ -14,6 +14,6 @@ jdbc:mysql://[(host=myhost1,port=1111,user=sandy,password=secret),(host=myhost2,
 Server=myServerAddress;Database=myDataBase;Uid=myUsername;Pwd=myPassword;
 
 # Additional test cases for password patterns that should be detected
-mysql://testuser:secretKey123@db.example.com:3306/testdb
+mysql://testuser:secretKey123@db.prod.internal:3306/testdb
 mysql://apiuser:passW0rd!@internal.db.com:3306/api
-mysql://devuser:mySecret2024@localhost:3306/dev_db
+mysql://devuser:mySecret2024@db.server.com:3306/dev_db

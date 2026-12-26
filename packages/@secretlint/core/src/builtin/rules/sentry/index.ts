@@ -63,11 +63,11 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Organization auth tokens: "sntrys_" + Base64 of a JSON payload + "_" + 43 Base64 characters of the secret.
-            // https://github.com/getsentry/sentry/blob/master/src/sentry/utils/security/orgauthtoken_token.py
+            // https://github.com/getsentry/sentry/blob/b656d0948c70f08c253e1bf4d97397d31bc1b624/src/sentry/utils/security/orgauthtoken_token.py
             // The payload has two URLs (the deployment URL of a self-hosted Sentry can be long) and the organization slug.
             // The length of the payload is bounded, so that a match attempt reads a bounded part of the line.
             pattern:
-                /(?<!\p{L})sntrys_(?<payload>[A-Za-z0-9+/_-]{10,4096}={0,2})_[A-Za-z0-9+/_-]{43}(?![\p{L}\p{N}+/_=-])/gu,
+                /(?<!\p{L})sntrys_(?<payload>[A-Za-z0-9+/_-]{10,4096}={0,2})_[A-Za-z0-9+/_-]{43}(?![\p{Alphabetic}0-9_+/=-])/gu,
             keywords: ["sntrys_"],
             scope: "line",
             report(match, context) {
@@ -86,7 +86,7 @@ export const creator: SecretLintRuleCreator<Options> = {
         },
         {
             // Personal auth tokens: "sntryu_" + 64 lowercase hex characters.
-            pattern: /(?<!\p{L})sntryu_[a-f0-9]{64}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<!\p{L})sntryu_[a-f0-9]{64}(?![\p{Alphabetic}0-9_])/gu,
             keywords: ["sntryu_"],
             scope: "line",
             report(match, context) {
@@ -102,7 +102,7 @@ export const creator: SecretLintRuleCreator<Options> = {
         },
         {
             // User app auth tokens: "sntrya_" + 64 lowercase hex characters.
-            pattern: /(?<!\p{L})sntrya_[a-f0-9]{64}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<!\p{L})sntrya_[a-f0-9]{64}(?![\p{Alphabetic}0-9_])/gu,
             keywords: ["sntrya_"],
             scope: "line",
             report(match, context) {

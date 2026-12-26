@@ -51,10 +51,19 @@ export function importSecretlintCreator(
  *
  * A built-in id is resolved from @secretlint/core even if the package of the same name is installed,
  * so the rule always matches the version of the core.
+ *
+ * The recommended preset and its rules are looked up first, in a module that has only them.
+ * The module of all built-in rules is loaded only for other ids, because each rule is a file and takes time to load.
  */
 const resolveBuiltinRule = async (id: string): Promise<SecretLintUnionRuleCreator | undefined> => {
+    const fullId = createFullPackageName("secretlint-rule-", id);
+    const { getRecommendedRule } = await import("@secretlint/core/builtin/recommend");
+    const recommendedRule = getRecommendedRule(id) ?? getRecommendedRule(fullId);
+    if (recommendedRule) {
+        return recommendedRule;
+    }
     const { getBuiltinRule } = await import("@secretlint/core/builtin");
-    return getBuiltinRule(id) ?? getBuiltinRule(createFullPackageName("secretlint-rule-", id));
+    return getBuiltinRule(id) ?? getBuiltinRule(fullId);
 };
 
 export type SecretLintConfigLoaderOptions = {

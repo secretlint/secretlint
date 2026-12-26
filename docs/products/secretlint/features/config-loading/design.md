@@ -59,7 +59,7 @@ The result is the configuration of `@secretlint/core`, which runs the creators w
 For each rule entry, the loader takes the creator from the first of these that applies:
 
 1. `testReplaceDefinitions`: a list of `{ id, rule }` that a caller passes to replace a rule id with a creator. `@secretlint/tester` uses it so that a test runs the rule under development instead of an installed package.
-2. The built-in table of `@secretlint/core`. `resolveBuiltinRule()` imports `@secretlint/core/builtin` with `await import()`, and calls `getBuiltinRule()` with the id, and then with `createFullPackageName("secretlint-rule-", id)`.
+2. The built-in table of `@secretlint/core`. `resolveBuiltinRule()` first imports `@secretlint/core/builtin/recommend` with `await import()`, and calls `getRecommendedRule()` with the id, and then with `createFullPackageName("secretlint-rule-", id)`. When both return `undefined`, it imports `@secretlint/core/builtin`, which has all built-in rules, and calls `getBuiltinRule()` in the same way. So a configuration that has only the recommended preset or its rules does not load the files of the other rules.
 3. The npm package of the rule id. `SecretLintModuleResolver.resolveRulePackageName()` makes the full package name with `createFullPackageName("secretlint-rule-", id)`, and tries it and then the id itself with `tryResolve()` of `@secretlint/resolver`. `dynamicImport()` of `@secretlint/resolver` imports the module, and the loader takes its `creator` export.
 
 A creator with `meta.type: "preset"` becomes a preset entry with the `rules` of its descriptor entry. Other creators become rule entries with `options`, `severity`, `disabled`, and `allowMessageIds`.

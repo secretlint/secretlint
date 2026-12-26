@@ -1,10 +1,12 @@
 name: Profile and benchmark
 # Profile and benchmark the base and the head of a pull request on fixed sets of files,
 # One job runs for each set of the npm package and one for the single-executable binary, and the summary job puts the results of all sets in one job summary.
+# The comment job comments on the pull request when the findings on the public repositories differ.
 # See docs/products/secretlint/features/change-comparison/
 #
 # This workflow runs the code of the pull request, including a pull request from a fork.
-# Do not change it to pull_request_target, and do not give it secrets or write permissions.
+# Do not change it to pull_request_target, and do not give it secrets.
+# Only the comment job can write to the pull request, and it must not run the code of the pull request.
 on:
   pull_request:
     paths:
@@ -49,6 +51,10 @@ jobs:
           - name: binary
             sets: tiny,medium,large
             target: binary
+          # many repositories: only the findings are compared
+          - name: repositories
+            sets: repositories
+            target: node
     steps:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -117,9 +123,45 @@ jobs:
           fi
           node examples/benchmark/compare.mjs "${args[@]}" >> "$GITHUB_STEP_SUMMARY"
           missing=()
-          for name in small medium large huge binary; do
+          for name in small medium large huge binary repositories; do
             [ -f "results/compare-$name.json" ] || missing+=("$name")
           done
           if [ "${#missing[@]}" -gt 0 ]; then
             printf "\n⚠️ No result for: %s. See these jobs.\n" "${missing[*]}" >> "$GITHUB_STEP_SUMMARY"
           fi
+  comment:
+    name: comment
+    needs: compare
+    # GitHub gives a pull request from a fork a read-only token, so its result is only in the job summary
+    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: checkout the base branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # not the code of the pull request
+          ref: ${{ github.event.pull_request.base.ref }}
+          persist-credentials: false
+      - name: setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Download the result
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          # a pattern does not fail when the comparison has no result
+          pattern: profile-benchmark-repositories
+          path: results
+          merge-multiple: true
+      - name: Comment when the findings differ
+        # The base branch may not have the script yet
+        if: ${{ hashFiles('examples/benchmark/comment-findings.mjs') != '' && hashFiles('results/compare-repositories.json') != '' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
+        run: node examples/benchmark/comment-findings.mjs results/compare-repositories.json

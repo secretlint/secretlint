@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Kong Konnect access token: kpat_OWuPuLRrc5QAVHRaSMZAZh0rkzg7udcx6vKSSCAmMDuuWXoPB",
+            "range": [
+                17,
+                71
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-kong-konnect",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 17
+                },
+                "end": {
+                    "line": 1,
+                    "column": 71
+                }
+            },
+            "severity": "error",
+            "messageId": "KONG_KONNECT_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/kong-konnect.md#KONG_KONNECT_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "kpat_OWuPuLRrc5QAVHRaSMZAZh0rkzg7udcx6vKSSCAmMDuuWXoPB"
+            }
+        },
+        {
+            "message": "found Kong Konnect access token: spat_FE65rKJtWhOkicCy1ShhnF05V3zuZJlkpCrEVs1PWHkcUgr7d",
+            "range": [
+                89,
+                143
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-kong-konnect",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 17
+                },
+                "end": {
+                    "line": 2,
+                    "column": 71
+                }
+            },
+            "severity": "error",
+            "messageId": "KONG_KONNECT_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/kong-konnect.md#KONG_KONNECT_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "spat_FE65rKJtWhOkicCy1ShhnF05V3zuZJlkpCrEVs1PWHkcUgr7d"
+            }
+        }
+    ],
+    "sourceContent": "KONG_KONNECT_KEY=kpat_OWuPuLRrc5QAVHRaSMZAZh0rkzg7udcx6vKSSCAmMDuuWXoPB\nKONG_KONNECT_KEY=spat_FE65rKJtWhOkicCy1ShhnF05V3zuZJlkpCrEVs1PWHkcUgr7d\n",
+    "sourceContentType": "text"
+}

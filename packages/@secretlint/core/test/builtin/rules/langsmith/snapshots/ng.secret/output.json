@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found LangSmith API key: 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",
+            "range": [
+                18,
+                69
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-langsmith",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 18
+                },
+                "end": {
+                    "line": 1,
+                    "column": 69
+                }
+            },
+            "severity": "error",
+            "messageId": "LANGSMITH_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/langsmith.md#LANGSMITH_API_KEY",
+            "data": {
+                "TOKEN": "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"
+            }
+        },
+        {
+            "message": "found LangSmith API key: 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",
+            "range": [
+                79,
+                130
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-langsmith",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 9
+                },
+                "end": {
+                    "line": 2,
+                    "column": 60
+                }
+            },
+            "severity": "error",
+            "messageId": "LANGSMITH_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/langsmith.md#LANGSMITH_API_KEY",
+            "data": {
+                "TOKEN": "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"
+            }
+        }
+    ],
+    "sourceContent": "LANGSMITH_API_KEY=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\napi_key=\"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\"\n",
+    "sourceContentType": "text"
+}

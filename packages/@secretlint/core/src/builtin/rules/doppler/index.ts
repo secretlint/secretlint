@@ -72,8 +72,9 @@ export const creator: SecretLintRuleCreator<Options> = {
         },
         {
             // A service token can have the environment between the prefix and the secret: dp.st.dev.xxx
+            // The group `secret` leaves the environment out of the check of dummy values
             pattern:
-                /(?<![\p{L}\p{N}_])dp\.st\.(?:[a-z0-9_-]{2,35}\.)?[A-Za-z0-9]{40,44}(?![\p{L}\p{N}_]|\.[A-Za-z0-9])/gu,
+                /(?<![\p{L}\p{N}_])dp\.st\.(?:[a-z0-9_-]{2,35}\.)?(?<secret>[A-Za-z0-9]{40,44})(?![\p{L}\p{N}_]|\.[A-Za-z0-9])/gu,
             keywords: ["dp.st."],
             scope: "line",
             report(match, context) {

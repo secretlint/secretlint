@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Duffel access token: duffel_live_tkvaUj6pFDzND7HKiQiwQRNdxrOiqhICAgP9oImS9bX",
+            "range": [
+                11,
+                66
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-duffel",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 11
+                },
+                "end": {
+                    "line": 1,
+                    "column": 66
+                }
+            },
+            "severity": "error",
+            "messageId": "DUFFEL_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/duffel.md#DUFFEL_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "duffel_live_tkvaUj6pFDzND7HKiQiwQRNdxrOiqhICAgP9oImS9bX"
+            }
+        },
+        {
+            "message": "found Duffel access token: duffel_test_PzPjt0MZwnL6fH5v_6B-IvELT6QydeQcN8KrYnv-m20",
+            "range": [
+                78,
+                133
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-duffel",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 11
+                },
+                "end": {
+                    "line": 2,
+                    "column": 66
+                }
+            },
+            "severity": "error",
+            "messageId": "DUFFEL_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/duffel.md#DUFFEL_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "duffel_test_PzPjt0MZwnL6fH5v_6B-IvELT6QydeQcN8KrYnv-m20"
+            }
+        }
+    ],
+    "sourceContent": "DUFFEL_KEY=duffel_live_tkvaUj6pFDzND7HKiQiwQRNdxrOiqhICAgP9oImS9bX\nDUFFEL_KEY=duffel_test_PzPjt0MZwnL6fH5v_6B-IvELT6QydeQcN8KrYnv-m20\n",
+    "sourceContentType": "text"
+}

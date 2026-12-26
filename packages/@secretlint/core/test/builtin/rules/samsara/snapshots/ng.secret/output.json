@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Samsara API token: samsara_api_d2EThkIVKEl7WpR91aWTTC6gkgW675J0",
+            "range": [
+                12,
+                56
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-samsara",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 12
+                },
+                "end": {
+                    "line": 1,
+                    "column": 56
+                }
+            },
+            "severity": "error",
+            "messageId": "SAMSARA_API_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/samsara.md#SAMSARA_API_TOKEN",
+            "data": {
+                "TOKEN": "samsara_api_d2EThkIVKEl7WpR91aWTTC6gkgW675J0"
+            }
+        }
+    ],
+    "sourceContent": "SAMSARA_KEY=samsara_api_d2EThkIVKEl7WpR91aWTTC6gkgW675J0\n",
+    "sourceContentType": "text"
+}

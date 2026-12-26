@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.tokens/input.txt",
     "messages": [
         {
-            "message": "found DigitalOcean personal access token: dop_v1_0000000000000000000000000000000000000000000000000000000000000000",
+            "message": "found DigitalOcean personal access token: dop_v1_2ac425767f931fb683a2e573294d4b141fe4a9f9845d5e15212d32896afae2c5",
             "range": [
                 53,
                 124
@@ -23,11 +23,11 @@
             "messageId": "DIGITALOCEAN_PAT",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/digitalocean.md#DIGITALOCEAN_PAT",
             "data": {
-                "TOKEN": "dop_v1_0000000000000000000000000000000000000000000000000000000000000000"
+                "TOKEN": "dop_v1_2ac425767f931fb683a2e573294d4b141fe4a9f9845d5e15212d32896afae2c5"
             }
         },
         {
-            "message": "found DigitalOcean OAuth token: doo_v1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "message": "found DigitalOcean OAuth token: doo_v1_25bfb824d6893567e56ad591cab7c754e6ceb5df7126ac591df1795e1345ef6d",
             "range": [
                 125,
                 196
@@ -48,11 +48,11 @@
             "messageId": "DIGITALOCEAN_OAUTH_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/digitalocean.md#DIGITALOCEAN_OAUTH_TOKEN",
             "data": {
-                "TOKEN": "doo_v1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                "TOKEN": "doo_v1_25bfb824d6893567e56ad591cab7c754e6ceb5df7126ac591df1795e1345ef6d"
             }
         },
         {
-            "message": "found DigitalOcean OAuth refresh token: dor_v1_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "message": "found DigitalOcean OAuth refresh token: dor_v1_52b5c86d29db8a2f92a4ca127a8ba2ac9a271f1ba75d5382bf2b5f8b1ef2b9ae",
             "range": [
                 197,
                 268
@@ -73,10 +73,10 @@
             "messageId": "DIGITALOCEAN_OAUTH_REFRESH_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/digitalocean.md#DIGITALOCEAN_OAUTH_REFRESH_TOKEN",
             "data": {
-                "TOKEN": "dor_v1_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                "TOKEN": "dor_v1_52b5c86d29db8a2f92a4ca127a8ba2ac9a271f1ba75d5382bf2b5f8b1ef2b9ae"
             }
         }
     ],
-    "sourceContent": "Synthetic test values, never issued by DigitalOcean.\ndop_v1_0000000000000000000000000000000000000000000000000000000000000000\ndoo_v1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ndor_v1_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n",
+    "sourceContent": "Synthetic test values, never issued by DigitalOcean.\ndop_v1_2ac425767f931fb683a2e573294d4b141fe4a9f9845d5e15212d32896afae2c5\ndoo_v1_25bfb824d6893567e56ad591cab7c754e6ceb5df7126ac591df1795e1345ef6d\ndor_v1_52b5c86d29db8a2f92a4ca127a8ba2ac9a271f1ba75d5382bf2b5f8b1ef2b9ae\n",
     "sourceContentType": "text"
 }

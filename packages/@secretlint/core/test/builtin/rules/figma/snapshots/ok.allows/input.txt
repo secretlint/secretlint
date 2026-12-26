@@ -1,1 +1,1 @@
-FIGMA_TOKEN=figd_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghijklmnopqrstuvwxyz
+FIGMA_TOKEN=figd_gAqDbNwOjSnFeCuOsNfM0739427257fxcbgxodlugmcwndbzqnrtjxgy

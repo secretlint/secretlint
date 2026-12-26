@@ -1,7 +1,7 @@
 # Valid MongoDB connection strings with real credentials
 
 # MongoDB standard connection
-const MONGO_URI = "mongodb://realuser:s3cr3tP4ss@db1.example.net:27017/production";
+const MONGO_URI = "mongodb://realuser:s3cr3tP4ss@db1.prod.internal:27017/production";
 
 # MongoDB SRV connection  
 const MONGO_SRV = "mongodb+srv://appuser:myR3alP@ssw0rd@cluster0.mongodb.net/mydb?retryWrites=true";

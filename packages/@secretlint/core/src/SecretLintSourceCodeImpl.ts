@@ -15,7 +15,7 @@ export class SecretLintSourceCodeImpl implements SecretLintSourceCode {
     readonly physicalFilePath: string | undefined;
     readonly contentType: "binary" | "text" | "unknown";
     readonly ext: string;
-    readonly contentBytes: Uint8Array | undefined;
+    private readonly _getContentBytes: () => Uint8Array | undefined;
     private _getRawContent: (() => string) | undefined;
     private _rawContent: string | undefined;
     private _content: string | undefined;
@@ -40,9 +40,10 @@ export class SecretLintSourceCodeImpl implements SecretLintSourceCode {
         physicalFilePath: string | undefined;
         contentType: "binary" | "text" | "unknown";
         /**
-         * The bytes of the source. See `SecretLintSourceCode#contentBytes`.
+         * The bytes of the source, or a function that returns them when a rule reads them.
+         * See `SecretLintSourceCode#contentBytes`.
          */
-        contentBytes?: Uint8Array;
+        contentBytes?: Uint8Array | (() => Uint8Array | undefined);
     }) {
         invariant(ext || filePath, "should be set either of fileExt or filePath.");
         if (typeof content === "function") {
@@ -54,7 +55,11 @@ export class SecretLintSourceCodeImpl implements SecretLintSourceCode {
         this.physicalFilePath = physicalFilePath;
         this.contentType = contentType;
         this.ext = ext;
-        this.contentBytes = contentBytes;
+        this._getContentBytes = typeof contentBytes === "function" ? contentBytes : () => contentBytes;
+    }
+
+    get contentBytes(): Uint8Array | undefined {
+        return this._getContentBytes();
     }
 
     private get rawContent(): string {

@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Firecrawl API key: fc-3d8ad72471ce1b68b5025facf94693e0",
+            "range": [
+                18,
+                53
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-firecrawl",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 18
+                },
+                "end": {
+                    "line": 1,
+                    "column": 53
+                }
+            },
+            "severity": "error",
+            "messageId": "FIRECRAWL_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/firecrawl.md#FIRECRAWL_API_KEY",
+            "data": {
+                "TOKEN": "fc-3d8ad72471ce1b68b5025facf94693e0"
+            }
+        }
+    ],
+    "sourceContent": "FIRECRAWL_API_KEY=fc-3d8ad72471ce1b68b5025facf94693e0\n",
+    "sourceContentType": "text"
+}

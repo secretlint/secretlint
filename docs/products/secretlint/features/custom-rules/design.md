@@ -97,7 +97,7 @@ sequenceDiagram
 ## Data model and ER diagrams
 
 - **SnapshotOptions:** `snapshotDirectory` (path or URL), `defaultConfig`, optional `testDefinitions`, and `updateSnapshot`.
-- **SecretLintTestCaseOptions:** optional `inputFilePath`.
+- **SecretLintTestCaseOptions:** optional `inputFilePath` and `locale`.
 
 ## APIs and interfaces
 

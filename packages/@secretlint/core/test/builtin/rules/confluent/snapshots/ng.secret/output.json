@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Confluent Cloud API secret: cfltoNSHJ+7IFE0XtlBxFFgB0p5fOqwzFE5nvco/zkI3qNioCOaBbz0mkZ8+dsRA",
+            "range": [
+                14,
+                78
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-confluent",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 14
+                },
+                "end": {
+                    "line": 1,
+                    "column": 78
+                }
+            },
+            "severity": "error",
+            "messageId": "CONFLUENT_API_SECRET",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/confluent.md#CONFLUENT_API_SECRET",
+            "data": {
+                "TOKEN": "cfltoNSHJ+7IFE0XtlBxFFgB0p5fOqwzFE5nvco/zkI3qNioCOaBbz0mkZ8+dsRA"
+            }
+        }
+    ],
+    "sourceContent": "CONFLUENT_KEY=cfltoNSHJ+7IFE0XtlBxFFgB0p5fOqwzFE5nvco/zkI3qNioCOaBbz0mkZ8+dsRA\n",
+    "sourceContentType": "text"
+}

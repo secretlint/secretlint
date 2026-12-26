@@ -1,6 +1,6 @@
 # Groq API keys that should be detected
-groq_api_key = 'gsk_aBcDeFgHiJkLmNoPqRsT1234567890abcdefghijklmnopqrstuv'
+groq_api_key = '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'
 
-gsk_0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOP
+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
 
 GROQ_API_KEY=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

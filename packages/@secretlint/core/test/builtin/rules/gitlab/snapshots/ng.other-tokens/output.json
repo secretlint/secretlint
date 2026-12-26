@@ -1,0 +1,457 @@
+{
+    "filePath": "[SNAPSHOT]/ng.other-tokens/input.txt",
+    "messages": [
+        {
+            "message": "found GitLab OAuth Application Secret: gloas-3d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e0",
+            "range": [
+                13,
+                83
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 13
+                },
+                "end": {
+                    "line": 1,
+                    "column": 83
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_OAUTH_APPLICATION_SECRET",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_OAUTH_APPLICATION_SECRET",
+            "data": {
+                "KEY": "gloas-3d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e0"
+            }
+        },
+        {
+            "message": "found GitLab Deploy Token: gldt-Dfq653uv7dGs6r9N0Utp",
+            "range": [
+                97,
+                122
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 13
+                },
+                "end": {
+                    "line": 2,
+                    "column": 38
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_DEPLOY_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_DEPLOY_TOKEN",
+            "data": {
+                "KEY": "gldt-Dfq653uv7dGs6r9N0Utp"
+            }
+        },
+        {
+            "message": "found GitLab Runner Authentication Token: glrt-Dfq653uv7dGs6r9N0Utp",
+            "range": [
+                130,
+                155
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 3,
+                    "column": 7
+                },
+                "end": {
+                    "line": 3,
+                    "column": 32
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_RUNNER_AUTHENTICATION_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_RUNNER_AUTHENTICATION_TOKEN",
+            "data": {
+                "KEY": "glrt-Dfq653uv7dGs6r9N0Utp"
+            }
+        },
+        {
+            "message": "found GitLab Runner Authentication Token: glrt-t1_Dfq653uv7dGs6r9N0Utp",
+            "range": [
+                168,
+                196
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 4,
+                    "column": 12
+                },
+                "end": {
+                    "line": 4,
+                    "column": 40
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_RUNNER_AUTHENTICATION_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_RUNNER_AUTHENTICATION_TOKEN",
+            "data": {
+                "KEY": "glrt-t1_Dfq653uv7dGs6r9N0Utp"
+            }
+        },
+        {
+            "message": "found GitLab Runner Authentication Token: glrtr-Dfq653uv7dGs6r9N0Utp",
+            "range": [
+                215,
+                241
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 5,
+                    "column": 18
+                },
+                "end": {
+                    "line": 5,
+                    "column": 44
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_RUNNER_AUTHENTICATION_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_RUNNER_AUTHENTICATION_TOKEN",
+            "data": {
+                "KEY": "glrtr-Dfq653uv7dGs6r9N0Utp"
+            }
+        },
+        {
+            "message": "found GitLab Runner Authentication Token: glrt-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3h.01.0z3t0i5r6",
+            "range": [
+                258,
+                316
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 6,
+                    "column": 16
+                },
+                "end": {
+                    "line": 6,
+                    "column": 74
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_RUNNER_AUTHENTICATION_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_RUNNER_AUTHENTICATION_TOKEN",
+            "data": {
+                "KEY": "glrt-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3h.01.0z3t0i5r6"
+            }
+        },
+        {
+            "message": "found GitLab Runner Authentication Token: glrt-t3_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3h.0z3t0i5r6",
+            "range": [
+                337,
+                395
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 7,
+                    "column": 20
+                },
+                "end": {
+                    "line": 7,
+                    "column": 78
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_RUNNER_AUTHENTICATION_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_RUNNER_AUTHENTICATION_TOKEN",
+            "data": {
+                "KEY": "glrt-t3_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3h.0z3t0i5r6"
+            }
+        },
+        {
+            "message": "found GitLab CI/CD Job Token: glcbt-64_Dfq653uv7dGs6r9N0Utp",
+            "range": [
+                409,
+                438
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 8,
+                    "column": 13
+                },
+                "end": {
+                    "line": 8,
+                    "column": 42
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_CI_JOB_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_CI_JOB_TOKEN",
+            "data": {
+                "KEY": "glcbt-64_Dfq653uv7dGs6r9N0Utp"
+            }
+        },
+        {
+            "message": "found GitLab Pipeline Trigger Token: glptt-3d8ad72471ce1b68b5025facf94693e03d8ad724",
+            "range": [
+                447,
+                493
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 9,
+                    "column": 8
+                },
+                "end": {
+                    "line": 9,
+                    "column": 54
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_PIPELINE_TRIGGER_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_PIPELINE_TRIGGER_TOKEN",
+            "data": {
+                "KEY": "glptt-3d8ad72471ce1b68b5025facf94693e03d8ad724"
+            }
+        },
+        {
+            "message": "found GitLab Pipeline Trigger Token: glptt-Dfq653uv7dGs6r9N0Utp",
+            "range": [
+                508,
+                534
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 10,
+                    "column": 14
+                },
+                "end": {
+                    "line": 10,
+                    "column": 40
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_PIPELINE_TRIGGER_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_PIPELINE_TRIGGER_TOKEN",
+            "data": {
+                "KEY": "glptt-Dfq653uv7dGs6r9N0Utp"
+            }
+        },
+        {
+            "message": "found GitLab Feed Token: glft-Dfq653uv7dGs6r9N0Utp",
+            "range": [
+                584,
+                609
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 11,
+                    "column": 49
+                },
+                "end": {
+                    "line": 11,
+                    "column": 74
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_FEED_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_FEED_TOKEN",
+            "data": {
+                "KEY": "glft-Dfq653uv7dGs6r9N0Utp"
+            }
+        },
+        {
+            "message": "found GitLab Feed Token: glft-3d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e0-123",
+            "range": [
+                659,
+                732
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 12,
+                    "column": 49
+                },
+                "end": {
+                    "line": 12,
+                    "column": 122
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_FEED_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_FEED_TOKEN",
+            "data": {
+                "KEY": "glft-3d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e0-123"
+            }
+        },
+        {
+            "message": "found GitLab Incoming Mail Token: glimt-3t0i5r68rlki9nioz9c29re0f",
+            "range": [
+                747,
+                778
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 13,
+                    "column": 14
+                },
+                "end": {
+                    "line": 13,
+                    "column": 45
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_INCOMING_MAIL_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_INCOMING_MAIL_TOKEN",
+            "data": {
+                "KEY": "glimt-3t0i5r68rlki9nioz9c29re0f"
+            }
+        },
+        {
+            "message": "found GitLab Agent for Kubernetes Token: glagent-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJEr",
+            "range": [
+                795,
+                853
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 14,
+                    "column": 4
+                },
+                "end": {
+                    "line": 14,
+                    "column": 62
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_AGENT_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_AGENT_TOKEN",
+            "data": {
+                "KEY": "glagent-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJEr"
+            }
+        },
+        {
+            "message": "found GitLab Agent for Kubernetes Token: glagent-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3h.01.0z3t0i5r6",
+            "range": [
+                867,
+                928
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 15,
+                    "column": 13
+                },
+                "end": {
+                    "line": 15,
+                    "column": 74
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_AGENT_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_AGENT_TOKEN",
+            "data": {
+                "KEY": "glagent-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3h.01.0z3t0i5r6"
+            }
+        },
+        {
+            "message": "found GitLab SCIM Token: glsoat-Dfq653uv7dGs6r9N0Utp",
+            "range": [
+                934,
+                961
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 16,
+                    "column": 5
+                },
+                "end": {
+                    "line": 16,
+                    "column": 32
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_SCIM_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_SCIM_TOKEN",
+            "data": {
+                "KEY": "glsoat-Dfq653uv7dGs6r9N0Utp"
+            }
+        },
+        {
+            "message": "found GitLab Feature Flags Client Token: glffct-Dfq653uv7dGs6r9N0Utp",
+            "range": [
+                968,
+                995
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 17,
+                    "column": 6
+                },
+                "end": {
+                    "line": 17,
+                    "column": 33
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_FEATURE_FLAGS_CLIENT_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_FEATURE_FLAGS_CLIENT_TOKEN",
+            "data": {
+                "KEY": "glffct-Dfq653uv7dGs6r9N0Utp"
+            }
+        },
+        {
+            "message": "found GitLab Deploy Token: gldt-Dfq653uv7dGs6r9N0Utp",
+            "range": [
+                1020,
+                1045
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-gitlab",
+            "loc": {
+                "start": {
+                    "line": 18,
+                    "column": 24
+                },
+                "end": {
+                    "line": 18,
+                    "column": 49
+                }
+            },
+            "severity": "error",
+            "messageId": "GITLAB_DEPLOY_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md#GITLAB_DEPLOY_TOKEN",
+            "data": {
+                "KEY": "gldt-Dfq653uv7dGs6r9N0Utp"
+            }
+        }
+    ],
+    "sourceContent": "OAUTH_SECRET=gloas-3d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e0\nDEPLOY_TOKEN=gldt-Dfq653uv7dGs6r9N0Utp\nRUNNER=glrt-Dfq653uv7dGs6r9N0Utp\nRUNNER_TYPE=glrt-t1_Dfq653uv7dGs6r9N0Utp\nRUNNER_REGISTERED=glrtr-Dfq653uv7dGs6r9N0Utp\nRUNNER_ROUTABLE=glrt-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3h.01.0z3t0i5r6\nRUNNER_ROUTABLE_OLD=glrt-t3_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3h.0z3t0i5r6\nCI_JOB_TOKEN=glcbt-64_Dfq653uv7dGs6r9N0Utp\nTRIGGER=glptt-3d8ad72471ce1b68b5025facf94693e03d8ad724\nTRIGGER_SHORT=glptt-Dfq653uv7dGs6r9N0Utp\nhttps://gitlab.example.com/group.atom?feed_token=glft-Dfq653uv7dGs6r9N0Utp\nhttps://gitlab.example.com/group.atom?feed_token=glft-3d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e0-123\nMAIL=incoming+glimt-3t0i5r68rlki9nioz9c29re0f@example.com\nKAS=glagent-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJEr\nKAS_ROUTABLE=glagent-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3h.01.0z3t0i5r6\nSCIM=glsoat-Dfq653uv7dGs6r9N0Utp\nFLAGS=glffct-Dfq653uv7dGs6r9N0Utp\nINSTANCE_PREFIX=example-gldt-Dfq653uv7dGs6r9N0Utp\n",
+    "sourceContentType": "text"
+}

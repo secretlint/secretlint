@@ -27,8 +27,9 @@ This binary includes the following rules:
 
 The binary loads custom rules, presets, and formatters from `node_modules` of the current directory or of a directory above it, and reads `.secretlintrc.js`, `.secretlintrc.cjs`, and `.secretlintrc.ts`.
 
-The binary is compiled ahead of time ([Bun AOT](https://bun.com/docs/compiler/aot)), and it has no JIT compiler.
+The binaries for Linux and Windows are compiled ahead of time ([Bun AOT](https://bun.com/docs/compiler/aot)), and they have no JIT compiler.
 The code of a custom rule is interpreted, so a rule that loops over the characters of a file by itself is slower than with the npm package. Use the npm package if such a rule is too slow.
+The binaries for macOS have a JIT compiler instead. They are larger and start slower than the other binaries, and they do not have this limit.
 
 The binary does not read `.env` and `bunfig.toml` of the current directory.
 
@@ -88,7 +89,12 @@ bun run build-binary
 ./dist/secretlint-<version>-<platform>-<arch> --help
 ```
 
-`build-binary` builds the binary of the platform that it runs on. Bun can not compile ahead of time for another platform, so the release workflow builds each binary on its own platform.
+`build-binary` builds the binary of the platform that it runs on. Bun can not compile ahead of time for another platform, so the release workflow builds the Linux and Windows binaries on their own platforms.
+The macOS binaries are cross-compiled on Linux without AOT, so the release does not need a macOS runner:
+
+```bash
+bash build-binary.sh --no-aot darwin-x64 darwin-arm64
+```
 
 ## Running tests
 
@@ -97,6 +103,8 @@ Build the binary and check it: `--init`, `--help`, `"**/*"`, the worker thread, 
 ```sh
 bun run test:binary
 ```
+
+`bun run test:binary:darwin` builds the macOS binaries on Linux. A macOS binary does not run on Linux, so it checks a Linux binary that is built with the same flags.
 
 Compare the speed, the memory, and the size with `main` (in the root of the repository):
 

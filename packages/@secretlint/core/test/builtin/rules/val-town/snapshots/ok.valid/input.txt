@@ -1,0 +1,5 @@
+vtwn_
+VAL_TOWN_KEY=vtwn_xxxxxxxx
+vtwn_CM1UmB
+vtwn_your_api_key_of_the_service
+xvtwn_CM1UmBjylDs624qPlHUyL3Eq66QK9Q001Ixqaqgd

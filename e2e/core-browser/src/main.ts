@@ -1,4 +1,4 @@
-import { lint } from "./index.js";
+import { applyMask, lint } from "./index.js";
 
-window.secretlint = { lint };
+window.secretlint = { applyMask, lint };
 document.body.dataset.ready = "true";

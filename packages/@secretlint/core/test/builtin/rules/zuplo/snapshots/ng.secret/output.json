@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Zuplo API key: zpka_u9cw06npudie1wkmsnz7ijtmqhz0s0be_73b5e44f",
+            "range": [
+                10,
+                56
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-zuplo",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 10
+                },
+                "end": {
+                    "line": 1,
+                    "column": 56
+                }
+            },
+            "severity": "error",
+            "messageId": "ZUPLO_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/zuplo.md#ZUPLO_API_KEY",
+            "data": {
+                "TOKEN": "zpka_u9cw06npudie1wkmsnz7ijtmqhz0s0be_73b5e44f"
+            }
+        }
+    ],
+    "sourceContent": "ZUPLO_KEY=zpka_u9cw06npudie1wkmsnz7ijtmqhz0s0be_73b5e44f\n",
+    "sourceContentType": "text"
+}

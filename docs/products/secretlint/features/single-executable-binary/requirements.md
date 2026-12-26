@@ -121,7 +121,8 @@ The binary loads them from `node_modules`, in the same way as the rules that a c
 ##### Speed
 
 The binary starts faster than the npm package, and lints with the built-in rules as fast as the npm package or faster.
-The code of a custom rule is interpreted, so a custom rule that loops over the characters of a file by itself is slower than in the npm package. A rule that uses regular expressions does not have this difference.
+On Linux and Windows, the code of a custom rule is interpreted, so a custom rule that loops over the characters of a file by itself is slower than in the npm package. A rule that uses regular expressions does not have this difference.
+The macOS binaries do not interpret custom rules in this way, but they are larger and start slower than the Linux and Windows binaries.
 
 ##### Platforms
 

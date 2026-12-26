@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.boundary-non-letter/input.txt",
     "messages": [
         {
-            "message": "found Tailscale API access token: tskey-api-AAAAAAAAAAAA-BBBBBBBBBBBBBBBBBBBBBBBB",
+            "message": "found Tailscale API access token: tskey-api-AAAAAAAAAAAA-ynJ0AjmMyAdGPO2yaOdhMwdU",
             "range": [
                 3,
                 50
@@ -23,11 +23,11 @@
             "messageId": "TAILSCALE_API_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/tailscale.md#TAILSCALE_API_KEY",
             "data": {
-                "KEY": "tskey-api-AAAAAAAAAAAA-BBBBBBBBBBBBBBBBBBBBBBBB"
+                "KEY": "tskey-api-AAAAAAAAAAAA-ynJ0AjmMyAdGPO2yaOdhMwdU"
             }
         },
         {
-            "message": "found Tailscale API access token: tskey-api-AAAAAAAAAAAA-BBBBBBBBBBBBBBBBBBBBBBBB",
+            "message": "found Tailscale API access token: tskey-api-AAAAAAAAAAAA-ynJ0AjmMyAdGPO2yaOdhMwdU",
             "range": [
                 52,
                 99
@@ -48,10 +48,10 @@
             "messageId": "TAILSCALE_API_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/tailscale.md#TAILSCALE_API_KEY",
             "data": {
-                "KEY": "tskey-api-AAAAAAAAAAAA-BBBBBBBBBBBBBBBBBBBBBBBB"
+                "KEY": "tskey-api-AAAAAAAAAAAA-ynJ0AjmMyAdGPO2yaOdhMwdU"
             }
         }
     ],
-    "sourceContent": "MY_tskey-api-AAAAAAAAAAAA-BBBBBBBBBBBBBBBBBBBBBBBB\n0tskey-api-AAAAAAAAAAAA-BBBBBBBBBBBBBBBBBBBBBBBB\n",
+    "sourceContent": "MY_tskey-api-AAAAAAAAAAAA-ynJ0AjmMyAdGPO2yaOdhMwdU\n0tskey-api-AAAAAAAAAAAA-ynJ0AjmMyAdGPO2yaOdhMwdU\n",
     "sourceContentType": "text"
 }

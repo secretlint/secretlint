@@ -1,7 +1,7 @@
 # Valid PostgreSQL connection strings with real credentials
 
 # PostgreSQL standard connection (postgresql protocol)
-const PG_URI = "postgresql://pguser:secur3Pass@postgres.example.com:5432/production_db";
+const PG_URI = "postgresql://pguser:secur3Pass@postgres.prod.internal:5432/production_db";
 
 # PostgreSQL standard connection (postgres protocol)
 const POSTGRES_URI = "postgres://api_user:myC0mpl3xPwd@db.internal.com:5432/api_db";

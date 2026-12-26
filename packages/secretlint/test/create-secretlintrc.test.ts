@@ -1,8 +1,10 @@
 // LICENSE : MIT
 import assert from "node:assert";
 import path from "node:path";
+import { writeFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
+import { vi } from "vitest";
 import { runConfigCreator } from "../src/create-secretlintrc.js";
 import { runSecretLint } from "../src/index.js";
 
@@ -115,6 +117,24 @@ describe("create-secretlintrc", () => {
                 assert.fail("stderr is unexpected null.");
             }
             assert.strictEqual(reActual.stderr.toString(), "Error: secretlint config file is already existed.");
+        });
+        it("should not overwrite a file that is created after the check", async () => {
+            const configFilePath = path.join(tmpConfigDir, ".secretlintrc.json");
+            const saved = `{ "rules": [] }`;
+            vi.doMock("@secretlint/config-creator", () => ({
+                createConfig: () => {
+                    writeFileSync(configFilePath, saved);
+                    return { rules: [] };
+                },
+            }));
+            try {
+                const actual = await runConfigCreator({ cwd: tmpConfigDir });
+                assert.strictEqual(actual.exitStatus, 1);
+                assert.strictEqual(actual.stderr?.message, "secretlint config file is already existed.");
+                assert.strictEqual(await fs.readFile(configFilePath, "utf-8"), saved);
+            } finally {
+                vi.doUnmock("@secretlint/config-creator");
+            }
         });
     });
 });

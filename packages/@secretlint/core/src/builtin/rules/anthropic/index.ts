@@ -6,6 +6,14 @@ export const messages = {
         en: (props: { KEY: string }) => `found Anthropic Claude API key: ${props.KEY}`,
         ja: (props: { KEY: string }) => `Anthropic Claude API キー: ${props.KEY} がみつかりました`,
     },
+    ANTHROPIC_ADMIN_API_KEY: {
+        en: (props: { KEY: string }) => `found Anthropic Admin API key: ${props.KEY}`,
+        ja: (props: { KEY: string }) => `Anthropic Admin API キー: ${props.KEY} がみつかりました`,
+    },
+    ANTHROPIC_OAUTH_TOKEN: {
+        en: (props: { TOKEN: string }) => `found Anthropic OAuth token: ${props.TOKEN}`,
+        ja: (props: { TOKEN: string }) => `AnthropicのOAuthトークン: ${props.TOKEN} がみつかりました`,
+    },
 };
 
 export type Options = {
@@ -51,6 +59,45 @@ export const creator: SecretLintRuleCreator<Options> = {
                     message: t("ANTHROPIC_API_KEY", {
                         KEY: match.text,
                     }),
+                    range: match.range,
+                });
+            },
+        },
+        {
+            // Anthropic Admin API keys: "sk-ant-admin01-" + 93 base64url characters + "AA".
+            // The official document only says that the key starts with "sk-ant-admin".
+            // The length is the same as the one of the API keys above, and GitHub secret scanning supports the key (anthropic_admin_api_key).
+            // https://platform.claude.com/docs/en/manage-claude/admin-api
+            // https://github.com/gitleaks/gitleaks/blob/5f6ec56cfa6f8c67648d863582c7ae2f206d5c1c/cmd/generate/config/rules/anthropic.go
+            pattern: /(?<!\p{L})sk-ant-admin\d{2}-[A-Za-z0-9_-]{90,128}AA(?![A-Za-z0-9_-])/gu,
+            keywords: ["sk-ant-admin"],
+            scope: "line",
+            report(match, context) {
+                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("ANTHROPIC_ADMIN_API_KEY", { KEY: match.text }),
+                    range: match.range,
+                });
+            },
+        },
+        {
+            // Anthropic OAuth access tokens ("sk-ant-oat01-") and refresh tokens ("sk-ant-ort01-"), such as the ones of Claude Code: 93 base64url characters + "AA".
+            // The official document says "sk-ant-oat01-". The length and "AA" are the same as the ones of the API keys above.
+            // GitHub secret scanning supports both (anthropic_oauth_access_token, anthropic_oauth_refresh_token).
+            // https://platform.claude.com/docs/en/manage-claude/wif-reference
+            pattern: /(?<!\p{L})sk-ant-o[ar]t\d{2}-[A-Za-z0-9_-]{90,128}AA(?![A-Za-z0-9_-])/gu,
+            keywords: ["sk-ant-oat", "sk-ant-ort"],
+            scope: "line",
+            report(match, context) {
+                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("ANTHROPIC_OAUTH_TOKEN", { TOKEN: match.text }),
                     range: match.range,
                 });
             },

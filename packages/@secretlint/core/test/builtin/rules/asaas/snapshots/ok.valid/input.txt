@@ -1,0 +1,3 @@
+$aact_prod_
+ASAAS_KEY=$aact_prod_xxxxxxxx
+$aact_hmlg_CyiKf1

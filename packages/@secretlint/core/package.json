@@ -1,6 +1,6 @@
 {
     "name": "@secretlint/core",
-    "version": "15.1.0",
+    "version": "15.3.0",
     "description": "Core library for @secretlint.",
     "keywords": [
         "secretlint"
@@ -32,6 +32,14 @@
                 "default": "./module/builtin/index.js"
             },
             "default": "./module/builtin/index.js"
+        },
+        "./builtin/recommend": {
+            "aot": "./src/builtin/recommend.ts",
+            "import": {
+                "types": "./module/builtin/recommend.d.ts",
+                "default": "./module/builtin/recommend.js"
+            },
+            "default": "./module/builtin/recommend.js"
         },
         "./builtin/rules/*": {
             "aot": "./src/builtin/rules/*/index.ts",

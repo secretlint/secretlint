@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.service-environments/input.txt",
     "messages": [
         {
-            "message": "found Doppler service token: dp.st.de.0000000000000000000000000000000000000000000",
+            "message": "found Doppler service token: dp.st.de.2ac425767f931fb683a2e573294d4b141fe4a9f9845",
             "range": [
                 0,
                 52
@@ -23,11 +23,11 @@
             "messageId": "DOPPLER_SERVICE_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/doppler.md#DOPPLER_SERVICE_TOKEN",
             "data": {
-                "TOKEN": "dp.st.de.0000000000000000000000000000000000000000000"
+                "TOKEN": "dp.st.de.2ac425767f931fb683a2e573294d4b141fe4a9f9845"
             }
         },
         {
-            "message": "found Doppler service token: dp.st.dev.0000000000000000000000000000000000000000000",
+            "message": "found Doppler service token: dp.st.dev.2ac425767f931fb683a2e573294d4b141fe4a9f9845",
             "range": [
                 53,
                 106
@@ -48,11 +48,11 @@
             "messageId": "DOPPLER_SERVICE_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/doppler.md#DOPPLER_SERVICE_TOKEN",
             "data": {
-                "TOKEN": "dp.st.dev.0000000000000000000000000000000000000000000"
+                "TOKEN": "dp.st.dev.2ac425767f931fb683a2e573294d4b141fe4a9f9845"
             }
         },
         {
-            "message": "found Doppler service token: dp.st.pr-123_test.0000000000000000000000000000000000000000000",
+            "message": "found Doppler service token: dp.st.pr-123_test.2ac425767f931fb683a2e573294d4b141fe4a9f9845",
             "range": [
                 107,
                 168
@@ -73,11 +73,11 @@
             "messageId": "DOPPLER_SERVICE_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/doppler.md#DOPPLER_SERVICE_TOKEN",
             "data": {
-                "TOKEN": "dp.st.pr-123_test.0000000000000000000000000000000000000000000"
+                "TOKEN": "dp.st.pr-123_test.2ac425767f931fb683a2e573294d4b141fe4a9f9845"
             }
         },
         {
-            "message": "found Doppler service token: dp.st.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.0000000000000000000000000000000000000000000",
+            "message": "found Doppler service token: dp.st.diuochzlprefikmjktzirbwtunxmjhkwvjz.2ac425767f931fb683a2e573294d4b141fe4a9f9845",
             "range": [
                 169,
                 254
@@ -98,10 +98,10 @@
             "messageId": "DOPPLER_SERVICE_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/doppler.md#DOPPLER_SERVICE_TOKEN",
             "data": {
-                "TOKEN": "dp.st.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.0000000000000000000000000000000000000000000"
+                "TOKEN": "dp.st.diuochzlprefikmjktzirbwtunxmjhkwvjz.2ac425767f931fb683a2e573294d4b141fe4a9f9845"
             }
         }
     ],
-    "sourceContent": "dp.st.de.0000000000000000000000000000000000000000000\ndp.st.dev.0000000000000000000000000000000000000000000\ndp.st.pr-123_test.0000000000000000000000000000000000000000000\ndp.st.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.0000000000000000000000000000000000000000000\n",
+    "sourceContent": "dp.st.de.2ac425767f931fb683a2e573294d4b141fe4a9f9845\ndp.st.dev.2ac425767f931fb683a2e573294d4b141fe4a9f9845\ndp.st.pr-123_test.2ac425767f931fb683a2e573294d4b141fe4a9f9845\ndp.st.diuochzlprefikmjktzirbwtunxmjhkwvjz.2ac425767f931fb683a2e573294d4b141fe4a9f9845\n",
     "sourceContentType": "text"
 }

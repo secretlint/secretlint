@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found NVIDIA API key: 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",
+            "range": [
+                11,
+                77
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-nvidia",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 11
+                },
+                "end": {
+                    "line": 1,
+                    "column": 77
+                }
+            },
+            "severity": "error",
+            "messageId": "NVIDIA_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/nvidia.md#NVIDIA_API_KEY",
+            "data": {
+                "TOKEN": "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"
+            }
+        }
+    ],
+    "sourceContent": "NVIDIA_KEY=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\n",
+    "sourceContentType": "text"
+}

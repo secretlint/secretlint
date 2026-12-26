@@ -91,3 +91,17 @@ for (const useBytes of [false, true]) {
         });
     });
 }
+
+test("masks a string and bytes with the lint result", async ({ page }) => {
+    const content = `\ufeffあ GITHUB_TOKEN = ${GITHUB_TOKEN}\n`;
+    const expected = `\ufeffあ GITHUB_TOKEN = ${"*".repeat(GITHUB_TOKEN.length)}\n`;
+    // 0x83 0xff is not valid UTF-8
+    const result = await page.evaluate(async (content) => {
+        const { applyMask, lint } = window.secretlint;
+        const { messages } = await lint(content);
+        const bytes = Uint8Array.of(...new TextEncoder().encode(content), 0x83, 0xff);
+        return { string: applyMask(content, messages), bytes: Array.from(applyMask(bytes, messages)) };
+    }, content);
+    expect(result.string).toBe(expected);
+    expect(result.bytes).toEqual([...new TextEncoder().encode(expected), 0x83, 0xff]);
+});

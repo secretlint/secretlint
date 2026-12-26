@@ -1,0 +1,133 @@
+import type { SecretLintCoreResultMessage } from "@secretlint/types";
+import { hasUtf8BOM } from "./keyword-scan.js";
+
+type MaskMessage = Pick<SecretLintCoreResultMessage, "range">;
+
+const ASTERISK = 0x2a;
+const BOM = "\ufeff";
+// TextDecoder is in browsers and Node.js
+const textDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
+
+/**
+ * Return the number of bytes of the valid UTF-8 character at the index, or 0 if no valid character starts there
+ */
+const validCharacterSize = (bytes: Uint8Array, index: number): number => {
+    const byte = bytes[index] as number;
+    if (byte < 0x80) {
+        return 1;
+    }
+    if (byte < 0xc2 || byte > 0xf4) {
+        return 0;
+    }
+    const size = byte >= 0xf0 ? 4 : byte >= 0xe0 ? 3 : 2;
+    if (index + size > bytes.length) {
+        return 0;
+    }
+    // The second byte has a smaller range after these bytes:
+    // it excludes characters in more bytes than needed (E0, F0), surrogates (ED), and values over U+10FFFF (F4)
+    const second = bytes[index + 1] as number;
+    const secondMin = byte === 0xe0 ? 0xa0 : byte === 0xf0 ? 0x90 : 0x80;
+    const secondMax = byte === 0xed ? 0x9f : byte === 0xf4 ? 0x8f : 0xbf;
+    if (second < secondMin || second > secondMax) {
+        return 0;
+    }
+    for (let i = index + 2; i < index + size; i++) {
+        if (((bytes[i] as number) & 0xc0) !== 0x80) {
+            return 0;
+        }
+    }
+    return size;
+};
+
+/**
+ * Return the ranges that are not empty, in the order of their start
+ */
+const sortRanges = (messages: readonly MaskMessage[]): (readonly [number, number])[] => {
+    return messages
+        .map(({ range }) => range)
+        .filter(([rangeStart, rangeEnd]) => rangeStart < rangeEnd)
+        .sort((a, b) => a[0] - b[0]);
+};
+
+const maskString = (content: string, messages: readonly MaskMessage[]): string => {
+    const contentStart = content.startsWith(BOM) ? BOM.length : 0;
+    let output = "";
+    // The start of the part that is not in `output` yet
+    let copied = 0;
+    for (const [rangeStart, rangeEnd] of sortRanges(messages)) {
+        const start = Math.max(contentStart + rangeStart, copied);
+        const end = Math.min(contentStart + rangeEnd, content.length);
+        if (start < end) {
+            output += content.slice(copied, start) + "*".repeat(end - start);
+            copied = end;
+        }
+    }
+    return output + content.slice(copied);
+};
+
+/**
+ * A range has indexes in the decoded content, and the decoding replaces invalid bytes,
+ * so an index is not a position in the bytes.
+ * So the bytes are divided into valid characters and runs of invalid bytes, and the length of each decoded part is added.
+ * A part is masked if a range has any of it.
+ */
+const maskBytes = (source: Uint8Array, messages: readonly MaskMessage[]): Uint8Array => {
+    const ranges = sortRanges(messages);
+    // A mask is never longer than the bytes that it replaces, because a character is never longer than its bytes.
+    // A range can be the whole file, so do not create an object for each character
+    const output = new Uint8Array(source.length);
+    let outputLength = 0;
+    // The start of the bytes that are not in `output` yet
+    let copied = 0;
+    let start = hasUtf8BOM(source) ? 3 : 0;
+    // The index of the start of the part in the decoded content
+    let index = 0;
+    let rangeCursor = 0;
+    // The largest end of the ranges that start before the end of the part
+    let maskEnd = 0;
+    while (start < source.length && (rangeCursor < ranges.length || index < maskEnd)) {
+        const size = validCharacterSize(source, start);
+        let end = start + size;
+        let length = size === 4 ? 2 : 1;
+        if (size === 0) {
+            end = start + 1;
+            while (end < source.length && validCharacterSize(source, end) === 0) {
+                end++;
+            }
+            // How many characters replace the invalid bytes is up to the decoder
+            length = textDecoder.decode(source.subarray(start, end)).length;
+        }
+        for (let range = ranges[rangeCursor]; range && range[0] < index + length; range = ranges[++rangeCursor]) {
+            maskEnd = Math.max(maskEnd, range[1]);
+        }
+        if (index < maskEnd) {
+            output.set(source.subarray(copied, start), outputLength);
+            outputLength += start - copied;
+            output.fill(ASTERISK, outputLength, outputLength + length);
+            outputLength += length;
+            copied = end;
+        }
+        index += length;
+        start = end;
+    }
+    output.set(source.subarray(copied), outputLength);
+    outputLength += source.length - copied;
+    return output.subarray(0, outputLength);
+};
+
+/**
+ * Return the content with the ranges of the lint messages replaced by `*`.
+ * A string returns a string, and bytes return bytes.
+ *
+ * `content` must be the same as the linted one, because a range is a position in it.
+ * It can start with a byte order mark, which a range does not count.
+ * It does not change `content`, and does not read or write a file.
+ *
+ * Use the bytes for a file that may not be valid UTF-8: all bytes outside the ranges are kept.
+ * A string has already lost the invalid bytes.
+ */
+export function applyMask(content: string, messages: readonly MaskMessage[]): string;
+export function applyMask(content: Uint8Array, messages: readonly MaskMessage[]): Uint8Array;
+export function applyMask(content: string | Uint8Array, messages: readonly MaskMessage[]): string | Uint8Array {
+    return typeof content === "string" ? maskString(content, messages) : maskBytes(content, messages);
+}

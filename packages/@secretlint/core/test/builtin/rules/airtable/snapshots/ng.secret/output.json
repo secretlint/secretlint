@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Airtable personal access token: patdaEc8JIFQugjAe.9c2db66e42845b379527974b496ccfda21d29e02ecb6507c88906db53d503e98",
+            "range": [
+                13,
+                95
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-airtable",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 13
+                },
+                "end": {
+                    "line": 1,
+                    "column": 95
+                }
+            },
+            "severity": "error",
+            "messageId": "AIRTABLE_PERSONAL_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/airtable.md#AIRTABLE_PERSONAL_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "patdaEc8JIFQugjAe.9c2db66e42845b379527974b496ccfda21d29e02ecb6507c88906db53d503e98"
+            }
+        }
+    ],
+    "sourceContent": "AIRTABLE_KEY=patdaEc8JIFQugjAe.9c2db66e42845b379527974b496ccfda21d29e02ecb6507c88906db53d503e98\n",
+    "sourceContentType": "text"
+}

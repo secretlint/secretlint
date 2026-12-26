@@ -31,6 +31,10 @@ export const messages = {
         en: (props: { ID: string }) => `found AWS Access Key ID: ${props.ID}`,
         ja: (props: { ID: string }) => `AWS Access Key Id: ${props.ID} がみつかりました`,
     },
+    AWSBedrockAPIKey: {
+        en: (props: { KEY: string }) => `found Amazon Bedrock API key: ${props.KEY}`,
+        ja: (props: { KEY: string }) => `Amazon Bedrock APIキー: ${props.KEY} がみつかりました`,
+    },
 };
 /*
   local aws="(AWS|aws|Aws)?_?" quote="(\"|')" connect="\s*(:|=>|=)\s*"
@@ -59,7 +63,7 @@ const AWSSecretAccessKeyPattern = (() => {
     const QUOTE = `["']?`;
     const CONNECT = "\\s*(?::|=>|=)\\s*";
     return new RegExp(
-        String.raw`${QUOTE}${AWS}(?:SECRET|secret|Secret)_?(?:ACCESS|access|Access)_?(?:KEY|key|Key)${QUOTE}${CONNECT}${QUOTE}([A-Za-z0-9/\+=]{40})${QUOTE}\b`,
+        String.raw`${QUOTE}${AWS}(?:SECRET|secret|Secret)_?(?:ACCESS|access|Access)_?(?:KEY|key|Key)${QUOTE}${CONNECT}${QUOTE}(?<secret>[A-Za-z0-9/\+=]{40})${QUOTE}\b`,
         "g",
     );
 })();
@@ -161,6 +165,42 @@ export const creator: SecretLintRuleCreator<Options> = {
                         KEY: key,
                     }),
                     range: [startIndex, startIndex + key.length],
+                });
+            },
+        },
+        {
+            // Amazon Bedrock long-term API keys: "ABSK" + 109 or more characters of Base64.
+            // https://github.com/awslabs/git-secrets/blob/7d6b970cbd3c216353cb22b383b70c150140662e/git-secrets
+            // https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html
+            pattern: /(?<![\p{Alphabetic}0-9_+/-])ABSK[A-Za-z0-9+/]{109,269}={0,2}(?![A-Za-z0-9+/=])/gu,
+            keywords: [{ keyword: "ABSK", after: "[A-Za-z0-9+/]{109,}" }],
+            scope: "line",
+            report(match, context) {
+                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("AWSBedrockAPIKey", { KEY: match.text }),
+                    range: match.range,
+                });
+            },
+        },
+        {
+            // Amazon Bedrock short-term API keys: "bedrock-api-key-" + Base64 of a presigned URL of "bedrock.amazonaws.com".
+            // https://github.com/awslabs/git-secrets/blob/7d6b970cbd3c216353cb22b383b70c150140662e/git-secrets
+            pattern:
+                /(?<![\p{Alphabetic}0-9_-])bedrock-api-key-YmVkcm9jay5hbWF6b25hd3MuY29t[A-Za-z0-9+/]{100,5000}={0,2}(?![A-Za-z0-9+/=])/gu,
+            keywords: ["bedrock-api-key-YmVkcm9jay5hbWF6b25hd3MuY29t"],
+            scope: "line",
+            report(match, context) {
+                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("AWSBedrockAPIKey", { KEY: match.text }),
+                    range: match.range,
                 });
             },
         },

@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.auth-key/input.txt",
     "messages": [
         {
-            "message": "found Tailscale pre-authentication key: tskey-auth-CCCCCCCCCCCC-DDDDDDDDDDDDDDDDDDDDDDDD",
+            "message": "found Tailscale pre-authentication key: tskey-auth-CCCCCCCCCCCC-wjbxV6VvKVGyGPkTVn6DPHEO",
             "range": [
                 0,
                 48
@@ -23,10 +23,10 @@
             "messageId": "TAILSCALE_AUTH_KEY",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/tailscale.md#TAILSCALE_AUTH_KEY",
             "data": {
-                "KEY": "tskey-auth-CCCCCCCCCCCC-DDDDDDDDDDDDDDDDDDDDDDDD"
+                "KEY": "tskey-auth-CCCCCCCCCCCC-wjbxV6VvKVGyGPkTVn6DPHEO"
             }
         }
     ],
-    "sourceContent": "tskey-auth-CCCCCCCCCCCC-DDDDDDDDDDDDDDDDDDDDDDDD\n",
+    "sourceContent": "tskey-auth-CCCCCCCCCCCC-wjbxV6VvKVGyGPkTVn6DPHEO\n",
     "sourceContentType": "text"
 }

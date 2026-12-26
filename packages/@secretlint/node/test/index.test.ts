@@ -1,4 +1,4 @@
-import { createEngine } from "../src/index.js";
+import { applyMask, createEngine } from "../src/index.js";
 import { secretLintProfiler } from "@secretlint/profiler";
 import fs from "node:fs";
 import assert from "node:assert";
@@ -29,7 +29,7 @@ describe("createEngine", () => {
         try {
             const secretFilePath = path.join(tmpDir, "token.txt");
             // a GitHub token that is not real: it has only a valid format and checksum
-            fs.writeFileSync(secretFilePath, `token=ghp_${"A".repeat(30)}0uCPlr`);
+            fs.writeFileSync(secretFilePath, "token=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");
             const engine = await createEngine({
                 color: false,
                 cwd: tmpDir,
@@ -142,6 +142,36 @@ describe("createEngine", () => {
             [[1, secretContent]],
         ]);
     });
+    describe("when a file can not be read", () => {
+        const secretFilePath = path.join(__dirname, "fixtures/SECRET.txt");
+        const missingFilePath = path.join(__dirname, "fixtures/valid-config/not-\uFFFD-found.txt");
+        const createTestEngine = (formatter: string) => {
+            return createEngine({ color: false, cwd: path.join(__dirname, "fixtures/valid-config"), formatter });
+        };
+        it("should report the file as an error and lint the other files", async () => {
+            const engine = await createTestEngine("json");
+            const only = await engine.executeOnFiles({ filePathList: [secretFilePath] });
+            const result = await engine.executeOnFiles({ filePathList: [missingFilePath, secretFilePath] });
+            const [missingResult, secretResult] = JSON.parse(result.output);
+            assert.strictEqual(result.ok, false);
+            assert.strictEqual(missingResult.filePath, missingFilePath);
+            assert.strictEqual(missingResult.messages.length, 1);
+            assert.strictEqual(missingResult.messages[0].messageId, "UNREADABLE_FILE");
+            assert.strictEqual(missingResult.messages[0].severity, "error");
+            assert.match(missingResult.messages[0].message, /ENOENT.*not valid UTF-8/);
+            assert.deepStrictEqual(secretResult, JSON.parse(only.output)[0]);
+        });
+        it("should fail if no other file has a message", async () => {
+            const engine = await createTestEngine("json");
+            const result = await engine.executeOnFiles({ filePathList: [path.join(__dirname, "not-found.txt")] });
+            assert.strictEqual(result.ok, false);
+            assert.doesNotMatch(result.output, /UTF-8/);
+        });
+        it("should throw with mask-result formatter", async () => {
+            const engine = await createTestEngine("mask-result");
+            await assert.rejects(engine.executeOnFiles({ filePathList: [secretFilePath, missingFilePath] }), /ENOENT/);
+        });
+    });
     it("should output the content of the files without messages with mask-result formatter", async () => {
         const engine = await createEngine({
             color: false,
@@ -190,6 +220,50 @@ describe("createEngine", () => {
                 engine.executeOnFiles({ filePathList: [cleanFilePath, binaryFilePath] }),
                 /Binary file is not supported/,
             );
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+    it("should mask the whole value in a content with a byte order mark with mask-result formatter", async () => {
+        const engine = await createEngine({
+            color: false,
+            configFileJSON: { rules: [{ id: "@secretlint/secretlint-rule-preset-recommend" }] },
+            formatter: "mask-result",
+        });
+        const mask = async (content: string) => {
+            return (await engine.executeOnContent({ content, filePath: "input.txt" })).output;
+        };
+        const content = "https://user:passw0rdabc@example.com/ end\n";
+        const masked = await mask(content);
+        assert.notStrictEqual(masked, content);
+        assert.strictEqual(await mask(`\ufeff${content}`), `\ufeff${masked}`);
+    });
+    it("should return the lint results in the order of the files, without the secrets", async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-node-test-"));
+        try {
+            const secretFilePath = path.join(dir, "secret.txt");
+            const content = "https://user:passw0rdabc@example.com/\n";
+            fs.writeFileSync(secretFilePath, content);
+            const cleanFilePath = path.join(__dirname, "fixtures/valid-config/.secretlintrc.json");
+            const engine = await createEngine({
+                color: false,
+                configFileJSON: { rules: [{ id: "@secretlint/secretlint-rule-preset-recommend" }] },
+                formatter: "stylish",
+            });
+            const { results } = await engine.executeOnFiles({ filePathList: [cleanFilePath, secretFilePath] });
+            assert.deepStrictEqual(
+                results.map((result) => [result.filePath, result.messages.length]),
+                [
+                    [cleanFilePath, 0],
+                    [secretFilePath, 1],
+                ],
+            );
+            assert.ok(!JSON.stringify(results).includes("passw0rdabc"));
+            // The results have what is needed to mask the file
+            const masked = applyMask(Buffer.from(content), results[1]?.messages ?? []);
+            assert.ok(!Buffer.from(masked).includes("passw0rdabc"));
+            const contentResult = await engine.executeOnContent({ content, filePath: secretFilePath });
+            assert.deepStrictEqual(contentResult.results, [results[1]]);
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }

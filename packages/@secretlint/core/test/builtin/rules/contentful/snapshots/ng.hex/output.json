@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.hex/input.txt",
+    "messages": [
+        {
+            "message": "found Contentful personal access token: CFPAT-11913e97e48120edb702311a2bf2c48769890760fc27a84529e415831f101942",
+            "range": [
+                28,
+                98
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-contentful",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 28
+                },
+                "end": {
+                    "line": 1,
+                    "column": 98
+                }
+            },
+            "severity": "error",
+            "messageId": "CONTENTFUL_PERSONAL_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/contentful.md#CONTENTFUL_PERSONAL_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "CFPAT-11913e97e48120edb702311a2bf2c48769890760fc27a84529e415831f101942"
+            }
+        }
+    ],
+    "sourceContent": "CONTENTFUL_MANAGEMENT_TOKEN=CFPAT-11913e97e48120edb702311a2bf2c48769890760fc27a84529e415831f101942\n",
+    "sourceContentType": "text"
+}

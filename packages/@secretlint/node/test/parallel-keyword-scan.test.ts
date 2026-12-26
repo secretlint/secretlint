@@ -7,8 +7,11 @@ import { getKeywordScanPlan } from "@secretlint/core";
 import { loadPackagesFromConfigDescriptor } from "@secretlint/config-loader";
 import { createEngine } from "../src/index.js";
 import {
+    createSharedFilePaths,
     createSharedScanBuffer,
+    FILE_PART_SIZE,
     FileScanState,
+    MAX_BATCH_SIZE,
     type HandedFiles,
     openSharedScanState,
     scanFilesInWorker,
@@ -67,7 +70,7 @@ describe("parallel keyword scan", () => {
         scanFilesInWorker(
             {
                 plan: { ...plan, requiresKeyword: options.requiresKeyword },
-                filePathList,
+                filePaths: createSharedFilePaths(filePathList),
                 shared,
                 pendingBytesLimit: Number.MAX_SAFE_INTEGER,
                 profile: options.profile ?? false,
@@ -98,7 +101,6 @@ describe("parallel keyword scan", () => {
         );
         for (const { batch, file } of handed) {
             assert.strictEqual(contentOf(batch, file), fs.readFileSync(filePathList[file.fileIndex] as string, "utf8"));
-            assert.strictEqual(file.contentType, "text");
             assert.strictEqual(file.keywordScanResult?.runsRules, true);
             assert.strictEqual(file.keywordScanResult?.planId, plan.id);
             assert.strictEqual(file.keywordScanResult?.hasKeyword, true);
@@ -144,16 +146,156 @@ describe("parallel keyword scan", () => {
             files.secretIndexes,
         );
     });
-    it("should hand a file that is not text without the result of the scan", async () => {
+    it("should not hand a binary file, and tell that it is binary", async () => {
         const plan = await loadPlan();
         const binaryFilePath = path.join(files.dir, "secret.png");
-        fs.writeFileSync(binaryFilePath, "THIS IS SECRET");
-        const { handed } = scan({ requiresKeyword: true, filePathList: [binaryFilePath] }, plan);
-        assert.strictEqual(handed.length, 1);
-        assert.strictEqual(handed[0]?.file.contentType, "binary");
-        assert.strictEqual(handed[0]?.file.keywordScanResult, undefined);
+        // A NUL byte makes the file binary
+        fs.writeFileSync(binaryFilePath, "THIS IS SECRET\0");
+        const largeFilePath = path.join(files.dir, "large.png");
+        fs.writeFileSync(largeFilePath, `\0${"THIS IS SECRET\n".repeat(FILE_PART_SIZE / 10)}`);
+        for (const requiresKeyword of [true, false]) {
+            const { handed, states } = scan({ requiresKeyword, filePathList: [binaryFilePath, largeFilePath] }, plan);
+            assert.strictEqual(handed.length, 0);
+            assert.deepStrictEqual([...states], [FileScanState.Binary, FileScanState.Binary]);
+        }
     });
-    it("should detect the content type from the bytes if the name does not tell it", async () => {
+    it("should not create the memory of a batch if no file is handed", async () => {
+        const plan = await loadPlan();
+        const filePathList = files.filePathList.filter((_, index) => !files.secretIndexes.includes(index));
+        const { batches, pendingBytes } = scan({ requiresKeyword: true, filePathList }, plan);
+        assert.strictEqual(batches.length, 0);
+        assert.strictEqual(pendingBytes, 0);
+    });
+    it("should leave a file for the main thread if UTF-8 can not have its path", async () => {
+        const plan = await loadPlan();
+        const filePathList = ["/tmp/\uD800.txt", files.filePathList[0] as string];
+        const { states } = scan({ requiresKeyword: true, filePathList }, plan);
+        assert.deepStrictEqual([...states], [FileScanState.NotScanned, FileScanState.Handed]);
+    });
+    describe("a large file", () => {
+        const line = `${"x".repeat(98)}\n`;
+        const filler = (size: number) => line.repeat(Math.ceil(size / line.length)).slice(0, size - 1) + "\n";
+        const scanContent = async (content: string | Buffer, requiresKeyword = true) => {
+            const plan = await loadPlan();
+            const filePath = path.join(files.dir, "large.txt");
+            fs.writeFileSync(filePath, content);
+            const { handed, states } = scan({ requiresKeyword, filePathList: [filePath] }, plan);
+            const contents = handed.map(({ batch, file }) => contentOf(batch, file));
+            assert.ok(contents.every((handedContent) => handedContent === content.toString()));
+            return states[0];
+        };
+        it("should not be handed if no rule runs for it", async () => {
+            assert.strictEqual(await scanContent(filler(FILE_PART_SIZE * 3)), FileScanState.NoMessages);
+            assert.strictEqual(await scanContent(filler(FILE_PART_SIZE + 1)), FileScanState.NoMessages);
+        });
+        it("should be handed as a whole if a keyword is anywhere around the end of a part", async () => {
+            const secret = "THIS IS SECRET";
+            for (let offset = -secret.length - 1; offset <= 1; offset++) {
+                const before = `${filler(FILE_PART_SIZE - 50)}${"y".repeat(50 + offset)}`;
+                assert.strictEqual(
+                    await scanContent(`${before}${secret}\n${filler(FILE_PART_SIZE)}`),
+                    FileScanState.Handed,
+                    `offset ${offset}`,
+                );
+            }
+        });
+        it("should be handed if the keyword is in the last line without a line feed", async () => {
+            const content = `${filler(FILE_PART_SIZE * 2)}THIS IS SECRET`;
+            assert.strictEqual(await scanContent(content), FileScanState.Handed);
+        });
+        it("should be scanned as a whole if a line is longer than a part", async () => {
+            const longLine = "x".repeat(FILE_PART_SIZE * 2);
+            assert.strictEqual(await scanContent(longLine), FileScanState.NoMessages);
+            assert.strictEqual(await scanContent(`${longLine}THIS IS SECRET`), FileScanState.Handed);
+        });
+        it("should be handed if a rule runs without keywords", async () => {
+            assert.strictEqual(await scanContent(filler(FILE_PART_SIZE * 2), false), FileScanState.Handed);
+        });
+        it("should read a binary file as a whole only if a rule reads its content", async () => {
+            const filePathList = ["large.png", "large.p12"].map((name) => {
+                const filePath = path.join(files.dir, name);
+                fs.writeFileSync(filePath, `\0${filler(FILE_PART_SIZE)}`);
+                return filePath;
+            });
+            const readFileSync = vi.spyOn(fs, "readFileSync");
+            const engine = await createEngine({
+                color: false,
+                configFileJSON: { rules: [{ id: "@secretlint/secretlint-rule-gcp" }] },
+                formatter: "json",
+            });
+            const { results } = await engine.executeOnFiles({ filePathList });
+            assert.deepStrictEqual(
+                results.map((result) => [result.sourceContentType, result.messages.length]),
+                [
+                    ["binary", 0],
+                    ["binary", 0],
+                ],
+            );
+            // The gcp rule reads the content of a ".p12" file
+            const readFilePaths = readFileSync.mock.calls.map(([filePath]) => filePath);
+            assert.deepStrictEqual(
+                readFilePaths.filter((filePath) => filePathList.includes(filePath as string)),
+                [filePathList[1]],
+            );
+        });
+        it("should report a binary file that a rule fails to read, and lint the other files", async () => {
+            const binaryFilePath = path.join(files.dir, "large.json");
+            fs.writeFileSync(binaryFilePath, `\0${filler(FILE_PART_SIZE)}`);
+            const readFileSync = fs.readFileSync;
+            vi.spyOn(fs, "readFileSync").mockImplementation(((filePath: string, ...args: []) => {
+                if (filePath === binaryFilePath) {
+                    // The read fails while the rule reads the content
+                    throw Object.assign(new Error("EIO: i/o error, read"), { code: "EIO", syscall: "read", errno: -5 });
+                }
+                return readFileSync(filePath, ...args);
+            }) as typeof fs.readFileSync);
+            const engine = await createEngine({
+                color: false,
+                configFileJSON: { rules: [...configFileJSON.rules, { id: "@secretlint/secretlint-rule-gcp" }] },
+                formatter: "json",
+            });
+            const { results } = await engine.executeOnFiles({
+                filePathList: [binaryFilePath, files.filePathList[0] as string],
+            });
+            assert.deepStrictEqual(
+                results.map((result) => result.messages.map((message) => message.messageId)),
+                [["UNREADABLE_FILE"], ["EXAMPLE_MESSAGE"]],
+            );
+        });
+        it("should have the same results on the main thread", async () => {
+            const contents = {
+                "none.txt": filler(FILE_PART_SIZE * 2),
+                "secret.txt": `${filler(FILE_PART_SIZE)}THIS IS SECRET\n${filler(FILE_PART_SIZE)}`,
+                "binary.bin": `\0${filler(FILE_PART_SIZE)}THIS IS SECRET\n`,
+            };
+            const filePathList = Object.entries(contents).map(([name, content]) => {
+                const filePath = path.join(files.dir, name);
+                fs.writeFileSync(filePath, content);
+                return filePath;
+            });
+            const execute = async (threads: number) => {
+                vi.spyOn(os, "availableParallelism").mockReturnValue(threads);
+                const engine = await createEngine({ color: false, configFileJSON, formatter: "json" });
+                return JSON.parse((await engine.executeOnFiles({ filePathList })).output);
+            };
+            const serial = await execute(1);
+            assert.deepStrictEqual(await execute(2), serial);
+            assert.deepStrictEqual(
+                serial.map((result: { sourceContentType: string; messages: { range: number[] }[] }) => [
+                    result.sourceContentType,
+                    result.messages.map((message) => message.range[0]),
+                ]),
+                [
+                    ["text", []],
+                    // The rule reports "SECRET" in "THIS IS SECRET"
+                    ["text", [FILE_PART_SIZE + "THIS IS ".length]],
+                    // The rule is for text
+                    ["binary", []],
+                ],
+            );
+        });
+    });
+    it("should detect the content type from the bytes", async () => {
         const plan = await loadPlan();
         // The names have no known extension
         const textFilePath = path.join(files.dir, "text-without-extension");
@@ -163,7 +305,6 @@ describe("parallel keyword scan", () => {
         const { handed, states } = scan({ requiresKeyword: true, filePathList: [textFilePath, secretFilePath] }, plan);
         assert.deepStrictEqual([...states], [FileScanState.NoMessages, FileScanState.Handed]);
         assert.strictEqual(handed.length, 1);
-        assert.strictEqual(handed[0]?.file.contentType, "text");
         assert.strictEqual(handed[0]?.file.keywordScanResult?.hasKeyword, true);
     });
     it("should not hand a file that has a keyword on a line that no pattern matches", async () => {
@@ -196,6 +337,31 @@ describe("parallel keyword scan", () => {
         // The main thread subtracts the size of the memory of each batch, so the worker adds the same number
         assert.strictEqual(pendingBytes, movedBytes);
         assert.ok(movedBytes > fileBytes);
+    });
+    it("should divide the files of a claim into batches by their size", async () => {
+        const plan = await loadPlan();
+        const sizes = [300, 300, 300, 400, 3000, 10].map((kilobytes) => kilobytes * 1024);
+        const filePathList = sizes.map((size, index) => {
+            const filePath = path.join(files.dir, `size-${index}.txt`);
+            fs.writeFileSync(filePath, String(index).repeat(size));
+            return filePath;
+        });
+        const { batches, pendingBytes } = scan({ requiresKeyword: false, filePathList }, plan);
+        // The fourth file does not fit in the first batch, and the file larger than a batch is alone
+        assert.deepStrictEqual(
+            batches.map((batch) => batch.files.map((file) => file.fileIndex)),
+            [[0, 1, 2], [3], [4], [5]],
+        );
+        for (const batch of batches) {
+            assert.ok(batch.files.length === 1 || batch.bytes.byteLength <= MAX_BATCH_SIZE);
+            for (const file of batch.files) {
+                assert.ok(contentOf(batch, file) === String(file.fileIndex).repeat(sizes[file.fileIndex] as number));
+            }
+        }
+        assert.strictEqual(
+            pendingBytes,
+            batches.reduce((total, batch) => total + batch.bytes.byteLength, 0),
+        );
     });
     it("should return the tests of lines of the worker with the profile", async () => {
         const { config } = await loadPackagesFromConfigDescriptor({
@@ -244,7 +410,7 @@ describe("parallel keyword scan", () => {
         const worker = new Worker(new URL("../module/keyword-scan-worker.js", import.meta.url), {
             workerData: {
                 plan,
-                filePathList: files.filePathList,
+                filePaths: createSharedFilePaths(files.filePathList),
                 shared,
                 pendingBytesLimit: PENDING_BYTES_LIMIT,
                 profile: false,

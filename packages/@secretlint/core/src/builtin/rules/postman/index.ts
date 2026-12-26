@@ -32,8 +32,8 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Postman API keys: "PMAK-" + 24 hex characters + "-" + 34 hex characters.
             // Postman does not document the format. The format is the same as the detectors of GitHub secret scanning (postman_api_key) and Gitleaks.
             // https://learning.postman.com/docs/reference/postman-api/authentication
-            // https://github.com/gitleaks/gitleaks/blob/master/cmd/generate/config/rules/postman.go
-            pattern: /(?<![\p{L}\p{N}_])PMAK-[A-Fa-f0-9]{24}-[A-Fa-f0-9]{34}(?![\p{L}\p{N}_])/gu,
+            // https://github.com/gitleaks/gitleaks/blob/5f6ec56cfa6f8c67648d863582c7ae2f206d5c1c/cmd/generate/config/rules/postman.go
+            pattern: /(?<![\p{Alphabetic}0-9_])PMAK-[A-Fa-f0-9]{24}-[A-Fa-f0-9]{34}(?![\p{Alphabetic}0-9_])/gu,
             keywords: ["PMAK-"],
             scope: "line",
             report(match, context) {

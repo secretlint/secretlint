@@ -107,6 +107,24 @@ Scenario: When content is given from STDIN, it is linted as text with the given 
 - When: The user runs `secretlint --stdinFileName=secret.txt` with the content on STDIN.
 - Then: The result has the file name `secret.txt` and the message of the rule.
 
+### Lint the other files when a file can not be read
+
+As a developer, I want one file that can not be read not to stop the lint, so that the secrets in the other files are still reported.
+
+**Acceptance criteria:**
+
+Scenario: When a file can not be read, it is reported and the other files are linted
+
+- Given: A directory has a file that can not be read, such as a file whose name is not valid UTF-8, and another file that has a secret.
+- When: The developer runs `secretlint "**/*"`.
+- Then: The result of the first file has an error that says the file can not be read. The result of the other file has the message of the rule. The exit status is 1.
+
+Scenario: When the file that can not be read is ignored, it is not reported
+
+- Given: A file whose name is not valid UTF-8 is matched by a pattern of `.secretlintignore`, and no other file has a secret.
+- When: The developer runs `secretlint "**/*"`.
+- Then: No message is reported, and the exit status is 0.
+
 ### Lint a very large number of files
 
 As a developer of a repository with a very large number of files, I want the time of the lint to scale with my machine, not only with one CPU core, so that Secretlint stays usable as the repository grows. The results are the same, and there is nothing to set up.
@@ -136,6 +154,12 @@ Scenario: When the work on another CPU core fails, the lint still ends with the 
 - Given: Many files are linted, and the work that Secretlint started on another CPU core fails.
 - When: The lint goes on.
 - Then: The results are the same as with one CPU core, and no error is shown for the failure.
+
+Scenario: When a text file is very large, the memory does not grow with it
+
+- Given: A repository has many files, and one of them is a very large text file with line breaks that no rule runs for.
+- When: The developer runs `secretlint "**/*"`.
+- Then: The results are the same as for reading the whole file at once, and the peak memory is about the same as without the large file.
 
 ### Look for keywords in the threads of a tool
 
@@ -191,8 +215,11 @@ None for this part of the feature.
 
 ##### Files
 
-For a file, Secretlint decides the content type from the file name and the bytes of the file.
-A file that is known as binary is binary, a file that is known as text is text, and other files are unknown.
+For a file, Secretlint decides the content type by whether the content can be read as text, not by the file name.
+As in Git, a file that has a NUL byte near its start is binary, and any other file is text.
+So an image whose name ends with `.txt` is binary, and a text file whose name ends with `.png` is text.
+A text file in UTF-16 has NUL bytes, so it is binary. A text file in another encoding that has no NUL byte is text, and a secret in ASCII in it is found.
+A file is never unknown. Unknown is only for a file that can not be read, and for a source from a program.
 
 ##### STDIN
 
@@ -315,7 +342,20 @@ The place where the rules run gets only the files that a rule runs for, so it do
 ##### A file is read once
 
 Reading files can be the largest part of the time, more than looking for keywords, depending on the machine.
-So reading is also done on several CPU cores, and no file is read twice.
+So reading is also done on several CPU cores, and most files are read only once.
+Two kinds of files can be read again: a very large text file that a rule runs for, and a binary file whose content a rule reads.
+
+##### The memory
+
+A CI runner and a container have a limit of memory, so the memory that the lint needs is kept small:
+
+- Using another CPU core does not need another copy of the list of files.
+- A large text file is read as a whole only if a rule runs for it, or if it has a very long line.
+- A large binary file is read as a whole only if a rule reads its content.
+- If a rule runs for every file, the files that wait for the rules are limited by their size, so their contents do not pile up in memory when there are many files.
+
+This does not change the results.
+It does not apply to the `mask-result` formatter, which needs the content of every file.
 
 ##### Rules without keywords
 
@@ -377,11 +417,37 @@ When the work on another CPU core fails, the files of that work are linted as wi
 
 ##### A file that can not be read
 
-The error is the same as with one CPU core.
+The result is the same as with one CPU core. See "Report a file that can not be read".
 
 ##### A file that changes during the lint
 
-Secretlint reads a file once. The keywords and the rules use the same content, so a change of the file during the lint can not make them differ.
+When a rule runs for a file, the keywords and the rules use the same content, so a change of the file during the lint can not make them differ.
+If the file is read again for the rule, the keywords are looked for again in the content that was read.
+
+### Report a file that can not be read
+
+**Overview:** A file that is chosen for the lint and can not be read is reported as an error of that file, and the lint goes on with the other files.
+
+**Input:** The files to lint.
+
+**Output:** For a file that can not be read, a result with one error message that has the reason. For the other files, the same results as without that file.
+
+#### Applicable conditions
+
+##### Why it is an error
+
+The file may have a secret, and nobody checked it. If the lint succeeded, the developer would take the file as checked.
+A developer who does not need the check of the file excludes it with the ignore settings.
+
+##### File names
+
+Secretlint supports file names in UTF-8. A file whose name has other bytes can not be read, and the message says so.
+
+#### Exceptional behavior
+
+##### The `mask-result` formatter
+
+Secretlint stops with the error and outputs nothing, because the output would silently miss the content of the file.
 
 ### Look for keywords apart from the lint
 
@@ -480,6 +546,7 @@ The content of a source can have secrets. Secretlint reads it only in memory, an
 
 ## Open questions
 
+- A directory that can not be read, such as one whose name is not valid UTF-8, is skipped without a message. Should it be reported in the same way as a file? Choosing files belongs to [File selection](../file-selection/requirements.md).
 - Is an option needed to turn off other CPU cores or to limit their number? ESLint has `--concurrency`.
 - Should the number of CPU cores have a limit on a machine with many cores? It was measured only on 4 cores. ripgrep limits it to 12.
 - With a rule without keywords, the rules on one thread are the limit. Should such a rule be able to declare keywords?

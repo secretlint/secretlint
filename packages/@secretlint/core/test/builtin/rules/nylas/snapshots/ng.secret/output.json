@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Nylas API key: nyk_aHho6td95EXrlsqeHJ7Z7y5ZE7Wj2o09bGs4HO2gmPvvTiBfw8ofnyZERMsX8T8Wiy8",
+            "range": [
+                10,
+                81
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-nylas",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 10
+                },
+                "end": {
+                    "line": 1,
+                    "column": 81
+                }
+            },
+            "severity": "error",
+            "messageId": "NYLAS_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/nylas.md#NYLAS_API_KEY",
+            "data": {
+                "TOKEN": "nyk_aHho6td95EXrlsqeHJ7Z7y5ZE7Wj2o09bGs4HO2gmPvvTiBfw8ofnyZERMsX8T8Wiy8"
+            }
+        }
+    ],
+    "sourceContent": "NYLAS_KEY=nyk_aHho6td95EXrlsqeHJ7Z7y5ZE7Wj2o09bGs4HO2gmPvvTiBfw8ofnyZERMsX8T8Wiy8\n",
+    "sourceContentType": "text"
+}

@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found HCP Terraform API token: Dfq653uv7dGs6r.atlasv1.Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14Wgxwukmy",
+            "range": [
+                10,
+                100
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-terraform-cloud",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 10
+                },
+                "end": {
+                    "line": 1,
+                    "column": 100
+                }
+            },
+            "severity": "error",
+            "messageId": "TERRAFORM_CLOUD_API_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/terraform-cloud.md#TERRAFORM_CLOUD_API_TOKEN",
+            "data": {
+                "TOKEN": "Dfq653uv7dGs6r.atlasv1.Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14Wgxwukmy"
+            }
+        },
+        {
+            "message": "found HCP Terraform API token: Dfq653uv7dGs6r.atlasv1.DfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy_cv4-4KMgxsM1ZYWMQrvSJUa",
+            "range": [
+                112,
+                202
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-terraform-cloud",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 11
+                },
+                "end": {
+                    "line": 2,
+                    "column": 101
+                }
+            },
+            "severity": "error",
+            "messageId": "TERRAFORM_CLOUD_API_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/terraform-cloud.md#TERRAFORM_CLOUD_API_TOKEN",
+            "data": {
+                "TOKEN": "Dfq653uv7dGs6r.atlasv1.DfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy_cv4-4KMgxsM1ZYWMQrvSJUa"
+            }
+        }
+    ],
+    "sourceContent": "TFE_TOKEN=Dfq653uv7dGs6r.atlasv1.Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJErCnupJqb14Wgxwukmy\n  token = \"Dfq653uv7dGs6r.atlasv1.DfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy_cv4-4KMgxsM1ZYWMQrvSJUa\"\n",
+    "sourceContentType": "text"
+}

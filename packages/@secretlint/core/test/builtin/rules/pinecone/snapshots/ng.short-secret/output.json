@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.short-secret/input.txt",
+    "messages": [
+        {
+            "message": "found Pinecone API key: pcsk_CAME2Z_B419ruEigHyPswJwD3A0IhxNsSowGB59vf1r1cCbYPmoQflx1PF5602uSWA9qn",
+            "range": [
+                17,
+                91
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-pinecone",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 17
+                },
+                "end": {
+                    "line": 1,
+                    "column": 91
+                }
+            },
+            "severity": "error",
+            "messageId": "PINECONE_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/pinecone.md#PINECONE_API_KEY",
+            "data": {
+                "TOKEN": "pcsk_CAME2Z_B419ruEigHyPswJwD3A0IhxNsSowGB59vf1r1cCbYPmoQflx1PF5602uSWA9qn"
+            }
+        }
+    ],
+    "sourceContent": "PINECONE_API_KEY=pcsk_CAME2Z_B419ruEigHyPswJwD3A0IhxNsSowGB59vf1r1cCbYPmoQflx1PF5602uSWA9qn\n",
+    "sourceContentType": "text"
+}

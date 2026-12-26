@@ -1,0 +1,3 @@
+SONAR_TOKEN=squ_3d8ad72471ce1b68b5025facf94693e03d8ad724
+-Dsonar.login=sqp_3d8ad72471ce1b68b5025facf94693e03d8ad724
+sonar.token=sqa_3d8ad72471ce1b68b5025facf94693e03d8ad724

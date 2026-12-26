@@ -32,7 +32,7 @@ const engine = await createEngine({
     color: false,
     maskSecrets: true,
     cwd: process.cwd(),
-    formatter: "stylish"
+    formatter: "stylish",
 });
 const result = await engine.executeOnFiles({ filePathList: process.argv.slice(2) });
 console.log(result.output);
@@ -50,14 +50,34 @@ import { secretLintProfiler } from "@secretlint/profiler";
 const engine = await createEngine({
     cwd: process.cwd(),
     formatter: "stylish",
-    profile: true
+    profile: true,
 });
 await engine.executeOnFiles({ filePathList: process.argv.slice(2) });
 // the totals for each type and id. See the README of `@secretlint/profiler`
 const stats = secretLintProfiler.getStats();
 ```
 
-`executeOnFiles` returns an object with the formatted `output` string and an `ok` flag. `ok` is `false` if any file has a lint message. Configuration and file-reading errors reject the promise.
+`executeOnFiles` returns an object with the formatted `output` string, an `ok` flag, and the lint `results` of the files. `ok` is `false` if any file has a lint message. Configuration and file-reading errors reject the promise.
+
+### Mask the reported values
+
+`applyMask(content, messages)` returns the content with the reported values replaced by `*`. It does not read or write a file.
+It is the function of [`@secretlint/core`](../core). It returns a string for a string, and bytes for bytes. Pass the bytes of a file, because it keeps all other bytes, also in a file that is not valid UTF-8, such as a `.zsh_history` with Japanese commands.
+
+```js
+import fs from "node:fs";
+import { applyMask, createEngine } from "@secretlint/node";
+
+const engine = await createEngine({ cwd: process.cwd(), formatter: "stylish" });
+const { results } = await engine.executeOnFiles({ filePathList: process.argv.slice(2) });
+for (const { filePath, messages } of results) {
+    if (messages.length > 0) {
+        fs.writeFileSync(filePath, applyMask(fs.readFileSync(filePath), messages));
+    }
+}
+```
+
+The bytes must be the same content as the linted one. If a file can be changed during the lint, compare it before writing.
 
 ## Changelog
 

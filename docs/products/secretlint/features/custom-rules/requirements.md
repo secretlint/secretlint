@@ -66,6 +66,12 @@ Scenario: When a test case names its input file, that file is linted
 - When: The rule author runs the tests.
 - Then: `.npmrc` of the case is linted.
 
+Scenario: When a test case names a locale, the messages are in that locale
+
+- Given: A test case has `options.ts` with `locale: "ja"`.
+- When: The rule author runs the tests.
+- Then: The messages of the case are compared in Japanese.
+
 ### Notice wrong keywords or scope
 
 As a rule author, I want the tests to fail when the keywords or the scope of my patterns make the rule miss a secret, so that the optimizations never change what the rule reports.
@@ -110,6 +116,7 @@ None. No metric has been defined for rule authoring.
 
 Each directory of the snapshot directory whose name does not start with `.` is a test case.
 The case is linted from its file whose name starts with `input`, or from `inputFilePath` of `options.js`, `options.json`, or `options.ts`.
+The messages are in the `locale` of the same options file, or in English without it.
 A case without `.secretlintrc.json` uses the default configuration.
 
 ##### Rules in the configuration of a case

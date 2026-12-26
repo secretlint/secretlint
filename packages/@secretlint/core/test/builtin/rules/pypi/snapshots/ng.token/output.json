@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.token/input.txt",
     "messages": [
         {
-            "message": "found PyPI API token: pypi-AgEIcHlwaS5vcmcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "message": "found PyPI API token: pypi-AgEIcHlwaS5vcmcR3KgOH6yqunL9coK6SJlvRV2cI5ot4LzsbEzmAEc1lQYzlabEsrwrBzL8PV6GpCn1DPxt8gTfhoaLlxc",
             "range": [
                 56,
                 156
@@ -23,11 +23,11 @@
             "messageId": "PYPI_API_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/pypi.md#PYPI_API_TOKEN",
             "data": {
-                "TOKEN": "pypi-AgEIcHlwaS5vcmcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                "TOKEN": "pypi-AgEIcHlwaS5vcmcR3KgOH6yqunL9coK6SJlvRV2cI5ot4LzsbEzmAEc1lQYzlabEsrwrBzL8PV6GpCn1DPxt8gTfhoaLlxc"
             }
         },
         {
-            "message": "found PyPI API token: pypi-AgEIcHlwaS5vcmcBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+            "message": "found PyPI API token: pypi-AgEIcHlwaS5vcmcynJ0AjmMyAdGPO2yaOdhMwdUTEhzpFEQKgBJo2uXlwvGiXb81uyOGVUKLyE9dbZKM7oJGH23S3BXdZF5",
             "range": [
                 169,
                 269
@@ -48,10 +48,10 @@
             "messageId": "PYPI_API_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/pypi.md#PYPI_API_TOKEN",
             "data": {
-                "TOKEN": "pypi-AgEIcHlwaS5vcmcBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+                "TOKEN": "pypi-AgEIcHlwaS5vcmcynJ0AjmMyAdGPO2yaOdhMwdUTEhzpFEQKgBJo2uXlwvGiXb81uyOGVUKLyE9dbZKM7oJGH23S3BXdZF5"
             }
         }
     ],
-    "sourceContent": "Synthetic test values, never issued by PyPI.\nPYPI_TOKEN=pypi-AgEIcHlwaS5vcmcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\npassword = \"pypi-AgEIcHlwaS5vcmcBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\"\n",
+    "sourceContent": "Synthetic test values, never issued by PyPI.\nPYPI_TOKEN=pypi-AgEIcHlwaS5vcmcR3KgOH6yqunL9coK6SJlvRV2cI5ot4LzsbEzmAEc1lQYzlabEsrwrBzL8PV6GpCn1DPxt8gTfhoaLlxc\npassword = \"pypi-AgEIcHlwaS5vcmcynJ0AjmMyAdGPO2yaOdhMwdUTEhzpFEQKgBJo2uXlwvGiXb81uyOGVUKLyE9dbZKM7oJGH23S3BXdZF5\"\n",
     "sourceContentType": "text"
 }

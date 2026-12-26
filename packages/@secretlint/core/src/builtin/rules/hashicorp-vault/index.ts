@@ -27,7 +27,7 @@ export type Options = {
 // References:
 // - https://developer.hashicorp.com/vault/docs/concepts/tokens
 // - https://docs.github.com/en/code-security/secret-scanning/secret-scanning-patterns
-// - https://github.com/gitleaks/gitleaks/blob/master/config/gitleaks.toml
+// - https://github.com/gitleaks/gitleaks/blob/5f6ec56cfa6f8c67648d863582c7ae2f206d5c1c/config/gitleaks.toml
 //
 // Boundaries:
 // - Leading `(?<!\p{L})` prevents matching when the prefix is glued to another letter

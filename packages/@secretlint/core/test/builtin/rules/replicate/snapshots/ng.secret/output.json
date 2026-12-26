@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.secret/input.txt",
     "messages": [
         {
-            "message": "found Replicate API token: r8_0000000000000000000000000000000000000",
+            "message": "found Replicate API token: r8_2ac425767f931fb683a2e573294d4b141fe4a",
             "range": [
                 0,
                 40
@@ -23,10 +23,10 @@
             "messageId": "REPLICATE_API_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/replicate.md#REPLICATE_API_TOKEN",
             "data": {
-                "TOKEN": "r8_0000000000000000000000000000000000000"
+                "TOKEN": "r8_2ac425767f931fb683a2e573294d4b141fe4a"
             }
         }
     ],
-    "sourceContent": "r8_0000000000000000000000000000000000000\n",
+    "sourceContent": "r8_2ac425767f931fb683a2e573294d4b141fe4a\n",
     "sourceContentType": "text"
 }

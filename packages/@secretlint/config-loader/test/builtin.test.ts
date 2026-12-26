@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert";
@@ -51,6 +52,33 @@ describe("built-in rules", () => {
         assert.strictEqual(config.rules[0].id, "@secretlint/github");
         assert.strictEqual(config.rules[0].rule, getBuiltinRule("@secretlint/secretlint-rule-github"));
         assert.strictEqual(config.rules[1].rule, getBuiltinRule("@secretlint/secretlint-rule-preset-canary"));
+    });
+    it("should load only the recommended rules for the recommended preset", () => {
+        // A new process, because the other tests load all built-in rules
+        const script = `
+            import { registerHooks } from "node:module";
+            const urls = [];
+            registerHooks({
+                resolve(specifier, context, nextResolve) {
+                    const result = nextResolve(specifier, context);
+                    urls.push(result.url);
+                    return result;
+                },
+            });
+            const { loadPackagesFromConfigDescriptor } = await import("@secretlint/config-loader");
+            await loadPackagesFromConfigDescriptor({
+                configDescriptor: { rules: [{ id: "@secretlint/secretlint-rule-preset-recommend" }] },
+            });
+            console.log(JSON.stringify(urls));
+        `;
+        const stdout = execFileSync(process.execPath, ["--input-type=module", "--eval", script], {
+            cwd: path.join(__dirname, ".."),
+            encoding: "utf-8",
+        });
+        const urls: string[] = JSON.parse(stdout);
+        assert.ok(urls.some((url) => url.endsWith("/builtin/rules/aws/index.js")));
+        assert.ok(!urls.some((url) => url.endsWith("/builtin/index.js")));
+        assert.ok(!urls.some((url) => url.endsWith("/builtin/rules/crates-io/index.js")));
     });
     it("should prefer testReplaceDefinitions over the built-in rule", async () => {
         const replaced = { ...getBuiltinRule("@secretlint/secretlint-rule-aws")! };

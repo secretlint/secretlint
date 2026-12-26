@@ -51,7 +51,7 @@ pnpm catalog (`pnpm-workspace.yaml` with `strictCatalog: true`) manages shared d
 - **CI check**: `pnpm run ci` (build + test + lint)
 - **Browser test**: `pnpm turbo run build --filter=@secretlint/e2e-browser... && cd e2e/core-browser && pnpm exec playwright install chromium && pnpm run test:browser` (bundles `@secretlint/core` + the recommend preset without Node.js polyfills and runs them in Chromium)
 - **Generate new rule**: `pnpm run gen:rule`
-- **Compare with main**: `pnpm run compare` (`--set small,medium` for a quick check) builds `main` and the working tree, lints fixed repositories with both, and prints the differences of pattern work, findings, run time, and memory. `--target binary --set tiny,medium` compares the single-executable binary (needs Bun). When a change touches a rule or the code of the lint, run it and paste its Markdown output into the description of the pull request
+- **Compare with main**: `pnpm run compare` (`--set small,medium` for a quick check) builds `main` and the working tree, lints fixed repositories with both, and prints the differences of pattern work, findings, run time, and memory. `--set repositories` compares the findings on 300 public repositories (needs about 6 GB of disk); CI runs it for each pull request and comments when the findings differ. `--target binary --set tiny,medium` compares the single-executable binary (needs Bun). When a change touches a rule or the code of the lint, run it and paste its Markdown output into the description of the pull request
 
 ## Monorepo Structure
 
@@ -169,6 +169,7 @@ export const creator: SecretLintRuleCreator<Options> = {
 - **`when`** for a pattern that a boolean option turns on or off (`"options.<name>"` or `"!options.<name>"`), instead of returning early in `report()`. Do not add a function that decides it
 - **Pattern properties**: a pattern has only the properties that `SecretLintRulePattern` defines; the core throws on others. When the pattern format gets a new property, give it a new name and never change the meaning of an existing one
 - **Regex boundaries**: leading `(?<!\p{L})`, and a trailing negative lookahead of the pattern's character class (e.g. `(?![A-Za-z0-9])`). Without it, greedy quantifiers over-match and break `range` and `allows`
+- **Digits and `_` in a boundary**: write `[\p{Alphabetic}0-9_]` (e.g. `(?<![\p{Alphabetic}0-9_])`) instead of `[\p{L}\p{N}_]`. V8 builds the character set of `[\p{L}\p{N}_]` for each regex literal when it loads the file, and this makes the startup slower even when the rule does not run
 - **Length ranges**: follow the official documentation of the secret; otherwise align with gitleaks/TruffleHog. Keep them as narrow as possible
 - **ReDoS**: limit repetition (`{1,1000}` instead of `+`)
 - **Validate matches** when possible (Base64, magic bytes, checksums)

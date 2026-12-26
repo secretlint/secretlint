@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Together AI API key: tgp_v1_DfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy",
+            "range": [
+                17,
+                67
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-together",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 17
+                },
+                "end": {
+                    "line": 1,
+                    "column": 67
+                }
+            },
+            "severity": "error",
+            "messageId": "TOGETHER_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/together.md#TOGETHER_API_KEY",
+            "data": {
+                "TOKEN": "tgp_v1_DfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy"
+            }
+        },
+        {
+            "message": "found Together AI API key: tgo_v1_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG",
+            "range": [
+                85,
+                135
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-together",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 17
+                },
+                "end": {
+                    "line": 2,
+                    "column": 67
+                }
+            },
+            "severity": "error",
+            "messageId": "TOGETHER_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/together.md#TOGETHER_API_KEY",
+            "data": {
+                "TOKEN": "tgo_v1_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG"
+            }
+        }
+    ],
+    "sourceContent": "TOGETHER_API_KEY=tgp_v1_DfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy\nTOGETHER_API_KEY=tgo_v1_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG\n",
+    "sourceContentType": "text"
+}

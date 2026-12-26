@@ -1,0 +1,82 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Tavily API key: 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",
+            "range": [
+                15,
+                52
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-tavily",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 15
+                },
+                "end": {
+                    "line": 1,
+                    "column": 52
+                }
+            },
+            "severity": "error",
+            "messageId": "TAVILY_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/tavily.md#TAVILY_API_KEY",
+            "data": {
+                "TOKEN": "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"
+            }
+        },
+        {
+            "message": "found Tavily API key: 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",
+            "range": [
+                68,
+                109
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-tavily",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 15
+                },
+                "end": {
+                    "line": 2,
+                    "column": 56
+                }
+            },
+            "severity": "error",
+            "messageId": "TAVILY_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/tavily.md#TAVILY_API_KEY",
+            "data": {
+                "TOKEN": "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"
+            }
+        },
+        {
+            "message": "found Tavily API key: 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",
+            "range": [
+                125,
+                184
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-tavily",
+            "loc": {
+                "start": {
+                    "line": 3,
+                    "column": 15
+                },
+                "end": {
+                    "line": 3,
+                    "column": 74
+                }
+            },
+            "severity": "error",
+            "messageId": "TAVILY_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/tavily.md#TAVILY_API_KEY",
+            "data": {
+                "TOKEN": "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"
+            }
+        }
+    ],
+    "sourceContent": "TAVILY_API_KEY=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\nTAVILY_API_KEY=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\nTAVILY_API_KEY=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\n",
+    "sourceContentType": "text"
+}

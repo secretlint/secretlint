@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.personal-token/input.txt",
     "messages": [
         {
-            "message": "found Doppler personal token: dp.pt.0000000000000000000000000000000000000000000",
+            "message": "found Doppler personal token: dp.pt.2ac425767f931fb683a2e573294d4b141fe4a9f9845",
             "range": [
                 0,
                 49
@@ -23,10 +23,10 @@
             "messageId": "DOPPLER_PERSONAL_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/doppler.md#DOPPLER_PERSONAL_TOKEN",
             "data": {
-                "TOKEN": "dp.pt.0000000000000000000000000000000000000000000"
+                "TOKEN": "dp.pt.2ac425767f931fb683a2e573294d4b141fe4a9f9845"
             }
         }
     ],
-    "sourceContent": "dp.pt.0000000000000000000000000000000000000000000\n",
+    "sourceContent": "dp.pt.2ac425767f931fb683a2e573294d4b141fe4a9f9845\n",
     "sourceContentType": "text"
 }

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert";
-import { createFileSourceReader, createRawSource } from "../src/index.js";
+import { createFileSourceReader, createLazyRawSource, createRawSource, detectContentType } from "../src/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const fixturesDir = path.join(__dirname, "snapshots");
@@ -50,6 +50,33 @@ describe("@secretlint/source-creator", () => {
                 assert.deepStrictEqual(JSON.parse(JSON.stringify(actual, createSnapshotReplacer())), expected);
             });
         });
+});
+
+describe("detectContentType", () => {
+    it("is text if the content has no NUL byte, whatever the extension is", () => {
+        assert.strictEqual(detectContentType("a.txt", Buffer.from("text")), "text");
+        assert.strictEqual(detectContentType("a.png", Buffer.from("text")), "text");
+        assert.strictEqual(detectContentType("no-extension", Buffer.from("日本語")), "text");
+        assert.strictEqual(detectContentType("empty.png", Buffer.alloc(0)), "text");
+    });
+    it("is binary if the content has a NUL byte, whatever the extension is", () => {
+        assert.strictEqual(detectContentType("a.png", Buffer.from("a\0b")), "binary");
+        assert.strictEqual(detectContentType("a.txt", Buffer.from("a\0b")), "binary");
+        assert.strictEqual(detectContentType("no-extension", Buffer.from("\0")), "binary");
+        // Secretlint reads text only as UTF-8
+        assert.strictEqual(detectContentType("utf16.txt", Buffer.from("\ufefftext", "utf16le")), "binary");
+    });
+    it("is text if the content is not valid UTF-8 but has no NUL byte", () => {
+        // "あ" in Shift_JIS
+        assert.strictEqual(detectContentType("sjis.txt", Buffer.from([0x82, 0xa0, 0x0a])), "text");
+    });
+    it("checks only the first 8000 bytes", () => {
+        const content = Buffer.alloc(8001, "a");
+        content[8000] = 0;
+        assert.strictEqual(detectContentType("a.txt", content), "text");
+        content[7999] = 0;
+        assert.strictEqual(detectContentType("a.txt", content), "binary");
+    });
 });
 
 describe("createRawSource content", () => {
@@ -113,7 +140,9 @@ describe("createFileSourceReader", () => {
         });
         sources.forEach((source, index) => {
             const filePath = filePaths[index] as string;
-            assert.strictEqual(source.contentBytes, undefined);
+            // The reader still has the last file, also after its content was decoded
+            const isLast = index === sources.length - 1;
+            assert.strictEqual(source.contentBytes === undefined, !isLast);
             // content is cached
             assert.strictEqual(source.content, fs.readFileSync(filePath).toString());
         });
@@ -160,5 +189,35 @@ describe("createFileSourceReader", () => {
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }
+    });
+});
+describe("createLazyRawSource", () => {
+    it("reads the file only when the content is accessed, and only once", () => {
+        const dir = fs.mkdtempSync(path.join(fixturesDir, "..", ".tmp-lazy-"));
+        try {
+            const filePath = path.join(dir, "file.bin");
+            const errors: unknown[] = [];
+            // The file does not exist yet
+            const source = createLazyRawSource(filePath, "binary", (error) => errors.push(error));
+            assert.strictEqual(source.contentType, "binary");
+            assert.strictEqual(source.ext, ".bin");
+            fs.writeFileSync(filePath, "a\0b");
+            assert.deepStrictEqual(Buffer.from(source.contentBytes ?? []), Buffer.from("a\0b"));
+            fs.writeFileSync(filePath, "changed");
+            assert.strictEqual(source.content, "a\0b");
+            assert.deepStrictEqual(errors, []);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+    it("tells the error of the read once, and has an empty content", () => {
+        const errors: unknown[] = [];
+        // A directory can be opened on Linux and macOS, and its read fails. On Windows the open fails
+        const source = createLazyRawSource(fixturesDir, "binary", (error) => errors.push(error));
+        assert.deepStrictEqual(errors, []);
+        assert.strictEqual(source.contentBytes?.byteLength, 0);
+        assert.strictEqual(source.content, "");
+        assert.strictEqual(errors.length, 1);
+        assert.ok(["EISDIR", "EPERM", "EACCES"].includes((errors[0] as NodeJS.ErrnoException).code ?? ""));
     });
 });

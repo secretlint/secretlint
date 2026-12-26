@@ -34,7 +34,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // References:
             // - https://console.groq.com/docs/quickstart
             // - https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns
-            // - https://github.com/trufflesecurity/trufflehog/blob/main/pkg/detectors/groq/groq.go
+            // - https://github.com/trufflesecurity/trufflehog/blob/569617c80dc8c8d805d229e3cf1ef3db4f930c5a/pkg/detectors/groq/groq.go
             pattern: /(?<!\p{L})gsk_[a-zA-Z0-9]{52}(?![a-zA-Z0-9])/gu,
             keywords: ["gsk_"],
             scope: "line",

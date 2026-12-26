@@ -64,6 +64,7 @@ Reading the content of a source after the buffer was reused throws an error inst
 Each call of `executeOnFiles` has its own buffer, so calls that run at the same time do not replace the file of each other.
 
 `pretty-error` of textlint shows the lines around a message. It gets them by reading the file of the file path from the disk, not from `getSource`.
+When the file can not be read, it shows the message without the lines.
 
 ### Snapshots of rule tests
 
@@ -74,7 +75,7 @@ The tester adds `sourceContent` to the snapshot from the source that it linted, 
 
 File paths, messages, message IDs, and rule IDs come from linted files and rules, so they are untrusted text for a terminal.
 The conversion for the formatters of textlint and the `table` formatter remove ANSI escape sequences and control characters from them, except tabs and line breaks.
-`pretty-error` needs the real file path to read the file, so the path is passed as it is and replaced with the cleaned path in the output text.
+`pretty-error` needs the real file path to read the file, so the path is passed as it is, and the formatter cleans the path and the lines of the file when it writes them.
 `json` does not remove control characters, because `JSON.stringify` escapes them.
 
 Terminal links are added in the conversion for `stylish` and `pretty-error` only, with the URL of the documentation of the rule.
@@ -138,8 +139,9 @@ It rejects when the formatter is not found.
 
 ### Engine
 
-`executeOnFiles` and `executeOnContent` of `@secretlint/node` return `{ ok, output }`.
+`executeOnFiles` and `executeOnContent` of `@secretlint/node` return `{ ok, output, results }`.
 `output` is the text of the formatter, and `ok` is false when at least one message has the severity error.
+`results` is the lint results in the order of the files, for a program that uses them, such as to mask the reported values. The messages about the configuration file are only in `output`.
 
 ### Core
 

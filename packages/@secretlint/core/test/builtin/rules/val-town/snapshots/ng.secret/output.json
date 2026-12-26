@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Val Town API token: vtwn_CM1UmBjylDs624qPlHUyL3Eq66QK9Q001Ixqaqgd",
+            "range": [
+                13,
+                58
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-val-town",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 13
+                },
+                "end": {
+                    "line": 1,
+                    "column": 58
+                }
+            },
+            "severity": "error",
+            "messageId": "VAL_TOWN_API_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/val-town.md#VAL_TOWN_API_TOKEN",
+            "data": {
+                "TOKEN": "vtwn_CM1UmBjylDs624qPlHUyL3Eq66QK9Q001Ixqaqgd"
+            }
+        }
+    ],
+    "sourceContent": "VAL_TOWN_KEY=vtwn_CM1UmBjylDs624qPlHUyL3Eq66QK9Q001Ixqaqgd\n",
+    "sourceContentType": "text"
+}

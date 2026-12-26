@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Portainer access token: ptr_hHF3chOSaU74mddv5DEUVhz2fN02NiooA21eIZ4Dp7c=",
+            "range": [
+                14,
+                62
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-portainer",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 14
+                },
+                "end": {
+                    "line": 1,
+                    "column": 62
+                }
+            },
+            "severity": "error",
+            "messageId": "PORTAINER_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/portainer.md#PORTAINER_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "ptr_hHF3chOSaU74mddv5DEUVhz2fN02NiooA21eIZ4Dp7c="
+            }
+        }
+    ],
+    "sourceContent": "PORTAINER_KEY=ptr_hHF3chOSaU74mddv5DEUVhz2fN02NiooA21eIZ4Dp7c=\n",
+    "sourceContentType": "text"
+}

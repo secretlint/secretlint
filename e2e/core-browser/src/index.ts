@@ -1,6 +1,8 @@
-import { lintSource } from "@secretlint/core";
+import { applyMask, lintSource } from "@secretlint/core";
 import { presetRecommend } from "@secretlint/core/builtin";
 import type { SecretLintCoreResult } from "@secretlint/types";
+
+export { applyMask };
 
 export type LintOptions = {
     filePath?: string;
@@ -41,6 +43,6 @@ export const lint = (
 
 declare global {
     interface Window {
-        secretlint: { lint: typeof lint };
+        secretlint: { applyMask: typeof applyMask; lint: typeof lint };
     }
 }

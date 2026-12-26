@@ -1,0 +1,107 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Convex deploy key: prod:qualified-jaguar-123|eyJ2MiI6ICI5ZTM0MzcwNTE1MmVmMDY2MWQ0YTdjMjkzOTAxZGRkMSJ9",
+            "range": [
+                11,
+                93
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-convex",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 11
+                },
+                "end": {
+                    "line": 1,
+                    "column": 93
+                }
+            },
+            "severity": "error",
+            "messageId": "CONVEX_DEPLOY_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/convex.md#CONVEX_DEPLOY_KEY",
+            "data": {
+                "TOKEN": "prod:qualified-jaguar-123|eyJ2MiI6ICI5ZTM0MzcwNTE1MmVmMDY2MWQ0YTdjMjkzOTAxZGRkMSJ9"
+            }
+        },
+        {
+            "message": "found Convex deploy key: dev:joyful-jaguar-123|eyJ2MiI6ICJhM2Q1MDJlMWFjNzJiNGJiN2QzNDhjYThmMmRlYTc4NSJ9",
+            "range": [
+                105,
+                183
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-convex",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 11
+                },
+                "end": {
+                    "line": 2,
+                    "column": 89
+                }
+            },
+            "severity": "error",
+            "messageId": "CONVEX_DEPLOY_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/convex.md#CONVEX_DEPLOY_KEY",
+            "data": {
+                "TOKEN": "dev:joyful-jaguar-123|eyJ2MiI6ICJhM2Q1MDJlMWFjNzJiNGJiN2QzNDhjYThmMmRlYTc4NSJ9"
+            }
+        },
+        {
+            "message": "found Convex deploy key: project:team-slug:project-slug|eyJ2MiI6ICIwMTUxMGFhZjU1Y2NlZTFlYzAwZmUxMWRhNzg1NDM0MSJ9",
+            "range": [
+                195,
+                282
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-convex",
+            "loc": {
+                "start": {
+                    "line": 3,
+                    "column": 11
+                },
+                "end": {
+                    "line": 3,
+                    "column": 98
+                }
+            },
+            "severity": "error",
+            "messageId": "CONVEX_DEPLOY_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/convex.md#CONVEX_DEPLOY_KEY",
+            "data": {
+                "TOKEN": "project:team-slug:project-slug|eyJ2MiI6ICIwMTUxMGFhZjU1Y2NlZTFlYzAwZmUxMWRhNzg1NDM0MSJ9"
+            }
+        },
+        {
+            "message": "found Convex deploy key: preview:team-slug:project-slug|eyJ2MiI6ICIyOTdmODVlODBlNGVhYzkyY2RjNTFjYmJhYmQ2MDc5MCJ9",
+            "range": [
+                294,
+                381
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-convex",
+            "loc": {
+                "start": {
+                    "line": 4,
+                    "column": 11
+                },
+                "end": {
+                    "line": 4,
+                    "column": 98
+                }
+            },
+            "severity": "error",
+            "messageId": "CONVEX_DEPLOY_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/convex.md#CONVEX_DEPLOY_KEY",
+            "data": {
+                "TOKEN": "preview:team-slug:project-slug|eyJ2MiI6ICIyOTdmODVlODBlNGVhYzkyY2RjNTFjYmJhYmQ2MDc5MCJ9"
+            }
+        }
+    ],
+    "sourceContent": "CONVEX_KEY=prod:qualified-jaguar-123|eyJ2MiI6ICI5ZTM0MzcwNTE1MmVmMDY2MWQ0YTdjMjkzOTAxZGRkMSJ9\nCONVEX_KEY=dev:joyful-jaguar-123|eyJ2MiI6ICJhM2Q1MDJlMWFjNzJiNGJiN2QzNDhjYThmMmRlYTc4NSJ9\nCONVEX_KEY=project:team-slug:project-slug|eyJ2MiI6ICIwMTUxMGFhZjU1Y2NlZTFlYzAwZmUxMWRhNzg1NDM0MSJ9\nCONVEX_KEY=preview:team-slug:project-slug|eyJ2MiI6ICIyOTdmODVlODBlNGVhYzkyY2RjNTFjYmJhYmQ2MDc5MCJ9\n",
+    "sourceContentType": "text"
+}

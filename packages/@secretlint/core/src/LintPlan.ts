@@ -65,6 +65,11 @@ export type PlanPattern = {
     readonly keywordIndexes: readonly number[] | undefined;
     readonly report: SecretLintRulePattern["report"];
     /**
+     * true if `report` is not called for a dummy value.
+     * The value is the group `secret` of the match, or the whole match without the group.
+     */
+    readonly ignoresDummyValue: boolean;
+    /**
      * Return false if the pattern does not run for the file path. undefined if it runs for any path.
      */
     readonly filePathFilter: ((filePath: string | undefined) => boolean) | undefined;
@@ -133,6 +138,19 @@ export type ViewRule = {
      */
     readonly keywordIndexes: readonly number[] | undefined;
     readonly patterns: readonly PlanPattern[] | undefined;
+};
+/**
+ * The rule ids of the npm scope of Secretlint. A custom rule of another author can not have it.
+ */
+const PROVIDED_RULE_ID_PREFIX = "@secretlint/secretlint-rule-";
+/**
+ * Return true if the rule ignores a dummy value, such as a long run of one character or a sequence.
+ * It is for the built-in rules that declare patterns: they report the value that the pattern matched.
+ * A rule with `create()` can report another thing, such as the whole file for its name.
+ * A pattern that a user writes and a custom rule report what they match.
+ */
+const ignoresDummyValue = (rule: SecretLintRuleCreator<any>): boolean => {
+    return rule !== rulePattern && rule.patterns !== undefined && rule.meta.id.startsWith(PROVIDED_RULE_ID_PREFIX);
 };
 /**
  * The rules that support a content type, and the matcher for their keywords
@@ -626,6 +644,7 @@ const createView = (plan: LintPlan, contentType: ContentType): PlanView => {
                 scope: pattern.scope,
                 keywordIndexes: toIndexes(pattern.keywords),
                 report: pattern.source.report,
+                ignoresDummyValue: ignoresDummyValue(rule.descriptorRule.rule),
                 filePathFilter: pattern.filePathFilter,
                 pathOnly: pattern.pathOnly,
             };

@@ -2,7 +2,7 @@
     "filePath": "[SNAPSHOT]/ng.hexadecimal-and-punctuation/input.txt",
     "messages": [
         {
-            "message": "found Supabase personal access token: sbp_0000000000000000000000000000000000000000",
+            "message": "found Supabase personal access token: sbp_2ac425767f931fb683a2e573294d4b141fe4a9f9",
             "range": [
                 1,
                 45
@@ -23,11 +23,11 @@
             "messageId": "SUPABASE_PERSONAL_ACCESS_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/supabase.md#SUPABASE_PERSONAL_ACCESS_TOKEN",
             "data": {
-                "TOKEN": "sbp_0000000000000000000000000000000000000000"
+                "TOKEN": "sbp_2ac425767f931fb683a2e573294d4b141fe4a9f9"
             }
         },
         {
-            "message": "found Supabase personal access token: sbp_0000000000000000000000000000000000000000",
+            "message": "found Supabase personal access token: sbp_2ac425767f931fb683a2e573294d4b141fe4a9f9",
             "range": [
                 48,
                 92
@@ -48,11 +48,11 @@
             "messageId": "SUPABASE_PERSONAL_ACCESS_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/supabase.md#SUPABASE_PERSONAL_ACCESS_TOKEN",
             "data": {
-                "TOKEN": "sbp_0000000000000000000000000000000000000000"
+                "TOKEN": "sbp_2ac425767f931fb683a2e573294d4b141fe4a9f9"
             }
         },
         {
-            "message": "found Supabase personal access token: sbp_oauth_0000000000000000000000000000000000000000",
+            "message": "found Supabase personal access token: sbp_oauth_2ac425767f931fb683a2e573294d4b141fe4a9f9",
             "range": [
                 95,
                 145
@@ -73,11 +73,11 @@
             "messageId": "SUPABASE_PERSONAL_ACCESS_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/supabase.md#SUPABASE_PERSONAL_ACCESS_TOKEN",
             "data": {
-                "TOKEN": "sbp_oauth_0000000000000000000000000000000000000000"
+                "TOKEN": "sbp_oauth_2ac425767f931fb683a2e573294d4b141fe4a9f9"
             }
         },
         {
-            "message": "found Supabase personal access token: sbp_oauth_0000000000000000000000000000000000000000",
+            "message": "found Supabase personal access token: sbp_oauth_2ac425767f931fb683a2e573294d4b141fe4a9f9",
             "range": [
                 148,
                 198
@@ -98,11 +98,11 @@
             "messageId": "SUPABASE_PERSONAL_ACCESS_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/supabase.md#SUPABASE_PERSONAL_ACCESS_TOKEN",
             "data": {
-                "TOKEN": "sbp_oauth_0000000000000000000000000000000000000000"
+                "TOKEN": "sbp_oauth_2ac425767f931fb683a2e573294d4b141fe4a9f9"
             }
         },
         {
-            "message": "found Supabase personal access token: sbp_v0_0000000000000000000000000000000000000000",
+            "message": "found Supabase personal access token: sbp_v0_2ac425767f931fb683a2e573294d4b141fe4a9f9",
             "range": [
                 201,
                 248
@@ -123,11 +123,11 @@
             "messageId": "SUPABASE_PERSONAL_ACCESS_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/supabase.md#SUPABASE_PERSONAL_ACCESS_TOKEN",
             "data": {
-                "TOKEN": "sbp_v0_0000000000000000000000000000000000000000"
+                "TOKEN": "sbp_v0_2ac425767f931fb683a2e573294d4b141fe4a9f9"
             }
         },
         {
-            "message": "found Supabase personal access token: sbp_v0_0000000000000000000000000000000000000000",
+            "message": "found Supabase personal access token: sbp_v0_2ac425767f931fb683a2e573294d4b141fe4a9f9",
             "range": [
                 251,
                 298
@@ -148,10 +148,10 @@
             "messageId": "SUPABASE_PERSONAL_ACCESS_TOKEN",
             "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/supabase.md#SUPABASE_PERSONAL_ACCESS_TOKEN",
             "data": {
-                "TOKEN": "sbp_v0_0000000000000000000000000000000000000000"
+                "TOKEN": "sbp_v0_2ac425767f931fb683a2e573294d4b141fe4a9f9"
             }
         }
     ],
-    "sourceContent": "(sbp_0000000000000000000000000000000000000000),　sbp_0000000000000000000000000000000000000000;\n(sbp_oauth_0000000000000000000000000000000000000000),　sbp_oauth_0000000000000000000000000000000000000000;\n(sbp_v0_0000000000000000000000000000000000000000),　sbp_v0_0000000000000000000000000000000000000000;\n",
+    "sourceContent": "(sbp_2ac425767f931fb683a2e573294d4b141fe4a9f9),　sbp_2ac425767f931fb683a2e573294d4b141fe4a9f9;\n(sbp_oauth_2ac425767f931fb683a2e573294d4b141fe4a9f9),　sbp_oauth_2ac425767f931fb683a2e573294d4b141fe4a9f9;\n(sbp_v0_2ac425767f931fb683a2e573294d4b141fe4a9f9),　sbp_v0_2ac425767f931fb683a2e573294d4b141fe4a9f9;\n",
     "sourceContentType": "text"
 }

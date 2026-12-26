@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.uppercase/input.txt",
+    "messages": [
+        {
+            "message": "found WakaTime API key: waka_547D5B63-3FF8-48C5-9443-E89CD1286171",
+            "range": [
+                17,
+                58
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-wakatime",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 17
+                },
+                "end": {
+                    "line": 1,
+                    "column": 58
+                }
+            },
+            "severity": "error",
+            "messageId": "WAKATIME_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/wakatime.md#WAKATIME_API_KEY",
+            "data": {
+                "TOKEN": "waka_547D5B63-3FF8-48C5-9443-E89CD1286171"
+            }
+        }
+    ],
+    "sourceContent": "WAKATIME_API_KEY=waka_547D5B63-3FF8-48C5-9443-E89CD1286171\n",
+    "sourceContentType": "text"
+}

@@ -1,0 +1,82 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Aikido CI token: AIK_CI_lZyiATT2pHh4MlnozogIoWaiLKoB7uHt6DgAiWqjb2JHx0s67Bh0lOZptZKyr4Yu",
+            "range": [
+                11,
+                82
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-aikido",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 11
+                },
+                "end": {
+                    "line": 1,
+                    "column": 82
+                }
+            },
+            "severity": "error",
+            "messageId": "AIKIDO_CI_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/aikido.md#AIKIDO_CI_TOKEN",
+            "data": {
+                "TOKEN": "AIK_CI_lZyiATT2pHh4MlnozogIoWaiLKoB7uHt6DgAiWqjb2JHx0s67Bh0lOZptZKyr4Yu"
+            }
+        },
+        {
+            "message": "found Aikido CI token: AIK_CI_US_LUTOVMlcpSny98FWGxe8WFcrvuXyUCMRzPH6dPi4xEZ43AbZr9y8rA99Nu4UqPTJ",
+            "range": [
+                94,
+                168
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-aikido",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 11
+                },
+                "end": {
+                    "line": 2,
+                    "column": 85
+                }
+            },
+            "severity": "error",
+            "messageId": "AIKIDO_CI_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/aikido.md#AIKIDO_CI_TOKEN",
+            "data": {
+                "TOKEN": "AIK_CI_US_LUTOVMlcpSny98FWGxe8WFcrvuXyUCMRzPH6dPi4xEZ43AbZr9y8rA99Nu4UqPTJ"
+            }
+        },
+        {
+            "message": "found Aikido CI token: AIK_CI_ME_2EUfDAGLqgUbPRSKKUu6sb771zRMi8dU7BB0wzMlcdz3HpVZghAWHE0t6Keu01cv",
+            "range": [
+                180,
+                254
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-aikido",
+            "loc": {
+                "start": {
+                    "line": 3,
+                    "column": 11
+                },
+                "end": {
+                    "line": 3,
+                    "column": 85
+                }
+            },
+            "severity": "error",
+            "messageId": "AIKIDO_CI_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/aikido.md#AIKIDO_CI_TOKEN",
+            "data": {
+                "TOKEN": "AIK_CI_ME_2EUfDAGLqgUbPRSKKUu6sb771zRMi8dU7BB0wzMlcdz3HpVZghAWHE0t6Keu01cv"
+            }
+        }
+    ],
+    "sourceContent": "AIKIDO_KEY=AIK_CI_lZyiATT2pHh4MlnozogIoWaiLKoB7uHt6DgAiWqjb2JHx0s67Bh0lOZptZKyr4Yu\nAIKIDO_KEY=AIK_CI_US_LUTOVMlcpSny98FWGxe8WFcrvuXyUCMRzPH6dPi4xEZ43AbZr9y8rA99Nu4UqPTJ\nAIKIDO_KEY=AIK_CI_ME_2EUfDAGLqgUbPRSKKUu6sb771zRMi8dU7BB0wzMlcdz3HpVZghAWHE0t6Keu01cv\n",
+    "sourceContentType": "text"
+}

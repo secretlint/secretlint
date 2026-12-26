@@ -1,6 +1,6 @@
 {
     "name": "@secretlint/source-creator",
-    "version": "15.1.0",
+    "version": "15.3.0",
     "description": "Create SecretLintRawSource from content.",
     "keywords": [
         "secretlint",
@@ -49,8 +49,7 @@
         "watch": "tsc --build --watch"
     },
     "dependencies": {
-        "@secretlint/types": "workspace:*",
-        "istextorbinary": "catalog:"
+        "@secretlint/types": "workspace:*"
     },
     "devDependencies": {
         "@types/node": "catalog:",
