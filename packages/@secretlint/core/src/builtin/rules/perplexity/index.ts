@@ -32,7 +32,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Perplexity API keys: "pplx-" + 48 characters.
             // Model names also start with "pplx-", such as "pplx-embed", so the length is fixed.
             // https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns
-            pattern: /(?<!\p{ID_Continue})pplx-[A-Za-z0-9]{48}(?![A-Za-z0-9_-])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])pplx-[A-Za-z0-9]{48}(?![A-Za-z0-9_-])/gu,
             keywords: ["pplx-"],
             scope: "line",
             report(match, context) {

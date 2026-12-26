@@ -169,7 +169,7 @@ export const creator: SecretLintRuleCreator<Options> = {
 - **`when`** for a pattern that a boolean option turns on or off (`"options.<name>"` or `"!options.<name>"`), instead of returning early in `report()`. Do not add a function that decides it
 - **Pattern properties**: a pattern has only the properties that `SecretLintRulePattern` defines; the core throws on others. When the pattern format gets a new property, give it a new name and never change the meaning of an existing one
 - **Regex boundaries**: leading `(?<!\p{L})`, and a trailing negative lookahead of the pattern's character class (e.g. `(?![A-Za-z0-9])`). Without it, greedy quantifiers over-match and break `range` and `allows`
-- **Identifier boundary**: write `\p{ID_Continue}` (Unicode letters, digits, and `_`; e.g. `(?<!\p{ID_Continue})`, `(?![\p{ID_Continue}-])`) instead of `[\p{L}\p{N}_]`. V8 builds the set of `[\p{L}\p{N}_]` for each regex literal when it loads the file, and this makes the startup slower even when the rule does not run
+- **Digits and `_` in a boundary**: write `[\p{Alphabetic}0-9_]` (e.g. `(?<![\p{Alphabetic}0-9_])`) instead of `[\p{L}\p{N}_]`. V8 builds the character set of `[\p{L}\p{N}_]` for each regex literal when it loads the file, and this makes the startup slower even when the rule does not run
 - **Length ranges**: follow the official documentation of the secret; otherwise align with gitleaks/TruffleHog. Keep them as narrow as possible
 - **ReDoS**: limit repetition (`{1,1000}` instead of `+`)
 - **Validate matches** when possible (Base64, magic bytes, checksums)

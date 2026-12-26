@@ -31,7 +31,7 @@ export const creator: SecretLintRuleCreator<Options> = {
         {
             // OpenRouter API keys: "sk-or-v1-" + 64 lowercase hex characters.
             // https://openrouter.ai/docs/api-reference/authentication
-            pattern: /(?<!\p{ID_Continue})sk-or-v1-[a-f0-9]{64}(?!\p{ID_Continue})/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])sk-or-v1-[a-f0-9]{64}(?![\p{Alphabetic}0-9_])/gu,
             keywords: ["sk-or-v1-"],
             scope: "line",
             report(match, context) {

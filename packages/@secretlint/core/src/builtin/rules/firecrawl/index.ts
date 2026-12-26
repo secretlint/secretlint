@@ -32,7 +32,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Firecrawl API keys: "fc-" + 32 hex characters.
             // https://docs.firecrawl.dev/introduction
             // "fc-" is short and is a part of CSS class names and so on, so the keyword has a guard.
-            pattern: /(?<![\p{ID_Continue}-])fc-[a-f0-9]{32}(?![A-Za-z0-9_-])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_-])fc-[a-f0-9]{32}(?![A-Za-z0-9_-])/gu,
             keywords: [{ keyword: "fc-", after: "[a-f0-9]{32,}" }],
             scope: "line",
             report(match, context) {

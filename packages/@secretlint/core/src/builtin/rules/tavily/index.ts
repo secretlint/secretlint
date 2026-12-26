@@ -33,7 +33,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // https://docs.tavily.com/documentation/quickstart
             // https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns
             pattern:
-                /(?<!\p{ID_Continue})tvly-(?:(?:dev|prod)-)?(?:[A-Za-z0-9]{32}|[A-Za-z0-9]{5,6}-[A-Za-z0-9]{42})(?![A-Za-z0-9_-])/gu,
+                /(?<![\p{Alphabetic}0-9_])tvly-(?:(?:dev|prod)-)?(?:[A-Za-z0-9]{32}|[A-Za-z0-9]{5,6}-[A-Za-z0-9]{42})(?![A-Za-z0-9_-])/gu,
             keywords: ["tvly-"],
             scope: "line",
             report(match, context) {

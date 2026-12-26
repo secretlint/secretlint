@@ -31,7 +31,7 @@ export const creator: SecretLintRuleCreator<Options> = {
         {
             // RubyGems API keys: "rubygems_" + 48 lowercase hex characters.
             // https://guides.rubygems.org/api-key-scopes/
-            pattern: /(?<!\p{ID_Continue})rubygems_[a-f0-9]{48}(?!\p{ID_Continue})/gu,
+            pattern: /(?<![\p{L}\p{N}_])rubygems_[a-f0-9]{48}(?![\p{L}\p{N}_])/gu,
             keywords: ["rubygems_"],
             scope: "line",
             report(match, context) {

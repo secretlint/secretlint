@@ -32,7 +32,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // age identities (private keys): "AGE-SECRET-KEY-1" or "AGE-SECRET-KEY-PQ-1" + 58 characters of Bech32.
             // A recipient ("age1") is a public key, so it is not reported.
             // https://github.com/C2SP/C2SP/blob/036496465e60816d209d67dbf550e5f3d7c79d81/age.md
-            pattern: /(?<!\p{ID_Continue})AGE-SECRET-KEY-(?:PQ-)?1[AC-HJ-NP-Z02-9]{58}(?!\p{ID_Continue})/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])AGE-SECRET-KEY-(?:PQ-)?1[AC-HJ-NP-Z02-9]{58}(?![\p{Alphabetic}0-9_])/gu,
             keywords: ["AGE-SECRET-KEY-"],
             scope: "line",
             report(match, context) {

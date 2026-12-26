@@ -33,7 +33,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // A public key ("pk-lf-") is not a secret, so it is not reported.
             // https://langfuse.com/docs/api-and-data-platform/features/public-api
             pattern:
-                /(?<!\p{ID_Continue})sk-lf-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}(?![A-Za-z0-9_-])/gu,
+                /(?<![\p{Alphabetic}0-9_])sk-lf-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}(?![A-Za-z0-9_-])/gu,
             keywords: ["sk-lf-"],
             scope: "line",
             report(match, context) {

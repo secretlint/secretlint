@@ -31,7 +31,7 @@ export const creator: SecretLintRuleCreator<Options> = {
         {
             // LangSmith API keys: "lsv2_pt_" (personal access token) or "lsv2_sk_" (service key) + 32 hex characters + "_" + 10 hex characters.
             // https://docs.langchain.com/langsmith/administration-overview
-            pattern: /(?<!\p{ID_Continue})lsv2_(?:pt|sk)_[a-f0-9]{32}_[a-f0-9]{10}(?!\p{ID_Continue})/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])lsv2_(?:pt|sk)_[a-f0-9]{32}_[a-f0-9]{10}(?![\p{Alphabetic}0-9_])/gu,
             keywords: ["lsv2_pt_", "lsv2_sk_"],
             scope: "line",
             report(match, context) {

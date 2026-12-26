@@ -33,7 +33,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // The official source has the prefix, and the length is the one of published keys.
             // https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-secrets/src/sanitizer.rs
             // https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns
-            pattern: /(?<!\p{ID_Continue})xai-[A-Za-z0-9]{80}(?![A-Za-z0-9_-])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])xai-[A-Za-z0-9]{80}(?![A-Za-z0-9_-])/gu,
             keywords: ["xai-"],
             scope: "line",
             report(match, context) {

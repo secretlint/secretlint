@@ -34,7 +34,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // https://github.com/planetscale/cli/blob/b8c3c30b720a6266e891c373e6ecc2bc4d027734/internal/config/config.go
             // https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns
             pattern:
-                /(?<!\p{ID_Continue})pscale_(?:tkn|oauth|pw)_[A-Za-z0-9_.-]{31,63}[A-Za-z0-9_-](?![A-Za-z0-9_-])/gu,
+                /(?<![\p{Alphabetic}0-9_])pscale_(?:tkn|oauth|pw)_[A-Za-z0-9_.-]{31,63}[A-Za-z0-9_-](?![A-Za-z0-9_-])/gu,
             keywords: ["pscale_tkn_", "pscale_oauth_", "pscale_pw_"],
             scope: "line",
             report(match, context) {
