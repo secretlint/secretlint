@@ -29,11 +29,11 @@ export const creator: SecretLintRuleCreator<Options> = {
     },
     patterns: [
         {
-            // Adobe client secrets: "p8e-" followed by 32 characters of "[A-Za-z0-9-]".
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // Adobe client secrets: "p8e-" followed by 32 characters of "[A-Za-z0-9_-]".
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://github.com/AdobeDocs/commerce-extensibility/blob/05403fa4c8083f71f5d548bcde35b2b0e751f510/src/pages/webhooks/api.md
-            pattern: /(?<![\p{Alphabetic}0-9_])p8e-[A-Za-z0-9-]{32}(?![A-Za-z0-9_-])/gu,
-            keywords: [{ keyword: "p8e-", after: "[A-Za-z0-9-]{32,}" }],
+            pattern: /(?<![\p{Alphabetic}0-9_])p8e-[A-Za-z0-9_-]{32}(?![A-Za-z0-9_-])/gu,
+            keywords: [{ keyword: "p8e-", after: "[A-Za-z0-9_-]{32,}" }],
             scope: "line",
             report(match, context) {
                 if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {

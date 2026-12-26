@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // EasyPost API keys: "EZAK" (production) or "EZTK" (test) followed by 54 alphanumeric characters.
-            // The prefix is supported by GitHub secret scanning. The length is the same as the pattern of Betterleaks.
+            // GitHub secret scanning supports this token, but its list has no format. The format is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://docs.github.com/en/code-security/reference/secret-security/supported-secret-scanning-patterns
             pattern: /(?<![\p{Alphabetic}0-9_])EZ[AT]K[A-Za-z0-9]{54}(?![A-Za-z0-9_])/gu,
             keywords: [

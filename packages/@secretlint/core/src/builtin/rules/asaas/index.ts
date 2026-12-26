@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Asaas API keys: "$aact_prod_" (production) or "$aact_hmlg_" (sandbox) followed by 20 or more characters of "[A-Za-z0-9+/=:-]".
-            // The official source has only the prefixes.
+            // The official source has only the prefixes. The keys in public repositories have 166 characters.
             // https://docs.asaas.com/changelog/novidade-novo-prefixo-de-identifica%C3%A7%C3%A3o-das-chaves-api
             pattern: /\$aact_(?:prod|hmlg)_[A-Za-z0-9+/=:-]{20,300}(?![A-Za-z0-9+/=:_-])/gu,
             keywords: ["$aact_prod_", "$aact_hmlg_"],

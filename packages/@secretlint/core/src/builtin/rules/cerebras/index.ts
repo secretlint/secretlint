@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Cerebras API keys: "csk-" followed by 48 characters of "[a-z0-9]".
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://github.com/Cerebras/vscode-cerebras-chat/blob/e03602fa96f3ddfc8122ea2655bfa39424a5d157/CHANGELOG.md
             pattern: /(?<![\p{Alphabetic}0-9_])csk-[a-z0-9]{48}(?![A-Za-z0-9_-])/gu,
             keywords: [{ keyword: "csk-", after: "[a-z0-9]{48,}" }],

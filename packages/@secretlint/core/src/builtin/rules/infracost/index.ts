@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Infracost API keys: "ico-" followed by 32 alphanumeric characters.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://github.com/infracost/ci/blob/3c03f5c52738f5dadd27666b6244bf6a5fb1eb80/README.md
             pattern: /(?<![\p{Alphabetic}0-9_-])ico-[A-Za-z0-9]{32}(?![A-Za-z0-9_-])/gu,
             keywords: [{ keyword: "ico-", after: "[A-Za-z0-9]{32,}" }],

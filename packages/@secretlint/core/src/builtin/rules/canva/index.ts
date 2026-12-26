@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Canva client secrets: "cnvca" followed by 51 characters of "[A-Za-z0-9_-]".
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://www.canva.dev/docs/apps/rest-apis/reference/authentication/generate-access-token/
             pattern: /(?<![\p{Alphabetic}0-9_])cnvca[A-Za-z0-9_-]{51}(?![A-Za-z0-9_-])/gu,
             keywords: [{ keyword: "cnvca", after: "[A-Za-z0-9_-]{51,}" }],

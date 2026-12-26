@@ -23,7 +23,7 @@ Via `.secretlintrc.json`
 
 ### ADOBE_CLIENT_SECRET
 
-Adobe client secret is detected. The format is `p8e-` followed by 32 characters of `[A-Za-z0-9-]`.
+Adobe client secret is detected. The format is `p8e-` followed by 32 characters of `[A-Za-z0-9_-]`.
 
 **NG** examples (`****` is the rest of the token):
 

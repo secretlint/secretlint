@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Pinterest access tokens: "pina_" followed by 20 to 200 characters of "[A-Za-z0-9_-]", with a digit or more.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://github.com/pinterest/api-quickstart/blob/592b4bacd85e5bb483bef2e2145aa841ae37ac5a/python/tests/src/test_access_token.py
             pattern: /(?<![\p{Alphabetic}0-9_])pina_(?=[A-Za-z0-9_-]{0,199}\d)[A-Za-z0-9_-]{20,200}(?![A-Za-z0-9_-])/gu,
             keywords: [{ keyword: "pina_", after: "[A-Za-z0-9_-]{20,}" }],

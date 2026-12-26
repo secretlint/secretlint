@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Duffel access tokens: "duffel_live_" or "duffel_test_" followed by 43 characters of "[A-Za-z0-9_-]".
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://duffel.com/docs/api/overview/test-mode
             pattern: /(?<![\p{Alphabetic}0-9_])duffel_(?:test|live)_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/gu,
             keywords: ["duffel_test_", "duffel_live_"],

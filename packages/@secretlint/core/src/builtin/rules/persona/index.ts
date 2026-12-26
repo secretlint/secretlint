@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Persona API keys: "persona_production_" or "persona_sandbox_" followed by 20 to 80 characters of "[A-Za-z0-9_-]", with a digit or more.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://docs.withpersona.com/api-keys
             pattern:
                 /(?<![\p{Alphabetic}0-9_])persona_(?:production|sandbox)_(?=[A-Za-z0-9_-]{0,79}\d)[A-Za-z0-9_-]{20,80}(?![A-Za-z0-9_-])/gu,

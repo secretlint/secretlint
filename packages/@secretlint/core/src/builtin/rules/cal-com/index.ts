@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Cal.com API keys: "cal_live_" followed by 32 lowercase hexadecimal characters.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://cal.com/docs/llms-full.txt
             pattern: /(?<![\p{Alphabetic}0-9_])cal_live_[a-f0-9]{32}(?![A-Za-z0-9_])/gu,
             keywords: ["cal_live_"],

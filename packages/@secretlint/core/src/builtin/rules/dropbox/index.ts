@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Dropbox access tokens: "sl." or "sl.u." followed by 130 or more characters of "[A-Za-z0-9_-]".
-            // The official source has only the prefix. The length is the same as the pattern of TruffleHog.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of TruffleHog.
             // https://github.com/dropbox/dbxcli/blob/fea1bf5cf271832cb474ac652ebc21847ce6a9c1/docs/automation.md
             pattern: /(?<![\p{Alphabetic}0-9_.-])sl\.(?:u\.)?[A-Za-z0-9_-]{130,2000}(?![A-Za-z0-9_-])/gu,
             keywords: [

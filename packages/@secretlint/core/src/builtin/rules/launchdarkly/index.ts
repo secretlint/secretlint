@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // LaunchDarkly keys: "api-" (access token) or "sdk-" (server-side SDK key) followed by a UUID (version 4).
-            // The official source has only the prefix. The length is the same as the pattern of TruffleHog.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of TruffleHog.
             // https://github.com/launchdarkly/ld-find-code-refs/blob/ce52200bffc00b9be27f257694f6fc274c56da5b/options/options.go
             pattern:
                 /(?<![\p{Alphabetic}0-9_-])(?:api|sdk)-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}(?![A-Za-z0-9_-])/gu,

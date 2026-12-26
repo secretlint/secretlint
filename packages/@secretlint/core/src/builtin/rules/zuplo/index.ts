@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Zuplo API keys: "zpka_" followed by 32 characters of "[a-z0-9]", "_", and a checksum of 8 lowercase hexadecimal characters.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://zuplo.com/api-key-management.md
             pattern: /(?<![\p{Alphabetic}0-9_])zpka_[a-z0-9]{32}_[a-f0-9]{8}(?![A-Za-z0-9_])/gu,
             keywords: ["zpka_"],

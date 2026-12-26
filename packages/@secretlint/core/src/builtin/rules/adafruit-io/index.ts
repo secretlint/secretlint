@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Adafruit IO keys: "aio_" followed by 28 alphanumeric characters.
-            // The prefix is supported by GitHub secret scanning. The length is the same as the pattern of TruffleHog.
+            // GitHub secret scanning supports this token, but its list has no format. The format is the same as real files in public repositories, and as the pattern of TruffleHog.
             // https://docs.github.com/en/code-security/reference/secret-security/supported-secret-scanning-patterns
             pattern: /(?<![\p{Alphabetic}0-9_])aio_[A-Za-z0-9]{28}(?![A-Za-z0-9_])/gu,
             keywords: [{ keyword: "aio_", after: "[A-Za-z0-9]{28,}" }],

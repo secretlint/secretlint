@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // OneSignal API keys: "os_v2_app_" (app) or "os_v2_org_" (organization) followed by 103 characters of lowercase Base32.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://documentation.onesignal.com/llms-full.txt
             pattern: /(?<![\p{Alphabetic}0-9_])os_v2_(?:app|org)_[a-z2-7]{103}(?![A-Za-z0-9_])/gu,
             keywords: ["os_v2_app_", "os_v2_org_"],

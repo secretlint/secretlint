@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Lichess access tokens: "lip_" (personal) or "lio_" (OAuth) followed by 16 to 60 alphanumeric characters.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://github.com/lichess-org/external-engine/blob/d0eeb24229bae3cf5eb1e6696c0487ea05ef09ad/README.md
             pattern: /(?<![\p{Alphabetic}0-9_])li[po]_[A-Za-z0-9]{16,60}(?![A-Za-z0-9_])/gu,
             keywords: [

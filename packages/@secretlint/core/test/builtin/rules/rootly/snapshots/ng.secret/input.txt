@@ -1,1 +1,0 @@
-ROOTLY_KEY=rootly_c457acf1fa0a6b8c4cb4bbfc9fce8b9bc2b7e2ba2b9a8dd632800a4934810335

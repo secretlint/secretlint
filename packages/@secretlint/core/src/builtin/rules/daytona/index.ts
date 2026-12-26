@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Daytona API keys: "dtn_" followed by 64 lowercase hexadecimal characters.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://www.daytona.io/docs/llms-full.txt
             pattern: /(?<![\p{Alphabetic}0-9_])dtn_[a-f0-9]{64}(?![A-Za-z0-9_])/gu,
             keywords: [{ keyword: "dtn_", after: "[a-f0-9]{64,}" }],

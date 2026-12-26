@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // E2B API keys: "e2b_" followed by 40 lowercase hexadecimal characters.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://github.com/e2b-dev/E2B/blob/3b5bddd7d9c47439c782a8e32d32eaf6b977c5d4/packages/desktop-python/e2b_desktop/client.py
             pattern: /(?<![\p{Alphabetic}0-9_])e2b_[a-f0-9]{40}(?![A-Za-z0-9_])/gu,
             keywords: [{ keyword: "e2b_", after: "[a-f0-9]{40,}" }],

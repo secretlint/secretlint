@@ -29,10 +29,10 @@ export const creator: SecretLintRuleCreator<Options> = {
     },
     patterns: [
         {
-            // Octopus Deploy API keys: "API-" followed by 26, 30, or 31 characters of "[A-Z0-9]".
-            // The official source has only the prefix. The lengths are the same as the pattern of Betterleaks.
+            // Octopus Deploy API keys: "API-" followed by 26 characters of "[A-Z0-9]".
+            // The masked example in the official source has 26 characters.
             // https://octopus.com/docs/llms-full.txt
-            pattern: /(?<![\p{Alphabetic}0-9_-])API-(?:[A-Z0-9]{30,31}|[A-Z0-9]{26})(?![A-Za-z0-9_-])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_-])API-[A-Z0-9]{26}(?![A-Za-z0-9_-])/gu,
             keywords: [{ keyword: "API-", after: "[A-Z0-9]{26,}" }],
             scope: "line",
             report(match, context) {

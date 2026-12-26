@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // NVIDIA API keys: "nvapi-" followed by 60 to 70 characters of "[A-Za-z0-9_-]".
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://docs.api.nvidia.com/ngc/docs/2-authorization
             pattern: /(?<![\p{Alphabetic}0-9_])nvapi-[A-Za-z0-9_-]{60,70}(?![A-Za-z0-9_-])/gu,
             keywords: ["nvapi-"],

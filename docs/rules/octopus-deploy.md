@@ -23,7 +23,7 @@ Via `.secretlintrc.json`
 
 ### OCTOPUS_DEPLOY_API_KEY
 
-Octopus Deploy API key is detected. The format is `API-` followed by 26, 30, or 31 characters of `[A-Z0-9]`.
+Octopus Deploy API key is detected. The format is `API-` followed by 26 characters of `[A-Z0-9]`.
 
 **NG** examples (`****` is the rest of the token):
 

@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // MailerSend API tokens: "mlsn." followed by 30 to 100 alphanumeric characters.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://developers.mailersend.com/llms-full.txt
             pattern: /(?<![\p{Alphabetic}0-9_])mlsn\.[A-Za-z0-9]{30,100}(?![A-Za-z0-9_])/gu,
             keywords: ["mlsn."],

@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.underscore/input.txt",
+    "messages": [
+        {
+            "message": "found Adobe client secret: p8e-fUETHZ5vQoc_Z3rAtbshEFrTyX12NVjk",
+            "range": [
+                20,
+                56
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-adobe",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 20
+                },
+                "end": {
+                    "line": 1,
+                    "column": 56
+                }
+            },
+            "severity": "error",
+            "messageId": "ADOBE_CLIENT_SECRET",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/adobe.md#ADOBE_CLIENT_SECRET",
+            "data": {
+                "TOKEN": "p8e-fUETHZ5vQoc_Z3rAtbshEFrTyX12NVjk"
+            }
+        },
+        {
+            "message": "found Adobe client secret: p8e-_q7TVOgB1QhTaFmFsZxjL39KIKx2JVMN",
+            "range": [
+                77,
+                113
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-adobe",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 20
+                },
+                "end": {
+                    "line": 2,
+                    "column": 56
+                }
+            },
+            "severity": "error",
+            "messageId": "ADOBE_CLIENT_SECRET",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/adobe.md#ADOBE_CLIENT_SECRET",
+            "data": {
+                "TOKEN": "p8e-_q7TVOgB1QhTaFmFsZxjL39KIKx2JVMN"
+            }
+        }
+    ],
+    "sourceContent": "ADOBE_CLIENT_SECRET=p8e-fUETHZ5vQoc_Z3rAtbshEFrTyX12NVjk\nADOBE_CLIENT_SECRET=p8e-_q7TVOgB1QhTaFmFsZxjL39KIKx2JVMN\n",
+    "sourceContentType": "text"
+}

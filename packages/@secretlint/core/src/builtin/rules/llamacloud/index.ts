@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // LlamaCloud API keys: "llx-" followed by 44 to 52 alphanumeric characters.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://github.com/run-llama/llama_index/blob/84453fa82764fb8053e4ab9e32d68be486f1230d/docs/src/content/docs/framework/understanding/rag/loading/llamacloud.md
             pattern: /(?<![\p{Alphabetic}0-9_])llx-[A-Za-z0-9]{44,52}(?![A-Za-z0-9_-])/gu,
             keywords: [{ keyword: "llx-", after: "[A-Za-z0-9]{44,}" }],

@@ -31,7 +31,7 @@ export const creator: SecretLintRuleCreator<Options> = {
         {
             // Telnyx API keys: "KEY" and 32 uppercase hexadecimal characters, "_", and 22 alphanumeric characters.
             // "KEY" and the hexadecimal characters without the rest are the ID of the key, and are not reported.
-            // The length is the same as the pattern of Betterleaks.
+            // The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://github.com/team-telnyx/telnyx-code-examples/blob/ec1a15eea44f4017a12565f3e9cfe6ff4f33b358/shipment-agent/README.md
             pattern: /(?<![\p{Alphabetic}0-9_])KEY[A-F0-9]{32}_[A-Za-z0-9]{22}(?![A-Za-z0-9_])/gu,
             keywords: [{ keyword: "KEY", after: "[A-F0-9]{32,}" }],

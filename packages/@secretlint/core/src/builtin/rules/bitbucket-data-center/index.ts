@@ -31,7 +31,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Bitbucket Data Center HTTP access tokens: "BBDC-" followed by 40 to 50 characters of "[A-Za-z0-9+/@_-]".
-            // The prefix is supported by GitHub secret scanning. The length is the same as the pattern of TruffleHog.
+            // GitHub secret scanning supports this token, but its list has no format. The format is the same as real files in public repositories, and as the pattern of TruffleHog.
             // https://docs.github.com/en/code-security/reference/secret-security/supported-secret-scanning-patterns
             pattern: /(?<![\p{Alphabetic}0-9_])BBDC-[A-Za-z0-9+/@_-]{40,50}(?![A-Za-z0-9+/@_-])/gu,
             keywords: ["BBDC-"],

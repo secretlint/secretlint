@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Kong Konnect access tokens: "kpat_" (personal) or "spat_" (system account) followed by 49 alphanumeric characters.
-            // The official source has only the prefix. The length is the same as the pattern of TruffleHog.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of TruffleHog.
             // https://github.com/Kong/kong-operator/blob/4b57962fdd3014ae3e5afc3e8a1359cb5bd62389/api/konnect/v1alpha1/konnect_apiauthconfiguration_types.go
             pattern: /(?<![\p{Alphabetic}0-9_])[ks]pat_[A-Za-z0-9]{49}(?![A-Za-z0-9_])/gu,
             keywords: [

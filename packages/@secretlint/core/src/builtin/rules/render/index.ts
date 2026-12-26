@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Render API keys: "rnd_" followed by 28 alphanumeric characters.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://render.com/docs/llms-full.txt
             pattern: /(?<![\p{Alphabetic}0-9_])rnd_[A-Za-z0-9]{28}(?![A-Za-z0-9_])/gu,
             keywords: [{ keyword: "rnd_", after: "[A-Za-z0-9]{28,}" }],

@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Deno Deploy access tokens: "ddp_" (personal), "ddo_" (organization), or "ddw_" (temporary) followed by 36 alphanumeric characters.
-            // The official source has only "ddp_". GitHub secret scanning supports the three types. The length is the same as the pattern of TruffleHog.
+            // The official source has only "ddp_". GitHub secret scanning supports the three types. The length is the same as real files in public repositories, and as the pattern of TruffleHog.
             // https://github.com/denoland/deploy-cli/blob/fa62060cdebf5d38e37175dc4c9d37516d665212/AGENTS.md
             pattern: /(?<![\p{Alphabetic}0-9_])dd[pow]_[A-Za-z0-9]{36}(?![A-Za-z0-9_])/gu,
             keywords: [
