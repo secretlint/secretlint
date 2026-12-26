@@ -29,10 +29,10 @@ export const creator: SecretLintRuleCreator<Options> = {
     },
     patterns: [
         {
-            // Contentful personal access tokens: "CFPAT-" followed by 43 to 46 characters of "[A-Za-z0-9_-]".
-            // The official source has only the prefix. TruffleHog has 43 characters, and a redacted token in the tests of Contentful has 46 characters.
+            // Contentful personal access tokens: "CFPAT-" followed by 43 to 46 characters of "[A-Za-z0-9_-]", or 64 lowercase hexadecimal characters.
+            // The official source has only the prefix. The lengths are the same as real files in public repositories, and a redacted token in the tests of Contentful has 46 characters.
             // https://github.com/contentful/contentful-migration/blob/4f60702b1063d0ae84a1743ff32edb870b840a1d/CONTRIBUTING.md
-            pattern: /(?<![\p{Alphabetic}0-9_])CFPAT-[A-Za-z0-9_-]{43,46}(?![A-Za-z0-9_-])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])CFPAT-(?:[a-f0-9]{64}|[A-Za-z0-9_-]{43,46})(?![A-Za-z0-9_-])/gu,
             keywords: ["CFPAT-"],
             scope: "line",
             report(match, context) {

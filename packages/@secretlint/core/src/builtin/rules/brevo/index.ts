@@ -34,7 +34,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Brevo API keys: "xkeysib-" followed by 64 lowercase hexadecimal characters, "-", and 16 alphanumeric characters.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://developers.brevo.com/reference/create-an-api-key-for-a-sub-account.md
             pattern: /(?<![\p{Alphabetic}0-9_])xkeysib-[a-f0-9]{64}-[A-Za-z0-9]{16}(?![A-Za-z0-9_-])/gu,
             keywords: ["xkeysib-"],
@@ -52,7 +52,7 @@ export const creator: SecretLintRuleCreator<Options> = {
         },
         {
             // Brevo SMTP keys: "xsmtpsib-" followed by 64 lowercase hexadecimal characters, "-", and 16 alphanumeric characters.
-            // GitHub secret scanning supports the SMTP keys (sendinblue_smtp_key).
+            // GitHub secret scanning supports the SMTP keys (sendinblue_smtp_key), but its list has no format. The format is the same as real files in public repositories.
             // https://docs.github.com/en/code-security/reference/secret-security/supported-secret-scanning-patterns
             pattern: /(?<![\p{Alphabetic}0-9_])xsmtpsib-[a-f0-9]{64}-[A-Za-z0-9]{16}(?![A-Za-z0-9_-])/gu,
             keywords: ["xsmtpsib-"],

@@ -29,10 +29,10 @@ export const creator: SecretLintRuleCreator<Options> = {
     },
     patterns: [
         {
-            // Pinecone API keys: "pcsk_" followed by a key ID, "_", and 63 alphanumeric characters.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // Pinecone API keys: "pcsk_" followed by a key ID, "_", and 62 or 63 alphanumeric characters.
+            // The official source has only the prefix. The lengths are the same as real files in public repositories.
             // https://docs.pinecone.io/llms-full.txt
-            pattern: /(?<![\p{Alphabetic}0-9_])pcsk_[A-Za-z0-9]{5,6}_[A-Za-z0-9]{63}(?![A-Za-z0-9_])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])pcsk_[A-Za-z0-9]{5,6}_[A-Za-z0-9]{62,63}(?![A-Za-z0-9_])/gu,
             keywords: ["pcsk_"],
             scope: "line",
             report(match, context) {

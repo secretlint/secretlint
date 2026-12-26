@@ -23,7 +23,7 @@ Via `.secretlintrc.json`
 
 ### CONTENTFUL_PERSONAL_ACCESS_TOKEN
 
-Contentful personal access token is detected. The format is `CFPAT-` followed by 43 to 46 characters of `[A-Za-z0-9_-]`.
+Contentful personal access token is detected. The format is `CFPAT-` followed by 43 to 46 characters of `[A-Za-z0-9_-]`, or 64 lowercase hexadecimal characters.
 
 **NG** examples (`****` is the rest of the token):
 

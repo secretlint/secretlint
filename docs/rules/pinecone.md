@@ -23,7 +23,7 @@ Via `.secretlintrc.json`
 
 ### PINECONE_API_KEY
 
-Pinecone API key is detected. The format is `pcsk_` followed by a key ID, `_`, and 63 alphanumeric characters.
+Pinecone API key is detected. The format is `pcsk_` followed by a key ID, `_`, and 62 or 63 alphanumeric characters.
 
 **NG** examples (`****` is the rest of the token):
 

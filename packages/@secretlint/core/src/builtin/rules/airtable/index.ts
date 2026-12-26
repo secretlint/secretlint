@@ -31,7 +31,7 @@ export const creator: SecretLintRuleCreator<Options> = {
         {
             // Airtable personal access tokens: "pat" and 14 alphanumeric characters, ".", and 64 lowercase hexadecimal characters.
             // "pat" is a part of many words, so the keyword has a guard.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://airtable.com/developers/web/guides/personal-access-tokens.md
             pattern: /(?<![\p{Alphabetic}0-9_])pat[A-Za-z0-9]{14}\.[a-f0-9]{64}(?![A-Za-z0-9_])/gu,
             keywords: [{ keyword: "pat", after: "[A-Za-z0-9]{14,}" }],

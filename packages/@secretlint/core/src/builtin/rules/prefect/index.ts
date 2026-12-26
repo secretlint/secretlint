@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Prefect API keys: "pnu_" (user) or "pnb_" (service account) followed by 36 alphanumeric characters.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length is the same as real files in public repositories, and as the pattern of Betterleaks.
             // https://github.com/PrefectHQ/prefect/blob/07bc6a2475faab33cf21a4a7b02629baba45b300/src/prefect/cli/cloud/__init__.py
             pattern: /(?<![\p{Alphabetic}0-9_])pn[ub]_[A-Za-z0-9]{36}(?![A-Za-z0-9_])/gu,
             keywords: [
