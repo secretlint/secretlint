@@ -67,6 +67,20 @@ import { creator as ruleAge } from "./rules/age/index.js";
 import { creator as ruleTavily } from "./rules/tavily/index.js";
 import { creator as ruleFirecrawl } from "./rules/firecrawl/index.js";
 import { creator as ruleDiscord } from "./rules/discord/index.js";
+import { creator as ruleNuget } from "./rules/nuget/index.js";
+import { creator as rulePinecone } from "./rules/pinecone/index.js";
+import { creator as rulePulumi } from "./rules/pulumi/index.js";
+import { creator as ruleWandb } from "./rules/wandb/index.js";
+import { creator as ruleRunpod } from "./rules/runpod/index.js";
+import { creator as rulePrefect } from "./rules/prefect/index.js";
+import { creator as ruleCircleci } from "./rules/circleci/index.js";
+import { creator as ruleBrevo } from "./rules/brevo/index.js";
+import { creator as ruleHubspot } from "./rules/hubspot/index.js";
+import { creator as ruleNewrelic } from "./rules/newrelic/index.js";
+import { creator as ruleContentful } from "./rules/contentful/index.js";
+import { creator as ruleAirtable } from "./rules/airtable/index.js";
+import { creator as ruleSquare } from "./rules/square/index.js";
+import { creator as ruleConvex } from "./rules/convex/index.js";
 import { creator as ruleFilterComments } from "./rules/filter-comments/index.js";
 import { creator as ruleAzure } from "./rules/azure/index.js";
 import { creator as rulePattern } from "./rules/pattern/index.js";
@@ -150,6 +164,20 @@ export const builtinRules: readonly SecretLintRuleCreator<unknown>[] = [
     ruleTavily,
     ruleFirecrawl,
     ruleDiscord,
+    ruleNuget,
+    rulePinecone,
+    rulePulumi,
+    ruleWandb,
+    ruleRunpod,
+    rulePrefect,
+    ruleCircleci,
+    ruleBrevo,
+    ruleHubspot,
+    ruleNewrelic,
+    ruleContentful,
+    ruleAirtable,
+    ruleSquare,
+    ruleConvex,
 ];
 
 /**
@@ -232,6 +260,20 @@ const canaryOnlyRules: readonly SecretLintRuleCreator<unknown>[] = [
     ruleTavily,
     ruleFirecrawl,
     ruleDiscord,
+    ruleNuget,
+    rulePinecone,
+    rulePulumi,
+    ruleWandb,
+    ruleRunpod,
+    rulePrefect,
+    ruleCircleci,
+    ruleBrevo,
+    ruleHubspot,
+    ruleNewrelic,
+    ruleContentful,
+    ruleAirtable,
+    ruleSquare,
+    ruleConvex,
 ];
 
 /**

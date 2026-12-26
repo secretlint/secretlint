@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Square application secret: sq0csp-cTxJg3Zkv8VHwCmqecF_luXsk1luyhrLsU_XBq4t38o",
+            "range": [
+                11,
+                61
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-square",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 11
+                },
+                "end": {
+                    "line": 1,
+                    "column": 61
+                }
+            },
+            "severity": "error",
+            "messageId": "SQUARE_APPLICATION_SECRET",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/square.md#SQUARE_APPLICATION_SECRET",
+            "data": {
+                "TOKEN": "sq0csp-cTxJg3Zkv8VHwCmqecF_luXsk1luyhrLsU_XBq4t38o"
+            }
+        },
+        {
+            "message": "found Square application secret: sandbox-sq0csb-WVxVAF8F3AjVYZRdBz7KqBVurow7e_AaAC0x_RxoxBX",
+            "range": [
+                73,
+                131
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-square",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 11
+                },
+                "end": {
+                    "line": 2,
+                    "column": 69
+                }
+            },
+            "severity": "error",
+            "messageId": "SQUARE_APPLICATION_SECRET",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/square.md#SQUARE_APPLICATION_SECRET",
+            "data": {
+                "TOKEN": "sandbox-sq0csb-WVxVAF8F3AjVYZRdBz7KqBVurow7e_AaAC0x_RxoxBX"
+            }
+        }
+    ],
+    "sourceContent": "SQUARE_KEY=sq0csp-cTxJg3Zkv8VHwCmqecF_luXsk1luyhrLsU_XBq4t38o\nSQUARE_KEY=sandbox-sq0csb-WVxVAF8F3AjVYZRdBz7KqBVurow7e_AaAC0x_RxoxBX\n",
+    "sourceContentType": "text"
+}

@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Brevo API key: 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",
+            "range": [
+                10,
+                99
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-brevo",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 10
+                },
+                "end": {
+                    "line": 1,
+                    "column": 99
+                }
+            },
+            "severity": "error",
+            "messageId": "BREVO_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/brevo.md#BREVO_API_KEY",
+            "data": {
+                "TOKEN": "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"
+            }
+        },
+        {
+            "message": "found Brevo SMTP key: xsmtpsib-3f4fa85b4dd1aee8a8d2bdeb0f7eac460f4e43e6839e5ac667036212a92caa26-ENMikVXlERO76FG0",
+            "range": [
+                110,
+                200
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-brevo",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 10
+                },
+                "end": {
+                    "line": 2,
+                    "column": 100
+                }
+            },
+            "severity": "error",
+            "messageId": "BREVO_SMTP_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/brevo.md#BREVO_SMTP_KEY",
+            "data": {
+                "TOKEN": "xsmtpsib-3f4fa85b4dd1aee8a8d2bdeb0f7eac460f4e43e6839e5ac667036212a92caa26-ENMikVXlERO76FG0"
+            }
+        }
+    ],
+    "sourceContent": "BREVO_KEY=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\nBREVO_KEY=xsmtpsib-3f4fa85b4dd1aee8a8d2bdeb0f7eac460f4e43e6839e5ac667036212a92caa26-ENMikVXlERO76FG0\n",
+    "sourceContentType": "text"
+}

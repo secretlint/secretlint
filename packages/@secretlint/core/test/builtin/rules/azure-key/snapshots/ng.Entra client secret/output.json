@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.Entra client secret/input.txt",
+    "messages": [
+        {
+            "message": "found client secret of Microsoft Entra ID: TnX8Q~zeNB-v07CBVK8o6Zo01ATkdVZfE7wCS4ee",
+            "range": [
+                20,
+                60
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-azure-key",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 20
+                },
+                "end": {
+                    "line": 1,
+                    "column": 60
+                }
+            },
+            "severity": "error",
+            "messageId": "AZURE_ENTRA_CLIENT_SECRET",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/azure-key.md#AZURE_ENTRA_CLIENT_SECRET",
+            "data": {
+                "TOKEN": "TnX8Q~zeNB-v07CBVK8o6Zo01ATkdVZfE7wCS4ee"
+            }
+        },
+        {
+            "message": "found client secret of Microsoft Entra ID: pC57Q~euDnD.n.PipkCNaRhDoCj4EFY1M74nnfg9",
+            "range": [
+                81,
+                121
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-azure-key",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 20
+                },
+                "end": {
+                    "line": 2,
+                    "column": 60
+                }
+            },
+            "severity": "error",
+            "messageId": "AZURE_ENTRA_CLIENT_SECRET",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/azure-key.md#AZURE_ENTRA_CLIENT_SECRET",
+            "data": {
+                "TOKEN": "pC57Q~euDnD.n.PipkCNaRhDoCj4EFY1M74nnfg9"
+            }
+        }
+    ],
+    "sourceContent": "AZURE_CLIENT_SECRET=TnX8Q~zeNB-v07CBVK8o6Zo01ATkdVZfE7wCS4ee\nAZURE_CLIENT_SECRET=pC57Q~euDnD.n.PipkCNaRhDoCj4EFY1M74nnfg9\n",
+    "sourceContentType": "text"
+}

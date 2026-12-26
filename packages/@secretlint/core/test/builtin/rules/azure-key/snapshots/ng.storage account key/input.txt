@@ -1,0 +1,1 @@
+DefaultEndpointsProtocol=https;AccountName=example;AccountKey=/S7WSh54Yv04no2U1Q6D41a5ZXh96sX9/JeAzTfkDXexeV9ldRebno2yX/racyInwM8laRE/MAqk+AStIAny6Q==;EndpointSuffix=core.windows.net

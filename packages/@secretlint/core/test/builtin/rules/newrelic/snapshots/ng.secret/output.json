@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found New Relic user key: NRAK-V459WX0509GAZQL38PW5GYZI79L",
+            "range": [
+                13,
+                45
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-newrelic",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 13
+                },
+                "end": {
+                    "line": 1,
+                    "column": 45
+                }
+            },
+            "severity": "error",
+            "messageId": "NEW_RELIC_USER_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/newrelic.md#NEW_RELIC_USER_KEY",
+            "data": {
+                "TOKEN": "NRAK-V459WX0509GAZQL38PW5GYZI79L"
+            }
+        }
+    ],
+    "sourceContent": "NEWRELIC_KEY=NRAK-V459WX0509GAZQL38PW5GYZI79L\n",
+    "sourceContentType": "text"
+}

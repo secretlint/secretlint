@@ -1,0 +1,13 @@
+CCIPAT_
+CIRCLECI_KEY=CCIPAT_xxxxxxxx
+CCIPAT_w1QZfp
+xCCIPAT_w1QZfpHtkYHYAvX1DbbzaH_f6c70f4ff7a67895dc7d6bfad798e2f953bb9c1f
+CCIPAT_w1QZfpHtkYHYAvX1DbbzaH_f6c70f4ff7a67895dc7d6bfad798e2f953bb9c1fWQDY
+CCIPRJ_
+CIRCLECI_KEY=CCIPRJ_xxxxxxxx
+CCIPRJ_D3rYaj
+CCIPRJ_D3rYaj9G1xvZpJyedoh6MR_9c0825ee0787d22c42da2872114f97470e8c98f32eKk
+[![CircleCI](https://dl.circleci.com/status-badge/img/gh/org/repo/tree/main.svg?style=svg&circle-token=CCIPRJ_em98ZVWUTh1hqAZCBwoJkd_31e1812cde400b1b285706d296c524047f8764b9)](https://dl.circleci.com/status-badge/redirect/gh/org/repo/tree/main)
+https://circleci.com/gh/org/repo.svg?style=shield&circle-token=CCIPRJ_p2pAyDhy2AMYGaobEKXRhf_8d5a81e7e5d3b93e321ceac40622e92d79d6fd38
+https://img.shields.io/circleci/build/github/org/repo?token=CCIPRJ_VCaX4zte1BYTnP9zXvnSrD_417209624e03fd2e6ce3a824c1f57b93bbd53aed
+https://dl.circleci.com/insights-snapshot/gh/org/repo/main/build/badge.svg?window=30d&circle-token=CCIPRJ_XfoCQkN3GhYvidVwgWdoFM_a446685fa6aac313002e0c815e54a37b4cfc09ac

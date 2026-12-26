@@ -1,0 +1,5 @@
+sq0csp-
+SQUARE_KEY=sq0csp-xxxxxxxx
+sandbox-sq0cs
+xsandbox-sq0csb-WVxVAF8F3AjVYZRdBz7KqBVurow7e_AaAC0x_RxoxBX
+sandbox-sq0csb-WVxVAF8F3AjVYZRdBz7KqBVurow7e_AaAC0x_RxoxBX1ObI
