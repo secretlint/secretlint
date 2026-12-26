@@ -21,6 +21,12 @@ Detects Docker PATs with the format `dckr_pat_` followed by 27 alphanumeric, und
 
 Detects Docker OATs with the format `dckr_oat_` followed by 27 to 32 alphanumeric, underscore, or hyphen characters.
 
+### DOCKER_SWARM_UNLOCK_KEY
+
+> found Docker Swarm unlock key: {{KEY}}
+
+Detects unlock keys of Docker Swarm with the format `SWMKEY-1-` followed by 43 characters of Base64. The examples in the official documents are not reported.
+
 ## Options
 
 - `allows: string[]`
@@ -33,3 +39,4 @@ Detects Docker OATs with the format `dckr_oat_` followed by 27 to 32 alphanumeri
 - [Docker Access Tokens documentation](https://docs.docker.com/security/access-tokens/)
 - [GitHub Secret Scanning: supported patterns](https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns)
 - [TruffleHog dockerhub v2 detector](https://github.com/trufflesecurity/trufflehog/blob/main/pkg/detectors/dockerhub/v2/dockerhub.go)
+- [Docker Docs: Lock your swarm to protect its encryption key](https://docs.docker.com/engine/swarm/swarm_manager_locking/)

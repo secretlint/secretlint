@@ -31,6 +31,12 @@ Buildkite API access token is detected. The token is `bkua_` followed by 38 to 1
 bkua_****
 ```
 
+### BUILDKITE_TOKEN
+
+Another Buildkite token, such as an agent token or a cluster token, is detected. The token is one of the prefixes below followed by 38 to 2,048 characters of `[A-Za-z0-9_.-]`.
+
+`bkaa_`, `bkjat_`, `bkaj_`, `bkar_`, `bkawi_`, `bkur_`, `bktx_`, `bkcqt_`, `bkct_`, `bkpt_`, `bkrt_`, `bktr_`, `bkat_`, `bkpat_`, `bkps_`, `bkwi_`
+
 ## Options
 
 - `allows: string[]`

@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.swarm-unlock-key/input.txt",
+    "messages": [
+        {
+            "message": "found Docker Swarm unlock key: SWMKEY-1-nqzeRuDxdSNG3QNiHO3K/m0Y6hGvF75fpizXgNIO6gw",
+            "range": [
+                22,
+                74
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-docker",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 22
+                },
+                "end": {
+                    "line": 1,
+                    "column": 74
+                }
+            },
+            "severity": "error",
+            "messageId": "DOCKER_SWARM_UNLOCK_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/docker.md#DOCKER_SWARM_UNLOCK_KEY",
+            "data": {
+                "KEY": "SWMKEY-1-nqzeRuDxdSNG3QNiHO3K/m0Y6hGvF75fpizXgNIO6gw"
+            }
+        }
+    ],
+    "sourceContent": "docker swarm unlock # SWMKEY-1-nqzeRuDxdSNG3QNiHO3K/m0Y6hGvF75fpizXgNIO6gw\n",
+    "sourceContentType": "text"
+}

@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.oauth-token/input.txt",
+    "messages": [
+        {
+            "message": "found Anthropic OAuth token: sk-ant-oat01-EDKXJGtpXr-q1vDIiBbOt3OXKlnzHsQcxK7YwR3tEBrC0FSMvPQzuEATAwoivBzqukoD8WbqzBtfcXQoNxhHng79jmwB3AA",
+            "range": [
+                24,
+                132
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-anthropic",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 24
+                },
+                "end": {
+                    "line": 1,
+                    "column": 132
+                }
+            },
+            "severity": "error",
+            "messageId": "ANTHROPIC_OAUTH_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/anthropic.md#ANTHROPIC_OAUTH_TOKEN",
+            "data": {
+                "TOKEN": "sk-ant-oat01-EDKXJGtpXr-q1vDIiBbOt3OXKlnzHsQcxK7YwR3tEBrC0FSMvPQzuEATAwoivBzqukoD8WbqzBtfcXQoNxhHng79jmwB3AA"
+            }
+        },
+        {
+            "message": "found Anthropic OAuth token: sk-ant-ort01-T--8kzENuNzOpL6nKQrA34DxlN5GwTmxypjdc6hhLd3tNWsZir6kKWnF7EL4agghL8qpR1L5d37b0A0BsC6s5O57D3X6tAA",
+            "range": [
+                150,
+                258
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-anthropic",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 17
+                },
+                "end": {
+                    "line": 2,
+                    "column": 125
+                }
+            },
+            "severity": "error",
+            "messageId": "ANTHROPIC_OAUTH_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/anthropic.md#ANTHROPIC_OAUTH_TOKEN",
+            "data": {
+                "TOKEN": "sk-ant-ort01-T--8kzENuNzOpL6nKQrA34DxlN5GwTmxypjdc6hhLd3tNWsZir6kKWnF7EL4agghL8qpR1L5d37b0A0BsC6s5O57D3X6tAA"
+            }
+        }
+    ],
+    "sourceContent": "CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-EDKXJGtpXr-q1vDIiBbOt3OXKlnzHsQcxK7YwR3tEBrC0FSMvPQzuEATAwoivBzqukoD8WbqzBtfcXQoNxhHng79jmwB3AA\n\"refreshToken\": \"sk-ant-ort01-T--8kzENuNzOpL6nKQrA34DxlN5GwTmxypjdc6hhLd3tNWsZir6kKWnF7EL4agghL8qpR1L5d37b0A0BsC6s5O57D3X6tAA\"\n",
+    "sourceContentType": "text"
+}

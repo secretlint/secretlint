@@ -1,0 +1,3 @@
+lin_oauth_
+lin_oauth_token
+LINEAR_ACCESS_TOKEN=lin_oauth_xxxxx

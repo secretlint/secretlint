@@ -10,7 +10,23 @@ export const messages = {
         en: (props: { TOKEN: string }) => `found Docker Organization Access Token: ${props.TOKEN}`,
         ja: (props: { TOKEN: string }) => `Docker Organization Access Token: ${props.TOKEN} がみつかりました`,
     },
+    DOCKER_SWARM_UNLOCK_KEY: {
+        en: (props: { KEY: string }) => `found Docker Swarm unlock key: ${props.KEY}`,
+        ja: (props: { KEY: string }) => `Docker Swarmのロック解除キー: ${props.KEY} がみつかりました`,
+    },
 };
+
+/**
+ * Examples in the official documents. Many repositories have a copy of them.
+ * https://docs.docker.com/engine/swarm/swarm_manager_locking/
+ * https://docs.docker.com/reference/api/engine/
+ */
+const DOCKER_SWARM_UNLOCK_KEY_EXAMPLES = [
+    "SWMKEY-1-+MrE8NgAyKj5r3NcR4FiQMdgu+7W72urH0EZeSmP/0Y",
+    "SWMKEY-1-8jDgbUNlJtUe5P/lcr9IXGVxqZpZUXPzd+qzcGp4ZYA",
+    "SWMKEY-1-WuYH/IX284+lRcXuoVf38viIDK3HJEKY13MIHX+tTt8",
+    "SWMKEY-1-7c37Cc8654o6p38HnroywCi19pllOnGtbdZEgtKxZu8",
+];
 
 export type Options = {
     /**
@@ -70,6 +86,27 @@ export const creator: SecretLintRuleCreator<Options> = {
                 const t = context.createTranslator(messages);
                 context.report({
                     message: t("DOCKER_ORGANIZATION_ACCESS_TOKEN", { TOKEN: match.text }),
+                    range: match.range,
+                });
+            },
+        },
+        {
+            // Docker Swarm unlock keys: "SWMKEY-1-" + 32 bytes of Base64 without the padding (43 characters).
+            // https://github.com/moby/swarmkit/blob/5a153c10ff93ccf6546e1c35c8542c9e2172ec14/manager/encryption/encryption.go
+            // https://docs.docker.com/engine/swarm/swarm_manager_locking/
+            pattern: /(?<![\p{L}\p{N}_-])SWMKEY-1-[A-Za-z0-9+/]{43}(?![A-Za-z0-9+/])/gu,
+            keywords: ["SWMKEY-1-"],
+            scope: "line",
+            report(match, context) {
+                if (DOCKER_SWARM_UNLOCK_KEY_EXAMPLES.includes(match.text)) {
+                    return;
+                }
+                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("DOCKER_SWARM_UNLOCK_KEY", { KEY: match.text }),
                     range: match.range,
                 });
             },

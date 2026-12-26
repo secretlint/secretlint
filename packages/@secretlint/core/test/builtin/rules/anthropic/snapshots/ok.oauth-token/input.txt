@@ -1,0 +1,3 @@
+sk-ant-oat01-
+CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-your-token
+sk-ant-oat01-34iTtQzxpCobnQNdfT3OC42T7YrTXL3juTwA0BZX

@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.oauth/input.txt",
+    "messages": [
+        {
+            "message": "found Linear OAuth access token: lin_oauth_c98a41e8e9edf17b04f5742c407b0d7a5782aa443c28088e6f5575d0c9fb8066",
+            "range": [
+                20,
+                94
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-linear",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 20
+                },
+                "end": {
+                    "line": 1,
+                    "column": 94
+                }
+            },
+            "severity": "error",
+            "messageId": "LINEAR_OAUTH_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/linear.md#LINEAR_OAUTH_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "lin_oauth_c98a41e8e9edf17b04f5742c407b0d7a5782aa443c28088e6f5575d0c9fb8066"
+            }
+        }
+    ],
+    "sourceContent": "LINEAR_ACCESS_TOKEN=lin_oauth_c98a41e8e9edf17b04f5742c407b0d7a5782aa443c28088e6f5575d0c9fb8066\n",
+    "sourceContentType": "text"
+}
