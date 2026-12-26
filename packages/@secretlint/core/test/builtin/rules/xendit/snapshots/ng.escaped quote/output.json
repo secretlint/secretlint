@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.escaped quote/input.txt",
+    "messages": [
+        {
+            "message": "found Xendit secret API key: xnd_production_GdKMsKQVGXmetRAmGZYLEtcs6zLVxJ757z7HVSvfxL2VRe9e2pHWw8p22qiW",
+            "range": [
+                29,
+                104
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-xendit",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 29
+                },
+                "end": {
+                    "line": 1,
+                    "column": 104
+                }
+            },
+            "severity": "error",
+            "messageId": "XENDIT_SECRET_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/xendit.md#XENDIT_SECRET_API_KEY",
+            "data": {
+                "TOKEN": "xnd_production_GdKMsKQVGXmetRAmGZYLEtcs6zLVxJ757z7HVSvfxL2VRe9e2pHWw8p22qiW"
+            }
+        }
+    ],
+    "sourceContent": "{ \"config\": \"{ \\\"xendit\\\": \\\"xnd_production_GdKMsKQVGXmetRAmGZYLEtcs6zLVxJ757z7HVSvfxL2VRe9e2pHWw8p22qiW\\\" }\" }\n",
+    "sourceContentType": "text"
+}

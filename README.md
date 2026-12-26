@@ -544,6 +544,20 @@ These rules are in [@secretlint/secretlint-rule-preset-canary](./docs/rules/pres
 - [@secretlint/secretlint-rule-airtable](./docs/rules/airtable.md)
 - [@secretlint/secretlint-rule-square](./docs/rules/square.md)
 - [@secretlint/secretlint-rule-convex](./docs/rules/convex.md)
+- [@secretlint/secretlint-rule-aikido](./docs/rules/aikido.md)
+- [@secretlint/secretlint-rule-apify](./docs/rules/apify.md)
+- [@secretlint/secretlint-rule-clojars](./docs/rules/clojars.md)
+- [@secretlint/secretlint-rule-cockroachdb](./docs/rules/cockroachdb.md)
+- [@secretlint/secretlint-rule-confluent](./docs/rules/confluent.md)
+- [@secretlint/secretlint-rule-flutterwave](./docs/rules/flutterwave.md)
+- [@secretlint/secretlint-rule-gitbook](./docs/rules/gitbook.md)
+- [@secretlint/secretlint-rule-jfrog](./docs/rules/jfrog.md)
+- [@secretlint/secretlint-rule-loops](./docs/rules/loops.md)
+- [@secretlint/secretlint-rule-portainer](./docs/rules/portainer.md)
+- [@secretlint/secretlint-rule-thunderstore](./docs/rules/thunderstore.md)
+- [@secretlint/secretlint-rule-wakatime](./docs/rules/wakatime.md)
+- [@secretlint/secretlint-rule-xendit](./docs/rules/xendit.md)
+- [@secretlint/secretlint-rule-yandex-cloud](./docs/rules/yandex-cloud.md)
 
 These rules are not in a preset. They run only when the configuration file lists their rule id.
 

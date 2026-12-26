@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found JFrog API key: AKCpJyQx1W1KeniBU3J8Teq6cg2vzn8RgOuByJ6Kr0U5JQ8gmRYBN1nlFj1nP4MbUSp1zckpR",
+            "range": [
+                10,
+                83
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-jfrog",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 10
+                },
+                "end": {
+                    "line": 1,
+                    "column": 83
+                }
+            },
+            "severity": "error",
+            "messageId": "JFROG_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/jfrog.md#JFROG_API_KEY",
+            "data": {
+                "TOKEN": "AKCpJyQx1W1KeniBU3J8Teq6cg2vzn8RgOuByJ6Kr0U5JQ8gmRYBN1nlFj1nP4MbUSp1zckpR"
+            }
+        },
+        {
+            "message": "found JFrog reference token: cmVmdGtuOjAxOjYzOTIwNjY1OTk6OHFmUFJiNTRjZ2IyeUN2NXBlYjZYMnhFR0hO",
+            "range": [
+                94,
+                158
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-jfrog",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 10
+                },
+                "end": {
+                    "line": 2,
+                    "column": 74
+                }
+            },
+            "severity": "error",
+            "messageId": "JFROG_REFERENCE_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/jfrog.md#JFROG_REFERENCE_TOKEN",
+            "data": {
+                "TOKEN": "cmVmdGtuOjAxOjYzOTIwNjY1OTk6OHFmUFJiNTRjZ2IyeUN2NXBlYjZYMnhFR0hO"
+            }
+        }
+    ],
+    "sourceContent": "JFROG_KEY=AKCpJyQx1W1KeniBU3J8Teq6cg2vzn8RgOuByJ6Kr0U5JQ8gmRYBN1nlFj1nP4MbUSp1zckpR\nJFROG_KEY=cmVmdGtuOjAxOjYzOTIwNjY1OTk6OHFmUFJiNTRjZ2IyeUN2NXBlYjZYMnhFR0hO\n",
+    "sourceContentType": "text"
+}
