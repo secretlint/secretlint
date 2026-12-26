@@ -401,8 +401,11 @@ export const scanFilesInWorker = (
             }
             batchBytes ??= new Uint8Array(new ArrayBuffer(Math.max(INITIAL_BATCH_SIZE, byteLength)));
             if (batchLength + byteLength > batchBytes.length) {
+                // The files fit in the max size here, because a batch that does not fit is already handed
                 const grown = new Uint8Array(
-                    new ArrayBuffer(Math.max(batchBytes.length * 2, batchLength + byteLength)),
+                    new ArrayBuffer(
+                        Math.max(Math.min(batchBytes.length * 2, MAX_BATCH_SIZE), batchLength + byteLength),
+                    ),
                 );
                 grown.set(batchBytes.subarray(0, batchLength));
                 batchBytes = grown;

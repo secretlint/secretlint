@@ -340,17 +340,17 @@ describe("parallel keyword scan", () => {
     });
     it("should divide the files of a claim into batches by their size", async () => {
         const plan = await loadPlan();
-        const sizes = [400, 400, 400, 3000, 10].map((kilobytes) => kilobytes * 1024);
+        const sizes = [300, 300, 300, 400, 3000, 10].map((kilobytes) => kilobytes * 1024);
         const filePathList = sizes.map((size, index) => {
             const filePath = path.join(files.dir, `size-${index}.txt`);
             fs.writeFileSync(filePath, String(index).repeat(size));
             return filePath;
         });
         const { batches, pendingBytes } = scan({ requiresKeyword: false, filePathList }, plan);
-        // The third file does not fit in the first batch, and the file larger than a batch is alone
+        // The fourth file does not fit in the first batch, and the file larger than a batch is alone
         assert.deepStrictEqual(
             batches.map((batch) => batch.files.map((file) => file.fileIndex)),
-            [[0, 1], [2], [3], [4]],
+            [[0, 1, 2], [3], [4], [5]],
         );
         for (const batch of batches) {
             assert.ok(batch.files.length === 1 || batch.bytes.byteLength <= MAX_BATCH_SIZE);
