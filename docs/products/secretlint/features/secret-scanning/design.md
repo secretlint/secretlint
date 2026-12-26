@@ -58,6 +58,36 @@ A view has the rules whose `meta.supportedContentTypes` include the content type
 The lint of a source has two steps: the keyword scan finds the keywords of the rules in the content, and then the rules and patterns that the keywords select run.
 Most sources have no keyword, so most sources end after the first step.
 
+The lint of a text source that has bytes:
+
+```mermaid
+sequenceDiagram
+    participant Caller as caller
+    participant Core as @secretlint/core
+    participant Matcher as keyword matcher
+    participant Rule as rules and patterns
+    Caller->>Core: lintSource(text source with bytes)
+    Core->>Matcher: scan the bytes
+    Matcher-->>Core: keywords that are found, and their places
+    alt no keyword is found, and no rule or pattern runs without keywords
+        Core-->>Caller: no messages (the content is not decoded)
+    else
+        opt a keyword is found
+            Core->>Core: check the lines that have a keyword on the bytes
+        end
+        opt a pattern with keywords may match
+            Core->>Core: decode the bytes to a string
+            Core->>Matcher: scan the string
+            Matcher-->>Core: places in the string
+        end
+        opt a rule or a pattern runs
+            Core->>Rule: run the selected rules and patterns
+            Rule-->>Core: report
+        end
+        Core-->>Caller: result
+    end
+```
+
 The core collects the keywords of the rules and patterns in the view for text, and builds one keyword matcher for them. The matcher is cached by its keywords.
 The matcher is an Aho-Corasick automaton: it reads the content once from the start to the end, and finds all keywords in that one pass.
 Keywords are ASCII, and they always match without the case of ASCII letters: the matcher lower-cases the keywords and the ASCII letters of the content. A rule has no way to state a case-sensitive keyword.
