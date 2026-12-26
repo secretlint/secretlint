@@ -24,7 +24,9 @@ A lint has two sides: the caller creates a source, and the core (`@secretlint/co
 The caller knows where the content comes from, such as a file, STDIN, or the memory of a tool, and the core does not read anything by itself.
 This split is what lets the core run in browsers, as the Product requires.
 
-The whole flow:
+### The whole flow
+
+"Plan creation" runs once at first, and then "Lint of a file" is repeated for each file. There are rules for each kind of secret, and only the rules that may find something in the file run.
 
 ```mermaid
 sequenceDiagram
@@ -32,24 +34,36 @@ sequenceDiagram
     participant Core as @secretlint/core
     participant Rule as rules
     Caller->>Core: give the config
-    Core->>Core: collect the keywords of the rules in the config
-    loop each file
-        Caller->>Caller: read the file, decide if it is text or binary
+    Core->>Core: Plan creation
+    loop Lint of a file
+        Caller->>Caller: Source creation
         Caller->>Core: give the source
-        Core->>Core: look for the keywords if it is text
-        opt a rule has to run
-            Core->>Rule: run the rules
-            Rule-->>Core: report the secrets that are found
+        Core->>Core: Keyword scan
+        opt there are rules to run
+            Core->>Rule: Rule execution
+            Rule-->>Core: secrets that are found
         end
         Core-->>Caller: result
     end
 ```
 
-If the lint takes long, worker threads also read files and look for the keywords. The rules run only on the main thread.
+| Name | What it does |
+| --- | --- |
+| [Plan creation](#plan-creation) | Divides the rules in the configuration by content type, and collects the keywords of the rules |
+| [Source creation](#source-creation) | Reads the file, and decides if it is text or binary |
+| [Keyword scan](#keyword-scan) | Looks for the keywords of the rules in text content, and narrows down the rules to run |
+| [Rule execution](#rule-execution) | Checks the content with the rules that are left, and reports secrets |
 
-The sections below describe each step. The detailed diagrams are in [Looking for keywords](#looking-for-keywords) and [Architecture and sequence diagrams](#architecture-and-sequence-diagrams).
+Most files have no keyword, so they end at "Keyword scan" and do not go on to "Rule execution".
+If the lint takes long, worker threads also do "Source creation" and "Keyword scan". Only the main thread does "Rule execution".
 
-### Creating a source
+### Plan creation
+
+The core builds a plan from the configuration once, and keeps a view of the plan for each content type.
+A view has the rules whose `meta.supportedContentTypes` include the content type or `all`. For `unknown`, it has all rules.
+`meta.keywords` are used only for text. A rule that runs for binary content always runs, because it checks the structure of the content or the file name, not keywords.
+
+### Source creation
 
 A source (`SecretLintRawSource`) has the content as a string, the file path, the file extension, and the content type.
 It can also have `contentBytes`, the bytes of the content.
@@ -72,46 +86,30 @@ Other errors, and any error with `mask-result`, stop the lint.
 For STDIN, the engine passes the string with the content type `text`.
 A program that calls `lintSource()` directly, such as a tool in a browser, creates the source itself.
 
-### Choosing the rules
+### Keyword scan
 
-The core builds a plan from the configuration once, and keeps a view of the plan for each content type.
-A view has the rules whose `meta.supportedContentTypes` include the content type or `all`. For `unknown`, it has all rules.
-`meta.keywords` are used only for text. A rule that runs for binary content always runs, because it checks the structure of the content or the file name, not keywords.
-
-### Looking for keywords
-
-The lint of a source has two steps: the keyword scan finds the keywords of the rules in the content, and then the rules and patterns that the keywords select run.
-Most sources have no keyword, so most sources end after the first step.
-
-The lint of a text source that has bytes:
+"Keyword scan" looks for the keywords of the rules in text content, and narrows down the rules to run.
+It goes through "Scan of the bytes", "Check of the lines", and "Scan of the string" in this order, and ends as soon as there is no rule to run.
 
 ```mermaid
 sequenceDiagram
-    participant Caller as caller
     participant Core as @secretlint/core
     participant Matcher as keyword matcher
-    participant Rule as rules and patterns
-    Caller->>Core: lintSource(text source with bytes)
-    Core->>Matcher: scan the bytes
+    Core->>Matcher: Scan of the bytes
     Matcher-->>Core: keywords that are found, and their places
-    alt no keyword is found, and no rule or pattern runs without keywords
-        Core-->>Caller: no messages (the content is not decoded)
-    else
-        opt a keyword is found
-            Core->>Core: check the lines that have a keyword on the bytes
-        end
-        opt a pattern with keywords may match
-            Core->>Core: decode the bytes to a string
-            Core->>Matcher: scan the string
+    opt a keyword is found
+        Core->>Core: Check of the lines<br>(drop the rules whose format does not match)
+        opt a rule is left
+            Core->>Core: decode to a string
+            Core->>Matcher: Scan of the string
             Matcher-->>Core: places in the string
         end
-        opt a rule or a pattern runs
-            Core->>Rule: run the selected rules and patterns
-            Rule-->>Core: report
-        end
-        Core-->>Caller: result
     end
 ```
+
+1. **Scan of the bytes**: looks for the keywords in the bytes of the file. The bytes are not decoded to a string.
+2. **Check of the lines**: checks if the lines that have a keyword match the format that a rule looks for, and drops the rules that do not match. A secret over several lines, such as a private key, is not dropped here.
+3. **Scan of the string**: looks for the places again in the string, because a character such as `あ` makes the places in the bytes and in the string different.
 
 The core collects the keywords of the rules and patterns in the view for text, and builds one keyword matcher for them. The matcher is cached by its keywords.
 The matcher is an Aho-Corasick automaton: it reads the content once from the start to the end, and finds all keywords in that one pass.
@@ -121,63 +119,158 @@ Because keywords are ASCII, scanning the UTF-8 bytes finds the same keywords as 
 When the source has bytes, the core scans the bytes, from after the byte order mark.
 If no keyword is found and no rule or pattern runs without keywords, the result has no messages, and the content is never decoded.
 If a keyword is found, the core checks the lines that have a keyword on the bytes, and decodes the content only when a pattern or a rule runs.
-The core first looks for the keywords in the bytes of the file (`Buffer`). If a pattern with keywords may match, it converts the bytes to a JavaScript string and looks for the keywords again in the string, because a character such as `あ` makes the positions in the bytes and in the string different.
 A pattern without keywords runs on the whole string, so the core does not need to look for the keywords again.
 
 The automaton does one table lookup for each byte, whatever the keywords are.
 So its time depends on the size of the content and barely on the number of keywords.
 It also has no knowledge about the content. This is why it meets "Any content" and "The number of keywords" of the Requirements.
 
-#### Three places of the bytes in one scan loop
+#### Scan of the bytes
 
-The scan loop is the code of the matcher that repeats a step until the end of the bytes: read one byte, look up the table with the current state and the byte, and go to the next state. When it gets to a state where a keyword is complete, it records the place as a hit.
+For each byte that it reads, the matcher looks up a table and updates the "match state" (the state of the automaton). The match state tells how many characters of which keyword match so far.
 
-The state after a byte depends on the state before it, so a loop that reads one place of the bytes mostly waits for the table in memory.
-So for bytes that are not short, the matcher divides them into three parts ("lanes"), and one loop does a step of each lane in turn. The lanes do not need the states of each other, so a processor does their lookups at the same time. This needs no other thread, and the number of lookups for each byte is still one.
+The table is in memory, so there is a wait until the result of a lookup arrives. The next lookup needs that result, the match state just before it. So if the matcher only reads one place in order, the CPU waits at every byte and has almost nothing else to do in the meantime.
+
+On the other hand, a CPU can do lookups at the same time, even in one thread, if they do not use the results of each other. So the matcher divides the bytes into three "lanes", which makes three lookups that do not depend on each other. Their waits overlap, so the whole scan ends earlier. A method like this is called interleaving.
+
+References:
+
+- [Interleaved entropy coders](https://arxiv.org/pdf/1402.3392): interleaves independent decoders, so that a CPU can run them at the same time
+- [Huffman revisited part 5](https://fastcompression.blogspot.com/2015/10/huffman-revisited-part-5-combining.html): divides compressed data into four parts and decodes them at the same time
+- [CRC32C of Linux](https://git.zx2c4.com/linux-rng/plain/lib/crc/x86/crc32c-3way.S): divides the data into three lanes for the calculation
+- [Memory-level parallelism](https://en.wikipedia.org/wiki/Memory-level_parallelism): one core can wait for several reads of memory at the same time
+
+The number of lanes does not depend on the number of cores. The lower bound is estimated from "the wait for one byte ÷ the time to process it", and the upper bound from the number of registers of a CPU, which gives 2 to 4. Among them, 3 was the fastest in a measurement.
+
+In the next chart, time goes from left to right. One bar is from the start of the lookup for one byte until its result arrives.
+
+```mermaid
+---
+displayMode: compact
+---
+gantt
+    dateFormat x
+    axisFormat ·
+    section No lanes
+    Byte 1 :0, 3
+    Byte 2 :3, 6
+    Byte 3 :6, 9
+    section Lane 1
+    Byte 1 :active, 0, 3
+    Byte 2 :active, 3, 6
+    Byte 3 :active, 6, 9
+    section Lane 2
+    Byte 1 :active, 1, 4
+    Byte 2 :active, 4, 7
+    Byte 3 :active, 7, 10
+    section Lane 3
+    Byte 1 :active, 2, 5
+    Byte 2 :active, 5, 8
+    Byte 3 :active, 8, 11
+```
+
+The instructions in one bar are:
+
+- **ADD**: adds the kind of the character to the match state, to get the place in the table
+- **LOAD**: loads the value of the table, the next match state, from memory into a register
+
+There is one ADD and one LOAD for each byte. The number in the chart tells which byte of the lane it is.
+
+```mermaid
+---
+displayMode: compact
+---
+gantt
+    dateFormat x
+    axisFormat ·
+    section Lane 1
+    ADD 1 :active, 0, 3
+    LOAD 1 :active, 3, 9
+    ADD 2 :9, 12
+    LOAD 2 :12, 18
+    section Lane 2
+    ADD 1 :active, 3, 6
+    LOAD 1 :active, 6, 12
+    ADD 2 :12, 15
+    LOAD 2 :15, 21
+    section Lane 3
+    ADD 1 :active, 6, 9
+    LOAD 1 :active, 9, 15
+    ADD 2 :15, 18
+    LOAD 2 :18, 24
+```
+
+The next ADD can not start until the result of the LOAD in the same lane arrives. The instructions of the other lanes can start without this wait. The LOAD that reads the character is not in the chart, because it does not use the match state and can go ahead.
+
+##### How the lanes are divided
+
+A file of 3,000 bytes is divided like this (the cuts move a little).
+
+- Lane 1: bytes 1 to 1,000
+- Lane 2: bytes 1,001 to 2,000
+- Lane 3: bytes 2,001 to 3,000
+
+The first row of the next diagram is the content of the file from the start to the end. A cut is the one byte that separates two lanes.
 
 ```mermaid
 block-beta
     columns 5
-    lane1["Lane 1<br>(from the start)"] gap1["Byte that<br>no keyword has"] lane2["Lane 2"] gap2["Byte that<br>no keyword has"] lane3["Lane 3<br>(to the end)"]
+    lane1["Lane 1<br>(from the start)"] gap1["Cut<br>(such as a newline)"] lane2["Lane 2"] gap2["Cut<br>(such as a newline)"] lane3["Lane 3<br>(to the end)"]
     space:5
-    loop["One loop: a step reads one byte of each lane"]:5
+    hits1["Keywords<br>that are found"] space hits2["Keywords<br>that are found"] space hits3["Keywords<br>that are found"]
     space:5
-    hits1["Hits 1"] space hits2["Hits 2"] space hits3["Hits 3"]
-    space:5
-    result["Join hits 1, 2, and 3 in this order (sorted by the place)"]:5
-    lane1 --> loop
-    lane2 --> loop
-    lane3 --> loop
-    loop --> hits1
-    loop --> hits2
-    loop --> hits3
+    result["Join the arrays of the lanes into one array, and return it"]:5
+    lane1 --> hits1
+    lane2 --> hits2
+    lane3 --> hits3
     hits1 --> result
     hits2 --> result
     hits3 --> result
 ```
 
-The top row is the bytes from the start to the end. The byte before a lane is read as the last byte of the lane before it.
+The cuts are decided in these steps.
 
-A lane starts only after a byte that no keyword has. The automaton is always in its first state after such a byte, and no keyword crosses it. So the lanes together find exactly the keywords that one scan from the start finds, whatever the content and the keywords are.
-If there is no such byte near the place where a lane would start, the bytes are scanned from the start to the end as before.
-Each lane writes its hits to its own buffer, and the buffers are joined in the order of the lanes, so the hits are sorted by the place.
-A guard is checked at the place of the hit as before. It can read bytes of the next lane, and it does not change the state of a lane.
+1. Divide the bytes into three equal parts, which gives two candidates for a cut.
+2. From each candidate, look forward for a byte that no keyword has, such as a newline, and make it the cut.
+3. Start the next lane right after the cut.
 
-A string is scanned at one place: only the few files for which a pattern may match are scanned as a string.
+No keyword is cut in two at such a cut, so the result is the same as reading the bytes in order. A file that is smaller than 512 bytes, or a file where step 2 finds no such byte within 1,024 bytes, is read without lanes.
 
-### Keywords with a guard
+##### Scan of the lanes
+
+The lanes are scanned in these steps.
+
+1. Read one byte of lane 1, lane 2, and lane 3, in this order. For each byte, update the match state of its lane.
+2. If a keyword matches to its end, put it into the array of the lane together with its place.
+3. Move all three lanes to the next byte, and go back to 1. Repeat this until the shortest lane ends.
+4. Read the rest of the other lanes, one lane after the other.
+5. Join the three arrays in the order of lanes 1, 2, and 3, and return them.
+
+In steps 1 to 3, the bytes are read in the order of these numbers.
+
+| | Byte 1 | Byte 2 | Byte 3 | … |
+| --- | --- | --- | --- | --- |
+| Lane 1 | 1 | 4 | 7 | … |
+| Lane 2 | 2 | 5 | 8 | … |
+| Lane 3 | 3 | 6 | 9 | … |
+
+A [guard](#keywords-with-a-guard) is checked at the place where the keyword is found. The check can read bytes of the next lane, and it does not change the match state.
+
+"Scan of the string" does not use lanes, because only the few files that still have a rule after "Check of the lines" are scanned as a string.
+
+#### Keywords with a guard
 
 A guarded keyword is a keyword and a guard. The guard is a set of ASCII characters and a least count `n`, and it is met at a place if the `n` characters after the keyword are all in the set.
 The Design of [Rules and rule presets](../rules-and-presets/requirements.md) describes how a pattern declares a guarded keyword and how the core reads it. This section describes the scan.
 
-#### An entry of the matcher
+##### An entry of the matcher
 
 The matcher is built from entries. An entry is a keyword and a guard or no guard.
 Two patterns that declare the same keyword with different guards are two entries that end at the same state of the automaton, and a pattern that declares the keyword without a guard is a third one.
 `found` of the hits has one flag for each entry, so a pattern is selected only by its own entry.
 The automaton itself does not change: it is built from the keywords, and a guard adds no state.
 
-#### The check is in the scan loop
+##### The check is in the scan loop
 
 When the automaton reaches a state that completes a keyword, and an entry of that state has a guard, the matcher checks these entries at once, before it records the place.
 
@@ -191,23 +284,23 @@ The check of a guard reads the next `n` characters of the input and looks each o
 It does not change the state of the automaton, and the scan goes on from the same place, so keywords that overlap are all found.
 The check never goes back, and `n` is at most 255, so the scan reads each character a limited number of times, whatever the content is. This is how it meets "A cost with a limit" and "Any content" of the Requirements.
 
-#### Bytes and strings
+##### Bytes and strings
 
 The set of a guard has only ASCII characters. A character of the set is one byte in UTF-8 and one code unit in a string, and a character that is not ASCII never meets a guard.
 So the scan of the bytes and the scan of the decoded string meet a guard at the same places, as they find the same keywords.
 
-#### After the scan
+##### After the scan
 
 A place whose guard is not met is not in the hits, so the steps after the scan need no change.
 A line is checked with the regular expression of a pattern only if it has a recorded place of that pattern, and `found`, `lineMatched`, and `runsRules` mean the same as before.
 `lintSource()`, the check of the lines, and the engine do not know about guards.
 
-#### On worker threads
+##### On worker threads
 
 `KeywordScanPlan` gets `guards`: for each keyword of the plan, `undefined` or the set as a string of its characters and the least count. It is plain data, and the id of the plan has it.
 A worker builds the same matcher from the plan, so it checks the guards in its own scan loop and loads no rule.
 
-#### Why the check is in the loop
+##### Why the check is in the loop
 
 The scan of a large repository was measured with ten short keywords of real services added to the keywords of the recommended preset.
 Without guards, the scan took about 4 times longer than with the keywords of the preset alone, because the scan recorded tens of millions of places and the lines of these places were checked.
@@ -215,20 +308,20 @@ With the guards checked after the scan, over the recorded places, it took about 
 The files that the rules ran for were the same in all three.
 With the keywords of the recommended preset alone, a guard changed nothing that could be measured, because these keywords are long and rare. The guard is for the keywords that are added later.
 
-#### A keyword that is shared without a guard
+##### A keyword that is shared without a guard
 
 If one entry of a state has no guard, every place of the keyword is recorded. This is the case when another pattern declares the same keyword without a guard, or declares a keyword without a guard that is the end of the guarded keyword.
 The results are right, and the pattern with the guard still does not run where its guard is not met, but the scan pays for the places.
 The profile shows the count of each guarded keyword, so a rule author sees it.
 
-#### The profile
+##### The profile
 
 A matcher that counts for the profile counts, for each entry with a guard, the places where the keyword was found and the places where the guard was met.
 Without the profile it does not count, so the loop has no cost for it.
 `setGuardCounting()` of the matcher starts and stops the counting, and `takeGuardCounts()` returns the counts since the last call. Before each scan, the core sets the counting to the state of the profiler, so a matcher that was created without the profiler counts after the profiler is enabled, and the places of a lint without the profiler are never added. After each scan with the profiler, the core records the counts as `@core>keyword-guard` and `@core>keyword-guard-met`. `createKeywordScanner(plan, { profile: true })` creates one for a worker, and `scanner.takeGuardCounts()` returns the counts with the keyword and the guard as text.
 The text is written from the characters of the set, in the syntax of `after`, such as `00 [0-9A-Za-z_-]{40,}`.
 
-### Looking for keywords on several threads
+#### Looking for keywords on several threads
 
 Node.js runs JavaScript on one thread, so the engine lints files one after another.
 A profile of a large repository shows where that one thread spends its time: most of it in the keyword scan, and then in reading files. The rules take little, because they run only for the sources that the keywords select.
@@ -244,7 +337,7 @@ A worker that runs `lintSource()` has to load the configuration and every rule, 
 The keyword scan needs no rule: it needs only the keywords, which are strings. The check of the lines that have a keyword needs only the regular expressions of the patterns, which a worker can create from their source and flags. So a worker loads only the keyword matcher and the line check of the core, and it gets the keywords and the regular expressions as data. This code does not grow when rules are added.
 The rules stay on the main thread, are loaded once, and run for one file at a time as before.
 
-#### The scan as a step of its own
+##### The scan as a step of its own
 
 The core has an entry `@secretlint/core/keyword-scan` for the first step of the lint alone.
 It imports only the keyword matcher: no rule, no configuration, and no Node.js module.
@@ -264,7 +357,7 @@ This is not true if a keyword or the characters of a guard include a line feed. 
 
 The core does not start workers by itself. A worker needs the URL of a script file, and sharing memory between threads in a browser needs cross-origin isolation, so only the caller knows how to start one. The Node.js engine does it for files, and a tool in a browser can do the same with Web Workers.
 
-#### Reading and scanning the files
+##### Reading and scanning the files
 
 The engine (`@secretlint/node`) lints files in one pass. The main thread and the workers claim files from one list, read them in the same way, and only the main thread runs the rules.
 
@@ -302,7 +395,7 @@ It claims files only when no handed file is left. If it claimed files while the 
 A worker waits before it claims files, and after it hands a batch in the middle of a claim, while the main thread has more than 32MB of handed bytes to lint. So the memory has a limit when the main thread is slower than the workers, as with a rule without keywords.
 The limit works only if a batch is small and its memory is freed soon. Without a limit of the batch, 32 large files in a row would be one batch that is much larger than the limit. The main thread frees the memory of a batch when it has linted the batch, because the garbage collector can free it much later, while the workers hand more. Both threads count the size of the memory that is moved, not the size of the files in it, so the count returns to zero.
 
-#### The number of threads
+##### The number of threads
 
 The Requirements only say that a worker is not started when it gives no gain. How the work is divided is decided here from experiments, and the numbers below are the result of the measurements so far. They can change when the measurements change.
 
@@ -312,7 +405,7 @@ It starts `floor(rest time / 100ms)` workers, at most `os.availableParallelism()
 The warm-up is not used for the estimate, because the lint is several times slower until the runtime has optimized it.
 The decision uses time, not the number of files, so it follows the size of the files and the speed of the disk.
 
-#### Keeping the results the same
+##### Keeping the results the same
 
 - Messages are created only by the rules on the main thread. If a pattern with keywords may match, the core looks for the keywords again in the JavaScript string, as before.
 - The bytes that the rules see are the bytes that were scanned: the worker hands the same bytes that it scanned, so a file that changes during the lint can not make the result of the scan and the content differ.
@@ -326,7 +419,7 @@ The decision uses time, not the number of files, so it follows the size of the f
 - Workers are not used with the `mask-result` formatter, which reads every file as a string.
 - The profiler does not change the path: with `--profile` the files are linted in the same way, so the profile shows the run that a user gets. Each worker measures its own time and files, and the engine adds them to the profiler as `@node>keyword-scan-thread`. With `--profile` a worker also measures its tests of lines for each pattern, and the engine adds them to `@core>pattern-line-test`.
 
-#### The single-executable binary
+##### The single-executable binary
 
 The engine starts a worker from the file `keyword-scan-worker.js` next to its own file.
 The single-executable binary is one bundle built with Bun, so it has no such file by default. The build gives the worker as a second entry with the same name, and Bun puts it next to the main entry inside the binary.
@@ -335,7 +428,7 @@ A bundle of another tool that does not have the file still works: the worker fai
 
 The measurements of each version are in the pull request of the change, not here, because they depend on the machine and get old.
 
-### What a rule receives
+### Rule execution
 
 A rule receives a source code object (`SecretLintSourceCode`).
 It has `content`, `hasBOM`, `filePath`, `physicalFilePath`, `ext`, `contentType`, and the conversions between locations and indexes.
