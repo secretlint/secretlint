@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Flutterwave secret key: FLWSECK-ed70926992d1421511ffc489f040fe72-X",
+            "range": [
+                16,
+                58
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-flutterwave",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 16
+                },
+                "end": {
+                    "line": 1,
+                    "column": 58
+                }
+            },
+            "severity": "error",
+            "messageId": "FLUTTERWAVE_SECRET_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/flutterwave.md#FLUTTERWAVE_SECRET_KEY",
+            "data": {
+                "TOKEN": "FLWSECK-ed70926992d1421511ffc489f040fe72-X"
+            }
+        },
+        {
+            "message": "found Flutterwave secret key: FLWSECK_TEST-6dfddc4f75bd0e124205b1414e85556e-X",
+            "range": [
+                75,
+                122
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-flutterwave",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 16
+                },
+                "end": {
+                    "line": 2,
+                    "column": 63
+                }
+            },
+            "severity": "error",
+            "messageId": "FLUTTERWAVE_SECRET_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/flutterwave.md#FLUTTERWAVE_SECRET_KEY",
+            "data": {
+                "TOKEN": "FLWSECK_TEST-6dfddc4f75bd0e124205b1414e85556e-X"
+            }
+        }
+    ],
+    "sourceContent": "FLUTTERWAVE_KEY=FLWSECK-ed70926992d1421511ffc489f040fe72-X\nFLUTTERWAVE_KEY=FLWSECK_TEST-6dfddc4f75bd0e124205b1414e85556e-X\n",
+    "sourceContentType": "text"
+}

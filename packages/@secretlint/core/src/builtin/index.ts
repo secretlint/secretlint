@@ -81,6 +81,20 @@ import { creator as ruleContentful } from "./rules/contentful/index.js";
 import { creator as ruleAirtable } from "./rules/airtable/index.js";
 import { creator as ruleSquare } from "./rules/square/index.js";
 import { creator as ruleConvex } from "./rules/convex/index.js";
+import { creator as ruleAikido } from "./rules/aikido/index.js";
+import { creator as ruleApify } from "./rules/apify/index.js";
+import { creator as ruleClojars } from "./rules/clojars/index.js";
+import { creator as ruleCockroachdb } from "./rules/cockroachdb/index.js";
+import { creator as ruleConfluent } from "./rules/confluent/index.js";
+import { creator as ruleFlutterwave } from "./rules/flutterwave/index.js";
+import { creator as ruleGitbook } from "./rules/gitbook/index.js";
+import { creator as ruleJfrog } from "./rules/jfrog/index.js";
+import { creator as ruleLoops } from "./rules/loops/index.js";
+import { creator as rulePortainer } from "./rules/portainer/index.js";
+import { creator as ruleThunderstore } from "./rules/thunderstore/index.js";
+import { creator as ruleWakatime } from "./rules/wakatime/index.js";
+import { creator as ruleXendit } from "./rules/xendit/index.js";
+import { creator as ruleYandexCloud } from "./rules/yandex-cloud/index.js";
 import { creator as ruleFilterComments } from "./rules/filter-comments/index.js";
 import { creator as ruleAzure } from "./rules/azure/index.js";
 import { creator as rulePattern } from "./rules/pattern/index.js";
@@ -178,6 +192,20 @@ export const builtinRules: readonly SecretLintRuleCreator<unknown>[] = [
     ruleAirtable,
     ruleSquare,
     ruleConvex,
+    ruleAikido,
+    ruleApify,
+    ruleClojars,
+    ruleCockroachdb,
+    ruleConfluent,
+    ruleFlutterwave,
+    ruleGitbook,
+    ruleJfrog,
+    ruleLoops,
+    rulePortainer,
+    ruleThunderstore,
+    ruleWakatime,
+    ruleXendit,
+    ruleYandexCloud,
 ];
 
 /**
@@ -274,6 +302,20 @@ const canaryOnlyRules: readonly SecretLintRuleCreator<unknown>[] = [
     ruleAirtable,
     ruleSquare,
     ruleConvex,
+    ruleAikido,
+    ruleApify,
+    ruleClojars,
+    ruleCockroachdb,
+    ruleConfluent,
+    ruleFlutterwave,
+    ruleGitbook,
+    ruleJfrog,
+    ruleLoops,
+    rulePortainer,
+    ruleThunderstore,
+    ruleWakatime,
+    ruleXendit,
+    ruleYandexCloud,
 ];
 
 /**

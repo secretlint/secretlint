@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Thunderstore service account token: tss_XRd3HnC95Wra7m3HbhlpqtvnDDMorO2IjPGR",
+            "range": [
+                17,
+                57
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-thunderstore",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 17
+                },
+                "end": {
+                    "line": 1,
+                    "column": 57
+                }
+            },
+            "severity": "error",
+            "messageId": "THUNDERSTORE_API_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/thunderstore.md#THUNDERSTORE_API_TOKEN",
+            "data": {
+                "TOKEN": "tss_XRd3HnC95Wra7m3HbhlpqtvnDDMorO2IjPGR"
+            }
+        }
+    ],
+    "sourceContent": "THUNDERSTORE_KEY=tss_XRd3HnC95Wra7m3HbhlpqtvnDDMorO2IjPGR\n",
+    "sourceContentType": "text"
+}
