@@ -294,8 +294,10 @@ const lintWithPlan = (
     const contentType = source.contentType;
     const view = getPlanView(plan, contentType);
     const matcher = view.matcher;
-    // The bytes may be available only at the start of the lint. See createFileSourceReader() of source-creator
-    const bytes = source.contentBytes;
+    // The bytes may be available only at the start of the lint. See createFileSourceReader() of source-creator.
+    // Without a matcher there is nothing to scan, so the bytes are read only if a rule reads them:
+    // a binary file is not read for a rule that checks only the file name. See createLazyRawSource() of source-creator
+    const bytes = matcher === undefined ? undefined : source.contentBytes;
     // Check the bytes if the source has them, because decoding the content costs more than scanning it.
     const bytesCheck = bytes === undefined ? undefined : checkBytes(view, bytes, keywordScanResult);
     const isPathPatternTarget = (pattern: PlanPattern): boolean => {
@@ -303,13 +305,9 @@ const lintWithPlan = (
     };
     // A path pattern reports the file by its path, so it runs without keywords
     const hasPathMatch = view.pathPatterns.some(isPathPatternTarget);
-    if (
-        bytes !== undefined &&
-        !bytesCheck?.hasKeyword &&
-        !view.hasAlwaysPattern &&
-        !view.hasAlwaysRule &&
-        !hasPathMatch
-    ) {
+    // The content has no keyword: there is no keyword to look for, or the bytes have none
+    const hasNoKeyword = matcher === undefined || (bytesCheck !== undefined && !bytesCheck.hasKeyword);
+    if (hasNoKeyword && !view.hasAlwaysPattern && !view.hasAlwaysRule && !hasPathMatch) {
         // Most files end here: no rule runs, and nothing is created for the file except the result
         return Promise.resolve(createResult(source, []));
     }
@@ -321,7 +319,7 @@ const lintWithPlan = (
         physicalFilePath: options.noPhysicFilePath ? undefined : source.filePath,
         ext: source.ext || "",
         contentType,
-        contentBytes: bytes,
+        contentBytes: () => bytes ?? source.contentBytes,
     });
     // Scan the text if the source has no bytes, or if the patterns with keywords run:
     // they need the indexes in the text, which are different from the indexes in the bytes.

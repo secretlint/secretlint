@@ -155,6 +155,12 @@ Scenario: When the work on another CPU core fails, the lint still ends with the 
 - When: The lint goes on.
 - Then: The results are the same as with one CPU core, and no error is shown for the failure.
 
+Scenario: When a text file is very large, the memory does not grow with it
+
+- Given: A repository has many files, and one of them is a very large text file with line breaks that no rule runs for.
+- When: The developer runs `secretlint "**/*"`.
+- Then: The results are the same as for reading the whole file at once, and the peak memory is about the same as without the large file.
+
 ### Look for keywords in the threads of a tool
 
 As a tool integrator, I want to look for keywords apart from running the rules so that my tool can do that work in its own threads, such as Web Workers, while the rules run in one place.
@@ -336,7 +342,19 @@ The place where the rules run gets only the files that a rule runs for, so it do
 ##### A file is read once
 
 Reading files can be the largest part of the time, more than looking for keywords, depending on the machine.
-So reading is also done on several CPU cores, and no file is read twice.
+So reading is also done on several CPU cores, and most files are read only once.
+Two kinds of files can be read again: a very large text file that a rule runs for, and a binary file whose content a rule reads.
+
+##### The memory
+
+A CI runner and a container have a limit of memory, so the memory that the lint needs is kept small:
+
+- Using another CPU core does not need another copy of the list of files.
+- A large text file is read as a whole only if a rule runs for it, or if it has a very long line.
+- A large binary file is read as a whole only if a rule reads its content.
+
+This does not change the results.
+It does not apply to the `mask-result` formatter, which needs the content of every file.
 
 ##### Rules without keywords
 
@@ -402,7 +420,8 @@ The result is the same as with one CPU core. See "Report a file that can not be 
 
 ##### A file that changes during the lint
 
-Secretlint reads a file once. The keywords and the rules use the same content, so a change of the file during the lint can not make them differ.
+When a rule runs for a file, the keywords and the rules use the same content, so a change of the file during the lint can not make them differ.
+If the file is read again for the rule, the keywords are looked for again in the content that was read.
 
 ### Report a file that can not be read
 

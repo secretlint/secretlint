@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert";
-import { createFileSourceReader, createRawSource, detectContentType } from "../src/index.js";
+import { createFileSourceReader, createLazyRawSource, createRawSource, detectContentType } from "../src/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const fixturesDir = path.join(__dirname, "snapshots");
@@ -140,7 +140,9 @@ describe("createFileSourceReader", () => {
         });
         sources.forEach((source, index) => {
             const filePath = filePaths[index] as string;
-            assert.strictEqual(source.contentBytes, undefined);
+            // The reader still has the last file, also after its content was decoded
+            const isLast = index === sources.length - 1;
+            assert.strictEqual(source.contentBytes === undefined, !isLast);
             // content is cached
             assert.strictEqual(source.content, fs.readFileSync(filePath).toString());
         });
@@ -187,5 +189,35 @@ describe("createFileSourceReader", () => {
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }
+    });
+});
+describe("createLazyRawSource", () => {
+    it("reads the file only when the content is accessed, and only once", () => {
+        const dir = fs.mkdtempSync(path.join(fixturesDir, "..", ".tmp-lazy-"));
+        try {
+            const filePath = path.join(dir, "file.bin");
+            const errors: unknown[] = [];
+            // The file does not exist yet
+            const source = createLazyRawSource(filePath, "binary", (error) => errors.push(error));
+            assert.strictEqual(source.contentType, "binary");
+            assert.strictEqual(source.ext, ".bin");
+            fs.writeFileSync(filePath, "a\0b");
+            assert.deepStrictEqual(Buffer.from(source.contentBytes ?? []), Buffer.from("a\0b"));
+            fs.writeFileSync(filePath, "changed");
+            assert.strictEqual(source.content, "a\0b");
+            assert.deepStrictEqual(errors, []);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+    it("tells the error of the read once, and has an empty content", () => {
+        const errors: unknown[] = [];
+        // A directory can be opened on Linux and macOS, and its read fails. On Windows the open fails
+        const source = createLazyRawSource(fixturesDir, "binary", (error) => errors.push(error));
+        assert.deepStrictEqual(errors, []);
+        assert.strictEqual(source.contentBytes?.byteLength, 0);
+        assert.strictEqual(source.content, "");
+        assert.strictEqual(errors.length, 1);
+        assert.ok(["EISDIR", "EPERM", "EACCES"].includes((errors[0] as NodeJS.ErrnoException).code ?? ""));
     });
 });
