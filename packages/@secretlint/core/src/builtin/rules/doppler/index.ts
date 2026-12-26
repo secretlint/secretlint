@@ -56,7 +56,7 @@ export const creator: SecretLintRuleCreator<Options> = {
         {
             // The formats are from the documentation of Doppler:
             // https://docs.doppler.com/reference/auth-token-formats
-            pattern: /(?<![\p{L}\p{N}_])dp\.pt\.[A-Za-z0-9]{40,44}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<!\p{ID_Continue})dp\.pt\.[A-Za-z0-9]{40,44}(?!\p{ID_Continue})/gu,
             keywords: ["dp.pt."],
             scope: "line",
             report(match, context) {
@@ -74,7 +74,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // A service token can have the environment between the prefix and the secret: dp.st.dev.xxx
             // The group `secret` leaves the environment out of the check of dummy values
             pattern:
-                /(?<![\p{L}\p{N}_])dp\.st\.(?:[a-z0-9_-]{2,35}\.)?(?<secret>[A-Za-z0-9]{40,44})(?![\p{L}\p{N}_]|\.[A-Za-z0-9])/gu,
+                /(?<!\p{ID_Continue})dp\.st\.(?:[a-z0-9_-]{2,35}\.)?(?<secret>[A-Za-z0-9]{40,44})(?!\p{ID_Continue}|\.[A-Za-z0-9])/gu,
             keywords: ["dp.st."],
             scope: "line",
             report(match, context) {
@@ -89,7 +89,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             },
         },
         {
-            pattern: /(?<![\p{L}\p{N}_])dp\.sa\.[A-Za-z0-9]{40,44}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<!\p{ID_Continue})dp\.sa\.[A-Za-z0-9]{40,44}(?!\p{ID_Continue})/gu,
             keywords: ["dp.sa."],
             scope: "line",
             report(match, context) {
@@ -104,7 +104,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             },
         },
         {
-            pattern: /(?<![\p{L}\p{N}_])dp\.said\.[A-Za-z0-9]{40,44}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<!\p{ID_Continue})dp\.said\.[A-Za-z0-9]{40,44}(?!\p{ID_Continue})/gu,
             keywords: ["dp.said."],
             scope: "line",
             report(match, context) {
@@ -119,7 +119,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             },
         },
         {
-            pattern: /(?<![\p{L}\p{N}_])dp\.ct\.[A-Za-z0-9]{40,44}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<!\p{ID_Continue})dp\.ct\.[A-Za-z0-9]{40,44}(?!\p{ID_Continue})/gu,
             keywords: ["dp.ct."],
             scope: "line",
             report(match, context) {
@@ -134,7 +134,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             },
         },
         {
-            pattern: /(?<![\p{L}\p{N}_])dp\.scim\.[A-Za-z0-9]{40,44}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<!\p{ID_Continue})dp\.scim\.[A-Za-z0-9]{40,44}(?!\p{ID_Continue})/gu,
             keywords: ["dp.scim."],
             scope: "line",
             report(match, context) {
@@ -149,7 +149,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             },
         },
         {
-            pattern: /(?<![\p{L}\p{N}_])dp\.audit\.[A-Za-z0-9]{40,44}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<!\p{ID_Continue})dp\.audit\.[A-Za-z0-9]{40,44}(?!\p{ID_Continue})/gu,
             keywords: ["dp.audit."],
             scope: "line",
             report(match, context) {

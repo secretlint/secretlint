@@ -33,7 +33,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // More tokens can follow, separated by ",". Each token is one match, so `allows` for one token does not hide the others.
             // https://fly.io/docs/security/tokens/
             // https://github.com/superfly/macaroon/blob/74397aecd6afafce8136063d0feb546157477f1b/macaroon.go
-            pattern: /(?<![\p{L}\p{N}_])(?:FlyV1 )?fm2_[A-Za-z0-9+\/]{100,2000}={0,2}(?![A-Za-z0-9+\/])/gu,
+            pattern: /(?<!\p{ID_Continue})(?:FlyV1 )?fm2_[A-Za-z0-9+\/]{100,2000}={0,2}(?![A-Za-z0-9+\/])/gu,
             keywords: [{ keyword: "fm2_", after: "[A-Za-z0-9+/]{100,}" }],
             scope: "line",
             report(match, context) {

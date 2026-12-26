@@ -39,7 +39,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // https://buildkite.com/docs/platform/security/tokens
             // https://github.com/buildkite/agent/blob/11987879900ddc8e83d86862b951d3219b0f0275/internal/redact/redact.go
             // https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns
-            pattern: /(?<![\p{L}\p{N}_])bkua_[A-Za-z0-9_.-]{37,127}[A-Za-z0-9_-](?![A-Za-z0-9_-])/gu,
+            pattern: /(?<!\p{ID_Continue})bkua_[A-Za-z0-9_.-]{37,127}[A-Za-z0-9_-](?![A-Za-z0-9_-])/gu,
             keywords: ["bkua_"],
             scope: "line",
             report(match, context) {

@@ -32,7 +32,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Paddle API keys: "pdl_live_apikey_" or "pdl_sdbx_apikey_" + 26 characters + "_" + 22 characters + "_" + 3 characters.
             // https://developer.paddle.com/api-reference/about/api-keys
             pattern:
-                /(?<![\p{L}\p{N}_])pdl_(?:live|sdbx)_apikey_[a-z0-9]{26}_[A-Za-z0-9]{22}_[A-Za-z0-9]{3}(?![\p{L}\p{N}_])/gu,
+                /(?<!\p{ID_Continue})pdl_(?:live|sdbx)_apikey_[a-z0-9]{26}_[A-Za-z0-9]{22}_[A-Za-z0-9]{3}(?!\p{ID_Continue})/gu,
             keywords: ["pdl_live_apikey_", "pdl_sdbx_apikey_"],
             scope: "line",
             report(match, context) {

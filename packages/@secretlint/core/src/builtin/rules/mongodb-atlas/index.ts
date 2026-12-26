@@ -34,7 +34,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // The client ID ("mdb_sa_id_") is not a secret, so it is not reported.
             // https://github.com/mongodb/docs/blob/119e96960e66dada57cf692ae258b2aadc0d55c3/content/atlas-operator/current/source/ak8so-service-accounts.txt
             // https://www.mongodb.com/docs/atlas/api/service-accounts-overview/
-            pattern: /(?<![\p{L}\p{N}_])mdb_sa_sk_[A-Za-z0-9_-]{40}(?![A-Za-z0-9_-])/gu,
+            pattern: /(?<!\p{ID_Continue})mdb_sa_sk_[A-Za-z0-9_-]{40}(?![A-Za-z0-9_-])/gu,
             keywords: ["mdb_sa_sk_"],
             scope: "line",
             report(match, context) {

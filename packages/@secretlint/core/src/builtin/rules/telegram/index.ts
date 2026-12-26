@@ -39,7 +39,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // `(?=[0-9]{5})` does not change what matches. It is the cheap check before the lookbehinds:
             // without it, the lookbehinds run at every character, which is slow for a long line such as a minified JSON.
             pattern:
-                /(?=[0-9]{5})(?:(?<![\p{L}\p{N}_])|(?<=\/bot))[0-9]{5,16}:(?<secret>A[A-Za-z0-9_-]{34})(?![\p{L}\p{N}_-])/gu,
+                /(?=[0-9]{5})(?:(?<!\p{ID_Continue})|(?<=\/bot))[0-9]{5,16}:(?<secret>A[A-Za-z0-9_-]{34})(?![\p{ID_Continue}-])/gu,
             keywords: [{ keyword: ":A", after: "[A-Za-z0-9_-]{34,}" }],
             scope: "line",
             report(match, context) {

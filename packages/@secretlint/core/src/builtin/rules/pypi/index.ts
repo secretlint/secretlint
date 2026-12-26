@@ -35,7 +35,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // (_MAX_TOKEN_BYTES), which is about 21,846 characters in Base64.
             // The length of the body is bounded, so that a match attempt reads a bounded part of the line.
             // https://github.com/pypi/warehouse/blob/7dc151045aed016c70239bed93aee5b565e17406/warehouse/macaroons/services.py
-            pattern: /(?<![\p{L}\p{N}_])pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,22000}(?![\p{L}\p{N}_-])/gu,
+            pattern: /(?<!\p{ID_Continue})pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,22000}(?![\p{ID_Continue}-])/gu,
             keywords: ["pypi-AgEIcHlwaS5vcmc"],
             scope: "line",
             report(match, context) {

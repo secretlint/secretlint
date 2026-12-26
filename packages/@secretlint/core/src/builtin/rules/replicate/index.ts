@@ -31,7 +31,7 @@ export const creator: SecretLintRuleCreator<Options> = {
         {
             // Replicate API tokens are 40-character strings that start with "r8_".
             // https://replicate.com/docs/topics/security/api-tokens
-            pattern: /(?<![\p{L}\p{N}_])r8_[A-Za-z0-9_-]{37}(?![\p{L}\p{N}_-])/gu,
+            pattern: /(?<!\p{ID_Continue})r8_[A-Za-z0-9_-]{37}(?![\p{ID_Continue}-])/gu,
             keywords: ["r8_"],
             scope: "line",
             report(match, context) {

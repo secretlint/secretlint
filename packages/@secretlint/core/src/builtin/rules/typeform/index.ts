@@ -33,7 +33,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // The example in the official document has 40 characters, and other published tokens have 59 characters.
             // https://www.typeform.com/developers/get-started/personal-access-token/
             // https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns
-            pattern: /(?<![\p{L}\p{N}_])tfp_[A-Za-z0-9_-]{40,60}(?![A-Za-z0-9_-])/gu,
+            pattern: /(?<!\p{ID_Continue})tfp_[A-Za-z0-9_-]{40,60}(?![A-Za-z0-9_-])/gu,
             keywords: ["tfp_"],
             scope: "line",
             report(match, context) {

@@ -82,7 +82,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // The checksum is CRC32 (IEEE) of the random part in base62 (0-9A-Za-z, most significant first).
             // https://github.com/secretlint/secretlint/issues/1772
             pattern:
-                /(?<![\p{L}\p{N}_-])nuntiq_(?<kind>ck|pk|rs)_(?:live|test|dev)_[0-9a-f]{8}_(?<random>[A-Za-z0-9_-]{43})(?<sum>[0-9A-Za-z]{6})(?![A-Za-z0-9_-])/gu,
+                /(?<![\p{ID_Continue}-])nuntiq_(?<kind>ck|pk|rs)_(?:live|test|dev)_[0-9a-f]{8}_(?<random>[A-Za-z0-9_-]{43})(?<sum>[0-9A-Za-z]{6})(?![A-Za-z0-9_-])/gu,
             keywords: ["nuntiq_"],
             scope: "line",
             report(match, context) {

@@ -104,7 +104,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Access token strings begin with xoxe.xoxb-1-, xoxe.xoxp-1-, or xoxe.xapp-1-, and refresh token strings begin with xoxe-1-
             // The official document does not show the length. The published examples have 143 to 166 characters after the version.
             // https://docs.slack.dev/authentication/using-token-rotation
-            pattern: /(?<![\p{L}\p{N}_.-])xoxe(?:\.xox[bp]|\.xapp)?-\d-[a-zA-Z0-9]{140,180}(?![a-zA-Z0-9_-])/gu,
+            pattern: /(?<![\p{ID_Continue}.-])xoxe(?:\.xox[bp]|\.xapp)?-\d-[a-zA-Z0-9]{140,180}(?![a-zA-Z0-9_-])/gu,
             keywords: ["xoxe.xox", "xoxe.xapp-", "xoxe-"],
             scope: "line",
             report(match, context) {

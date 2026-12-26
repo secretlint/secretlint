@@ -36,7 +36,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Polar organization access tokens ("polar_oat_") and personal access tokens ("polar_pat_"): 37 random characters + 6 characters of the checksum.
             // https://docs.polar.sh/integrate/oat
             // https://github.com/polarsource/polar/blob/c41d6cddcde94ef762f6f1d229c72467d2c4ac79/server/polar/kit/crypto.py
-            pattern: /(?<![\p{L}\p{N}_])polar_[op]at_[A-Za-z0-9]{43}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<!\p{ID_Continue})polar_[op]at_[A-Za-z0-9]{43}(?!\p{ID_Continue})/gu,
             keywords: ["polar_oat_", "polar_pat_"],
             scope: "line",
             report(match, context) {
@@ -55,7 +55,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Polar issues new secrets as "whsec_" since 2026-06-29, but the issued ones still work. "whsec_" is not a prefix of Polar only.
             // https://github.com/polarsource/polar/blob/35fdc341cb5e09c636bd9c0fb333086f5a7ed557/server/polar/oauth2/constants.py
             // https://github.com/polarsource/polar/blob/35fdc341cb5e09c636bd9c0fb333086f5a7ed557/server/polar/webhook/service.py
-            pattern: /(?<![\p{L}\p{N}_])polar_whs_[A-Za-z0-9]{43}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<!\p{ID_Continue})polar_whs_[A-Za-z0-9]{43}(?!\p{ID_Continue})/gu,
             keywords: ["polar_whs_"],
             scope: "line",
             report(match, context) {

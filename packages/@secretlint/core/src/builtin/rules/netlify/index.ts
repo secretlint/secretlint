@@ -33,7 +33,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // The tests of the official CLI have "nfp_", and the published tokens have 40 characters in total.
             // https://docs.netlify.com/api-and-cli-guides/api-guides/get-started-with-api/
             // https://github.com/netlify/cli/blob/34fe1e88e763ebfd2e7b879b029e3af53014db45/tests/unit/commands/login/login.test.ts
-            pattern: /(?<![\p{L}\p{N}_])nf[pcoub]_[A-Za-z0-9]{36}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<!\p{ID_Continue})nf[pcoub]_[A-Za-z0-9]{36}(?!\p{ID_Continue})/gu,
             keywords: ["nfp_", "nfc_", "nfo_", "nfu_", "nfb_"].map((keyword) => ({
                 keyword,
                 after: "[A-Za-z0-9]{36,}",

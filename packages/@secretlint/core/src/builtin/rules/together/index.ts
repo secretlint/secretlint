@@ -31,7 +31,7 @@ export const creator: SecretLintRuleCreator<Options> = {
         {
             // Together AI API keys: "tgo_v1_" (organization) or "tgp_v1_" (project) + 43 characters.
             // https://docs.together.ai/docs/api-keys-authentication
-            pattern: /(?<![\p{L}\p{N}_])tg[op]_v1_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/gu,
+            pattern: /(?<!\p{ID_Continue})tg[op]_v1_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/gu,
             keywords: ["tgo_v1_", "tgp_v1_"],
             scope: "line",
             report(match, context) {

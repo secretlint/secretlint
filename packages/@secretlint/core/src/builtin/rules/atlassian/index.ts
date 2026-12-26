@@ -37,7 +37,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Atlassian does not document the format. The published tokens have 192 characters.
             // https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/
             // https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns
-            pattern: /(?<![\p{L}\p{N}_])ATATT3[A-Za-z0-9_-]{100,250}=[A-F0-9]{8}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<!\p{ID_Continue})ATATT3[A-Za-z0-9_-]{100,250}=[A-F0-9]{8}(?!\p{ID_Continue})/gu,
             keywords: ["ATATT3"],
             scope: "line",
             report(match, context) {
@@ -54,7 +54,7 @@ export const creator: SecretLintRuleCreator<Options> = {
         {
             // Bitbucket Cloud access tokens of a repository, a project, or a workspace: "ATCTT3" + the same shape as the above
             // https://support.atlassian.com/bitbucket-cloud/docs/access-tokens/
-            pattern: /(?<![\p{L}\p{N}_])ATCTT3[A-Za-z0-9_-]{100,250}=[A-F0-9]{8}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<!\p{ID_Continue})ATCTT3[A-Za-z0-9_-]{100,250}=[A-F0-9]{8}(?!\p{ID_Continue})/gu,
             keywords: ["ATCTT3"],
             scope: "line",
             report(match, context) {

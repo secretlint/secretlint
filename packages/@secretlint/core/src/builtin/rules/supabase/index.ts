@@ -44,7 +44,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Supabase access tokens: "sbp_", "sbp_oauth_", or "sbp_v0_" + 40 lowercase hex characters.
             // The format is the same as the validator of Supabase CLI:
             // https://github.com/supabase/cli/blob/b42c8917509717ebfa434c47cdb520ad511d306b/apps/cli/src/auth/access-token.ts
-            pattern: /(?<![\p{L}\p{N}_])sbp_(?:oauth_|v0_)?[a-f0-9]{40}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<!\p{ID_Continue})sbp_(?:oauth_|v0_)?[a-f0-9]{40}(?!\p{ID_Continue})/gu,
             keywords: ["sbp_"],
             scope: "line",
             report(match, context) {
@@ -62,7 +62,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Supabase secret keys: "sb_secret_" + 31 base64url characters.
             // A publishable key ("sb_publishable_") is safe to share, so it is not reported.
             // https://supabase.com/docs/guides/getting-started/api-keys
-            pattern: /(?<![\p{L}\p{N}_])sb_secret_[A-Za-z0-9_-]{31}(?![A-Za-z0-9_-])/gu,
+            pattern: /(?<!\p{ID_Continue})sb_secret_[A-Za-z0-9_-]{31}(?![A-Za-z0-9_-])/gu,
             keywords: ["sb_secret_"],
             scope: "line",
             report(match, context) {
