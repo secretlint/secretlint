@@ -23,14 +23,13 @@ Via `.secretlintrc.json`
 
 ### DENO_DEPLOY_ACCESS_TOKEN
 
-Deno Deploy access token is detected. The format is `ddp_` (personal), `ddo_` (organization), or `ddw_` (temporary) followed by 36 alphanumeric characters.
+Deno Deploy access token is detected. The format is `ddp_` (personal) or `ddo_` (organization) followed by 36 alphanumeric characters.
 
 **NG** examples (`****` is the rest of the token):
 
 ```
 ddp_****
 ddo_****
-ddw_****
 ```
 
 ## Options
@@ -41,4 +40,4 @@ ddw_****
 ## References
 
 - [denoland/deploy-cli: AGENTS.md](https://github.com/denoland/deploy-cli/blob/fa62060cdebf5d38e37175dc4c9d37516d665212/AGENTS.md)
-- [GitHub: Supported secret scanning patterns](https://docs.github.com/en/code-security/reference/secret-security/supported-secret-scanning-patterns)
+- [denoland/docs: Deno KV](https://github.com/denoland/docs/blob/d80c71ec75a60ca180fc68c06b266274c4680d08/deploy/reference/deno_kv.md)

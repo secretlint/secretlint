@@ -1,5 +1,2 @@
 ddp_
 DENO_DEPLOY_KEY=ddp_xxxxxxxx
-ddw_2XzIRA
-xddw_2XzIRACW5CrypTxDxv8yhOlNGRYc2HZIMyiK
-ddw_2XzIRACW5CrypTxDxv8yhOlNGRYc2HZIMyiKojNr

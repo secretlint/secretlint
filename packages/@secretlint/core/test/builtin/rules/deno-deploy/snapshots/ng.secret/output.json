@@ -50,33 +50,8 @@
             "data": {
                 "TOKEN": "ddo_4dm3f0oSGX6xppJ8KCckzj6K2NZ9j1QcjvJm"
             }
-        },
-        {
-            "message": "found Deno Deploy access token: ddw_2XzIRACW5CrypTxDxv8yhOlNGRYc2HZIMyiK",
-            "range": [
-                130,
-                170
-            ],
-            "type": "message",
-            "ruleId": "@secretlint/secretlint-rule-deno-deploy",
-            "loc": {
-                "start": {
-                    "line": 3,
-                    "column": 16
-                },
-                "end": {
-                    "line": 3,
-                    "column": 56
-                }
-            },
-            "severity": "error",
-            "messageId": "DENO_DEPLOY_ACCESS_TOKEN",
-            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/deno-deploy.md#DENO_DEPLOY_ACCESS_TOKEN",
-            "data": {
-                "TOKEN": "ddw_2XzIRACW5CrypTxDxv8yhOlNGRYc2HZIMyiK"
-            }
         }
     ],
-    "sourceContent": "DENO_DEPLOY_KEY=ddp_Ts4BQZhbFmCMQHG1myduF78efZBbgyNh2slJ\nDENO_DEPLOY_KEY=ddo_4dm3f0oSGX6xppJ8KCckzj6K2NZ9j1QcjvJm\nDENO_DEPLOY_KEY=ddw_2XzIRACW5CrypTxDxv8yhOlNGRYc2HZIMyiK\n",
+    "sourceContent": "DENO_DEPLOY_KEY=ddp_Ts4BQZhbFmCMQHG1myduF78efZBbgyNh2slJ\nDENO_DEPLOY_KEY=ddo_4dm3f0oSGX6xppJ8KCckzj6K2NZ9j1QcjvJm\n",
     "sourceContentType": "text"
 }
