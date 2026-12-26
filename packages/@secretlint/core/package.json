@@ -33,6 +33,14 @@
             },
             "default": "./module/builtin/index.js"
         },
+        "./builtin/recommend": {
+            "aot": "./src/builtin/recommend.ts",
+            "import": {
+                "types": "./module/builtin/recommend.d.ts",
+                "default": "./module/builtin/recommend.js"
+            },
+            "default": "./module/builtin/recommend.js"
+        },
         "./builtin/rules/*": {
             "aot": "./src/builtin/rules/*/index.ts",
             "import": {

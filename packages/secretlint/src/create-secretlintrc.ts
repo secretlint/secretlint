@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
-import { createConfig } from "@secretlint/config-creator";
 
 export type runConfigCreatorOptions = {
     cwd: string;
@@ -24,6 +23,8 @@ export const runConfigCreator = async (
     const configFilePath = path.join(options.cwd, ".secretlintrc.json");
     // Throw an error if package.json is not found or it is invalid JSON
     const pkg = JSON.parse(fs.readFileSync(path.join(options.cwd, "package.json"), "utf-8"));
+    // It loads all built-in rules, so it is imported only for `--init`
+    const { createConfig } = await import("@secretlint/config-creator");
     const configDescriptor = createConfig({ packageJSON: pkg });
     fs.writeFileSync(configFilePath, JSON.stringify(configDescriptor, null, 2) + "\n", "utf-8");
     return {

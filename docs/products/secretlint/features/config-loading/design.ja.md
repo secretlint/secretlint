@@ -59,7 +59,7 @@ Dockerイメージは、ルートまでの探索を利用しています。recom
 読み込みは、各ルールの項目について、次のうち最初に当てはまるものからcreatorを取得します。
 
 1. `testReplaceDefinitions`: 呼び出し側が渡す`{ id, rule }`の一覧で、ルールIDをcreatorに置き換えます。`@secretlint/tester`は、インストール済みのパッケージではなく開発中のルールをテストで動かすためにこれを使います。
-2. `@secretlint/core`の組み込みの対応表。`resolveBuiltinRule()`が`@secretlint/core/builtin`を`await import()`で読み込み、まずIDのまま、次に`createFullPackageName("secretlint-rule-", id)`で作ったIDで`getBuiltinRule()`を呼びます。
+2. `@secretlint/core`の組み込みの対応表。`resolveBuiltinRule()`は、最初に`@secretlint/core/builtin/recommend`を`await import()`で読み込み、まずIDのまま、次に`createFullPackageName("secretlint-rule-", id)`で作ったIDで`getRecommendedRule()`を呼びます。どちらも`undefined`なら、すべての組み込みルールを持つ`@secretlint/core/builtin`を読み込み、同じように`getBuiltinRule()`を呼びます。このため、recommendプリセットかそのルールだけの設定では、ほかのルールのファイルを読み込みません。
 3. ルールIDに対応するnpmパッケージ。`SecretLintModuleResolver.resolveRulePackageName()`が`createFullPackageName("secretlint-rule-", id)`で完全なパッケージ名を作り、そのパッケージ名とID自体を順に`@secretlint/resolver`の`tryResolve()`で試します。見つかったモジュールを`@secretlint/resolver`の`dynamicImport()`でimportし、`creator`のexportを取得します。
 
 `meta.type: "preset"`のcreatorは、記述の項目の`rules`を持つプリセットの項目になります。それ以外のcreatorは、`options`、`severity`、`disabled`、`allowMessageIds`を持つルールの項目になります。
