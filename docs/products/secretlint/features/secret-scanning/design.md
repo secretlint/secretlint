@@ -78,6 +78,29 @@ It also has no knowledge about the content. This is why it meets "Any content" a
 The state after a byte depends on the state before it, so a loop that reads one place of the bytes mostly waits for the table in memory.
 So for bytes that are not short, the matcher divides them into three parts ("lanes"), and one loop does a step of each lane in turn. The lanes do not need the states of each other, so a processor does their lookups at the same time. This needs no other thread, and the number of lookups for each byte is still one.
 
+```mermaid
+block-beta
+    columns 5
+    lane1["Lane 1<br>(from the start)"] gap1["Byte that<br>no keyword has"] lane2["Lane 2"] gap2["Byte that<br>no keyword has"] lane3["Lane 3<br>(to the end)"]
+    space:5
+    loop["One loop: a step reads one byte of each lane"]:5
+    space:5
+    hits1["Hits 1"] space hits2["Hits 2"] space hits3["Hits 3"]
+    space:5
+    result["Join hits 1, 2, and 3 in this order (sorted by the place)"]:5
+    lane1 --> loop
+    lane2 --> loop
+    lane3 --> loop
+    loop --> hits1
+    loop --> hits2
+    loop --> hits3
+    hits1 --> result
+    hits2 --> result
+    hits3 --> result
+```
+
+The top row is the bytes from the start to the end. The byte before a lane is read as the last byte of the lane before it.
+
 A lane starts only after a byte that no keyword has. The automaton is always in its first state after such a byte, and no keyword crosses it. So the lanes together find exactly the keywords that one scan from the start finds, whatever the content and the keywords are.
 If there is no such byte near the place where a lane would start, the bytes are scanned from the start to the end as before.
 Each lane writes its hits to its own buffer, and the buffers are joined in the order of the lanes, so the hits are sorted by the place.
