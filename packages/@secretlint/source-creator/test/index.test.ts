@@ -196,22 +196,28 @@ describe("createLazyRawSource", () => {
         const dir = fs.mkdtempSync(path.join(fixturesDir, "..", ".tmp-lazy-"));
         try {
             const filePath = path.join(dir, "file.bin");
+            const errors: unknown[] = [];
             // The file does not exist yet
-            const source = createLazyRawSource(filePath, "binary");
+            const source = createLazyRawSource(filePath, "binary", (error) => errors.push(error));
             assert.strictEqual(source.contentType, "binary");
             assert.strictEqual(source.ext, ".bin");
-            assert.throws(() => source.contentBytes, /ENOENT/);
             fs.writeFileSync(filePath, "a\0b");
             assert.deepStrictEqual(Buffer.from(source.contentBytes ?? []), Buffer.from("a\0b"));
             fs.writeFileSync(filePath, "changed");
             assert.strictEqual(source.content, "a\0b");
+            assert.deepStrictEqual(errors, []);
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }
     });
-    it("throws an error that has the path of the file, also if the read fails after the open", () => {
-        // A directory can be opened on Linux and macOS, and the error of its read does not have the path
-        const source = createLazyRawSource(fixturesDir, "binary");
-        assert.throws(() => source.contentBytes, { path: fixturesDir });
+    it("tells the error of the read once, and has an empty content", () => {
+        const errors: unknown[] = [];
+        // A directory can be opened on Linux and macOS, and its read fails. On Windows the open fails
+        const source = createLazyRawSource(fixturesDir, "binary", (error) => errors.push(error));
+        assert.deepStrictEqual(errors, []);
+        assert.strictEqual(source.contentBytes?.byteLength, 0);
+        assert.strictEqual(source.content, "");
+        assert.strictEqual(errors.length, 1);
+        assert.ok(["EISDIR", "EPERM", "EACCES"].includes((errors[0] as NodeJS.ErrnoException).code ?? ""));
     });
 });

@@ -358,7 +358,7 @@ coreの入口である。ソースと設定を受け取り、内容を含まな�
 ### `@secretlint/source-creator`
 
 `createRawSource(filePath)`は、ファイルを専用のバッファに読む。`createFileSourceReader()`は、ファイルを1つの共有バッファに読むreaderを返す。readerが次のファイルを読んだあと、ソースの`contentBytes`は`undefined`になり、そのあとで初めて`content`を読むとエラーを投げる。
-`createLazyRawSource(filePath, contentType)`はファイルを読まない。`content`か`contentBytes`が最初に読まれたときに1回だけファイルを読み、読めなければそこでファイルのパスを持つエラーを投げる。エンジンはそのパスを使って、そのファイルを「読めないファイル」として報告し、残りのファイルの処理を続ける。`lintSource()`は、探すキーワードがないときは自分ではバイト列を読まない。バイナリの内容がこれに当たる。
+`createLazyRawSource(filePath, contentType)`はファイルを読まない。`content`か`contentBytes`が最初に読まれたときに1回だけファイルを読み、読めなかった場合、そこでエラーは投げない。ソースは空の内容を返し、エラーを`onReadError`に渡す。ルールのコードの中で投げると、ルールがそのエラーを捕まえることができ、ファイルを検査できなかったことが誰にも伝わらなくなるためである。エンジンは、ルールが何をしたかに関係なく、検査のあとでそのファイルを「読めないファイル」として報告し、残りのファイルの処理を続ける。`lintSource()`は、探すキーワードがないときは自分ではバイト列を読まない。バイナリの内容がこれに当たる。
 
 ### `@secretlint/core/keyword-scan`
 

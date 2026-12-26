@@ -358,7 +358,7 @@ A rule returns handlers, and the `file(source)` handler receives the source code
 ### `@secretlint/source-creator`
 
 `createRawSource(filePath)` reads a file into its own buffer. `createFileSourceReader()` returns a reader that reads files into one shared buffer; `contentBytes` of a source is `undefined` after the reader reads the next file, and reading `content` for the first time after that throws.
-`createLazyRawSource(filePath, contentType)` does not read the file. The file is read once, when `content` or `contentBytes` is read first, and that throws an error with the path of the file if the file can not be read. The engine uses the path to report the file as unreadable and to go on with the other files. `lintSource()` does not read the bytes by itself when there is no keyword to look for, which is the case for binary content.
+`createLazyRawSource(filePath, contentType)` does not read the file. The file is read once, when `content` or `contentBytes` is read first. If the file can not be read, that access does not throw: the source has an empty content and calls `onReadError` with the error. A rule could catch an error that is thrown in its own code, and then nobody would know that the file was not checked. The engine reports the file as unreadable after the lint, whatever the rules did, and goes on with the other files. `lintSource()` does not read the bytes by itself when there is no keyword to look for, which is the case for binary content.
 
 ### `@secretlint/core/keyword-scan`
 

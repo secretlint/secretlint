@@ -243,7 +243,7 @@ describe("parallel keyword scan", () => {
             const readFileSync = fs.readFileSync;
             vi.spyOn(fs, "readFileSync").mockImplementation(((filePath: string, ...args: []) => {
                 if (filePath === binaryFilePath) {
-                    // An error of read(2) does not have the path of the file
+                    // The read fails while the rule reads the content
                     throw Object.assign(new Error("EIO: i/o error, read"), { code: "EIO", syscall: "read", errno: -5 });
                 }
                 return readFileSync(filePath, ...args);

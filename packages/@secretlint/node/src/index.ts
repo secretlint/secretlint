@@ -375,15 +375,11 @@ const lintFiles = async ({
      * Lint a file that is known to be binary. The file is read only if a rule reads its content
      */
     const lintBinaryFile = async (filePath: string): Promise<SecretLintCoreResult> => {
-        try {
-            return await lintSource({ source: createLazyRawSource(filePath, "binary"), options: lintOptions });
-        } catch (error) {
-            // An error of a rule for another file is not an error of this file
-            if ((error as NodeJS.ErrnoException).path !== filePath) {
-                throw error;
-            }
-            return createReadErrorResult(filePath, error);
-        }
+        const readErrors: unknown[] = [];
+        const source = createLazyRawSource(filePath, "binary", (error) => readErrors.push(error));
+        const result = await lintSource({ source, options: lintOptions });
+        // If the read failed, the rules got an empty content. Report the file, whatever the rules did
+        return readErrors.length > 0 ? createReadErrorResult(filePath, readErrors[0]) : result;
     };
     /**
      * Read and lint a file that the main thread claimed
