@@ -73,6 +73,18 @@ The automaton does one table lookup for each byte, whatever the keywords are.
 So its time depends on the size of the content and barely on the number of keywords.
 It also has no knowledge about the content. This is why it meets "Any content" and "The number of keywords" of the Requirements.
 
+#### Three places of the bytes in one loop
+
+The state after a byte depends on the state before it, so a loop that reads one place of the bytes mostly waits for the table in memory.
+So for bytes that are not short, the matcher divides them into three parts ("lanes"), and one loop does a step of each lane in turn. The lanes do not need the states of each other, so a processor does their lookups at the same time. This needs no other thread, and the number of lookups for each byte is still one.
+
+A lane starts only after a byte that no keyword has. The automaton is always in its first state after such a byte, and no keyword crosses it. So the lanes together find exactly the keywords that one scan from the start finds, whatever the content and the keywords are.
+If there is no such byte near the place where a lane would start, the bytes are scanned from the start to the end as before.
+Each lane writes its hits to its own buffer, and the buffers are joined in the order of the lanes, so the hits are sorted by the place.
+A guard is checked at the place of the hit as before. It can read bytes of the next lane, and it does not change the state of a lane.
+
+A string is scanned at one place: only the few files for which a pattern may match are scanned as a string.
+
 ### Keywords with a guard
 
 A guarded keyword is a keyword and a guard. The guard is a set of ASCII characters and a least count `n`, and it is met at a place if the `n` characters after the keyword are all in the set.
