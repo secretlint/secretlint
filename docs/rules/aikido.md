@@ -1,6 +1,6 @@
 # @secretlint/secretlint-rule-aikido
 
-A rule for detecting [Aikido](https://www.aikido.dev/) CI tokens and client secrets in your code.
+A rule for detecting [Aikido](https://www.aikido.dev/) CI tokens in your code.
 
 This rule is built into secretlint (`@secretlint/core`), so you do not need to install a package for it.
 This rule is in [@secretlint/secretlint-rule-preset-canary](./preset-canary.md), and is not in [@secretlint/secretlint-rule-preset-recommend](./preset-recommend.md) yet.
@@ -31,16 +31,6 @@ Aikido CI token is detected. The format is `AIK_CI_`, `AIK_CI_US_`, or `AIK_CI_M
 AIK_CI_****
 AIK_CI_US_****
 AIK_CI_ME_****
-```
-
-### AIKIDO_CLIENT_SECRET
-
-Aikido client secret is detected. The format is `AIK_SECRET_` followed by 64 alphanumeric characters.
-
-**NG** examples (`****` is the rest of the token):
-
-```
-AIK_SECRET_****
 ```
 
 ## Options

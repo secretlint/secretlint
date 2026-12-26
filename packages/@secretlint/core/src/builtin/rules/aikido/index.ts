@@ -6,10 +6,6 @@ export const messages = {
         en: (props: { TOKEN: string }) => `found Aikido CI token: ${props.TOKEN}`,
         ja: (props: { TOKEN: string }) => `AikidoのCIトークン: ${props.TOKEN} がみつかりました`,
     },
-    AIKIDO_CLIENT_SECRET: {
-        en: (props: { TOKEN: string }) => `found Aikido client secret: ${props.TOKEN}`,
-        ja: (props: { TOKEN: string }) => `Aikidoのクライアントシークレット: ${props.TOKEN} がみつかりました`,
-    },
 };
 
 export type Options = {
@@ -45,24 +41,6 @@ export const creator: SecretLintRuleCreator<Options> = {
                 const t = context.createTranslator(messages);
                 context.report({
                     message: t("AIKIDO_CI_TOKEN", { TOKEN: match.text }),
-                    range: match.range,
-                });
-            },
-        },
-        {
-            // Aikido client secrets: "AIK_SECRET_" followed by 64 alphanumeric characters.
-            // The format is the same as the pattern of Betterleaks.
-            // https://github.com/betterleaks/betterleaks/blob/39d5bdcf34db54e944facac5cf6e8b03db5e2b99/config/betterleaks.toml
-            pattern: /(?<![\p{Alphabetic}0-9_])AIK_SECRET_[A-Za-z0-9]{64}(?![A-Za-z0-9_])/gu,
-            keywords: ["AIK_SECRET_"],
-            scope: "line",
-            report(match, context) {
-                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
-                    return;
-                }
-                const t = context.createTranslator(messages);
-                context.report({
-                    message: t("AIKIDO_CLIENT_SECRET", { TOKEN: match.text }),
                     range: match.range,
                 });
             },
