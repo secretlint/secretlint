@@ -103,7 +103,9 @@ The automaton does one table lookup for each byte, whatever the keywords are.
 So its time depends on the size of the content and barely on the number of keywords.
 It also has no knowledge about the content. This is why it meets "Any content" and "The number of keywords" of the Requirements.
 
-#### Three places of the bytes in one loop
+#### Three places of the bytes in one scan loop
+
+The scan loop is the code of the matcher that repeats a step until the end of the bytes: read one byte, look up the table with the current state and the byte, and go to the next state. When it gets to a state where a keyword is complete, it records the place as a hit.
 
 The state after a byte depends on the state before it, so a loop that reads one place of the bytes mostly waits for the table in memory.
 So for bytes that are not short, the matcher divides them into three parts ("lanes"), and one loop does a step of each lane in turn. The lanes do not need the states of each other, so a processor does their lookups at the same time. This needs no other thread, and the number of lookups for each byte is still one.
