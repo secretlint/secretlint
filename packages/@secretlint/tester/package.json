@@ -1,6 +1,6 @@
 {
     "name": "@secretlint/tester",
-    "version": "15.2.0",
+    "version": "15.3.0",
     "description": "A testing library for secretlint rule",
     "keywords": [
         "secretlint",
