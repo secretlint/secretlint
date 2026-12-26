@@ -32,7 +32,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // SonarQube tokens: "squ_" (user), "sqp_" (project analysis), or "sqa_" (global analysis) + 40 hex characters.
             // https://github.com/SonarSource/sonarqube/blob/295562aacabb886f3d2a9a3088f954861df05fa9/server/sonar-webserver-auth/src/test/java/org/sonar/server/usertoken/TokenGeneratorImplTest.java
             // https://docs.sonarsource.com/sonarqube-server/latest/user-guide/managing-tokens/
-            pattern: /(?<![\p{L}\p{N}_])sq[upa]_[a-f0-9]{40}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])sq[upa]_[a-f0-9]{40}(?![\p{Alphabetic}0-9_])/gu,
             keywords: ["squ_", "sqp_", "sqa_"].map((keyword) => ({ keyword, after: "[a-f0-9]{40,}" })),
             scope: "line",
             report(match, context) {

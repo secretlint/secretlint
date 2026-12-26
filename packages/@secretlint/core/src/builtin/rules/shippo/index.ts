@@ -32,7 +32,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Shippo API keys: "shippo_live_" or "shippo_test_" + 40 hex characters.
             // https://docs.goshippo.com/docs/guides_general/authentication/
             // https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns
-            pattern: /(?<![\p{L}\p{N}_])shippo_(?:live|test)_[a-f0-9]{40}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])shippo_(?:live|test)_[a-f0-9]{40}(?![\p{Alphabetic}0-9_])/gu,
             keywords: ["shippo_live_", "shippo_test_"],
             scope: "line",
             report(match, context) {

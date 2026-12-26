@@ -32,7 +32,8 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Sourcegraph access tokens: "sgp_" + an optional instance identifier (16 hex characters or "local") and "_" + 40 hex characters.
             // https://github.com/sourcegraph/src-cli/blob/0c22d33e963ac52f9952fd80b27facfe98cef640/cmd/src/auth_token.go
             // https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns
-            pattern: /(?<![\p{L}\p{N}_])sgp_(?:(?:[a-fA-F0-9]{16}|local)_)?[a-fA-F0-9]{40}(?![\p{L}\p{N}_])/gu,
+            pattern:
+                /(?<![\p{Alphabetic}0-9_])sgp_(?:(?:[a-fA-F0-9]{16}|local)_)?[a-fA-F0-9]{40}(?![\p{Alphabetic}0-9_])/gu,
             keywords: ["sgp_"],
             scope: "line",
             report(match, context) {

@@ -40,7 +40,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // DigitalOcean tokens have an identifiable prefix and 64 lowercase hex characters.
             // dop_v1_: personal access tokens, doo_v1_: OAuth tokens, dor_v1_: OAuth refresh tokens
             // https://docs.digitalocean.com/reference/api/reference/account/
-            pattern: /(?<![\p{L}\p{N}_])dop_v1_[a-f0-9]{64}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])dop_v1_[a-f0-9]{64}(?![\p{Alphabetic}0-9_])/gu,
             keywords: ["dop_v1_"],
             scope: "line",
             report(match, context) {
@@ -55,7 +55,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             },
         },
         {
-            pattern: /(?<![\p{L}\p{N}_])doo_v1_[a-f0-9]{64}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])doo_v1_[a-f0-9]{64}(?![\p{Alphabetic}0-9_])/gu,
             keywords: ["doo_v1_"],
             scope: "line",
             report(match, context) {
@@ -70,7 +70,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             },
         },
         {
-            pattern: /(?<![\p{L}\p{N}_])dor_v1_[a-f0-9]{64}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])dor_v1_[a-f0-9]{64}(?![\p{Alphabetic}0-9_])/gu,
             keywords: ["dor_v1_"],
             scope: "line",
             report(match, context) {

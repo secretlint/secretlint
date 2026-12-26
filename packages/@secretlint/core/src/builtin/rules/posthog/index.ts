@@ -33,7 +33,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // A project API key ("phc_") is public, so it is not reported.
             // https://posthog.com/docs/api
             // https://github.com/PostHog/posthog/blob/91bf421c3992a75773e7b2a5194978f76b57fa22/posthog/models/utils.py
-            pattern: /(?<![\p{L}\p{N}_])phx_[A-Za-z0-9]{43,49}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])phx_[A-Za-z0-9]{43,49}(?![\p{Alphabetic}0-9_])/gu,
             keywords: ["phx_"],
             scope: "line",
             report(match, context) {

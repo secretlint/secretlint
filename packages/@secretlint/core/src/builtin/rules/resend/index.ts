@@ -34,7 +34,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // https://resend.com/docs/send-with-nodejs
             // https://github.com/resend/resend-node/blob/79d8fd82dfa58f7c57f7fd8acad9e65117ae24ee/src/api-keys/api-keys.spec.ts
             // "re_" is short and is a part of many identifiers, so the keyword has a guard.
-            pattern: /(?<![\p{L}\p{N}_])re_[A-Za-z0-9]{8}_[A-Za-z0-9]{24}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])re_[A-Za-z0-9]{8}_[A-Za-z0-9]{24}(?![\p{Alphabetic}0-9_])/gu,
             keywords: [{ keyword: "re_", after: "[A-Za-z0-9_]{33,}" }],
             scope: "line",
             report(match, context) {

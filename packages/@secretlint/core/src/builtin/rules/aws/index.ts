@@ -172,7 +172,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Amazon Bedrock long-term API keys: "ABSK" + 109 or more characters of Base64.
             // https://github.com/awslabs/git-secrets/blob/7d6b970cbd3c216353cb22b383b70c150140662e/git-secrets
             // https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html
-            pattern: /(?<![\p{L}\p{N}_+/-])ABSK[A-Za-z0-9+/]{109,269}={0,2}(?![A-Za-z0-9+/=])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_+/-])ABSK[A-Za-z0-9+/]{109,269}={0,2}(?![A-Za-z0-9+/=])/gu,
             keywords: [{ keyword: "ABSK", after: "[A-Za-z0-9+/]{109,}" }],
             scope: "line",
             report(match, context) {
@@ -190,7 +190,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Amazon Bedrock short-term API keys: "bedrock-api-key-" + Base64 of a presigned URL of "bedrock.amazonaws.com".
             // https://github.com/awslabs/git-secrets/blob/7d6b970cbd3c216353cb22b383b70c150140662e/git-secrets
             pattern:
-                /(?<![\p{L}\p{N}_-])bedrock-api-key-YmVkcm9jay5hbWF6b25hd3MuY29t[A-Za-z0-9+/]{100,5000}={0,2}(?![A-Za-z0-9+/=])/gu,
+                /(?<![\p{Alphabetic}0-9_-])bedrock-api-key-YmVkcm9jay5hbWF6b25hd3MuY29t[A-Za-z0-9+/]{100,5000}={0,2}(?![A-Za-z0-9+/=])/gu,
             keywords: ["bedrock-api-key-YmVkcm9jay5hbWF6b25hd3MuY29t"],
             scope: "line",
             report(match, context) {

@@ -94,7 +94,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // Docker Swarm unlock keys: "SWMKEY-1-" + 32 bytes of Base64 without the padding (43 characters).
             // https://github.com/moby/swarmkit/blob/5a153c10ff93ccf6546e1c35c8542c9e2172ec14/manager/encryption/encryption.go
             // https://docs.docker.com/engine/swarm/swarm_manager_locking/
-            pattern: /(?<![\p{L}\p{N}_-])SWMKEY-1-[A-Za-z0-9+/]{43}(?![A-Za-z0-9+/])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_-])SWMKEY-1-[A-Za-z0-9+/]{43}(?![A-Za-z0-9+/])/gu,
             keywords: ["SWMKEY-1-"],
             scope: "line",
             report(match, context) {

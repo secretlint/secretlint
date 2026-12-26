@@ -33,7 +33,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // A public token ("pk.") is for web pages, so it is not reported.
             // https://docs.mapbox.com/help/glossary/access-token/
             // https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns
-            pattern: /(?<![\p{L}\p{N}_])sk\.eyJ1Ijoi[A-Za-z0-9_-]{15,300}\.[A-Za-z0-9_-]{22}(?![A-Za-z0-9_-])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])sk\.eyJ1Ijoi[A-Za-z0-9_-]{15,300}\.[A-Za-z0-9_-]{22}(?![A-Za-z0-9_-])/gu,
             keywords: ["sk.eyJ1Ijoi"],
             scope: "line",
             report(match, context) {

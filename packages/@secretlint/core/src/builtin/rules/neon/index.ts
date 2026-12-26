@@ -31,7 +31,7 @@ export const creator: SecretLintRuleCreator<Options> = {
         {
             // Neon API keys: "napi_" + 64 characters.
             // https://neon.com/docs/manage/api-keys
-            pattern: /(?<![\p{L}\p{N}_])napi_[a-z0-9]{64}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])napi_[a-z0-9]{64}(?![\p{Alphabetic}0-9_])/gu,
             keywords: ["napi_"],
             scope: "line",
             report(match, context) {
