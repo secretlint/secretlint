@@ -1,0 +1,2 @@
+LICHESS_KEY=lip_Lohpt8m6aZgyZOTgMNoI
+LICHESS_KEY=lio_5T5ZIaENwqz5eRgLm86iNfICordXrosh

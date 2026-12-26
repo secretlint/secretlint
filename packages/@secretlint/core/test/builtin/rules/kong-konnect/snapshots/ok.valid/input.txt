@@ -1,0 +1,5 @@
+kpat_
+KONG_KONNECT_KEY=kpat_xxxxxxxx
+spat_FE65rK
+xspat_FE65rKJtWhOkicCy1ShhnF05V3zuZJlkpCrEVs1PWHkcUgr7d
+spat_FE65rKJtWhOkicCy1ShhnF05V3zuZJlkpCrEVs1PWHkcUgr7dJ5fm

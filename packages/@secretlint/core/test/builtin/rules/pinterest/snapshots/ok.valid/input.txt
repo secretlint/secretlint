@@ -1,0 +1,5 @@
+pina_
+PINTEREST_KEY=pina_xxxxxxxx
+pina_G9BZXF
+pina_your_api_key_of_the_service
+xpina_G9BZXFBU1WVSCMY3B061TJQCA7TNHP9XAYPNPIOQ

@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Tuist account token: tuist_e700b5dd-f096-4908-af2e-ad679685cd34_QOvjvXcPLXGVj+vL1OE3emPa7l4=",
+            "range": [
+                10,
+                81
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-tuist",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 10
+                },
+                "end": {
+                    "line": 1,
+                    "column": 81
+                }
+            },
+            "severity": "error",
+            "messageId": "TUIST_ACCOUNT_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/tuist.md#TUIST_ACCOUNT_TOKEN",
+            "data": {
+                "TOKEN": "tuist_e700b5dd-f096-4908-af2e-ad679685cd34_QOvjvXcPLXGVj+vL1OE3emPa7l4="
+            }
+        }
+    ],
+    "sourceContent": "TUIST_KEY=tuist_e700b5dd-f096-4908-af2e-ad679685cd34_QOvjvXcPLXGVj+vL1OE3emPa7l4=\n",
+    "sourceContentType": "text"
+}

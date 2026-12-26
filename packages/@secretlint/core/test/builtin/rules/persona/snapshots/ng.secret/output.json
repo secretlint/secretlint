@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Persona API key: persona_production_2b99fcaa-73c1-4f1e-b420-11f3868e62cc",
+            "range": [
+                12,
+                67
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-persona",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 12
+                },
+                "end": {
+                    "line": 1,
+                    "column": 67
+                }
+            },
+            "severity": "error",
+            "messageId": "PERSONA_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/persona.md#PERSONA_API_KEY",
+            "data": {
+                "TOKEN": "persona_production_2b99fcaa-73c1-4f1e-b420-11f3868e62cc"
+            }
+        },
+        {
+            "message": "found Persona API key: persona_sandbox_7ce519d4-8a83-4381-b1c4-208e2af71fc8",
+            "range": [
+                80,
+                132
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-persona",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 12
+                },
+                "end": {
+                    "line": 2,
+                    "column": 64
+                }
+            },
+            "severity": "error",
+            "messageId": "PERSONA_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/persona.md#PERSONA_API_KEY",
+            "data": {
+                "TOKEN": "persona_sandbox_7ce519d4-8a83-4381-b1c4-208e2af71fc8"
+            }
+        }
+    ],
+    "sourceContent": "PERSONA_KEY=persona_production_2b99fcaa-73c1-4f1e-b420-11f3868e62cc\nPERSONA_KEY=persona_sandbox_7ce519d4-8a83-4381-b1c4-208e2af71fc8\n",
+    "sourceContentType": "text"
+}

@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found LaunchDarkly key: api-ccec275f-5331-4e17-8aa4-8e2e0b8ae7f4",
+            "range": [
+                17,
+                57
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-launchdarkly",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 17
+                },
+                "end": {
+                    "line": 1,
+                    "column": 57
+                }
+            },
+            "severity": "error",
+            "messageId": "LAUNCHDARKLY_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/launchdarkly.md#LAUNCHDARKLY_KEY",
+            "data": {
+                "TOKEN": "api-ccec275f-5331-4e17-8aa4-8e2e0b8ae7f4"
+            }
+        },
+        {
+            "message": "found LaunchDarkly key: sdk-f1601e2a-5fd8-4eea-a959-149cf438869e",
+            "range": [
+                75,
+                115
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-launchdarkly",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 17
+                },
+                "end": {
+                    "line": 2,
+                    "column": 57
+                }
+            },
+            "severity": "error",
+            "messageId": "LAUNCHDARKLY_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/launchdarkly.md#LAUNCHDARKLY_KEY",
+            "data": {
+                "TOKEN": "sdk-f1601e2a-5fd8-4eea-a959-149cf438869e"
+            }
+        }
+    ],
+    "sourceContent": "LAUNCHDARKLY_KEY=api-ccec275f-5331-4e17-8aa4-8e2e0b8ae7f4\nLAUNCHDARKLY_KEY=sdk-f1601e2a-5fd8-4eea-a959-149cf438869e\n",
+    "sourceContentType": "text"
+}

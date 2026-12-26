@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Asaas API key: $aact_prod_RYCPMKCYC8XrpeaOZQqYAuTWQNZ0MLEYkuVkkrS8BKXaucpl3mrBqfw4msxf7LpTPBvhHbmH4lVonteEIiKIdbIeZoGhoa1f7vilzOGF1gXrZgZCFXO1LSilnytSlXInV4BTfcn1kFmAkKwyA2xhk48Ph6O2wfb8",
+            "range": [
+                10,
+                181
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-asaas",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 10
+                },
+                "end": {
+                    "line": 1,
+                    "column": 181
+                }
+            },
+            "severity": "error",
+            "messageId": "ASAAS_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/asaas.md#ASAAS_API_KEY",
+            "data": {
+                "TOKEN": "$aact_prod_RYCPMKCYC8XrpeaOZQqYAuTWQNZ0MLEYkuVkkrS8BKXaucpl3mrBqfw4msxf7LpTPBvhHbmH4lVonteEIiKIdbIeZoGhoa1f7vilzOGF1gXrZgZCFXO1LSilnytSlXInV4BTfcn1kFmAkKwyA2xhk48Ph6O2wfb8"
+            }
+        },
+        {
+            "message": "found Asaas API key: $aact_hmlg_CyiKf1Buz3kciSP646tcN0E0EqKkvjVgti0T5HILU7UUoTxuJjlf71djYpABGD17WnkSvjz8hR8IU0G7UOWs3wgamjEKyur0XQoFj5AyXmkm6ihe1kZlITXsVOGWWlxEElHUZlelEzYKOp5kdg8EXS1ODB35bH35",
+            "range": [
+                192,
+                363
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-asaas",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 10
+                },
+                "end": {
+                    "line": 2,
+                    "column": 181
+                }
+            },
+            "severity": "error",
+            "messageId": "ASAAS_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/asaas.md#ASAAS_API_KEY",
+            "data": {
+                "TOKEN": "$aact_hmlg_CyiKf1Buz3kciSP646tcN0E0EqKkvjVgti0T5HILU7UUoTxuJjlf71djYpABGD17WnkSvjz8hR8IU0G7UOWs3wgamjEKyur0XQoFj5AyXmkm6ihe1kZlITXsVOGWWlxEElHUZlelEzYKOp5kdg8EXS1ODB35bH35"
+            }
+        }
+    ],
+    "sourceContent": "ASAAS_KEY=$aact_prod_RYCPMKCYC8XrpeaOZQqYAuTWQNZ0MLEYkuVkkrS8BKXaucpl3mrBqfw4msxf7LpTPBvhHbmH4lVonteEIiKIdbIeZoGhoa1f7vilzOGF1gXrZgZCFXO1LSilnytSlXInV4BTfcn1kFmAkKwyA2xhk48Ph6O2wfb8\nASAAS_KEY=$aact_hmlg_CyiKf1Buz3kciSP646tcN0E0EqKkvjVgti0T5HILU7UUoTxuJjlf71djYpABGD17WnkSvjz8hR8IU0G7UOWs3wgamjEKyur0XQoFj5AyXmkm6ihe1kZlITXsVOGWWlxEElHUZlelEzYKOp5kdg8EXS1ODB35bH35\n",
+    "sourceContentType": "text"
+}

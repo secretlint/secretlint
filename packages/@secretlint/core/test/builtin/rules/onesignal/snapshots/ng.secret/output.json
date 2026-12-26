@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found OneSignal API key: os_v2_app_iam57x3qc2eyvesfcthdkwtvv34nyxm67jjw7mdiuzuv2ev4scyymbbln6owbxp36iyukcqmrg3azynor552jfypsqyt6gha6facoww",
+            "range": [
+                14,
+                127
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-onesignal",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 14
+                },
+                "end": {
+                    "line": 1,
+                    "column": 127
+                }
+            },
+            "severity": "error",
+            "messageId": "ONESIGNAL_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/onesignal.md#ONESIGNAL_API_KEY",
+            "data": {
+                "TOKEN": "os_v2_app_iam57x3qc2eyvesfcthdkwtvv34nyxm67jjw7mdiuzuv2ev4scyymbbln6owbxp36iyukcqmrg3azynor552jfypsqyt6gha6facoww"
+            }
+        },
+        {
+            "message": "found OneSignal API key: os_v2_org_wevucb7quyrfhnatgyitqiyncc2mff37cu2ero4nhgqdhzq5bxf3gx6elfb5oqipw3ma43lff5iek5ea7rxkojuu3snxlohtccfglc3",
+            "range": [
+                142,
+                255
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-onesignal",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 14
+                },
+                "end": {
+                    "line": 2,
+                    "column": 127
+                }
+            },
+            "severity": "error",
+            "messageId": "ONESIGNAL_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/onesignal.md#ONESIGNAL_API_KEY",
+            "data": {
+                "TOKEN": "os_v2_org_wevucb7quyrfhnatgyitqiyncc2mff37cu2ero4nhgqdhzq5bxf3gx6elfb5oqipw3ma43lff5iek5ea7rxkojuu3snxlohtccfglc3"
+            }
+        }
+    ],
+    "sourceContent": "ONESIGNAL_KEY=os_v2_app_iam57x3qc2eyvesfcthdkwtvv34nyxm67jjw7mdiuzuv2ev4scyymbbln6owbxp36iyukcqmrg3azynor552jfypsqyt6gha6facoww\nONESIGNAL_KEY=os_v2_org_wevucb7quyrfhnatgyitqiyncc2mff37cu2ero4nhgqdhzq5bxf3gx6elfb5oqipw3ma43lff5iek5ea7rxkojuu3snxlohtccfglc3\n",
+    "sourceContentType": "text"
+}

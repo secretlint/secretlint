@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Adobe client secret: p8e-4nic0tg5prer311dcf4xrbm4t88i6ynt",
+            "range": [
+                10,
+                46
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-adobe",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 10
+                },
+                "end": {
+                    "line": 1,
+                    "column": 46
+                }
+            },
+            "severity": "error",
+            "messageId": "ADOBE_CLIENT_SECRET",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/adobe.md#ADOBE_CLIENT_SECRET",
+            "data": {
+                "TOKEN": "p8e-4nic0tg5prer311dcf4xrbm4t88i6ynt"
+            }
+        }
+    ],
+    "sourceContent": "ADOBE_KEY=p8e-4nic0tg5prer311dcf4xrbm4t88i6ynt\n",
+    "sourceContentType": "text"
+}

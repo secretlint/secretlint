@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found LlamaCloud API key: llx-BiHxnhNsYyNVjoNC1IHb01XMYxHvDD1hCaRi4iSbPjyW",
+            "range": [
+                15,
+                63
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-llamacloud",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 15
+                },
+                "end": {
+                    "line": 1,
+                    "column": 63
+                }
+            },
+            "severity": "error",
+            "messageId": "LLAMACLOUD_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/llamacloud.md#LLAMACLOUD_API_KEY",
+            "data": {
+                "TOKEN": "llx-BiHxnhNsYyNVjoNC1IHb01XMYxHvDD1hCaRi4iSbPjyW"
+            }
+        }
+    ],
+    "sourceContent": "LLAMACLOUD_KEY=llx-BiHxnhNsYyNVjoNC1IHb01XMYxHvDD1hCaRi4iSbPjyW\n",
+    "sourceContentType": "text"
+}
