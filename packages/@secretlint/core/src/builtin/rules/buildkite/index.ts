@@ -58,7 +58,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // The prefixes are the ones of the official redactor. The longest token in the docs has 333 characters after the prefix, and job acquisition tokens are JWTs.
             // https://github.com/buildkite/agent/blob/11987879900ddc8e83d86862b951d3219b0f0275/internal/redact/redact.go
             pattern:
-                /(?<![\p{L}\p{N}_])bk(?:aa|jat|aj|ar|awi|ur|tx|cqt|ct|pt|rt|tr|at|pat|ps|wi)_[A-Za-z0-9_.-]{37,2047}[A-Za-z0-9_-](?![A-Za-z0-9_-])/gu,
+                /(?<![\p{Alphabetic}0-9_])bk(?:aa|jat|aj|ar|awi|ur|tx|cqt|ct|pt|rt|tr|at|pat|ps|wi)_[A-Za-z0-9_.-]{37,2047}[A-Za-z0-9_-](?![A-Za-z0-9_-])/gu,
             keywords: [
                 "bkaa_",
                 "bkjat_",

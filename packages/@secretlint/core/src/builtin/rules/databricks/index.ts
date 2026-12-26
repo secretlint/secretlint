@@ -59,7 +59,7 @@ export const creator: SecretLintRuleCreator<Options> = {
             // "dose" is an English word, so the keyword has a guard.
             // https://docs.databricks.com/aws/en/dev-tools/auth/oauth-m2m
             // https://github.com/databricks/dbt-databricks/blob/1b74fc2e1120a35d24530b01e3574d4f351a7be4/dbt/adapters/databricks/credentials.py
-            pattern: /(?<![\p{L}\p{N}_])dose[a-f0-9]{32}(?![\p{L}\p{N}_])/gu,
+            pattern: /(?<![\p{Alphabetic}0-9_])dose[a-f0-9]{32}(?![\p{Alphabetic}0-9_])/gu,
             keywords: [{ keyword: "dose", after: "[a-f0-9]{32,}" }],
             scope: "line",
             report(match, context) {
