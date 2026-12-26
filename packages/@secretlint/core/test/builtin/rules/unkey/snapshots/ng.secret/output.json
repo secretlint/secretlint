@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Unkey root key: unkey_HdMHqGW6hZbAhz9R3TLunE",
+            "range": [
+                10,
+                38
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-unkey",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 10
+                },
+                "end": {
+                    "line": 1,
+                    "column": 38
+                }
+            },
+            "severity": "error",
+            "messageId": "UNKEY_ROOT_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/unkey.md#UNKEY_ROOT_KEY",
+            "data": {
+                "TOKEN": "unkey_HdMHqGW6hZbAhz9R3TLunE"
+            }
+        }
+    ],
+    "sourceContent": "UNKEY_KEY=unkey_HdMHqGW6hZbAhz9R3TLunE\n",
+    "sourceContentType": "text"
+}

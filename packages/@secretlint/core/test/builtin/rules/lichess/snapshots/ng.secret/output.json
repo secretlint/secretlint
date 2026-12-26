@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Lichess access token: lip_Lohpt8m6aZgyZOTgMNoI",
+            "range": [
+                12,
+                36
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-lichess",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 12
+                },
+                "end": {
+                    "line": 1,
+                    "column": 36
+                }
+            },
+            "severity": "error",
+            "messageId": "LICHESS_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/lichess.md#LICHESS_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "lip_Lohpt8m6aZgyZOTgMNoI"
+            }
+        },
+        {
+            "message": "found Lichess access token: lio_5T5ZIaENwqz5eRgLm86iNfICordXrosh",
+            "range": [
+                49,
+                85
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-lichess",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 12
+                },
+                "end": {
+                    "line": 2,
+                    "column": 48
+                }
+            },
+            "severity": "error",
+            "messageId": "LICHESS_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/lichess.md#LICHESS_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "lio_5T5ZIaENwqz5eRgLm86iNfICordXrosh"
+            }
+        }
+    ],
+    "sourceContent": "LICHESS_KEY=lip_Lohpt8m6aZgyZOTgMNoI\nLICHESS_KEY=lio_5T5ZIaENwqz5eRgLm86iNfICordXrosh\n",
+    "sourceContentType": "text"
+}

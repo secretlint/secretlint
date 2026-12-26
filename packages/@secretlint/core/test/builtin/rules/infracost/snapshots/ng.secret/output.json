@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Infracost API key: ico-qwoWj3aC3q4IzCJaNfGnuKx8FVGjzlCi",
+            "range": [
+                14,
+                50
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-infracost",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 14
+                },
+                "end": {
+                    "line": 1,
+                    "column": 50
+                }
+            },
+            "severity": "error",
+            "messageId": "INFRACOST_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/infracost.md#INFRACOST_API_KEY",
+            "data": {
+                "TOKEN": "ico-qwoWj3aC3q4IzCJaNfGnuKx8FVGjzlCi"
+            }
+        }
+    ],
+    "sourceContent": "INFRACOST_KEY=ico-qwoWj3aC3q4IzCJaNfGnuKx8FVGjzlCi\n",
+    "sourceContentType": "text"
+}

@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Rootly API key: rootly_c457acf1fa0a6b8c4cb4bbfc9fce8b9bc2b7e2ba2b9a8dd632800a4934810335",
+            "range": [
+                11,
+                82
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-rootly",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 11
+                },
+                "end": {
+                    "line": 1,
+                    "column": 82
+                }
+            },
+            "severity": "error",
+            "messageId": "ROOTLY_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/rootly.md#ROOTLY_API_KEY",
+            "data": {
+                "TOKEN": "rootly_c457acf1fa0a6b8c4cb4bbfc9fce8b9bc2b7e2ba2b9a8dd632800a4934810335"
+            }
+        }
+    ],
+    "sourceContent": "ROOTLY_KEY=rootly_c457acf1fa0a6b8c4cb4bbfc9fce8b9bc2b7e2ba2b9a8dd632800a4934810335\n",
+    "sourceContentType": "text"
+}

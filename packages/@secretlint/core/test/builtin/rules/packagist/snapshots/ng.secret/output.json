@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Private Packagist API secret: packagist_acs_51b20b122bfc836fca075a1b1f1b23c1e01c0289188e0a4826b094a4505898de",
+            "range": [
+                14,
+                92
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-packagist",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 14
+                },
+                "end": {
+                    "line": 1,
+                    "column": 92
+                }
+            },
+            "severity": "error",
+            "messageId": "PRIVATE_PACKAGIST_API_SECRET",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/packagist.md#PRIVATE_PACKAGIST_API_SECRET",
+            "data": {
+                "TOKEN": "packagist_acs_51b20b122bfc836fca075a1b1f1b23c1e01c0289188e0a4826b094a4505898de"
+            }
+        }
+    ],
+    "sourceContent": "PACKAGIST_KEY=packagist_acs_51b20b122bfc836fca075a1b1f1b23c1e01c0289188e0a4826b094a4505898de\n",
+    "sourceContentType": "text"
+}

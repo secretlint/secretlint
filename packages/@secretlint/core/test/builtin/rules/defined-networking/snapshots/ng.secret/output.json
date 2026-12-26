@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Defined Networking API key: dnkey-B7HMCJFBPFEVLDOEX4ST22QRPK-5VG5OJGYJLUSKILLNRFETFYPOUUSCJ3CJBMOLX2E57N3XF2GGP3L",
+            "range": [
+                23,
+                108
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-defined-networking",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 23
+                },
+                "end": {
+                    "line": 1,
+                    "column": 108
+                }
+            },
+            "severity": "error",
+            "messageId": "DEFINED_NETWORKING_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/defined-networking.md#DEFINED_NETWORKING_API_KEY",
+            "data": {
+                "TOKEN": "dnkey-B7HMCJFBPFEVLDOEX4ST22QRPK-5VG5OJGYJLUSKILLNRFETFYPOUUSCJ3CJBMOLX2E57N3XF2GGP3L"
+            }
+        }
+    ],
+    "sourceContent": "DEFINED_NETWORKING_KEY=dnkey-B7HMCJFBPFEVLDOEX4ST22QRPK-5VG5OJGYJLUSKILLNRFETFYPOUUSCJ3CJBMOLX2E57N3XF2GGP3L\n",
+    "sourceContentType": "text"
+}

@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Octopus Deploy API key: API-4LWKCL0QDHGLC84LQ5KEANDF83",
+            "range": [
+                19,
+                49
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-octopus-deploy",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 19
+                },
+                "end": {
+                    "line": 1,
+                    "column": 49
+                }
+            },
+            "severity": "error",
+            "messageId": "OCTOPUS_DEPLOY_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/octopus-deploy.md#OCTOPUS_DEPLOY_API_KEY",
+            "data": {
+                "TOKEN": "API-4LWKCL0QDHGLC84LQ5KEANDF83"
+            }
+        }
+    ],
+    "sourceContent": "OCTOPUS_DEPLOY_KEY=API-4LWKCL0QDHGLC84LQ5KEANDF83\n",
+    "sourceContentType": "text"
+}

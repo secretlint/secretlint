@@ -95,6 +95,55 @@ import { creator as ruleThunderstore } from "./rules/thunderstore/index.js";
 import { creator as ruleWakatime } from "./rules/wakatime/index.js";
 import { creator as ruleXendit } from "./rules/xendit/index.js";
 import { creator as ruleYandexCloud } from "./rules/yandex-cloud/index.js";
+import { creator as ruleAdobe } from "./rules/adobe/index.js";
+import { creator as ruleAsaas } from "./rules/asaas/index.js";
+import { creator as ruleBrowserbase } from "./rules/browserbase/index.js";
+import { creator as ruleCalCom } from "./rules/cal-com/index.js";
+import { creator as ruleCanva } from "./rules/canva/index.js";
+import { creator as ruleCerebras } from "./rules/cerebras/index.js";
+import { creator as ruleDatastaxAstra } from "./rules/datastax-astra/index.js";
+import { creator as ruleDaytona } from "./rules/daytona/index.js";
+import { creator as ruleDenoDeploy } from "./rules/deno-deploy/index.js";
+import { creator as ruleDevcycle } from "./rules/devcycle/index.js";
+import { creator as ruleDevin } from "./rules/devin/index.js";
+import { creator as ruleDropbox } from "./rules/dropbox/index.js";
+import { creator as ruleDuffel } from "./rules/duffel/index.js";
+import { creator as ruleE2b } from "./rules/e2b/index.js";
+import { creator as ruleFrameIo } from "./rules/frame-io/index.js";
+import { creator as ruleHelicone } from "./rules/helicone/index.js";
+import { creator as ruleInfracost } from "./rules/infracost/index.js";
+import { creator as ruleKongKonnect } from "./rules/kong-konnect/index.js";
+import { creator as ruleLabelbox } from "./rules/labelbox/index.js";
+import { creator as ruleLaunchdarkly } from "./rules/launchdarkly/index.js";
+import { creator as ruleLichess } from "./rules/lichess/index.js";
+import { creator as ruleLlamacloud } from "./rules/llamacloud/index.js";
+import { creator as ruleMailersend } from "./rules/mailersend/index.js";
+import { creator as ruleMercury } from "./rules/mercury/index.js";
+import { creator as ruleNvidia } from "./rules/nvidia/index.js";
+import { creator as ruleNylas } from "./rules/nylas/index.js";
+import { creator as ruleOctopusDeploy } from "./rules/octopus-deploy/index.js";
+import { creator as ruleOnesignal } from "./rules/onesignal/index.js";
+import { creator as rulePackagist } from "./rules/packagist/index.js";
+import { creator as rulePersona } from "./rules/persona/index.js";
+import { creator as rulePinterest } from "./rules/pinterest/index.js";
+import { creator as ruleRamp } from "./rules/ramp/index.js";
+import { creator as ruleReadme } from "./rules/readme/index.js";
+import { creator as ruleRender } from "./rules/render/index.js";
+import { creator as ruleRootly } from "./rules/rootly/index.js";
+import { creator as ruleSettlemint } from "./rules/settlemint/index.js";
+import { creator as ruleTelnyx } from "./rules/telnyx/index.js";
+import { creator as ruleTriggerDev } from "./rules/trigger-dev/index.js";
+import { creator as ruleTuist } from "./rules/tuist/index.js";
+import { creator as ruleValTown } from "./rules/val-town/index.js";
+import { creator as ruleZuplo } from "./rules/zuplo/index.js";
+import { creator as ruleAdafruitIo } from "./rules/adafruit-io/index.js";
+import { creator as ruleBitbucketDataCenter } from "./rules/bitbucket-data-center/index.js";
+import { creator as ruleDefinedNetworking } from "./rules/defined-networking/index.js";
+import { creator as ruleEasypost } from "./rules/easypost/index.js";
+import { creator as ruleIonic } from "./rules/ionic/index.js";
+import { creator as ruleMergify } from "./rules/mergify/index.js";
+import { creator as ruleSamsara } from "./rules/samsara/index.js";
+import { creator as ruleUnkey } from "./rules/unkey/index.js";
 import { creator as ruleFilterComments } from "./rules/filter-comments/index.js";
 import { creator as ruleAzure } from "./rules/azure/index.js";
 import { creator as rulePattern } from "./rules/pattern/index.js";
@@ -206,6 +255,55 @@ export const builtinRules: readonly SecretLintRuleCreator<unknown>[] = [
     ruleWakatime,
     ruleXendit,
     ruleYandexCloud,
+    ruleAdobe,
+    ruleAsaas,
+    ruleBrowserbase,
+    ruleCalCom,
+    ruleCanva,
+    ruleCerebras,
+    ruleDatastaxAstra,
+    ruleDaytona,
+    ruleDenoDeploy,
+    ruleDevcycle,
+    ruleDevin,
+    ruleDropbox,
+    ruleDuffel,
+    ruleE2b,
+    ruleFrameIo,
+    ruleHelicone,
+    ruleInfracost,
+    ruleKongKonnect,
+    ruleLabelbox,
+    ruleLaunchdarkly,
+    ruleLichess,
+    ruleLlamacloud,
+    ruleMailersend,
+    ruleMercury,
+    ruleNvidia,
+    ruleNylas,
+    ruleOctopusDeploy,
+    ruleOnesignal,
+    rulePackagist,
+    rulePersona,
+    rulePinterest,
+    ruleRamp,
+    ruleReadme,
+    ruleRender,
+    ruleRootly,
+    ruleSettlemint,
+    ruleTelnyx,
+    ruleTriggerDev,
+    ruleTuist,
+    ruleValTown,
+    ruleZuplo,
+    ruleAdafruitIo,
+    ruleBitbucketDataCenter,
+    ruleDefinedNetworking,
+    ruleEasypost,
+    ruleIonic,
+    ruleMergify,
+    ruleSamsara,
+    ruleUnkey,
 ];
 
 /**
@@ -316,6 +414,55 @@ const canaryOnlyRules: readonly SecretLintRuleCreator<unknown>[] = [
     ruleWakatime,
     ruleXendit,
     ruleYandexCloud,
+    ruleAdobe,
+    ruleAsaas,
+    ruleBrowserbase,
+    ruleCalCom,
+    ruleCanva,
+    ruleCerebras,
+    ruleDatastaxAstra,
+    ruleDaytona,
+    ruleDenoDeploy,
+    ruleDevcycle,
+    ruleDevin,
+    ruleDropbox,
+    ruleDuffel,
+    ruleE2b,
+    ruleFrameIo,
+    ruleHelicone,
+    ruleInfracost,
+    ruleKongKonnect,
+    ruleLabelbox,
+    ruleLaunchdarkly,
+    ruleLichess,
+    ruleLlamacloud,
+    ruleMailersend,
+    ruleMercury,
+    ruleNvidia,
+    ruleNylas,
+    ruleOctopusDeploy,
+    ruleOnesignal,
+    rulePackagist,
+    rulePersona,
+    rulePinterest,
+    ruleRamp,
+    ruleReadme,
+    ruleRender,
+    ruleRootly,
+    ruleSettlemint,
+    ruleTelnyx,
+    ruleTriggerDev,
+    ruleTuist,
+    ruleValTown,
+    ruleZuplo,
+    ruleAdafruitIo,
+    ruleBitbucketDataCenter,
+    ruleDefinedNetworking,
+    ruleEasypost,
+    ruleIonic,
+    ruleMergify,
+    ruleSamsara,
+    ruleUnkey,
 ];
 
 /**
