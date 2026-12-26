@@ -81,6 +81,10 @@ export type SharedScanState = {
      */
     addPendingBytes(bytes: number): void;
     /**
+     * true if the workers handed bytes that the main thread has not linted yet
+     */
+    hasPendingBytes(): boolean;
+    /**
      * Wait while the pending bytes are more than the limit. Only a worker thread can wait
      */
     waitForPendingBytes(limit: number): void;
@@ -98,6 +102,7 @@ export const openSharedScanState = (shared: SharedArrayBuffer, fileCount: number
             Atomics.add(header, PENDING_BYTES, bytes);
             Atomics.notify(header, PENDING_BYTES);
         },
+        hasPendingBytes: () => Atomics.load(header, PENDING_BYTES) > 0,
         waitForPendingBytes(limit) {
             while (true) {
                 const pending = Atomics.load(header, PENDING_BYTES);

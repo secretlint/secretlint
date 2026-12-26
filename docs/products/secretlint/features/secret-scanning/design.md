@@ -206,6 +206,7 @@ The main thread does not read a text file that a worker read. This matters where
 A rule without keywords, such as a rule of patterns that a user writes, runs for every file. Then `requiresKeyword` is false, and the workers hand every text file. The reads, the scans, and the checks of the lines are still done by the workers, and the main thread runs the rules. In this case the main thread is the limit, because the rules run only there.
 
 Between its own claims, the main thread lets the messages of the workers arrive and lints the handed files first, because they hold memory.
+It claims files only when no handed file is left. If it claimed files while the workers wait for it, it would read them and look for keywords by itself, although it is the slowest part.
 A worker waits before it claims files, and after it hands a batch in the middle of a claim, while the main thread has more than 32MB of handed bytes to lint. So the memory has a limit when the main thread is slower than the workers, as with a rule without keywords.
 The limit works only if a batch is small and its memory is freed soon. Without a limit of the batch, 32 large files in a row would be one batch that is much larger than the limit. The main thread frees the memory of a batch when it has linted the batch, because the garbage collector can free it much later, while the workers hand more. Both threads count the size of the memory that is moved, not the size of the files in it, so the count returns to zero.
 

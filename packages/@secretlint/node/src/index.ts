@@ -474,6 +474,11 @@ const lintFiles = async ({
                 // Let the messages of the workers arrive, and lint the handed files first: they hold memory
                 await new Promise<void>((resolve) => setImmediate(resolve));
                 await lintHandedFiles();
+                if (workers.isRunning() && state.hasPendingBytes()) {
+                    // The workers handed more files in the meantime. If the main thread claims files now, it reads and
+                    // scans them by itself while the workers wait for it
+                    continue;
+                }
             }
             const start = state.claim();
             if (start >= filePathList.length) {
