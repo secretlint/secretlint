@@ -31,7 +31,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // DataStax Astra DB application tokens: "AstraCS:" followed by 20 to 128 characters of "[A-Za-z0-9:]".
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The pattern of Betterleaks has 20 or more characters without ":".
             // https://docs.datastax.com/en/astra-db-serverless/administration/manage-application-tokens.html
             pattern: /(?<![\p{Alphabetic}0-9_])AstraCS:[A-Za-z0-9:]{20,128}(?![A-Za-z0-9:_-])/gu,
             keywords: ["AstraCS:"],

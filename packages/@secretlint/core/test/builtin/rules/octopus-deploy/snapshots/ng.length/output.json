@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.length/input.txt",
+    "messages": [
+        {
+            "message": "found Octopus Deploy API key: API-97V2A0TI4EAFQ55S0LVGC4ZYSW39CL",
+            "range": [
+                16,
+                50
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-octopus-deploy",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 16
+                },
+                "end": {
+                    "line": 1,
+                    "column": 50
+                }
+            },
+            "severity": "error",
+            "messageId": "OCTOPUS_DEPLOY_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/octopus-deploy.md#OCTOPUS_DEPLOY_API_KEY",
+            "data": {
+                "TOKEN": "API-97V2A0TI4EAFQ55S0LVGC4ZYSW39CL"
+            }
+        },
+        {
+            "message": "found Octopus Deploy API key: API-YF5O7JWIUFV5V71B9JF8IYSJEDSLUJC",
+            "range": [
+                67,
+                102
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-octopus-deploy",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 16
+                },
+                "end": {
+                    "line": 2,
+                    "column": 51
+                }
+            },
+            "severity": "error",
+            "messageId": "OCTOPUS_DEPLOY_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/octopus-deploy.md#OCTOPUS_DEPLOY_API_KEY",
+            "data": {
+                "TOKEN": "API-YF5O7JWIUFV5V71B9JF8IYSJEDSLUJC"
+            }
+        }
+    ],
+    "sourceContent": "OCTOPUS_API_KEY=API-97V2A0TI4EAFQ55S0LVGC4ZYSW39CL\nOCTOPUS_API_KEY=API-YF5O7JWIUFV5V71B9JF8IYSJEDSLUJC\n",
+    "sourceContentType": "text"
+}

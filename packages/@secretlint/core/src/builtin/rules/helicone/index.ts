@@ -31,7 +31,7 @@ export const creator: SecretLintRuleCreator<Options> = {
         {
             // Helicone API keys: "sk-helicone-" followed by 4 groups of 7 characters of "[a-z0-9]".
             // "proxy-", "eu-", and "rl-" can follow the prefix.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The documents of Helicone have examples with the same 4 groups.
             // https://docs.helicone.ai/llms-full.txt
             pattern:
                 /(?<![\p{Alphabetic}0-9_-])sk-helicone-(?:proxy-|(?:eu-)?(?:rl-)?)(?:[a-z0-9]{7}-){3}[a-z0-9]{7}(?![A-Za-z0-9_-])/gu,

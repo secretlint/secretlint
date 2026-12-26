@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Nylas API keys: "nyk_" followed by 67 to 70 characters of "[A-Za-z0-9_-]".
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The pattern of Betterleaks has 67 alphanumeric characters.
             // https://developer.nylas.com/llms-full.txt
             pattern: /(?<![\p{Alphabetic}0-9_])nyk_[A-Za-z0-9_-]{67,70}(?![A-Za-z0-9_-])/gu,
             keywords: [{ keyword: "nyk_", after: "[A-Za-z0-9_-]{67,}" }],

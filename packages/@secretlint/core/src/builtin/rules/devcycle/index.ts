@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // DevCycle server SDK keys: "dvc_server_" followed by 20 to 80 characters of "[A-Za-z0-9_-]", with a digit or more.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length starts at 20 to skip the short examples in documents.
             // https://docs.devcycle.com/llms-full.txt
             pattern:
                 /(?<![\p{Alphabetic}0-9_])dvc_server_(?=[A-Za-z0-9_-]{0,79}\d)[A-Za-z0-9_-]{20,80}(?![A-Za-z0-9_-])/gu,

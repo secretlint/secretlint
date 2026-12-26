@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Private Packagist API secrets: "packagist_acs_" followed by 64 to 96 lowercase hexadecimal characters.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length has a wide range, and the minimum skips short examples in documents.
             // https://packagist.com/docs/api/api-authentication
             pattern: /(?<![\p{Alphabetic}0-9_])packagist_acs_[a-f0-9]{64,96}(?![A-Za-z0-9_])/gu,
             keywords: ["packagist_acs_"],

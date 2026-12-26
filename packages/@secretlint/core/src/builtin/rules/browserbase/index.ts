@@ -30,7 +30,7 @@ export const creator: SecretLintRuleCreator<Options> = {
     patterns: [
         {
             // Browserbase API keys: "bb_live_" followed by 20 to 64 characters of "[A-Za-z0-9_-]", with a digit or more.
-            // The official source has only the prefix. The length is the same as the pattern of Betterleaks.
+            // The official source has only the prefix. The length has a wide range, and the minimum skips short examples in documents.
             // https://docs.browserbase.com/integrations/vercel/agent-browser/quickstart
             pattern:
                 /(?<![\p{Alphabetic}0-9_])bb_live_(?=[A-Za-z0-9_-]{0,63}\d)[A-Za-z0-9_-]{20,64}(?![A-Za-z0-9_-])/gu,
