@@ -456,7 +456,10 @@ const lintFiles = async ({
                     contents.set(result.filePath, source.content);
                 }
             }
-            state.addPendingBytes(-batch.bytes.byteLength);
+            const byteLength = batch.bytes.byteLength;
+            // Free the memory now. The garbage collector would free it later, while the workers hand more
+            batch.bytes.transfer(0);
+            state.addPendingBytes(-byteLength);
         };
         const lintHandedFiles = async () => {
             for (const batch of workers.takeBatches()) {

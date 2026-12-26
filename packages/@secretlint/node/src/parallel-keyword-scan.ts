@@ -36,7 +36,7 @@ const ESTIMATE_INTERVAL = 20;
 /**
  * A worker waits while the main thread has more bytes than this to lint, so the memory has a limit
  */
-const PENDING_BYTES_LIMIT = 256 * 1024 * 1024;
+const PENDING_BYTES_LIMIT = 32 * 1024 * 1024;
 
 /**
  * The max number of the threads, including the main thread.

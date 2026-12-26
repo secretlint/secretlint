@@ -352,6 +352,7 @@ A CI runner and a container have a limit of memory, so the memory that the lint 
 - Using another CPU core does not need another copy of the list of files.
 - A large text file is read as a whole only if a rule runs for it, or if it has a very long line.
 - A large binary file is read as a whole only if a rule reads its content.
+- If a rule runs for every file, the files that wait for the rules are limited by their size, so their contents do not pile up in memory when there are many files.
 
 This does not change the results.
 It does not apply to the `mask-result` formatter, which needs the content of every file.
