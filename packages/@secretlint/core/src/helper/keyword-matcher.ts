@@ -19,6 +19,7 @@ import {
     type KeywordGuard,
     keywordGuardKey,
 } from "./keyword-guard.js";
+import { createKeywordPrefilter, findCandidateWords, type KeywordPrefilter } from "./keyword-prefilter.js";
 
 /**
  * The result of a scan. It is not changed after the scan.
@@ -81,6 +82,21 @@ export type KeywordGuardCount = { keywordIndex: number; found: number; met: numb
 const ASCII_SIZE = 128;
 const BYTE_SIZE = 256;
 const INITIAL_POSITIONS_SIZE = 64;
+/**
+ * The prefilter is created after a matcher has scanned this number of bytes.
+ * Its tables take longer to create than they save for a few small files
+ */
+const PREFILTER_MIN_BYTES = 4 * 1024 * 1024;
+const WORD_SIZE = 4;
+/**
+ * The number of the words that the prefilter reads at once
+ */
+const PREFILTER_CHUNK_WORDS = 4096;
+/**
+ * If more candidates than this are in a chunk, the automaton reads the rest of the input without the prefilter,
+ * because the checks of the candidates then take longer than reading each byte
+ */
+const MAX_CHUNK_CANDIDATES = PREFILTER_CHUNK_WORDS / 8;
 
 /**
  * Normalize a keyword for matching.
@@ -131,6 +147,38 @@ const scanToOutput = (
 };
 
 /**
+ * Run the automaton from its first state at `start`, a place where a keyword may start.
+ * It stops at a state with an output, and returns the index of that byte.
+ * It returns -1 if no keyword that starts before `startLimit` can be found any more.
+ */
+const scanCandidate = (
+    table: Int32Array,
+    classes: Uint8Array,
+    depths: Int32Array,
+    bytes: Uint8Array,
+    start: number,
+    startOffset: number,
+    startLimit: number,
+    outputStart: number,
+    lastOffset: Int32Array,
+): number => {
+    const length = bytes.length;
+    let offset = startOffset | 0;
+    for (let i = start; i < length; i++) {
+        // The characters that match so far start here
+        if (i - (depths[offset] as number) >= startLimit) {
+            return -1;
+        }
+        offset = (table[(offset + (classes[bytes[i] as number] as number)) | 0] as number) | 0;
+        if (offset >= outputStart) {
+            lastOffset[0] = offset;
+            return i;
+        }
+    }
+    return -1;
+};
+
+/**
  * Create a matcher for the keywords.
  * Keywords should be lower-cased by {@link normalizeKeyword}.
  * If `guards[i]` is defined, `keywords[i]` is found only where the guard is met.
@@ -138,7 +186,13 @@ const scanToOutput = (
 export const createKeywordMatcher = (
     keywords: readonly string[],
     guards: readonly (KeywordGuard | undefined)[] = [],
-    options: { countGuards?: boolean } = {},
+    options: {
+        countGuards?: boolean;
+        /**
+         * The default is {@link PREFILTER_MIN_BYTES}. A test uses 0
+         */
+        prefilterMinBytes?: number;
+    } = {},
 ): KeywordMatcher => {
     const trieKeywords = keywords.map((keyword) => keyword.toLowerCase());
     // Map each byte to a small character class. 0 means "not used by any keyword".
@@ -313,6 +367,46 @@ export const createKeywordMatcher = (
         subsetIds.set(key, id);
         return id;
     };
+    /**
+     * `depths[offset of a state]` is the number of the characters that match in the state
+     */
+    const createDepths = (): Int32Array => {
+        const depths = new Int32Array(transitions.length);
+        const trieDepths = new Int32Array(stateCount);
+        // A state is always after its parent in `children`
+        children.forEach((stateChildren, state) => {
+            depths[(newState[state] as number) * classCount] = trieDepths[state] as number;
+            for (const next of stateChildren) {
+                if (next >= 0) {
+                    trieDepths[next] = (trieDepths[state] as number) + 1;
+                }
+            }
+        });
+        return depths;
+    };
+    let prefilter: { tables: KeywordPrefilter; depths: Int32Array; candidates: Int32Array } | undefined;
+    let isPrefilterCreated = false;
+    let scannedBytes = 0;
+    const getPrefilter = (bytes: Uint8Array): typeof prefilter => {
+        // The profile counts each place of a keyword with a guard, but the prefilter also skips places by the guard
+        if (guardCounts) {
+            return undefined;
+        }
+        if (!isPrefilterCreated) {
+            scannedBytes += bytes.length;
+            if (scannedBytes < (options.prefilterMinBytes ?? PREFILTER_MIN_BYTES)) {
+                return undefined;
+            }
+            isPrefilterCreated = true;
+            const tables = createKeywordPrefilter(trieKeywords, guards);
+            prefilter = tables && {
+                tables,
+                depths: createDepths(),
+                candidates: new Int32Array(PREFILTER_CHUNK_WORDS + 1),
+            };
+        }
+        return prefilter;
+    };
     // The scan loops write the hits to this buffer, and `scan()` returns a copy of the used part.
     // It is the only state of the matcher that changes, and it is not visible from outside:
     // a scan runs to the end synchronously, so two scans never use the buffer at the same time.
@@ -322,35 +416,81 @@ export const createKeywordMatcher = (
         grown.set(buffer);
         buffer = grown;
     };
+    const lastOffset = new Int32Array(1);
     /**
      * Write [state, index] of the hits to the buffer, and return the length of the written part
      */
     const scanBytes = (bytes: Uint8Array, start: number): number => {
-        // Local variables: the loop does not read the variables of the closure
-        const table = transitions;
-        const classes = charClass;
-        const outputStart = firstOutputOffset | 0;
-        const lastOffset = new Int32Array(1);
-        let offset = 0;
+        const length = bytes.length;
         let written = 0;
-        for (let i = start, length = bytes.length; i < length; i++) {
-            i = scanToOutput(table, classes, bytes, i, offset, outputStart, lastOffset);
-            offset = lastOffset[0] as number;
-            if (offset >= outputStart) {
-                let id = offset / classCount;
-                if (hasGuards && needsCheck[id] === 1) {
-                    id = checkGuards(bytes, id, i);
-                    if (id < 0) {
-                        // no keyword is found here: nothing is recorded
-                        continue;
+        const recordHit = (offset: number, index: number): void => {
+            let id = offset / classCount;
+            if (hasGuards && needsCheck[id] === 1) {
+                id = checkGuards(bytes, id, index);
+                if (id < 0) {
+                    // no keyword is found here: nothing is recorded
+                    return;
+                }
+            }
+            if (written >= buffer.length) {
+                growBuffer();
+            }
+            buffer[written] = id;
+            buffer[written + 1] = index;
+            written += 2;
+        };
+        // No keyword starts before `rest`, apart from the ones that are found. They end at `lastIndex` or before it
+        let rest = start;
+        let lastIndex = -1;
+        const filter = getPrefilter(bytes);
+        // The words are read from memory as Int32, so they have to be aligned
+        if (filter !== undefined && start === 0 && bytes.byteOffset % WORD_SIZE === 0) {
+            const { tables, depths, candidates } = filter;
+            const words = new Int32Array(bytes.buffer, bytes.byteOffset, Math.floor(length / WORD_SIZE));
+            // The last word has no next word
+            const wordCount = words.length - 1;
+            for (let from = 0; from < wordCount; from += PREFILTER_CHUNK_WORDS) {
+                const to = Math.min(from + PREFILTER_CHUNK_WORDS, wordCount);
+                const count = findCandidateWords(tables, words, from, to, candidates);
+                if (count > MAX_CHUNK_CANDIDATES) {
+                    break;
+                }
+                for (let i = 0; i < count; i++) {
+                    const wordStart = (candidates[i] as number) * WORD_SIZE;
+                    const startLimit = wordStart + WORD_SIZE;
+                    let offset = 0;
+                    for (let index = wordStart; ; index++) {
+                        index = scanCandidate(
+                            transitions,
+                            charClass,
+                            depths,
+                            bytes,
+                            index,
+                            offset,
+                            startLimit,
+                            firstOutputOffset,
+                            lastOffset,
+                        );
+                        if (index < 0) {
+                            break;
+                        }
+                        offset = lastOffset[0] as number;
+                        // The scan from an earlier candidate records all keywords that end where it reads
+                        if (index > lastIndex) {
+                            recordHit(offset, index);
+                            lastIndex = index;
+                        }
                     }
                 }
-                if (written >= buffer.length) {
-                    growBuffer();
-                }
-                buffer[written] = id;
-                buffer[written + 1] = i;
-                written += 2;
+                rest = to * WORD_SIZE;
+            }
+        }
+        let offset = 0;
+        for (let i = rest; i < length; i++) {
+            i = scanToOutput(transitions, charClass, bytes, i, offset, firstOutputOffset, lastOffset);
+            offset = lastOffset[0] as number;
+            if (offset >= firstOutputOffset && i > lastIndex) {
+                recordHit(offset, i);
             }
         }
         return written;
