@@ -6,16 +6,23 @@
  * and hand the bytes and the result of the scan of a file to the main thread only if a rule runs for it.
  * The main thread loads the rules once, and runs them as before.
  *
- * The number of the workers is decided while linting, from the time that the lint takes.
+ * The workers start while the main thread still searches for the files, if the search takes long.
+ * After the search, more workers start if the time that the lint takes needs them.
  */
 import os from "node:os";
 import { Worker } from "node:worker_threads";
 import type { KeywordScanGuardCount, KeywordScanLineTests, KeywordScanPlan } from "@secretlint/core/keyword-scan";
 import {
-    createSharedFilePaths,
-    createSharedScanBuffer,
+    CLAIM_SIZE,
+    createSharedFileList,
+    createSharedScanHeader,
+    FileScanState,
+    getFileListLimit,
     type HandedFiles,
+    MAX_FILE_LIST_LIMIT,
     openSharedScanState,
+    type SharedFileListLimit,
+    type SharedFileListWriter,
     type SharedScanState,
     type ThreadStageClock,
     type WorkerData,
@@ -35,6 +42,19 @@ const WORKER_START_COST = 100;
  */
 const ESTIMATE_INTERVAL = 20;
 /**
+ * During the search, at most one worker starts for each time of this length that the search has taken,
+ * in milliseconds. The lint of the files takes several times longer than the search that finds them,
+ * so a search of this length finds enough work for the start-up of a worker.
+ * The next worker starts only when the last one has started to claim files. The start-up takes a few milliseconds
+ * in the single-executable binary and many times longer in Node.js, so this follows the cost on the platform
+ */
+const SEARCH_TIME_PER_WORKER = 10;
+/**
+ * The files are added to the shared list in groups of this number. It is a multiple of the number of the files
+ * that a thread claims, so a claim never has only a part of its files before the list is complete
+ */
+export const SEARCH_GROUP_SIZE = CLAIM_SIZE * 4;
+/**
  * A worker waits while the main thread has more bytes than this to lint, so the memory has a limit
  */
 const PENDING_BYTES_LIMIT = 32 * 1024 * 1024;
@@ -46,19 +66,25 @@ export const getMaxKeywordScanThreads = (): number => {
     return os.availableParallelism();
 };
 /**
- * The number of the workers to start, from the time that the main thread has taken.
+ * The number of the workers that the lint needs, from the time that the threads have taken.
+ * The workers that already run are included.
  * It does not use the number of the files: the time depends on the size of the files and the speed of the disk.
  */
 export const estimateWorkerCount = ({
     elapsed,
+    threads,
     claimedCount,
     restCount,
     maxThreads,
 }: {
     /**
-     * The time that the main thread took for `claimedCount` files, in milliseconds
+     * The time that the threads took for `claimedCount` files, in milliseconds
      */
     elapsed: number;
+    /**
+     * The number of the threads that claimed files in the time, including the main thread
+     */
+    threads: number;
     claimedCount: number;
     /**
      * The number of the files that no thread has claimed
@@ -69,7 +95,7 @@ export const estimateWorkerCount = ({
     if (claimedCount === 0) {
         return 0;
     }
-    const restTime = (elapsed / claimedCount) * restCount;
+    const restTime = ((elapsed * threads) / claimedCount) * restCount;
     // Each worker should have work for longer than its start-up time
     return Math.max(0, Math.min(maxThreads - 1, Math.floor(restTime / WORKER_START_COST)));
 };
@@ -77,7 +103,21 @@ export const estimateWorkerCount = ({
 export type KeywordScanWorkers = {
     readonly state: SharedScanState;
     /**
-     * Call it each time before the main thread claims files. It starts the workers once, when they are worth it
+     * Call it during the search each time the search has found `SEARCH_GROUP_SIZE` files, with all files until then.
+     * It starts a worker if the search has taken long
+     */
+    addFoundFiles(filePathList: readonly string[]): void;
+    /**
+     * Call it once after the search with all files, before the main thread claims files
+     */
+    completeFiles(filePathList: readonly string[]): void;
+    /**
+     * What the workers found out about the file. Call it after the workers ended
+     */
+    scanStateOf(fileIndex: number): number;
+    /**
+     * Call it each time before the main thread claims files.
+     * It decides once if more workers are worth it, and starts them
      */
     startWorkersIfWorth(): void;
     /**
@@ -120,28 +160,32 @@ export type KeywordScanWorkers = {
 
 export const createKeywordScanWorkers = ({
     plan,
-    filePathList,
     maxThreads,
     profile,
 }: {
     plan: KeywordScanPlan;
-    filePathList: readonly string[];
     maxThreads: number;
     profile: boolean;
 }): KeywordScanWorkers => {
-    const shared = createSharedScanBuffer(filePathList.length);
-    const state = openSharedScanState(shared, filePathList.length);
+    const header = createSharedScanHeader();
+    const state = openSharedScanState(header);
     const startedWorkers: Worker[] = [];
     const threads: KeywordScanWorkers["threads"] = [];
     let batches: HandedFiles[] = [];
+    let workerCount = 0;
     let runningCount = 0;
-    let started = false;
+    // The list that the workers read. It is created for the first worker, because most runs have no worker
+    let fileList: SharedFileListWriter | undefined;
+    let states: Uint8Array | undefined;
+    let fileCount = 0;
+    let isListFailed = false;
     let wake: (() => void) | undefined;
     const notify = () => {
         wake?.();
         wake = undefined;
     };
     const startWorker = (name: string, workerData: WorkerData) => {
+        workerCount++;
         runningCount++;
         const createTime = performance.now();
         let ended = false;
@@ -187,13 +231,86 @@ export const createKeywordScanWorkers = ({
             end();
         }
     };
-    let sampleTime = performance.now();
+    /**
+     * Add the files that the shared list does not have yet, and tell the workers
+     */
+    const shareFiles = (filePathList: readonly string[], isComplete: boolean): void => {
+        if (fileList === undefined) {
+            return;
+        }
+        for (let index = fileList.count(); index < filePathList.length; index++) {
+            if (!fileList.add(filePathList[index] as string)) {
+                // The list is full: the main thread lints the rest by itself
+                break;
+            }
+        }
+        state.publishFiles(fileList.count(), isComplete);
+    };
+    /**
+     * Start workers until the number of them is `count`
+     */
+    const startWorkersUntil = (
+        count: number,
+        filePathList: readonly string[],
+        { limit, isComplete }: { limit: () => SharedFileListLimit; isComplete: boolean },
+    ): void => {
+        // The list of all known files needs less memory, so it is tried again after the search
+        if (workerCount >= count || (isListFailed && !isComplete)) {
+            return;
+        }
+        if (fileList === undefined) {
+            try {
+                fileList = createSharedFileList(limit());
+            } catch (error) {
+                debug("can not create the shared list of the files: %o", error);
+                isListFailed = true;
+                return;
+            }
+            states = new Uint8Array(fileList.shared.states);
+            shareFiles(filePathList, isComplete);
+        }
+        const workerData: WorkerData = {
+            plan,
+            fileList: fileList.shared,
+            header,
+            pendingBytesLimit: PENDING_BYTES_LIMIT,
+            profile,
+        };
+        while (workerCount < count) {
+            startWorker(`worker ${workerCount + 1}`, workerData);
+        }
+    };
+    const searchStartTime = performance.now();
+    let foundFiles: readonly string[] = [];
+    let isEstimated = maxThreads <= 1;
+    let sampleTime = 0;
     let sampleCount = -1;
     return {
         state,
         threads,
+        addFoundFiles(filePathList) {
+            shareFiles(filePathList, false);
+            const searchTime = performance.now() - searchStartTime;
+            if (
+                workerCount < maxThreads - 1 &&
+                workerCount === state.readyWorkerCount() &&
+                searchTime >= (workerCount + 1) * SEARCH_TIME_PER_WORKER
+            ) {
+                startWorkersUntil(workerCount + 1, filePathList, {
+                    limit: () => MAX_FILE_LIST_LIMIT,
+                    isComplete: false,
+                });
+            }
+        },
+        completeFiles(filePathList) {
+            shareFiles(filePathList, true);
+            foundFiles = filePathList;
+            fileCount = filePathList.length;
+            sampleTime = performance.now();
+        },
+        scanStateOf: (fileIndex) => states?.[fileIndex] ?? FileScanState.NotScanned,
         startWorkersIfWorth() {
-            if (started || maxThreads <= 1) {
+            if (isEstimated) {
                 return;
             }
             const now = performance.now();
@@ -201,33 +318,22 @@ export const createKeywordScanWorkers = ({
             if (elapsed < ESTIMATE_INTERVAL) {
                 return;
             }
-            const claimedCount = state.claimedCount();
+            const claimedCount = Math.min(state.claimedCount(), fileCount);
             if (sampleCount === -1) {
                 sampleTime = now;
                 sampleCount = claimedCount;
                 return;
             }
-            started = true;
-            const workerCount = estimateWorkerCount({
+            isEstimated = true;
+            const neededCount = estimateWorkerCount({
                 elapsed,
+                threads: runningCount + 1,
                 claimedCount: claimedCount - sampleCount,
-                restCount: filePathList.length - claimedCount,
+                restCount: fileCount - claimedCount,
                 maxThreads,
             });
-            debug("keyword scan workers: %d (%dms for %d files)", workerCount, elapsed, claimedCount - sampleCount);
-            if (workerCount === 0) {
-                return;
-            }
-            const workerData: WorkerData = {
-                plan,
-                filePaths: createSharedFilePaths(filePathList),
-                shared,
-                pendingBytesLimit: PENDING_BYTES_LIMIT,
-                profile,
-            };
-            for (let i = 1; i <= workerCount; i++) {
-                startWorker(`worker ${i}`, workerData);
-            }
+            debug("keyword scan workers: %d (%dms for %d files)", neededCount, elapsed, claimedCount - sampleCount);
+            startWorkersUntil(neededCount, foundFiles, { limit: () => getFileListLimit(foundFiles), isComplete: true });
         },
         takeBatches() {
             const taken = batches;
@@ -244,6 +350,8 @@ export const createKeywordScanWorkers = ({
             });
         },
         async terminate() {
+            // A worker that waits for the next files ends by itself, also if the search failed
+            state.publishFiles(0, true);
             // terminate() of a worker that ended is a no-op
             await Promise.allSettled(startedWorkers.map((worker) => worker.terminate()));
         },

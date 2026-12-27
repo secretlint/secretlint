@@ -118,10 +118,11 @@ rm large-input.txt
 
 # Verify that the binary has the worker thread that scans files for keywords.
 # Many large files make the scan long enough to start a worker.
+# Each line has a keyword, because files without keywords can be scanned before a worker is worth starting.
 mkdir many-files
 node -e '
 const fs = require("node:fs");
-const content = "lorem ipsum dolor sit amet\n".repeat(10000);
+const content = "See http://example.com for more\n".repeat(10000);
 for (let i = 0; i < 1200; i++) {
     fs.writeFileSync(`many-files/file-${i}.txt`, content);
 }

@@ -125,6 +125,7 @@ export type SecretLintProfileReportStageName =
     | "other"
     | "wait:not-started"
     | "wait:starting"
+    | "wait:files"
     | "wait:main-thread"
     | "wait:workers"
     | "wait:ended";
@@ -289,6 +290,7 @@ const WORKER_THREAD_STAGES: readonly (readonly [SecretLintProfileReportStageName
     ["read-file", "read-file"],
     ["keyword-scan", "keyword-scan"],
     ["line-check", "line-check"],
+    ["wait:files", "wait-file"],
     ["wait:main-thread", "wait"],
 ];
 /**
@@ -308,6 +310,7 @@ const STAGES: readonly (readonly [stage: SecretLintProfileReportStageName, title
     ["other", "other work"],
     ["wait:not-started", "wait: no worker is started"],
     ["wait:starting", "wait: a worker is starting"],
+    ["wait:files", "wait: a worker waits for the search of the files"],
     ["wait:main-thread", "wait: a worker waits for the main thread"],
     ["wait:workers", "wait: the main thread waits for workers"],
     ["wait:ended", "wait: a worker has no files left"],

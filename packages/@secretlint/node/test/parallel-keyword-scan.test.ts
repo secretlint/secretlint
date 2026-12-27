@@ -7,17 +7,18 @@ import { getKeywordScanPlan } from "@secretlint/core";
 import { loadPackagesFromConfigDescriptor } from "@secretlint/config-loader";
 import { createEngine } from "../src/index.js";
 import {
-    createSharedFilePaths,
-    createSharedScanBuffer,
+    createSharedFileList,
+    createSharedScanHeader,
     FILE_PART_SIZE,
     FileScanState,
+    getFileListLimit,
     MAX_BATCH_SIZE,
     type HandedFiles,
     openSharedScanState,
     scanFilesInWorker,
     type WorkerMessage,
 } from "../src/keyword-scan-files.js";
-import { createKeywordScanWorkers, estimateWorkerCount } from "../src/parallel-keyword-scan.js";
+import { createKeywordScanWorkers, estimateWorkerCount, SEARCH_GROUP_SIZE } from "../src/parallel-keyword-scan.js";
 
 const configFileJSON = { rules: [{ id: "@secretlint/secretlint-rule-example" }] };
 const FILE_COUNT = 200;
@@ -47,6 +48,17 @@ const loadPlan = async () => {
     assert.ok(plan);
     return plan;
 };
+/**
+ * What a worker gets for a complete list of files
+ */
+const shareFiles = (filePathList: string[]) => {
+    const fileList = createSharedFileList(getFileListLimit(filePathList));
+    filePathList.forEach((filePath) => assert.ok(fileList.add(filePath)));
+    const header = createSharedScanHeader();
+    openSharedScanState(header).publishFiles(filePathList.length, true);
+    return { fileList: fileList.shared, header, states: new Uint8Array(fileList.shared.states) };
+};
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const contentOf = (batch: HandedFiles, file: HandedFiles["files"][number]): string => {
     return Buffer.from(batch.bytes, file.offset, file.byteLength).toString();
 };
@@ -65,13 +77,13 @@ describe("parallel keyword scan", () => {
         plan: Awaited<ReturnType<typeof loadPlan>>,
     ) => {
         const filePathList = options.filePathList ?? files.filePathList;
-        const shared = createSharedScanBuffer(filePathList.length);
+        const { fileList, header, states } = shareFiles(filePathList);
         const messages: WorkerMessage[] = [];
         scanFilesInWorker(
             {
                 plan: { ...plan, requiresKeyword: options.requiresKeyword },
-                filePaths: createSharedFilePaths(filePathList),
-                shared,
+                fileList,
+                header,
                 pendingBytesLimit: Number.MAX_SAFE_INTEGER,
                 profile: options.profile ?? false,
             },
@@ -83,9 +95,9 @@ describe("parallel keyword scan", () => {
             messages,
             batches,
             handed,
-            states: openSharedScanState(shared, filePathList.length).states,
-            // The second Int32 value of the shared buffer
-            pendingBytes: new Int32Array(shared, 0, 2)[1],
+            states,
+            // The second Int32 value of the shared header
+            pendingBytes: new Int32Array(header)[1],
         };
     };
     it("should hand only the files that have a keyword, with the bytes and the result of the scan", async () => {
@@ -406,11 +418,10 @@ describe("parallel keyword scan", () => {
         const plan = await loadPlan();
         const workers = createKeywordScanWorkers({
             plan,
-            filePathList: files.filePathList,
             maxThreads: 2,
             profile: false,
         });
-        const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+        workers.completeFiles(files.filePathList);
         // The worker waits while the main thread has too many bytes to lint
         workers.state.addPendingBytes(2 ** 30);
         // Take two samples of the time, as the lint does, so that a worker is worth it
@@ -427,13 +438,13 @@ describe("parallel keyword scan", () => {
     });
     it("should scan files in the worker thread", async () => {
         const plan = await loadPlan();
-        const shared = createSharedScanBuffer(files.filePathList.length);
+        const { fileList, header } = shareFiles(files.filePathList);
         // The test runs the source, so use the worker of the build
         const worker = new Worker(new URL("../module/keyword-scan-worker.js", import.meta.url), {
             workerData: {
                 plan,
-                filePaths: createSharedFilePaths(files.filePathList),
-                shared,
+                fileList,
+                header,
                 pendingBytesLimit: PENDING_BYTES_LIMIT,
                 profile: false,
             },
@@ -457,18 +468,18 @@ describe("parallel keyword scan", () => {
         const plan = await loadPlan();
         const workers = createKeywordScanWorkers({
             plan,
-            filePathList: files.filePathList,
             maxThreads: 4,
             profile: false,
         });
+        workers.completeFiles(files.filePathList);
         workers.startWorkersIfWorth();
         assert.strictEqual(workers.isRunning(), false);
         assert.deepStrictEqual(workers.takeBatches(), []);
         await workers.waitForMessage();
     });
     it("should start workers only if the rest of the files take longer than the start-up of a worker", () => {
-        const estimate = (elapsed: number, claimedCount: number, restCount: number, maxThreads = 8) => {
-            return estimateWorkerCount({ elapsed, claimedCount, restCount, maxThreads });
+        const estimate = (elapsed: number, claimedCount: number, restCount: number, maxThreads = 8, threads = 1) => {
+            return estimateWorkerCount({ elapsed, threads, claimedCount, restCount, maxThreads });
         };
         // 20ms for 1,000 files: the rest of 1,000 files takes 20ms
         assert.strictEqual(estimate(20, 1000, 1000), 0);
@@ -481,6 +492,135 @@ describe("parallel keyword scan", () => {
         // few large files are the same as many small files
         assert.strictEqual(estimate(200, 32, 32), 2);
         assert.strictEqual(estimate(20, 0, 100), 0);
+        // three threads did the work of 60ms: the rest is 180ms of work, although it takes 60ms
+        assert.strictEqual(estimate(20, 1000, 3000, 8, 3), 1);
+    });
+    describe("files that are found while they are linted", () => {
+        // The source has no "keyword-scan-worker.js", so a worker starts only in the build
+        let build: typeof import("../src/parallel-keyword-scan.js") & typeof import("../src/index.js");
+        beforeAll(async () => {
+            build = {
+                ...(await import(new URL("../module/parallel-keyword-scan.js", import.meta.url).href)),
+                ...(await import(new URL("../module/index.js", import.meta.url).href)),
+            };
+        });
+        const createWorkers = async (maxThreads = 2) => {
+            return build.createKeywordScanWorkers({ plan: await loadPlan(), maxThreads, profile: false });
+        };
+        const collectHandedIndexes = async (workers: Awaited<ReturnType<typeof createWorkers>>) => {
+            const fileIndexes: number[] = [];
+            while (workers.isRunning()) {
+                await workers.waitForMessage();
+                for (const batch of workers.takeBatches()) {
+                    fileIndexes.push(...batch.files.map((file) => file.fileIndex));
+                }
+            }
+            return fileIndexes.sort((a, b) => a - b);
+        };
+        const executeWithThreads = async (filePathList: Iterable<string>, threads = 4) => {
+            vi.spyOn(os, "availableParallelism").mockReturnValue(threads);
+            const engine = await build.createEngine({ color: false, configFileJSON, formatter: "json" });
+            return engine.executeOnFiles({ filePathList });
+        };
+        /**
+         * Yield the files as a slow search does, so that the workers start during the search
+         */
+        const searchSlowly = function* (filePathList: readonly string[]) {
+            for (const [index, filePath] of filePathList.entries()) {
+                if (index % SEARCH_GROUP_SIZE === 0) {
+                    const end = performance.now() + 15;
+                    while (performance.now() < end);
+                }
+                yield filePath;
+            }
+        };
+        const repeatFiles = (count: number) => {
+            return Array.from({ length: count }, (_, index) => files.filePathList[index % FILE_COUNT] as string);
+        };
+        it("should start a worker during a long search, and hand the files that are added after the start", async () => {
+            const workers = await createWorkers();
+            const filePathList = files.filePathList.slice(0, SEARCH_GROUP_SIZE);
+            workers.addFoundFiles(filePathList);
+            assert.strictEqual(workers.isRunning(), false);
+            await wait(15);
+            workers.addFoundFiles(filePathList);
+            assert.strictEqual(workers.isRunning(), true);
+            // The worker reads the first files, and then it waits for more files
+            await wait(200);
+            assert.strictEqual(workers.isRunning(), true);
+            workers.completeFiles(files.filePathList);
+            assert.deepStrictEqual(await collectHandedIndexes(workers), files.secretIndexes);
+            files.filePathList.forEach((_, index) => {
+                const expected = files.secretIndexes.includes(index) ? FileScanState.Handed : FileScanState.NoMessages;
+                assert.strictEqual(workers.scanStateOf(index), expected);
+            });
+            await workers.terminate();
+        });
+        it("should end a worker that waits for files if the search finds no more file", async () => {
+            // Without a file after the start, the end of the search is the only news for the worker
+            const workers = await createWorkers();
+            const filePathList = files.filePathList.slice(0, SEARCH_GROUP_SIZE);
+            await wait(15);
+            workers.addFoundFiles(filePathList);
+            await wait(200);
+            workers.completeFiles(filePathList);
+            const handed = await collectHandedIndexes(workers);
+            assert.deepStrictEqual(
+                handed,
+                files.secretIndexes.filter((index) => index < SEARCH_GROUP_SIZE),
+            );
+            await workers.terminate();
+        });
+        it("should stop a worker that waits for files", async () => {
+            const workers = await createWorkers();
+            await wait(15);
+            workers.addFoundFiles([]);
+            assert.strictEqual(workers.isRunning(), true);
+            await workers.terminate();
+            await wait(0);
+            assert.strictEqual(workers.isRunning(), false);
+        });
+        it("should have the same results in the same order as a list", async () => {
+            const filePathList = repeatFiles(SEARCH_GROUP_SIZE * 20 + 7);
+            const serial = await executeWithThreads(filePathList, 1);
+            const parallel = await executeWithThreads(searchSlowly(filePathList));
+            assert.strictEqual(parallel.results.length, filePathList.length);
+            assert.deepStrictEqual(parallel.results, serial.results);
+            assert.strictEqual(parallel.output, serial.output);
+        });
+        it("should fail with the error of the search", async () => {
+            const search = function* () {
+                yield* searchSlowly(repeatFiles(SEARCH_GROUP_SIZE * 5));
+                throw new Error("the search failed");
+            };
+            await assert.rejects(executeWithThreads(search()), /the search failed/);
+        });
+        it("should iterate the files also for mask-result", async () => {
+            const engine = await createEngine({ color: false, configFileJSON, formatter: "mask-result" });
+            const { results } = await engine.executeOnFiles({ filePathList: new Set(files.filePathList) });
+            assert.strictEqual(results.length, FILE_COUNT);
+        });
+        it("should not add a file to the shared list that has no space for it", () => {
+            const limit = { fileCount: 3, pathBytes: 20 };
+            const list = createSharedFileList(limit);
+            assert.deepStrictEqual(
+                ["/tmp/a", "/tmp/あ", "/tmp/long-name", "/b"].map((filePath) => list.add(filePath)),
+                // No file is added after a file without space, because a worker finds a path by its index
+                [true, true, false, false],
+            );
+            assert.strictEqual(list.count(), 2);
+            const byCount = createSharedFileList({ fileCount: 1, pathBytes: 100 });
+            assert.deepStrictEqual([byCount.add("/a"), byCount.add("/b")], [true, false]);
+        });
+        it("should have the paths after the shared list has grown", async () => {
+            // More than the first size of the list
+            const longDir = path.join(files.dir, "d".repeat(100));
+            fs.mkdirSync(longDir);
+            const filePath = path.join(longDir, "secret.txt");
+            fs.writeFileSync(filePath, "THIS IS SECRET\n");
+            const { results } = await executeWithThreads(searchSlowly(new Array(6000).fill(filePath)));
+            assert.strictEqual(results.filter((result) => result.messages.length === 1).length, 6000);
+        });
     });
     it("should output the same results with any max number of threads", async () => {
         const execute = async (threads: number) => {
