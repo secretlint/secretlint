@@ -40,6 +40,7 @@
     "prepare": "git config --local core.hooksPath .githooks",
     "format": "oxfmt \"**/*.{js,jsx,ts,tsx,mjs,mts,cjs,cts,css}\"",
     "compare": "node examples/benchmark/compare.mjs",
+    "bench:bytes": "node examples/benchmark/bytes.mjs",
     "gen:rule": "scaffdog generate new-rule --output . --answer \"owner:$(git config user.name)\" --answer \"version:$(node -e 'console.log(require(\"./package.json\").version)')\"",
     "format:check": "oxfmt --check \"**/*.{js,jsx,ts,tsx,mjs,mts,cjs,cts,css}\"",
     "lint:code": "oxlint --type-aware --deny-warnings"
