@@ -161,6 +161,19 @@ describe("user-defined patterns of @secretlint/secretlint-rule-pattern", () => {
             "found matching internal key: 00abcdEF12",
         ]);
     });
+    it("does not report a match with a non-ASCII letter of the keyword, also if another line has the keyword", async () => {
+        // "\u212A" is the Kelvin sign: /k/iu matches it, and the keyword "key_" does not
+        const content = "key_example\n\u212AEY_5678\nkey_1234";
+        const pattern = { name: "key", patterns: ["/key_[0-9]{4}/i"] };
+        assert.deepStrictEqual(await lint({ patterns: [pattern] }, bytesSource("/a.txt", content)), [
+            "found matching key: key_1234",
+        ]);
+        // `keywords: []` is the way to find it
+        assert.deepStrictEqual(
+            await lint({ patterns: [{ ...pattern, keywords: [] }] }, bytesSource("/a.txt", content)),
+            ["found matching key: \u212AEY_5678", "found matching key: key_1234"],
+        );
+    });
     it("throws for a keyword object that is not supported, with the name of the entry", () => {
         const view = (keyword: unknown) => {
             return textView({

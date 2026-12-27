@@ -103,7 +103,7 @@ When no keyword is found, such as for `/[0-9a-f]{64}/`, the pattern runs on ever
 - `"keywords": []` runs the patterns on every file.
 - Write `keywords` only when secretlint finds none, or to give a better one. With the keywords that secretlint finds, it can check a single-line pattern only on the lines that have a keyword. With your own `keywords`, it runs the pattern on the whole file.
 - `secretlint --profile` shows a pattern that runs on every file as `<name> (no keywords)`.
-- Keywords are ASCII, so a pattern with the `i` flag can miss a match that uses a non-ASCII letter in place of a letter of the keyword. secretlint adds the `u` flag to every pattern, and with `iu`, `k` also matches the Kelvin sign `K` (U+212A) and `s` also matches the long s `ſ` (U+017F). For example, `/token=\w+/i` gets the keyword `token=`, and `to\u212Aen=abc123` (written with the Kelvin sign) is not reported, because the file does not contain `token=`. Write `"keywords": []` if a pattern should also find such text.
+- Keywords are ASCII, so a pattern with the `i` flag can miss a match that uses a non-ASCII letter in place of a letter of the keyword. secretlint adds the `u` flag to every pattern, and with `iu`, `k` also matches the Kelvin sign `K` (U+212A) and `s` also matches the long s `ſ` (U+017F). For example, `/token=\w+/i` gets the keyword `token=`, and `to\u212Aen=abc123` (written with the Kelvin sign) is not reported, because it does not contain `token=`. Another `token=` in the file does not always change this, because most patterns are checked only on the lines that have the keyword. Write `"keywords": []` if a pattern should also find such text.
 
 #### A keyword that is short or common
 
