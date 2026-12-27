@@ -360,7 +360,8 @@ const createThreads = (stats: readonly SecretLintProfilerStat[], startup: number
         executeSpans.push(span);
         lintStart = span.end;
     }
-    if (execute && execute.end > lintStart) {
+    // The time after the format is only the decision of the exit status
+    if (execute && execute.end > lintStart && executeSpans.at(-1)?.span !== "format") {
         executeSpans.push({ span: "lint", start: lintStart, end: execute.end });
     }
     const main = createThread(

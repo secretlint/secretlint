@@ -295,7 +295,7 @@ Time(ms)  File
                 stat("@node>thread-stage", "worker 1>keyword-scan", 9, 20),
                 stat("@node>thread-stage", "worker 1>wait", 1, 3),
                 stat("@node>format", undefined, 1, 5, 90),
-                stat("@node>execute", undefined, 1, 65, 30),
+                stat("@node>execute", undefined, 1, 66, 30),
                 stat("secretlint>cli", undefined, 1, 90, 10),
             ],
             { startup: 10, peakMemory: 1, cores: 3, cpuTime: 100 },
@@ -321,6 +321,7 @@ Time(ms)  File
             Object.values(durations).reduce((total, duration) => total + duration, 0),
             300,
         );
+        assert.deepStrictEqual(report.threads[0]?.timeline.at(-1), { span: "format", start: 90, end: 95 });
         const scan = report.coreTime.find(({ stage }) => stage === "keyword-scan");
         assert.deepStrictEqual(scan, { stage: "keyword-scan", duration: 45, percent: 15, nsPerByte: 22.5 });
         const output = formatProfileReport(report, { cwd: "/cwd", pathSeparator: "/" });
