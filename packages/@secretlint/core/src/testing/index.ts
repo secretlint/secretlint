@@ -15,6 +15,7 @@ import type {
     SecretLintRulePresetCreator,
 } from "@secretlint/types";
 import { createGuardTable, isGuardMetInText, keywordGuardKey, parseKeywordObject } from "../helper/keyword-guard.js";
+import { toAsciiLowerCase } from "../helper/normalize-keyword.js";
 import { lintSource } from "../index.js";
 import { getLintPlan, getPlanView } from "../LintPlan.js";
 import { getBuiltinRule } from "../builtin/index.js";
@@ -203,13 +204,7 @@ type GuardedKeywordOfRule = {
     planKey: string;
     isMet: (text: string, start: number) => boolean;
 };
-const planKeyOf = (keyword: string, guardKey: string): string => JSON.stringify([keyword.toLowerCase(), guardKey]);
-/**
- * Lower-case only the ASCII letters, as the keyword matcher does.
- * `String#toLowerCase` can change the length of the text, such as for "İ" (U+0130), and then an index
- * of the result is not an index of the content.
- */
-const toAsciiLowerCase = (text: string): string => text.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+const planKeyOf = (keyword: string, guardKey: string): string => JSON.stringify([toAsciiLowerCase(keyword), guardKey]);
 /**
  * Which guarded keywords the test cases of a snapshot directory have a secret for
  */
@@ -270,7 +265,7 @@ const recordGuardUse = (
         if (entry.met) {
             continue;
         }
-        const keyword = guarded.keyword.toLowerCase();
+        const keyword = toAsciiLowerCase(guarded.keyword);
         entry.met = (messagesOfRule.get(guarded.ruleId) ?? []).some((message) => {
             const from = content.lastIndexOf("\n", message.range[0] - 1) + 1;
             const nextLineFeed = content.indexOf("\n", Math.max(message.range[1] - 1, message.range[0]));
@@ -445,7 +440,7 @@ const assertGuards = (
             const from = guarded.scope === "line" ? content.lastIndexOf("\n", message.range[0] - 1) + 1 : 0;
             const nextLineFeed = content.indexOf("\n", Math.max(message.range[1] - 1, message.range[0]));
             const to = guarded.scope === "line" && nextLineFeed >= 0 ? nextLineFeed : content.length;
-            const keyword = guarded.keyword.toLowerCase();
+            const keyword = toAsciiLowerCase(guarded.keyword);
             const places: number[] = [];
             let isMetSomewhere = false;
             for (let index = lowerContent.indexOf(keyword, from); index >= 0 && index < to;) {

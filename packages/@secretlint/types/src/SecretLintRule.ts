@@ -63,12 +63,12 @@ type SecretLintRuleCreatorBase = {
          * at least one of the keywords. Secretlint scans the content once for the keywords of all rules,
          * so a rule does not need to run its regular expressions on files that can not contain its secrets.
          *
-         * - Keywords are matched ASCII case-insensitively.
+         * - A keyword can have any character. The case is ignored only for ASCII letters.
          * - Every match the rule can report must contain one of the keywords. Otherwise the rule misses it.
          *   For example, `/ghp_[A-Za-z0-9]{36}/` can use `["ghp_"]`.
          * - Do not define keywords if the rule can report without a fixed string,
          *   for example a rule that checks the file name or uses a pattern from the options.
-         * - Empty keywords and non-ASCII keywords disable the pre-filter for the rule.
+         * - Empty keywords, and a keyword with U+FFFD or a lone surrogate, disable the pre-filter for the rule.
          * - Keywords are checked only for text content. The rule's handlers are always called for binary content,
          *   if the rule supports it.
          *
@@ -223,10 +223,10 @@ export type SecretLintRulePattern<
      * Keywords for pre-filtering.
      * Secretlint runs the pattern only when the content contains at least one of the keywords.
      *
-     * - Keywords are always matched ASCII case-insensitively.
+     * - A keyword can have any character. The case is always ignored for ASCII letters, and only for them.
      * - Every match of the pattern must contain one of the keywords.
      *   If `scope` is "line", the line of the match must contain one of the keywords.
-     * - Empty keywords and non-ASCII keywords disable the pre-filter for the pattern.
+     * - Empty keywords, and a keyword with U+FFFD or a lone surrogate, disable the pre-filter for the pattern.
      * - An item can be a keyword with a guard. See {@link SecretLintRulePatternKeyword}.
      *
      * Default: undefined (the pattern runs for all content)

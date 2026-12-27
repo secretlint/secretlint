@@ -124,12 +124,12 @@ const assignGroups = (entries: readonly (readonly Half[])[], idCount: number): M
 const hashOf = (word: number): number => Math.imul(word, HASH_MULTIPLIER) >>> HASH_SHIFT;
 
 /**
- * Create the tables for the keywords. The keywords are ASCII, in any case.
+ * Create the tables for the keywords. A keyword is its UTF-8 bytes, with ASCII letters in any case.
  * It returns undefined if the tables can not narrow down the places: a keyword is too short,
  * or the platform is big-endian, where the bytes of a word are in the other order.
  */
 export const createKeywordPrefilter = (
-    keywords: readonly string[],
+    keywords: readonly Uint8Array[],
     guards: readonly (KeywordGuard | undefined)[],
 ): KeywordPrefilter | undefined => {
     if (!isLittleEndian) {
@@ -146,7 +146,7 @@ export const createKeywordPrefilter = (
         return { low, high, id, share: shareOf(low) * shareOf(high) };
     };
     for (let index = 0; index < keywords.length; index++) {
-        const keyword = keywords[index] as string;
+        const keyword = keywords[index] as Uint8Array;
         const guard = guards[index];
         const guardBytes = guard
             ? [...new Set(Array.from(guard.chars, (char) => char.charCodeAt(0) & FOLD_BYTE))]
@@ -157,7 +157,7 @@ export const createKeywordPrefilter = (
                 return undefined;
             }
             if (place < keyword.length) {
-                return [keyword.charCodeAt(place) & FOLD_BYTE];
+                return [(keyword[place] as number) & FOLD_BYTE];
             }
             return guard && place < keyword.length + guard.min ? guardBytes : undefined;
         };

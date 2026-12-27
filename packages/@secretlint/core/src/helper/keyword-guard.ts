@@ -14,6 +14,8 @@
  *
  * This module has no dependency, because the core also runs in browsers.
  */
+import { normalizeKeyword } from "./normalize-keyword.js";
+
 const ASCII_SIZE = 128;
 /**
  * The scan reads at most this number of characters after a keyword
@@ -234,8 +236,8 @@ A keyword with a guard is written as { keyword: "00", after: "[A-Za-z0-9_-]{40,}
         );
     }
     const { keyword, after } = item as { keyword?: unknown; after?: unknown };
-    if (typeof keyword !== "string" || keyword.length === 0 || !isAscii(keyword)) {
-        return fail("`keyword` should be a non-empty ASCII string.");
+    if (typeof keyword !== "string" || normalizeKeyword(keyword) === undefined) {
+        return fail("`keyword` should be a non-empty string without U+FFFD and lone surrogates.");
     }
     if (after === undefined) {
         return fail(

@@ -8,10 +8,28 @@
  * Google Code Search (https://swtch.com/~rsc/regexp/regexp4.html) and `regex_syntax::hir::literal` of Rust.
  */
 
+import { normalizeKeyword } from "./normalize-keyword.js";
+
 /**
- * A keyword shorter than this is not used, because it is found in most files and makes the scan report many positions.
+ * A keyword with fewer UTF-8 bytes than this is not used, because it is found in most files and makes the scan report many positions.
  */
 const MIN_KEYWORD_LENGTH = 3;
+const textEncoder = new TextEncoder();
+/**
+ * A character that can match another character with the "i" flag, such as "é" and "É"
+ */
+const CASED_CHARACTER = /[\p{Changes_When_Casemapped}\p{Changes_When_Casefolded}]/u;
+/**
+ * Return the part of the keyword for a character of the regular expression,
+ * or undefined if a match can have another character there, or no keyword can have it.
+ */
+const toKeywordCharacter = (char: string, ignoreCase: boolean): string | undefined => {
+    if (ignoreCase && char.charCodeAt(0) >= 128 && CASED_CHARACTER.test(char)) {
+        return undefined;
+    }
+    // The keyword matcher ignores the case of ASCII letters
+    return ignoreCase ? normalizeKeyword(char) : normalizeKeyword(char) && char;
+};
 
 /**
  * A set of keywords: the content contains at least one of them.
@@ -23,13 +41,22 @@ class UnsupportedSyntax extends Error {}
 type Parser = {
     readonly source: string;
     readonly ignoreCase: boolean;
+    /**
+     * With the "u" flag, a character is a code point. Without it, a character is a UTF-16 code unit
+     */
+    readonly isUnicode: boolean;
     index: number;
 };
 
+/**
+ * The number of the UTF-8 bytes of the keyword: a character that is not ASCII is two to four of them,
+ * and it is as rare in most files as two to four ASCII characters
+ */
+const lengthOf = (keyword: string): number => textEncoder.encode(keyword).length;
 const scoreOf = (set: KeywordSet): number => {
     let min = Infinity;
     for (const keyword of set) {
-        min = Math.min(min, keyword.length);
+        min = Math.min(min, lengthOf(keyword));
     }
     return min;
 };
@@ -234,16 +261,17 @@ const parseSequence = (parser: Parser): KeywordSet[] => {
         } else if (char === "?" || char === "*" || char === "+" || char === "{" || char === "}" || char === "]") {
             throw new UnsupportedSyntax();
         } else {
-            parser.index++;
-            atom = { kind: "char", char };
+            const literal = parser.isUnicode ? String.fromCodePoint(source.codePointAt(parser.index) as number) : char;
+            parser.index += literal.length;
+            atom = { kind: "char", char: literal };
         }
         const min = parseQuantifier(parser);
         if (atom.kind === "char") {
-            // Keywords are ASCII only
-            if (atom.char.charCodeAt(0) >= 128 || min === 0) {
+            const keywordCharacter = toKeywordCharacter(atom.char, ignoreCase);
+            if (keywordCharacter === undefined || min === 0) {
                 endRun();
             } else {
-                run += ignoreCase ? atom.char.toLowerCase() : atom.char;
+                run += keywordCharacter;
                 if (min !== undefined) {
                     // "a+" contains "a", but the next character may not follow it
                     endRun();
@@ -267,7 +295,7 @@ const parseSequence = (parser: Parser): KeywordSet[] => {
 
 /**
  * Return keywords that every match of the regular expression contains, or `undefined` if no keyword is found.
- * The keywords are ASCII, and lower-cased if the regular expression has the "i" flag.
+ * ASCII letters of the keywords are lower-cased if the regular expression has the "i" flag.
  * At least one of the keywords is in the content when the regular expression matches it,
  * except for a match of the "i" flag with a non-ASCII character that folds to an ASCII letter, such as "K" for "k".
  */
@@ -275,7 +303,12 @@ export const extractKeywords = (regex: RegExp): string[] | undefined => {
     if (regex.flags.includes("v")) {
         return undefined;
     }
-    const parser: Parser = { source: regex.source, ignoreCase: regex.flags.includes("i"), index: 0 };
+    const parser: Parser = {
+        source: regex.source,
+        ignoreCase: regex.flags.includes("i"),
+        isUnicode: regex.flags.includes("u"),
+        index: 0,
+    };
     try {
         const alternatives = parseAlternatives(parser);
         if (parser.index !== regex.source.length) {

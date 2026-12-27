@@ -379,7 +379,7 @@ type Options = { enableIDScan?: boolean };
 
 `@secretlint/tester` checks `keywords` and `scope` of your patterns: it fails if the result differs from running the patterns on the whole content.
 
-Keywords are matched ASCII case-insensitively. If the prefix of a secret is short or common, such as `00` or `SK`, the keyword is in most files and the pattern runs for many lines.
+A keyword can have any character, and the case is ignored only for ASCII letters. If the prefix of a secret is short or common, such as `00` or `SK`, the keyword is in most files and the pattern runs for many lines.
 For such a keyword, write the characters that follow it in the secret as a guard: `{ keyword, after }`. Secretlint finds the keyword only where the guard is met, while it scans for the keywords.
 
 ```ts

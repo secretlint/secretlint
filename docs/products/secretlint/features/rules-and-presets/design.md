@@ -102,17 +102,20 @@ The snapshot runner of `@secretlint/core/testing` compares the result with the r
 
 #### Finding keywords in a pattern
 
-`extractKeywords(regex)` returns strings that every match of `regex` must contain, or `undefined`. It reads `regex.source` from the start and keeps runs of ASCII characters that every match consumes one after another:
+`extractKeywords(regex)` returns strings that every match of `regex` must contain, or `undefined`. It reads `regex.source` from the start and keeps runs of characters that every match consumes one after another:
 
-- A literal character or an escaped punctuation character (such as `\.` or `\/`) adds to the current run. The flag `i` lower-cases it, because the keyword matcher is ASCII case-insensitive.
-- A character class, `.`, `^`, `$`, `\d`, `\w`, `\s`, `\b`, an escape such as `\x41` or `\u0041`, a back reference, and a non-ASCII character end the current run.
+- A literal character or an escaped punctuation character (such as `\.` or `\/`) adds to the current run. The flag `i` lower-cases an ASCII letter, because the keyword matcher ignores the case of ASCII letters.
+- A character class, `.`, `^`, `$`, `\d`, `\w`, `\s`, `\b`, an escape such as `\x41` or `\u0041`, and a back reference end the current run.
+- With the flag `i`, a non-ASCII character that has another case ends the current run, because the keyword matcher does not ignore its case: `/é/i` also matches `É`. A character without a case, such as `あ`, adds to the run.
+- With the flag `u`, a character is a code point, so a quantifier after `🔑` is for the whole character. A lone surrogate and U+FFFD end the current run, because a keyword can not have them.
 - A character with `?`, `*`, or `{0,...}` is optional, so it is dropped and the run ends. A character with `+` or `{n,...}` (`n` >= 1) is kept, and the run ends.
 - A group that every match passes (no quantifier, or a quantifier with a minimum of 1 or more) gives the union of the best run of each alternative, when every alternative has one. A positive lookahead and lookbehind count as groups, because their text must be in the content. A negative lookaround ends the run.
 - `|` at the top level makes the result the union of the best run of each alternative, and `undefined` when one alternative has none.
 - Any syntax that it does not know, such as the flag `v` or a group with modifiers, gives `undefined`.
 
-A run shorter than 3 characters is not used, because a short keyword is found in most files and makes the scan report many positions.
-Of the runs, the one whose shortest keyword is the longest is used.
+A run shorter than 3 bytes in UTF-8 is not used, because a short keyword is found in most files and makes the scan report many positions.
+The length is in bytes, because a character that is not ASCII is less common in most files than one ASCII character: `鍵` alone is 3 bytes, and it is used.
+Of the runs, the one whose shortest keyword is the longest in bytes is used.
 
 A prototype was checked against the 38 patterns of the built-in rules: it found keywords for all of them, 24 were the same as the keywords that the rules declare, and the others were shorter (for example `http` for `http://`). On the 142 inputs of the snapshot tests, no match was in a file without one of the found keywords. 12,852 random patterns with random texts had no such match either. These checks do not prove it, so the extraction is conservative and is tested with the built-in rules.
 
@@ -129,7 +132,7 @@ An item of `keywords` of a pattern is a string or a keyword object `{ keyword, a
 }
 ```
 
-`keyword` is a keyword, with the same rules as an item that is a string: ASCII, no character has a special meaning, and it is matched without the case of ASCII letters.
+`keyword` is a keyword, with the same rules as an item that is a string: it can have any character, no character has a special meaning, and it is matched without the case of ASCII letters.
 `after` is the guard. It has two parts, in this order:
 
 | Part  | Syntax                                                                                                                                  | Example                     |
@@ -156,7 +159,7 @@ It is an object, and not a new syntax in the string, because the meaning of a st
 `@secretlint/core` reads the items when it makes the lint plan, and reads `after` with a small parser of its own (`src/helper/keyword-guard.ts`). The parser has no dependency, because the core also runs in browsers.
 
 - The parser returns the characters of the set and `n`. The characters are sorted, so `[a-z0-9]{32,}` and `[0-9a-z]{32,}` are the same guard, and two patterns that declare them for the same keyword share one entry of the keyword matcher.
-- For an object that is not a guarded keyword, making the plan throws an error with the rule id and the item: `keyword` or `after` is not a string, the object has another property, a character is not ASCII, the set starts with `^`, the count is `{n}`, `{n,m}`, `+`, `*`, `?`, 0, or over 255, the set has `\w` or `\d`, the set has a character twice, a range is not in order, or `after` has anything else. The error for a form that has a supported form with the same meaning, such as `{40}`, `+`, and `\d`, gives that form. So a guard that a newer core supports is never read in another way, and a condition such as what is before the keyword can be added later as a property with a new name.
+- For an object that is not a guarded keyword, making the plan throws an error with the rule id and the item: `keyword` or `after` is not a string, the object has another property, `keyword` is empty or has U+FFFD or a lone surrogate, `after` has a character that is not ASCII, the set starts with `^`, the count is `{n}`, `{n,m}`, `+`, `*`, `?`, 0, or over 255, the set has `\w` or `\d`, the set has a character twice, a range is not in order, or `after` has anything else. The error for a form that has a supported form with the same meaning, such as `{40}`, `+`, and `\d`, gives that form. So a guard that a newer core supports is never read in another way, and a condition such as what is before the keyword can be added later as a property with a new name.
 - A keyword is lower-cased and matched without the case of ASCII letters, as a string and as `keyword` of an object. The keyword matcher has no case-sensitive keyword any more. gitleaks, Betterleaks, and TruffleHog also lower-case their keywords and the content, and have no option for it ([gitleaks detect.go](https://raw.githubusercontent.com/gitleaks/gitleaks/master/detect/detect.go), [TruffleHog ahocorasickcore.go](https://raw.githubusercontent.com/trufflesecurity/trufflehog/main/pkg/engine/ahocorasick/ahocorasickcore.go)).
 - The parser returns the set as written, and the scan compares the content with it as it is: `[a-f0-9]` is not met by `A`. A rule whose regular expression has the `i` flag writes both cases in the set, as `[A-Fa-f0-9]`. A set that is too narrow fails the tests when a test case has such a key.
 - `after` is required. `{ keyword: "SG." }` is an error, because it would be a second way to write `"SG."`.
@@ -176,7 +179,7 @@ How the scan checks a guard is in the Design of [Secret scanning](../secret-scan
 
 No built-in rule declares a guarded keyword at first. The keywords of the built-in rules are long, and a guard changed nothing for them in the measurement. The first use is a rule for a key with a short prefix.
 
-`keywords` of an entry of the options of `@secretlint/secretlint-rule-pattern` gets the same items, for the patterns that a user writes. `src/builtin/rules/pattern/user-patterns.ts` passes them to the patterns of the plan, so they are read by the same code. When an entry has no `keywords`, the keywords that `extractKeywords()` takes from the regular expression have no guard. It does not use a run shorter than 3 characters, so a pattern with a short prefix gets a keyword only if the user writes one.
+`keywords` of an entry of the options of `@secretlint/secretlint-rule-pattern` gets the same items, for the patterns that a user writes. `src/builtin/rules/pattern/user-patterns.ts` passes them to the patterns of the plan, so they are read by the same code. When an entry has no `keywords`, the keywords that `extractKeywords()` takes from the regular expression have no guard. It does not use a run shorter than 3 bytes, so a pattern with a short prefix gets a keyword only if the user writes one.
 
 ### Finding candidates for built-in rules
 
@@ -335,7 +338,8 @@ Because `--init` writes the recommended preset without the preset package, the d
 - **Patterns from a function of the rule:** The rule would return its patterns from a function of the options. It was not chosen, because a rule states what it finds as data and the core runs it. The pattern rule is the only rule whose patterns come from the configuration, so the core owns this one conversion.
 - **A new property of the configuration file for user-defined patterns:** Patterns could be written at the top level of the configuration file instead of the options of a rule. It was not chosen now, because existing configurations name the rule, and the messages have its rule id. It can be added later on top of the same conversion.
 - **Only the keywords that the user writes:** The core would not find keywords in a pattern. It was not chosen, because the existing configurations have no `keywords`, and they would still run on every file.
-- **Keywords for the non-ASCII letters that fold to an ASCII letter:** With the flag `i`, the core could add the Kelvin sign and the long s to the keywords that have `k` or `s`. It was not chosen: the keyword matcher is ASCII only, the number of keywords would grow with each `k` and `s`, and Secretlint prefers no false positive to no false negative.
+- **Keywords for the non-ASCII letters that fold to an ASCII letter:** With the flag `i`, the core could add the Kelvin sign and the long s to the keywords that have `k` or `s`. It was not chosen: the Kelvin sign and `k` are different characters, the number of keywords would grow with each `k` and `s`, and Secretlint prefers no false positive to no false negative. A user who wants to find them writes such a keyword.
+- **Ignoring the case of all letters in keywords:** `é` would find `É`. It was not chosen: the length of a character in UTF-8 can change with its case, one character can have more than one counterpart, such as `k`, `K`, and the Kelvin sign, and it depends on the version of Unicode. A rule that needs both cases writes both keywords.
 
 - **A guard that the core takes from the regular expression of the pattern:** The rule would declare only keywords, and the core would read what follows the keyword from `pattern`. Betterleaks infers its guard from the regular expression in this way ([assignment_guard.go](https://raw.githubusercontent.com/betterleaks/betterleaks/main/scan/assignment_guard.go)). A prototype did this for the measurement. It was not chosen by the maintainer: whether a guard is found depends on how the regular expression is written, such as a lookbehind before the keyword or a group after it, and the prototype found no guard for 21 keywords of the built-in rules for this reason. The rule author also can not see which guard is used. A guard that the rule states is data that can be read, tested, and shown in the profile.
 - **A new syntax in the strings of `keywords`:** A string of `keywords` with a set and a count, such as `00[A-Za-z0-9_-]{40}`, would be read as a guarded keyword. It was not chosen, because it changes the meaning of an existing property: a keyword such as `mongodb+srv://` or `[default]` is a valid keyword today, and it would need an escape.

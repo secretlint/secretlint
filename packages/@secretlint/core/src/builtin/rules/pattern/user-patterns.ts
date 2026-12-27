@@ -11,7 +11,7 @@ import picomatch from "picomatch";
 import { basename } from "../../path-util.js";
 import { extractKeywords } from "../../../helper/extract-keywords.js";
 import { matchesInLine } from "../../../helper/matches-in-line.js";
-import { normalizeKeyword } from "../../../helper/keyword-matcher.js";
+import { normalizeKeyword } from "../../../helper/normalize-keyword.js";
 import { parseKeywordObject } from "../../../helper/keyword-guard.js";
 
 /**
@@ -65,7 +65,8 @@ export type PatternType = {
     filePathGlobs?: string[];
     allows?: string[];
     /**
-     * Keywords for pre-filtering: the patterns run only on a file that contains one of them (ASCII case-insensitive).
+     * Keywords for pre-filtering: the patterns run only on a file that contains one of them.
+     * The case is ignored only for ASCII letters.
      * Every match of the patterns must contain one of the keywords.
      * If it is not set, secretlint finds keywords in the patterns. `[]` runs the patterns on every file.
      * An item can be a keyword with a guard, for a keyword that is short or common:
@@ -138,7 +139,8 @@ ${error instanceof Error ? error.message : String(error)}`,
         // check the keyword in the same way as the keyword matcher. The matcher lower-cases it later.
         if (normalizeKeyword(keyword) === undefined) {
             throw new Error(
-                `Pattern "${entry.name}" has a keyword that is not a non-empty ASCII string or a keyword with a guard: ${JSON.stringify(keyword)}`,
+                `Pattern "${entry.name}" has a keyword that is not supported: ${JSON.stringify(keyword)}
+A keyword is a non-empty string without U+FFFD and lone surrogates, or a keyword with a guard.`,
             );
         }
         return keyword as string;

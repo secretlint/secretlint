@@ -81,7 +81,7 @@ describe("keyword-guard", () => {
         it("throws on an object that is not a keyword with a guard", () => {
             assert.throws(() => parseKeywordObject({ keyword: "SK" }), /`after` is required.*the string "SK"/s);
             assert.throws(() => parseKeywordObject({ after: "[a-z]{4,}" }), /`keyword` should be/);
-            assert.throws(() => parseKeywordObject({ keyword: "キー", after: "[a-z]{4,}" }), /`keyword` should be/);
+            assert.throws(() => parseKeywordObject({ keyword: "\ufffd", after: "[a-z]{4,}" }), /`keyword` should be/);
             assert.throws(
                 () => parseKeywordObject({ keyword: "SK", after: ["[a-z]{4,}"] }),
                 /`after` should be a string/,

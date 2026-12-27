@@ -20,7 +20,8 @@ import type {
 } from "@secretlint/types";
 import { secretLintProfiler } from "@secretlint/profiler";
 import debug0 from "debug";
-import { getKeywordMatcher, type KeywordMatcher, normalizeKeyword } from "./helper/keyword-matcher.js";
+import { getKeywordMatcher, type KeywordMatcher } from "./helper/keyword-matcher.js";
+import { normalizeKeyword, toAsciiLowerCase } from "./helper/normalize-keyword.js";
 import { type KeywordGuard, keywordGuardKey, parseKeywordObject } from "./helper/keyword-guard.js";
 import { createKeywordScanPlan, type KeywordScanPlan } from "./keyword-scan.js";
 import type { AllowMessage } from "./messages/filter-message-id.js";
@@ -244,7 +245,7 @@ const normalizePatternKeywords = (ruleId: string, keywords: unknown): PlanKeywor
         if (typeof item === "object" && item !== null) {
             try {
                 const guarded = parseKeywordObject(item);
-                return { keyword: guarded.keyword.toLowerCase(), guard: guarded.guard, after: guarded.after };
+                return { keyword: toAsciiLowerCase(guarded.keyword), guard: guarded.guard, after: guarded.after };
             } catch (error) {
                 // The message has the reason, because a CLI shows only the message. `cause` is the error of the parser
                 throw new Error(

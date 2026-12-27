@@ -3,10 +3,13 @@
  *
  * This is the Aho-Corasick algorithm.
  * Keywords are always matched ASCII case-insensitively: "a-z" and "A-Z" are the same character.
+ * Any other character is matched as it is written.
  * A keyword can have a guard: a set of ASCII characters and a least count of them after the keyword.
  * The guard is checked in the scan loop, and a place whose guard is not met is not recorded.
- * Non-ASCII characters never match a keyword character.
- * Keywords are ASCII only, so scanning the UTF-8 bytes finds the same keywords as scanning the decoded text.
+ *
+ * The automaton reads UTF-8 bytes, and a character that is not ASCII is two to four of them.
+ * For a string, each character is read as its UTF-8 bytes, so a scan of the bytes and a scan of the decoded text
+ * find the same keywords.
  *
  * Rules declare keywords, and the core scans the content once for all keywords of all rules
  * instead of running each rule's regular expressions over the whole content.
@@ -21,6 +24,7 @@ import {
 } from "./keyword-guard.js";
 import { lazy } from "./lazy.js";
 import { createKeywordPrefilter, findCandidateWords, type KeywordPrefilter } from "./keyword-prefilter.js";
+import { toAsciiLowerCase } from "./normalize-keyword.js";
 
 /**
  * The result of a scan. It is not changed after the scan.
@@ -31,7 +35,7 @@ export type KeywordHits = {
      */
     readonly found: Readonly<Uint8Array>;
     /**
-     * Pairs of [state, index]. `index` is the index of the last character of a keyword in the input.
+     * Pairs of [state, index]. `index` is the index of the last code unit or byte of a keyword in the input.
      * `matcher.keywordsOfState(state)` returns the keywords that end at the index.
      * `state` is an id for a set of keywords. It is not always a state of the automaton.
      * Pairs are sorted by the index.
@@ -90,6 +94,7 @@ const INITIAL_POSITIONS_SIZE = 64;
  */
 const PREFILTER_MIN_BYTES = 8 * 1024 * 1024;
 const WORD_SIZE = 4;
+const textEncoder = new TextEncoder();
 /**
  * The number of the words that the prefilter reads at once
  */
@@ -111,22 +116,6 @@ const PREFILTER_PAUSE_BYTES = 32 * 1024 * 1024;
  * While the matcher counts, one of this number of inputs is read without the prefilter, and stands for all of them
  */
 const GUARD_COUNT_SAMPLE_INTERVAL = 32;
-
-/**
- * Normalize a keyword for matching.
- * Return `undefined` if the keyword can not be matched by {@link KeywordMatcher}.
- */
-export const normalizeKeyword = (keyword: unknown): string | undefined => {
-    if (typeof keyword !== "string" || keyword.length === 0) {
-        return undefined;
-    }
-    for (let i = 0; i < keyword.length; i++) {
-        if (keyword.charCodeAt(i) >= ASCII_SIZE) {
-            return undefined;
-        }
-    }
-    return keyword.toLowerCase();
-};
 
 /**
  * Read bytes from `start` until the automaton gets to a state with an output, and return the index of that byte.
@@ -246,7 +235,7 @@ const scanCandidate = (
 
 /**
  * Create a matcher for the keywords.
- * Keywords should be lower-cased by {@link normalizeKeyword}.
+ * Keywords should be normalized by `normalizeKeyword()`.
  * If `guards[i]` is defined, `keywords[i]` is found only where the guard is met.
  */
 export const createKeywordMatcher = (
@@ -260,19 +249,18 @@ export const createKeywordMatcher = (
         prefilterMinBytes?: number;
     } = {},
 ): KeywordMatcher => {
-    const trieKeywords = keywords.map((keyword) => keyword.toLowerCase());
+    const trieKeywords = keywords.map((keyword) => textEncoder.encode(toAsciiLowerCase(keyword)));
     // Map each byte to a small character class. 0 means "not used by any keyword".
-    // Non-ASCII bytes are always 0.
     const charClass = new Uint8Array(BYTE_SIZE);
     let classCount = 1;
     for (const keyword of trieKeywords) {
-        for (let i = 0; i < keyword.length; i++) {
-            const code = keyword.charCodeAt(i);
-            if (charClass[code] === 0) {
-                charClass[code] = classCount++;
+        for (const byte of keyword) {
+            if (charClass[byte] === 0) {
+                charClass[byte] = classCount++;
             }
         }
     }
+    const hasNonAsciiKeyword = charClass.subarray(ASCII_SIZE).some((cls) => cls !== 0);
     // keywords are lower-cased, so map upper-case letters to the same class
     for (let code = 0x41; code <= 0x5a; code++) {
         charClass[code] = charClass[code + 0x20] ?? 0;
@@ -282,8 +270,8 @@ export const createKeywordMatcher = (
     const trieOutputs: number[][] = [[]];
     trieKeywords.forEach((keyword, keywordIndex) => {
         let state = 0;
-        for (let i = 0; i < keyword.length; i++) {
-            const cls = charClass[keyword.charCodeAt(i)] ?? 0;
+        for (const byte of keyword) {
+            const cls = charClass[byte] ?? 0;
             const stateChildren = children[state] as Int32Array;
             let next = stateChildren[cls] ?? -1;
             if (next < 0) {
@@ -438,7 +426,7 @@ export const createKeywordMatcher = (
         return id;
     };
     /**
-     * `depths[offset of a state]` is the number of the characters that match in the state
+     * `depths[offset of a state]` is the number of the bytes that match in the state
      */
     const createDepths = (): Int32Array => {
         const depths = new Int32Array(transitions.length);
@@ -670,6 +658,28 @@ export const createKeywordMatcher = (
             scanRange(bytes, (starts[lane] as number) + stepCount, ends[lane] as number, offsets[lane] as number, lane);
         }
     };
+    /**
+     * Read a character that is not ASCII as its UTF-8 bytes, and return the offset of the last state.
+     * A keyword ends at the end of a character, so only the last state can have an output
+     */
+    const readNonAscii = (codePoint: number, startOffset: number): number => {
+        const read = (offset: number, byte: number): number => {
+            return transitions[offset + (charClass[byte] as number)] as number;
+        };
+        let offset = startOffset;
+        if (codePoint < 0x800) {
+            offset = read(offset, 0xc0 | (codePoint >> 6));
+        } else {
+            if (codePoint < 0x10000) {
+                offset = read(offset, 0xe0 | (codePoint >> 12));
+            } else {
+                offset = read(offset, 0xf0 | (codePoint >> 18));
+                offset = read(offset, 0x80 | ((codePoint >> 12) & 0x3f));
+            }
+            offset = read(offset, 0x80 | ((codePoint >> 6) & 0x3f));
+        }
+        return read(offset, 0x80 | (codePoint & 0x3f));
+    };
     const scanText = (text: string, start: number): void => {
         // Local variables: the loop does not read the variables of the closure
         const table = transitions;
@@ -678,7 +688,20 @@ export const createKeywordMatcher = (
         let offset = 0;
         for (let i = start, length = text.length; i < length; i++) {
             const code = text.charCodeAt(i);
-            offset = table[(offset + (code < ASCII_SIZE ? (classes[code] as number) : 0)) | 0] as number;
+            if (code < ASCII_SIZE) {
+                offset = table[(offset + (classes[code] as number)) | 0] as number;
+            } else if (!hasNonAsciiKeyword) {
+                // The first state: no keyword has the character
+                offset = 0;
+                continue;
+            } else {
+                const codePoint = text.codePointAt(i) as number;
+                offset = readNonAscii(codePoint, offset);
+                if (codePoint > 0xffff) {
+                    // The index of the hit is the last code unit of the character
+                    i++;
+                }
+            }
             if (offset >= outputStart) {
                 recordHit(text, offset, i, 0);
             }

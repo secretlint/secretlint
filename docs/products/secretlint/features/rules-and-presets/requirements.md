@@ -373,9 +373,9 @@ Secretlint reads the option and decides whether the pattern is a part of the lin
 Secretlint reads these options as patterns, in the same way as the patterns that the built-in rules declare: the patterns are data, and Secretlint runs them.
 
 - An entry without `patterns`, `pattern`, and `filePathGlobs` is not allowed, as before. When the options have no entry, the rule is not a part of the lint: it adds no keyword, and no file runs it.
-- An entry may have `keywords`, a list of ASCII strings. The pattern runs only on a file that contains one of them, matched ASCII case-insensitively. Every match of the pattern must contain one of the keywords; a match without one is not reported. A non-ASCII or empty keyword is an error. `keywords: []` runs the pattern on every file.
+- An entry may have `keywords`, a list of strings. The pattern runs only on a file that contains one of them. A keyword can have any character, such as `パスワード`, and the case is ignored only for ASCII letters. Every match of the pattern must contain one of the keywords; a match without one is not reported. An empty keyword is an error, and so is a keyword with U+FFFD or a lone surrogate, which do not stand for a character of the file. `keywords: []` runs the pattern on every file.
 - When an entry has no `keywords`, Secretlint finds strings that every match of a pattern must contain, and uses them as the keywords of that pattern. It only uses a string when it is sure: when a pattern has a part that it does not understand, the pattern has no keywords and runs on every file, as before.
-- The keywords are found only in the ASCII letters of a pattern. A pattern with the flag `i` also matches some non-ASCII letters that fold to an ASCII letter, such as the Kelvin sign (U+212A) for `k`. Such a match is not reported when the file has no keyword in ASCII. When Secretlint checks a pattern only on the lines that have a keyword, it is not reported when its line has no keyword in ASCII, also if another line has one. Secretlint is a linter and prefers no false positive to no false negative, so this is accepted.
+- A keyword finds only the characters that it is written with. A pattern with the flag `i` also matches some non-ASCII letters that fold to an ASCII letter, such as the Kelvin sign (U+212A) for `k`. Such a match is not reported when the file has no keyword in ASCII. When Secretlint checks a pattern only on the lines that have a keyword, it is not reported when its line has no keyword in ASCII, also if another line has one. Secretlint is a linter and prefers no false positive to no false negative, so this is accepted. A user who wants to find such a match writes the keyword with that letter in `keywords`.
 - An entry with only `filePathGlobs` reports a file whose path matches, without keywords and without matching its content.
 - The rule id, the message ID `PATTERN`, the message, `allows`, and `filePathGlobs` of an entry keep their meaning.
 - `--profile` shows each pattern of the rule by its name, and ` (no keywords)` after the name of a pattern that runs on every file.
@@ -435,11 +435,11 @@ When the value of the option that a condition names is set and is not `true` or 
 
 ##### A keyword of a user-defined pattern is not valid
 
-When `keywords` of an entry of `@secretlint/secretlint-rule-pattern` is not a list of non-empty ASCII strings and guarded keywords, Secretlint stops with an error that names the entry, and no file is linted.
+When `keywords` of an entry of `@secretlint/secretlint-rule-pattern` is not a list of guarded keywords and non-empty strings without U+FFFD and lone surrogates, Secretlint stops with an error that names the entry, and no file is linted.
 
 ##### A guarded keyword is not supported
 
-When an item of the keywords is an object, and it does not have a keyword and a guard as strings, has another property, has a character that is not ASCII, or has a guard that the syntax does not support, Secretlint stops with an error that names the rule and the item, and no file is linted.
+When an item of the keywords is an object, and it does not have a keyword and a guard as strings, has another property, has a keyword that is not valid as a string of the keywords, or has a guard that the syntax does not support, Secretlint stops with an error that names the rule and the item, and no file is linted.
 A count that the guard does not check as written, such as `{40}` or `{32,40}`, is an error, and the message says to write `{40,}` or `{32,}`.
 A second way to write the same guard, such as `+` or `\d`, is an error, and the message gives the supported form.
 A count that makes the guard always true, such as `*`, `?`, or `{0,}`, is also an error.

@@ -1,5 +1,6 @@
 import assert from "node:assert";
-import { createKeywordMatcher, getKeywordMatcher, normalizeKeyword } from "../../src/helper/keyword-matcher.js";
+import { createKeywordMatcher, getKeywordMatcher } from "../../src/helper/keyword-matcher.js";
+import { normalizeKeyword } from "../../src/helper/normalize-keyword.js";
 import { parseKeywordGuard } from "../../src/helper/keyword-guard.js";
 
 const found = (keywords: string[], text: string): string[] => {
@@ -30,19 +31,22 @@ describe("keyword-matcher", () => {
         assert.deepStrictEqual(found(["xoxb"], "xoxoxb"), ["xoxb"]);
         assert.deepStrictEqual(found(["aab"], "aaab"), ["aab"]);
     });
-    it("does not match non-ASCII characters", () => {
+    it("does not match a non-ASCII character with an ASCII letter", () => {
         // U+212A KELVIN SIGN lower-cases to "k" with toLowerCase(), but it is not "k"
         assert.deepStrictEqual(found(["key"], "Key"), []);
         assert.deepStrictEqual(found(["key"], "あkeyい"), ["key"]);
     });
+    it("matches a non-ASCII character of a keyword as it is written", () => {
+        assert.deepStrictEqual(found(["\u212Aey", "key"], "\u212AEY"), ["\u212Aey"]);
+        assert.deepStrictEqual(found(["\u212Aey", "key"], "KEY"), ["key"]);
+        assert.deepStrictEqual(found(["é", "É"], "É"), ["É"]);
+        assert.deepStrictEqual(found(["パスワード", "スワ", "ワス"], "APIパスワード: x"), ["パスワード", "スワ"]);
+        assert.deepStrictEqual(found(["🔑token", "𠮷"], "🔑TOKEN"), ["🔑token"]);
+        // "い" and "う" share the first two bytes, and a lone surrogate is not a character of a keyword
+        assert.deepStrictEqual(found(["あい", "🔑"], "あう \ud83d あ\udd11い"), []);
+    });
     it("returns no keyword for an empty text", () => {
         assert.deepStrictEqual(found(["a"], ""), []);
-    });
-    it("normalizeKeyword rejects empty and non-ASCII keywords", () => {
-        assert.strictEqual(normalizeKeyword(""), undefined);
-        assert.strictEqual(normalizeKeyword("秘密"), undefined);
-        assert.strictEqual(normalizeKeyword(1), undefined);
-        assert.strictEqual(normalizeKeyword("SG."), "sg.");
     });
     it("caches the matcher by keywords", () => {
         assert.strictEqual(getKeywordMatcher(["a", "b"]), getKeywordMatcher(["a", "b"]));
@@ -107,6 +111,34 @@ describe("keyword-matcher", () => {
             ofBytes.positions.forEach(([keywords, index]) => {
                 assert.strictEqual(decoder.decode(bytes.subarray(index - 3, index + 1)), keywords[0]);
             });
+        });
+        it("finds the same non-ASCII keywords in a string and in its UTF-8 bytes on random texts", () => {
+            const characters = ["a", "B", "_", " ", "é", "É", "\u212A", "あ", "い", "ー", "𠮷", "🔑"];
+            const randomText = (length: number) =>
+                Array.from({ length }, () => characters[Math.floor(Math.random() * characters.length)]).join("");
+            for (let i = 0; i < 300; i++) {
+                const keywords = Array.from({ length: 6 }, () =>
+                    normalizeKeyword(randomText(1 + Math.floor(Math.random() * 3))),
+                ) as string[];
+                // Bytes of 512 or more are also read in lanes
+                const text = randomText(Math.floor(Math.random() * 600));
+                // The hits of the bytes, with the index of the last code unit instead of the last byte
+                const bytes = new TextEncoder().encode(text);
+                const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
+                const ofBytes = scanPositions(keywords, bytes);
+                const positions = ofBytes.positions.map(([found, index]) => [
+                    found,
+                    decoder.decode(bytes.subarray(0, index + 1)).length - 1,
+                ]);
+                const ofText = scanPositions(keywords, text);
+                assert.deepStrictEqual(positions, ofText.positions, JSON.stringify({ keywords, text }));
+                assert.deepStrictEqual(ofBytes.flags, ofText.flags);
+                const lowerText = text.replaceAll("B", "b");
+                assert.deepStrictEqual(
+                    ofText.flags,
+                    keywords.map((keyword) => (lowerText.includes(keyword) ? 1 : 0)),
+                );
+            }
         });
         it("scans from the start index", () => {
             assert.deepStrictEqual(scanPositions(["ab"], "ab ab", 1).positions, [[["ab"], 4]]);
@@ -227,6 +259,11 @@ describe("keyword-matcher", () => {
                 const result = scanKeywords(["00"], ["[a-zA-Z]{4,}"], input);
                 assert.strictEqual(result.positions.length, 1);
                 assert.deepStrictEqual(result.flags, [1]);
+            });
+        });
+        it("is checked after a keyword that is not ASCII", () => {
+            forTextAndBytes("鍵ab 🔑abcd", (input) => {
+                assert.deepStrictEqual(scanKeywords(["鍵", "🔑"], ["[a-z]{3,}", "[a-z]{3,}"], input).flags, [0, 1]);
             });
         });
         it("keeps a keyword without a guard, and the keywords that overlap", () => {

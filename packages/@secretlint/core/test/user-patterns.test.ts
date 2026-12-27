@@ -168,11 +168,23 @@ describe("user-defined patterns of @secretlint/secretlint-rule-pattern", () => {
         assert.deepStrictEqual(await lint({ patterns: [pattern] }, bytesSource("/a.txt", content)), [
             "found matching key: key_1234",
         ]);
-        // `keywords: []` is the way to find it
+        // The keyword with the Kelvin sign finds it, and so does `keywords: []`
+        assert.deepStrictEqual(
+            await lint({ patterns: [{ ...pattern, keywords: ["key_", "\u212Aey_"] }] }, bytesSource("/a.txt", content)),
+            ["found matching key: \u212AEY_5678", "found matching key: key_1234"],
+        );
         assert.deepStrictEqual(
             await lint({ patterns: [{ ...pattern, keywords: [] }] }, bytesSource("/a.txt", content)),
             ["found matching key: \u212AEY_5678", "found matching key: key_1234"],
         );
+    });
+    it("runs a pattern that has only non-ASCII characters on the files that contain them", async () => {
+        const options = { patterns: [{ name: "password", patterns: ["/パスワード: \\w+/"] }] };
+        assert.strictEqual(textView(options).hasAlwaysPattern, false);
+        assert.deepStrictEqual(await lint(options, bytesSource("/a.txt", "メモ\nパスワード: abc123\n")), [
+            "found matching password: パスワード: abc123",
+        ]);
+        assert.deepStrictEqual(await lint(options, bytesSource("/a.txt", "パスワ: abc123")), []);
     });
     it("throws for a keyword object that is not supported, with the name of the entry", () => {
         const view = (keyword: unknown) => {
@@ -183,10 +195,10 @@ describe("user-defined patterns of @secretlint/secretlint-rule-pattern", () => {
         assert.throws(() => view({ keyword: "00", after: "[a-z]{8}" }), /Pattern "bad" has a keyword.*Write `\{8,\}`/s);
         assert.throws(() => view({ keyword: "00" }), /Pattern "bad" has a keyword.*`after` is required/s);
         assert.throws(() => view({ keyword: "00", after: "[a-z]{8,}", caseSensitive: true }), /unknown properties/);
-        assert.throws(() => view(null), /Pattern "bad" has a keyword that is not a non-empty ASCII string/);
+        assert.throws(() => view(null), /Pattern "bad" has a keyword that is not supported: null/);
     });
-    it("throws for a keyword that is not a non-empty ASCII string", () => {
-        for (const keywords of [[""], ["パスワード"], "password"]) {
+    it("throws for a keyword that is empty or not a valid string", () => {
+        for (const keywords of [[""], ["\ufffd"], ["\ud83d"], "password"]) {
             assert.throws(
                 () =>
                     textView({ patterns: [{ name: "bad", patterns: ["/password/"], keywords: keywords as string[] }] }),
