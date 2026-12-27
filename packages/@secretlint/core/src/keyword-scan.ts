@@ -13,7 +13,7 @@
  */
 import { createKeywordMatcher, getKeywordMatcher } from "./helper/keyword-matcher.js";
 import { formatGuardedKeyword, type KeywordGuard } from "./helper/keyword-guard.js";
-import { hasLineMatchInBytes, isKeywordFound } from "./helper/line-check.js";
+import { groupPatternsByKeyword, hasLineMatchInBytes, isKeywordFound } from "./helper/line-check.js";
 import { lazy } from "./helper/lazy.js";
 
 /**
@@ -189,9 +189,7 @@ export const createKeywordScanner = (plan: KeywordScanPlan, options: { profile?:
         : undefined;
     const view = {
         matcher,
-        linePatternsOfKeyword: plan.keywords.map((_, keywordIndex): ScannerLinePattern[] => {
-            return linePatterns.filter((pattern) => pattern.keywordIndexes.includes(keywordIndex));
-        }),
+        linePatternsOfKeyword: groupPatternsByKeyword(plan.keywords.length, linePatterns),
     };
     return {
         scansInParts:

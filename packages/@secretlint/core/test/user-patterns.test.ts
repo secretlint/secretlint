@@ -76,6 +76,31 @@ describe("user-defined patterns of @secretlint/secretlint-rule-pattern", () => {
         ]);
         assert.deepStrictEqual(await lint(options, bytesSource("/b.txt", "user = azu", { decodable: false })), []);
     });
+    it("does not decode the content if no line that has a keyword matches", async () => {
+        const options: Options = { patterns: [{ name: "token", patterns: ["/key_[0-9]{4}/"] }] };
+        assert.deepStrictEqual(await lint(options, bytesSource("/a.txt", "key_a\nkey_\n", { decodable: false })), []);
+        assert.deepStrictEqual(await lint(options, bytesSource("/a.txt", "key_a\nあ key_1234 key_5678\nkey_0000")), [
+            "found matching token: key_1234",
+            "found matching token: key_5678",
+            "found matching token: key_0000",
+        ]);
+    });
+    it("runs a pattern on the whole content if a match can go over lines", async () => {
+        const options: Options = {
+            patterns: [
+                { name: "lines", patterns: ["/begin\\s+secret/"] },
+                { name: "start", patterns: ["/^config/"] },
+                // The user wrote a keyword that is on another line than the match
+                { name: "other line", patterns: ["/id=\\d{4}/"], keywords: ["service"] },
+            ],
+        };
+        assert.deepStrictEqual(await lint(options, bytesSource("/a.txt", "config\nservice\nid=1234\nbegin\nsecret")), [
+            "found matching start: config",
+            "found matching other line: id=1234",
+            "found matching lines: begin\nsecret",
+        ]);
+        assert.deepStrictEqual(await lint(options, bytesSource("/a.txt", "a\nconfig")), []);
+    });
     it("runs a pattern without keywords on every file", async () => {
         const options: Options = { patterns: [{ name: "hex", patterns: ["/[0-9a-f]{8}/"] }] };
         const view = textView(options);
@@ -172,7 +197,11 @@ describe("user-defined patterns of @secretlint/secretlint-rule-pattern", () => {
         const withKeywords = textView({ patterns: [{ name: "password", patterns: ["/password=\\w+/"] }] });
         assert.strictEqual(withKeywords.keywordScanPlan?.requiresKeyword, true);
         const passwordIndex = withKeywords.keywordScanPlan?.keywords.indexOf("password=") ?? -1;
-        assert.ok(withKeywords.keywordScanPlan?.ruleCheck.contentKeywordIndexes.includes(passwordIndex));
+        // The scan checks the lines that have "password=", so a file whose lines do not match does not go to the lint
+        assert.ok(
+            withKeywords.keywordScanPlan?.ruleCheck.linePatterns.some((p) => p.keywordIndexes.includes(passwordIndex)),
+        );
+        assert.ok(!withKeywords.keywordScanPlan?.ruleCheck.contentKeywordIndexes.includes(passwordIndex));
         // The scan does not check the path, so every file goes to the lint
         assert.strictEqual(
             textView({ patterns: [{ name: "env files", filePathGlobs: ["**/.env"] }] }).keywordScanPlan

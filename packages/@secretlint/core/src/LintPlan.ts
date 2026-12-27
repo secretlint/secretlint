@@ -27,6 +27,7 @@ import type { AllowMessage } from "./messages/filter-message-id.js";
 import { creator as rulePattern, type Options as RulePatternOptions } from "./builtin/rules/pattern/index.js";
 import { compileUserPatterns } from "./builtin/rules/pattern/user-patterns.js";
 import { lazy } from "./helper/lazy.js";
+import { groupPatternsByKeyword } from "./helper/line-check.js";
 
 const debug = debug0("@secretlint/core");
 
@@ -654,11 +655,10 @@ const createView = (plan: LintPlan, contentType: ContentType): PlanView => {
     // A path pattern does not read the content, so it is not one of the patterns that the content decides
     const allPatterns = rules.flatMap((rule) => rule.patterns ?? []).filter((pattern) => !pattern.pathOnly);
     const keywordPatterns = allPatterns.filter((pattern) => pattern.keywordIndexes !== undefined);
-    const linePatternsOfKeyword = (matcher?.keywords ?? []).map((_, keywordIndex) => {
-        return keywordPatterns.filter((pattern) => {
-            return pattern.scope === "line" && (pattern.keywordIndexes as readonly number[]).includes(keywordIndex);
-        });
-    });
+    const linePatternsOfKeyword = groupPatternsByKeyword(
+        matcherKeywords.length,
+        keywordPatterns.filter((pattern) => pattern.scope === "line"),
+    );
     const hasAlwaysPattern = allPatterns.some((pattern) => pattern.keywordIndexes === undefined);
     const hasAlwaysRule = rules.some((rule) => rule.patterns === undefined && rule.keywordIndexes === undefined);
     const pathPatterns = rules.flatMap((rule) => rule.patterns ?? []).filter((pattern) => pattern.pathOnly);

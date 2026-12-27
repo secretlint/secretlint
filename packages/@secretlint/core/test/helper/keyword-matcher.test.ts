@@ -130,6 +130,46 @@ describe("keyword-matcher", () => {
             assert.strictEqual(none.count, 0);
             assert.deepStrictEqual([...none.found], [0, 0]);
         });
+        // Bytes that are long enough are scanned in lanes, and a string is always scanned from the start to the end.
+        // The indexes are the same for ASCII, so the string gives the expected result
+        const assertSameAsText = (keywords: string[], text: string, start?: number) => {
+            assert.deepStrictEqual(
+                scanPositions(keywords, new TextEncoder().encode(text), start),
+                scanPositions(keywords, text, start),
+                JSON.stringify({ keywords, text, start }),
+            );
+        };
+        it("finds a keyword at any place of long bytes", () => {
+            // Every place, so also where a lane starts and ends. "." and " " are not in a keyword
+            for (const filler of [".", " a", "ab"]) {
+                const text = filler.repeat(600).slice(0, 600);
+                for (let i = 0; i <= text.length - 4; i++) {
+                    assertSameAsText(["abcd", "bc", "c"], `${text.slice(0, i)}abcd${text.slice(i + 4)}`);
+                }
+            }
+        });
+        it("finds the same keywords in long bytes as in the string on random texts", () => {
+            for (let i = 0; i < 300; i++) {
+                // Without a character that is not in the keywords, no lane can start in the middle
+                const alphabet = i % 3 === 0 ? "abAB" : "abAB. \n";
+                const random = (length: number) =>
+                    Array.from({ length }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
+                const keywords = ["a", "b", "ab", "bab", "aabb", "abababab"].filter(() => Math.random() < 0.5);
+                const start = Math.floor(Math.random() * 4);
+                assertSameAsText(keywords, random(400 + Math.floor(Math.random() * 4000)), start);
+            }
+        });
+        it("finds the keywords in long bytes that have a long part without a place to start a lane", () => {
+            const keywords = ["ab", "ba"];
+            for (const text of [
+                `${"ab".repeat(1500)}. ab`,
+                `.ab${"ab".repeat(1500)}`,
+                `${"ab.".repeat(400)}${"ab".repeat(1500)}`,
+                `${"ab".repeat(2000)}.`,
+            ]) {
+                assertSameAsText(keywords, text);
+            }
+        });
         it("finds nothing without keywords", () => {
             assert.deepStrictEqual(scanPositions([], "abc"), { found: false, positions: [], flags: [] });
         });

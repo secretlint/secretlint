@@ -1,0 +1,116 @@
+import assert from "node:assert";
+import { type KeywordGuard, parseKeywordGuard } from "../../src/helper/keyword-guard.js";
+import { createKeywordMatcher } from "../../src/helper/keyword-matcher.js";
+import { createKeywordPrefilter, findCandidateWords } from "../../src/helper/keyword-prefilter.js";
+
+type Guards = (KeywordGuard | undefined)[];
+/**
+ * [index of the last character, keywords] of each hit
+ */
+const createScan = (keywords: string[], guards: Guards) => {
+    const matcher = createKeywordMatcher(keywords, guards, { prefilterMinBytes: 0 });
+    return (input: string | Uint8Array, start?: number) => {
+        const { positions, count, found } = matcher.scan(input, start);
+        const hits = Array.from({ length: count }, (_, i) => [
+            positions[i * 2 + 1],
+            [...matcher.keywordsOfState(positions[i * 2] as number)].sort((a, b) => a - b),
+        ]);
+        return { hits, found: [...found] };
+    };
+};
+// A string is always read by the automaton from the start to the end, so it gives the expected result.
+// The indexes are the same for ASCII
+const assertSameAsText = (scan: ReturnType<typeof createScan>, text: string, start?: number) => {
+    assert.deepStrictEqual(scan(new TextEncoder().encode(text), start), scan(text, start), JSON.stringify(text));
+};
+let seed = 1;
+const random = (max: number): number => {
+    seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+    return (seed >>> 8) % max;
+};
+const randomText = (alphabet: string, length: number): string =>
+    Array.from({ length }, () => alphabet[random(alphabet.length)]).join("");
+
+describe("keyword-prefilter", () => {
+    it("finds a keyword at any place", () => {
+        const guard = parseKeywordGuard("[A-Z0-9]{5,}");
+        const scan = createScan(["ghp_", "hp", "key", "secret_access"], [undefined, guard, guard, undefined]);
+        for (const filler of [" ", "a", "gh", "KE"]) {
+            for (const target of ["ghp_", "GHP_", "hpABCDE", "keyABCDE", "keyABCD", "Secret_Access"]) {
+                const text = filler.repeat(60).slice(0, 60);
+                for (let i = 0; i <= text.length - target.length; i++) {
+                    assertSameAsText(scan, `${text.slice(0, i)}${target}${text.slice(i + target.length)}`);
+                }
+            }
+        }
+    });
+    it("finds the same keywords as the automaton on random texts", () => {
+        let hitCount = 0;
+        for (let i = 0; i < 300; i++) {
+            // Few keywords in many characters use the prefilter, and many keywords in few characters stop it
+            const alphabet = i % 2 === 0 ? "abAB_-" : "abcdefghijklmnopqrstuvwxyzABCD_-.: \n\r0123";
+            const keywords = Array.from({ length: 1 + random(8) }, () =>
+                randomText(alphabet, 3 + random(6)).toLowerCase(),
+            );
+            const guards = keywords.map(() =>
+                random(2) === 0 ? parseKeywordGuard(`[a-zA-Z_]{${1 + random(6)},}`) : undefined,
+            );
+            const scan = createScan(keywords, guards);
+            let text = randomText(alphabet, random(500));
+            for (const keyword of keywords) {
+                text += keyword + randomText(alphabet, random(20));
+            }
+            assertSameAsText(scan, text, random(4) === 0 ? random(5) : 0);
+            hitCount += scan(text).hits.length;
+        }
+        assert.ok(hitCount > 300);
+    });
+    it("finds the keywords after a part that has too many candidates", () => {
+        const scan = createScan(["key", "ghp_"], []);
+        // Longer than a chunk of the prefilter, which is 16 KiB
+        const text = `${" ".repeat(20_000)}ghp_${" key".repeat(6_000)}${" ".repeat(20_000)}ghp_`;
+        assertSameAsText(scan, text);
+    });
+    it("counts the places where the guard is not met", () => {
+        const guard = parseKeywordGuard("[0-9]{5,}");
+        const text = `${"key-12345 key-abcde ".repeat(20)}key-`;
+        for (const input of [text, new TextEncoder().encode(text)]) {
+            const matcher = createKeywordMatcher(["key-"], [guard], { countGuards: true });
+            assert.strictEqual(matcher.scan(input).count, 20);
+            assert.deepStrictEqual(matcher.takeGuardCounts(), [{ keywordIndex: 0, found: 41, met: 20 }]);
+        }
+    });
+    it("estimates the places where the guard is not met from a sample of the inputs that it reads", () => {
+        const guard = parseKeywordGuard("[0-9]{5,}");
+        const bytes = new TextEncoder().encode(`${"key-12345 key-abcde ".repeat(20)}key-`);
+        const matcher = createKeywordMatcher(["key-"], [guard], { countGuards: true, prefilterMinBytes: 0 });
+        for (let i = 0; i < 64; i++) {
+            assert.strictEqual(matcher.scan(bytes).count, 20);
+        }
+        // The number of the places where the guard is met is exact
+        assert.deepStrictEqual(matcher.takeGuardCounts(), [{ keywordIndex: 0, found: 41 * 64, met: 20 * 64 }]);
+    });
+    it("scans bytes that are not aligned to 4 bytes", () => {
+        const scan = createScan(["ghp_"], []);
+        const text = `${" ".repeat(50)}ghp_${" ".repeat(50)}`;
+        for (let offset = 0; offset < 4; offset++) {
+            const bytes = new Uint8Array(200).subarray(offset, offset + text.length);
+            bytes.set(new TextEncoder().encode(text));
+            assert.deepStrictEqual(scan(bytes), scan(text));
+        }
+    });
+    it("has only the words where a keyword may start as candidates", () => {
+        const prefilter = createKeywordPrefilter(["ghp_"], []);
+        assert.ok(prefilter);
+        const words = new Int32Array(new TextEncoder().encode(`${"a".repeat(41)}GHP_${"a".repeat(55)}`).buffer);
+        const candidates = new Int32Array(words.length);
+        const count = findCandidateWords(prefilter, words, 0, words.length - 1, candidates);
+        assert.deepStrictEqual([...candidates.subarray(0, count)], [10]);
+    });
+    it("is not created for a keyword that can be at almost any place", () => {
+        assert.strictEqual(createKeywordPrefilter(["ghp_", "a"], []), undefined);
+        assert.ok(createKeywordPrefilter(["ab"], []));
+        assert.ok(createKeywordPrefilter(["a"], [parseKeywordGuard("[a-z]{20,}")]));
+        assertSameAsText(createScan(["a", "ghp_"], []), "a ghp_ ".repeat(20));
+    });
+});
