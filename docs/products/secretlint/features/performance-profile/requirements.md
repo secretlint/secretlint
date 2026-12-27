@@ -199,6 +199,8 @@ The two are not equal in a normal run: the CPU time also has the threads of the 
 
 The time for a byte is the time of the stage divided by the bytes of the files that the threads read, in nanoseconds. It has the core time, not the time that a user waits. It is `-` in the text and `null` in JSON when no thread read a file, such as for the standard input.
 
+In the text, each row ends with a bar of its percentage, so that the largest work and wait are found without comparing the numbers. `█` is work and `░` is a wait. A character is 2% in every run, so the bars of two runs can be compared. A stage of less than 1% has no bar. JSON has no bar.
+
 ##### Timeline
 
 The timeline has a line for each thread, from the start of the process to the summary. All lines have the same length for any time of the run, and a character is what the thread did in the middle of its part of the time.

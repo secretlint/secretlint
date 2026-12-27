@@ -196,6 +196,11 @@ It was not chosen because it shows how busy a thread is, but not what it does or
 The profiler would keep the time of each stage for each part of the run, to show how the stages change during the run.
 It was not chosen because the stages of a file repeat for every file, so the timeline of a thread that lints is the same mixture from start to end. The start and the end of the thread show where a core waits.
 
+### Output a Mermaid diagram
+
+The text would have a diagram in Mermaid, which GitHub shows as a picture.
+It was not chosen because a terminal shows only the source of the diagram, and the summary is read there first. The bars are readable in a terminal and in a code block of a pull request. A script can create any picture from the JSON.
+
 ### Use only a CPU profile of the JavaScript engine
 
 `node --cpu-prof` and a tool that summarizes it would replace this feature.

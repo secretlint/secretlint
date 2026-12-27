@@ -16,7 +16,7 @@ The time of the run is the core time divided by the cores. So there are two ways
 - **Make the work cheaper**: the rows of a stage, such as `scan for keywords`
 - **Give work to a core that waits**: the rows that start with `wait:`
 
-Look at the largest rows first. Removing a row that has 5% of the core time makes the run at most 5% shorter, if the other cores can share what is left.
+Look at the largest rows first: the longest bars (`█` is work, `░` is a wait). Removing a row that has 5% of the core time makes the run at most 5% shorter, if the other cores can share what is left.
 
 | A large row | What it means | Where to look |
 | --- | --- | --- |

@@ -134,17 +134,17 @@ describe("profile-report", () => {
 startup: 12.35ms, peak memory: 100.0MB
 cores: 1, CPU time: 90.00ms (80.1% of the core time)
 
-Time(ms)     %  ns/byte  Core time (112.35ms x 1 core)
-   12.35  11.0        -  start the runtime and load the modules
-   10.00   8.9        -  load the config
-   20.00  17.8        -  search files
+Time(ms)     %  ns/byte  Core time (112.35ms x 1 core)           1 character = 2% (█ work, ░ wait)
+   12.35  11.0        -  start the runtime and load the modules  ██████
+   10.00   8.9        -  load the config                         ████
+   20.00  17.8        -  search files                            █████████
     1.00   0.9        -  set up the rules
-    5.00   4.5        -  read files
-   30.00  26.7        -  scan for keywords
-    2.00   1.8        -  check the lines with a keyword
-    8.70   7.7        -  run the rules
-    3.00   2.7        -  format the results
-   20.30  18.1        -  other work
+    5.00   4.5        -  read files                              ██
+   30.00  26.7        -  scan for keywords                       █████████████
+    2.00   1.8        -  check the lines with a keyword          █
+    8.70   7.7        -  run the rules                           ████
+    3.00   2.7        -  format the results                      █
+   20.30  18.1        -  other work                              █████████
 
 Timeline (1 character = 1.87ms)
 main  SSSSSSS.....................................................

@@ -608,6 +608,14 @@ const replaceCwd = (filePath: string, cwd: string, separator: string): string =>
     return isInCwd ? `<cwd>${rest}` : filePath;
 };
 const ms = (duration: number): string => duration.toFixed(2);
+/**
+ * A bar for the percentage of a stage: "█" is work and "░" is a wait.
+ * A character is always 2%, so that the bars of two runs can be compared.
+ */
+const PERCENT_OF_BAR_CHARACTER = 2;
+const formatBar = (stage: string, percent: number): string => {
+    return (stage.startsWith("wait:") ? "░" : "█").repeat(Math.round(percent / PERCENT_OF_BAR_CHARACTER));
+};
 const TIMELINE_WIDTH = 60;
 const SPAN_CHARACTERS: Record<SecretLintProfileReportSpanName, string> = {
     startup: "S",
@@ -676,14 +684,17 @@ export const formatProfileReport = (
                         title: `Core time (${ms(elapsed)}ms x ${report.cores} ${report.cores === 1 ? "core" : "cores"})`,
                         align: "left",
                     },
+                    { title: `1 character = ${PERCENT_OF_BAR_CHARACTER}% (█ work, ░ wait)`, align: "left" },
                 ],
                 report.coreTime.map(({ stage, duration, percent, nsPerByte }) => [
                     ms(duration),
                     percent.toFixed(1),
                     nsPerByte === null ? "-" : nsPerByte.toFixed(2),
                     STAGE_TITLES.get(stage) ?? stage,
+                    formatBar(stage, percent),
                 ]),
-            ),
+                // a stage that is too short for a bar has only the padding of its title
+            ).map((line) => line.trimEnd()),
         );
         lines.push("");
         lines.push(...formatTimeline(report.threads, elapsed));
