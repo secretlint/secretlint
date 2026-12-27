@@ -172,7 +172,7 @@ In these cases the matcher does not try the n-gram filter scan, and uses the seq
 
 | Case | Reason |
 | --- | --- |
-| Until the thread has read 8 MiB in total | For a small lint, creating the tables of the n-gram filter takes longer than what they save |
+| Until the thread has read 8 MiB in total. If another thread has already created the tables of the n-gram filter, the thread uses them at once | For a small lint, creating the tables of the n-gram filter takes longer than what they save |
 | The bytes do not start at a multiple of 4 bytes in memory | 4 characters can not be read at once |
 | The CPU is big-endian | The characters are in the opposite order when 4 characters are read at once |
 
@@ -308,7 +308,7 @@ A line is checked with the regular expression of a pattern only if it has a reco
 ##### On worker threads
 
 `KeywordScanPlan` gets `guards`: for each keyword of the plan, `undefined` or the set as a string of its characters and the least count. It is plain data, and the id of the plan has it.
-A worker builds the same matcher from the plan, so it checks the guards in its own scan loop and loads no rule.
+A worker builds the same matcher from the plan and the [shared tables](#share-the-tables-of-the-scan), so it checks the guards in its own scan loop and loads no rule.
 
 ##### Why the check is in the loop
 
@@ -329,7 +329,7 @@ The profile shows the count of each guarded keyword, so a rule author sees it.
 A matcher that counts for the profile counts, for each entry with a guard, the places where the keyword was found and the places where the guard was met.
 Without the profile it does not count, so the loop has no cost for it.
 A place whose guard is not met is dropped with the tables, before anything could count it. Counting all of them would need another way to read, and the profile would then show a scan that a user does not get.
-So the places where the guard was met are counted exactly, and the places where it was not met are counted in one of 32 files, which is read in order, and multiplied by 32. The number is exact until the thread has read 8 MiB. The count is to find a guard that drops few places, so an estimate is enough.
+So the places where the guard was met are counted exactly, and the places where it was not met are counted in one of 32 files, which is read in order, and multiplied by 32. The number is exact until the thread starts to use the n-gram filter. The count is to find a guard that drops few places, so an estimate is enough.
 `setGuardCounting()` of the matcher starts and stops the counting, and `takeGuardCounts()` returns the counts since the last call. Before each scan, the core sets the counting to the state of the profiler, so a matcher that was created without the profiler counts after the profiler is enabled, and the places of a lint without the profiler are never added. After each scan with the profiler, the core records the counts as `@core>keyword-guard` and `@core>keyword-guard-met`. `createKeywordScanner(plan, { profile: true })` creates one for a worker, and `scanner.takeGuardCounts()` returns the counts with the keyword and the guard as text.
 The text is written from the characters of the set, in the syntax of `after`, such as `00 [0-9A-Za-z_-]{40,}`.
 
@@ -360,7 +360,7 @@ It imports only the keyword matcher: no rule, no configuration, and no Node.js m
 The scanner decodes each line that has a keyword of a pattern and tests it with the regular expression of the pattern, and `lineMatched` is true if one matches. It is the same check as the one in `lintSource()`: both call one function of the core.
 `runsRules` is true if `lineMatched` is true or a keyword for the whole content is found.
 `lintSource()` accepts this result as `keywordScanResult`, and uses it in place of its own scan of the bytes and its own check of the lines if the id is the id of its own plan for the content type of the source.
-The result does not have the positions of the keywords. A position has a state of the matcher, and a matcher numbers its states as it meets them, so the numbers differ between the matchers of two threads. So the scanner always checks the lines by itself, with the matcher that found the positions, and the result has only what means the same on every thread.
+The result does not have the positions of the keywords. A position has a number of the matcher, and a matcher can add numbers while it scans, so the numbers can differ between the matchers of two threads. So the scanner always checks the lines by itself, with the matcher that found the positions, and the result has only what means the same on every thread.
 
 The scanner can also scan a source in parts, so that the caller does not need the whole source in memory.
 Each part ends after a line feed, and the caller passes where the part starts in the source as `offset`, because only the part at the offset 0 can start with a byte order mark.
@@ -432,6 +432,17 @@ Between its own claims, the main thread lets the messages of the workers arrive 
 It claims files only when no handed file is left. If it claimed files while the workers wait for it, it would read them and look for keywords by itself, although it is the slowest part.
 A worker waits before it claims files, and after it hands a batch in the middle of a claim, while the main thread has more than 32MB of handed bytes to lint. So the memory has a limit when the main thread is slower than the workers, as with a rule without keywords.
 The limit works only if a batch is small and its memory is freed soon. Without a limit of the batch, 32 large files in a row would be one batch that is much larger than the limit. The main thread frees the memory of a batch when it has linted the batch, because the garbage collector can free it much later, while the workers hand more. Both threads count the size of the memory that is moved, not the size of the files in it, so the count returns to zero.
+
+##### Share the tables of the scan
+
+The tables of the automaton and of the n-gram filter grow with the keywords. If each thread creates its own, both the memory and the time to create them are needed once for each thread.
+The tables depend only on the keywords and the guards, and they do not change after they are created. So all threads read one copy of the tables in `SharedArrayBuffer`s.
+
+- **The tables of the automaton** are created by the main thread when it creates the plan. A worker gets them when it starts.
+- **The tables of the n-gram filter** are created by the first thread that has read 8 MiB. `Atomics.compareExchange` lets only one thread create them, and `Atomics.store` tells the others that they are complete. Until then the other threads use the sequential scan. If the thread that creates them fails, the others only continue the sequential scan, so the result is the same.
+
+Each thread has its own state of the scan, and its own buffer for the places that it finds.
+Where `SharedArrayBuffer` does not exist, such as on a web page without cross-origin isolation, the tables are in normal buffers.
 
 ##### The number of threads
 
@@ -617,7 +628,7 @@ A rule returns handlers, and the `file(source)` handler receives the source code
 `createKeywordScanner(plan, { profile: true })` also counts the tests of lines for each pattern, and `scanner.lineTests()` returns them.
 `scanner.scan(bytes, { offset })` scans a part of a source that starts at the offset, and `scanner.scansInParts` tells whether a source can be scanned in parts.
 `getKeywordScanPlan({ config, locale?, contentType? })` of `@secretlint/core` returns the `KeywordScanPlan` for a configuration, or `undefined` when no rule has keywords.
-The plan and the result are plain data and typed arrays, so they can be sent to another thread.
+The plan and the result are plain data and typed arrays, so they can be sent to another thread. `getKeywordScanTables(plan)` returns the tables for the scanners of other threads. `createKeywordScanner()` does not create tables if it gets them.
 `lintSource({ source, options, keywordScanResult })` uses the result as written in "The scan as a step of its own".
 
 `KeywordScanPlan` has `guards` next to `keywords`: `guards[i]` is `undefined`, or `{ chars, min }` for a keyword with a guard. `createKeywordScanner()` also reads `null` as no guard, which a plan has after it was sent as JSON. It has no `caseSensitive`, because no keyword is case-sensitive.

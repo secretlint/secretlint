@@ -20,7 +20,13 @@ import {
     keywordGuardKey,
 } from "./keyword-guard.js";
 import { lazy } from "./lazy.js";
-import { createKeywordPrefilter, findCandidateWords, type KeywordPrefilter } from "./keyword-prefilter.js";
+import {
+    createEmptyPrefilter,
+    findCandidateWords,
+    type KeywordPrefilter,
+    writeKeywordPrefilter,
+} from "./keyword-prefilter.js";
+import { createTableBuffer } from "./table-buffer.js";
 
 /**
  * The result of a scan. It is not changed after the scan.
@@ -78,14 +84,37 @@ export type KeywordMatcher = {
      * The counts start from 0 when the counting starts. A matcher does not count unless it is asked.
      */
     setGuardCounting(enabled: boolean): void;
+    /**
+     * Return the tables of the matcher, to create a matcher for the same keywords in another thread.
+     */
+    getTables(): KeywordMatcherTables;
 };
+/**
+ * The tables of a matcher. They are large if there are many keywords, and they depend only on the keywords.
+ * A thread that gets them in a message sees the same memory, so all threads of a lint use one copy.
+ */
+export type KeywordMatcherTables = {
+    readonly automaton: Automaton;
+    /**
+     * undefined if the platform can not have a prefilter
+     */
+    readonly prefilter: SharedPrefilter | undefined;
+};
+type SharedPrefilter = {
+    /**
+     * One {@link PrefilterState}. The first thread that has read enough writes the tables, for all threads
+     */
+    readonly state: Int32Array;
+    readonly tables: KeywordPrefilter;
+};
+const PrefilterState = { Empty: 0, Writing: 1, Ready: 2 } as const;
 export type KeywordGuardCount = { keywordIndex: number; found: number; met: number };
 
 const ASCII_SIZE = 128;
 const BYTE_SIZE = 256;
 const INITIAL_POSITIONS_SIZE = 64;
 /**
- * The prefilter is created after a matcher has scanned this number of bytes.
+ * The prefilter is created after a matcher has scanned this number of bytes, unless another thread has created it.
  * Its tables take longer to create than they save for a few small files
  */
 const PREFILTER_MIN_BYTES = 8 * 1024 * 1024;
@@ -196,28 +225,35 @@ const scanCandidate = (
 
 type Automaton = {
     /** The class of each byte. 0 means "not used by any keyword" */
-    charClass: Uint8Array;
+    readonly charClass: Uint8Array;
     /** `transitions[state offset + class]` is the next state offset. A state offset is the state x `classCount` */
-    transitions: Int32Array;
-    /** The indexes of the keywords that end in each state */
-    outputs: number[][];
-    stateCount: number;
-    classCount: number;
+    readonly transitions: Int32Array;
+    readonly classCount: number;
     /** The states from this offset complete a keyword */
-    firstOutputOffset: number;
+    readonly firstOutputOffset: number;
+    /**
+     * The indexes of the keywords that end in the n-th state with an output:
+     * `outputIndexes` from `outputEnds[n - 1]` to `outputEnds[n]`
+     */
+    readonly outputEnds: Int32Array;
+    readonly outputIndexes: Int32Array;
     /** `depths[state offset >> depthShift]` is the number of the characters that match in the state */
-    depths: Uint32Array;
-    depthShift: number;
+    readonly depths: Uint32Array;
+    readonly depthShift: number;
+};
+
+const createInt32Table = (length: number): Int32Array => {
+    return new Int32Array(createTableBuffer(length * Int32Array.BYTES_PER_ELEMENT));
 };
 
 /**
  * Create the Aho-Corasick automaton of the lower-cased keywords.
  * It is a separate function so that the matcher does not keep the tables that only the creation needs:
- * they are several times larger than the result, and each thread has its own matcher.
+ * they are several times larger than the result.
  */
 const createAutomaton = (trieKeywords: readonly string[]): Automaton => {
     // Map each byte to a small character class. Non-ASCII bytes are always 0
-    const charClass = new Uint8Array(BYTE_SIZE);
+    const charClass = new Uint8Array(createTableBuffer(BYTE_SIZE));
     let classCount = 1;
     let maxStateCount = 1;
     for (const keyword of trieKeywords) {
@@ -282,29 +318,39 @@ const createAutomaton = (trieKeywords: readonly string[]): Automaton => {
     // Renumber the states: the states that complete a keyword go last.
     // The scan loop finds a hit with one comparison, without reading another table.
     const newState = new Int32Array(stateCount);
-    const outputs: number[][] = [];
+    let numberedCount = 0;
     for (let state = 0; state < stateCount; state++) {
         if ((trieOutputs[state] as number[]).length === 0) {
-            newState[state] = outputs.length;
-            outputs.push(noOutput);
+            newState[state] = numberedCount++;
         }
     }
-    const firstOutputOffset = outputs.length * classCount;
+    const firstOutputOffset = numberedCount * classCount;
+    const outputs: number[][] = [];
     for (let state = 0; state < stateCount; state++) {
         const output = trieOutputs[state] as number[];
         if (output.length > 0) {
-            newState[state] = outputs.length;
+            newState[state] = numberedCount++;
             outputs.push(output);
         }
     }
+    const outputEnds = createInt32Table(outputs.length);
+    const outputIndexes = createInt32Table(outputs.reduce((total, output) => total + output.length, 0));
+    let outputEnd = 0;
+    outputs.forEach((output, index) => {
+        outputIndexes.set(output, outputEnd);
+        outputEnd += output.length;
+        outputEnds[index] = outputEnd;
+    });
     // Pre-multiply states by classCount to save a multiplication per character.
     // The table has one type of array, and the loops add integers:
     // a compiler without a JIT (bun compile) also makes a fast loop from this
-    const transitions = new Int32Array(stateCount * classCount);
+    const transitions = createInt32Table(stateCount * classCount);
     // The scan knows only the offset of a state. Offsets are `classCount` apart,
     // so they are still different after a shift that is not more than `classCount`
     const depthShift = 31 - Math.clz32(classCount);
-    const depths = new Uint32Array((transitions.length >> depthShift) + 1);
+    const depths = new Uint32Array(
+        createTableBuffer(((transitions.length >> depthShift) + 1) * Uint32Array.BYTES_PER_ELEMENT),
+    );
     for (let state = 0; state < stateCount; state++) {
         const offset = (newState[state] as number) * classCount;
         for (let cls = 0; cls < classCount; cls++) {
@@ -312,7 +358,7 @@ const createAutomaton = (trieKeywords: readonly string[]): Automaton => {
         }
         depths[offset >> depthShift] = trieDepths[state] as number;
     }
-    return { charClass, transitions, outputs, stateCount, classCount, firstOutputOffset, depths, depthShift };
+    return { charClass, transitions, classCount, firstOutputOffset, outputEnds, outputIndexes, depths, depthShift };
 };
 
 /**
@@ -329,25 +375,33 @@ export const createKeywordMatcher = (
          * The default is {@link PREFILTER_MIN_BYTES}. A test uses 0
          */
         prefilterMinBytes?: number;
+        /**
+         * The tables of a matcher for the same keywords and guards. They are created if it is undefined
+         */
+        tables?: KeywordMatcherTables | undefined;
     } = {},
 ): KeywordMatcher => {
     const trieKeywords = keywords.map((keyword) => keyword.toLowerCase());
-    const { charClass, transitions, outputs, stateCount, classCount, firstOutputOffset, depths, depthShift } =
-        createAutomaton(trieKeywords);
+    const automaton = options.tables?.automaton ?? createAutomaton(trieKeywords);
+    const { charClass, transitions, classCount, firstOutputOffset, depths, depthShift } = automaton;
+    const firstOutputState = firstOutputOffset / classCount;
+    // The keywords of the id `firstOutputState + index`. An id is a state, or an entry that `checkGuards()` adds
+    const outputs = Array.from(automaton.outputEnds, (end, index): readonly number[] =>
+        Array.from(automaton.outputIndexes.subarray(automaton.outputEnds[index - 1] ?? 0, end)),
+    );
+    const outputOf = (id: number) => outputs[id - firstOutputState] as readonly number[];
     // Keywords with a guard: when the automaton completes a keyword, `checkGuards()` reads the characters after it
     // and returns the id of the keywords whose guard is met (or that have no guard).
-    // `outputs` gets a new entry for each subset of the keywords of a state, so an id is `state` or an added entry.
+    // `outputs` gets a new entry for each subset of the keywords of a state, so an id is a state or an added entry.
     const guardTables = keywords.map((_, index) => {
         const guard = guards[index];
         return guard === undefined ? undefined : createGuardTable(guard);
     });
     const guardMins = keywords.map((_, index) => guards[index]?.min ?? 0);
     const hasGuards = guardTables.some((table) => table !== undefined);
-    const needsCheck = new Uint8Array(stateCount);
-    outputs.forEach((output, state) => {
-        if (output.some((keywordIndex) => guardTables[keywordIndex] !== undefined)) {
-            needsCheck[state] = 1;
-        }
+    // For each state with an output, 1 if a keyword of it has a guard
+    const needsCheck = Uint8Array.from(outputs, (output) => {
+        return output.some((keywordIndex) => guardTables[keywordIndex] !== undefined) ? 1 : 0;
     });
     // [not met, met] for each keyword. It is counted only for the profile
     let guardCounts = options.countGuards ? new Float64Array(keywords.length * 2) : undefined;
@@ -361,7 +415,7 @@ export const createKeywordMatcher = (
      * It reads at most 255 characters after the place for each guard, and it does not change the state of the scan.
      */
     const checkGuards = (input: string | Uint8Array, state: number, lastIndex: number): number => {
-        const output = outputs[state] as number[];
+        const output = outputOf(state);
         const isText = typeof input === "string";
         let metCount = 0;
         for (let i = 0; i < output.length; i++) {
@@ -409,22 +463,54 @@ export const createKeywordMatcher = (
         if (knownId !== undefined) {
             return knownId;
         }
-        const id = outputs.length;
+        const id = firstOutputState + outputs.length;
         outputs.push(matched);
         subsetIds.set(key, id);
         return id;
     };
     type Prefilter = { tables: KeywordPrefilter; candidates: Int32Array };
-    // undefined if the platform can not have a prefilter
-    const getPrefilter = lazy((): { prefilter: Prefilter | undefined } => {
-        const tables = createKeywordPrefilter(trieKeywords, guards);
-        return {
-            prefilter: tables && {
-                tables,
-                candidates: new Int32Array(PREFILTER_CHUNK_WORDS + 1),
-            },
-        };
+    const getSharedPrefilter = lazy((): { shared: SharedPrefilter | undefined } => {
+        if (options.tables) {
+            return { shared: options.tables.prefilter };
+        }
+        const tables = createEmptyPrefilter();
+        return { shared: tables && { state: createInt32Table(1), tables } };
     });
+    // true if a matcher of another thread may write the prefilter
+    let isShared = options.tables !== undefined;
+    let prefilter: Prefilter | undefined;
+    /**
+     * Return the prefilter. It returns undefined if no thread has written the tables and this thread should not,
+     * or if another thread is writing them: this thread reads in order until they are ready.
+     */
+    const getPrefilter = (): Prefilter | undefined => {
+        if (prefilter !== undefined) {
+            return prefilter;
+        }
+        const mayWrite = scannedBytes >= (options.prefilterMinBytes ?? PREFILTER_MIN_BYTES);
+        // The empty tables are not created before they are needed
+        if (!mayWrite && !isShared) {
+            return undefined;
+        }
+        const { shared } = getSharedPrefilter();
+        if (shared === undefined) {
+            return undefined;
+        }
+        if (Atomics.load(shared.state, 0) !== PrefilterState.Ready) {
+            if (
+                !mayWrite ||
+                Atomics.compareExchange(shared.state, 0, PrefilterState.Empty, PrefilterState.Writing) !==
+                    PrefilterState.Empty
+            ) {
+                return undefined;
+            }
+            writeKeywordPrefilter(shared.tables, trieKeywords, guards);
+            // A thread that sees this also sees the tables
+            Atomics.store(shared.state, 0, PrefilterState.Ready);
+        }
+        prefilter = { tables: shared.tables, candidates: new Int32Array(PREFILTER_CHUNK_WORDS + 1) };
+        return prefilter;
+    };
     let scannedBytes = 0;
     // The state of the choice between the prefilter and reading in order. It changes only the speed, not the hits
     let windowWords = 0;
@@ -455,20 +541,17 @@ export const createKeywordMatcher = (
             return undefined;
         }
         scannedBytes += bytes.length;
-        if (scannedBytes < (options.prefilterMinBytes ?? PREFILTER_MIN_BYTES)) {
-            return undefined;
-        }
         if (pauseBytes > 0) {
             pauseBytes -= bytes.length;
             return undefined;
         }
-        const { prefilter } = getPrefilter();
-        if (prefilter === undefined || guardCounts === undefined) {
-            return prefilter;
+        const found = getPrefilter();
+        if (found === undefined || guardCounts === undefined) {
+            return found;
         }
         const isSample = ++prefilteredInputCount % GUARD_COUNT_SAMPLE_INTERVAL === 0;
         unmetWeight = isSample ? GUARD_COUNT_SAMPLE_INTERVAL : 0;
-        return isSample ? undefined : prefilter;
+        return isSample ? undefined : found;
     };
     // The scan loops write the hits to this buffer, and `scan()` returns a copy of the used part.
     // It is the only state of the matcher that changes, and it is not visible from outside:
@@ -486,7 +569,7 @@ export const createKeywordMatcher = (
             return;
         }
         let id = offset / classCount;
-        if (hasGuards && needsCheck[id] === 1) {
+        if (hasGuards && needsCheck[id - firstOutputState] === 1) {
             id = checkGuards(input, id, index);
             if (id < 0) {
                 // no keyword is found here: nothing is recorded
@@ -609,7 +692,7 @@ export const createKeywordMatcher = (
         const positions = buffer.slice(0, length);
         const found = new Uint8Array(keywords.length);
         for (let i = 0; i < length; i += 2) {
-            const output = outputs[positions[i] as number] as number[];
+            const output = outputOf(positions[i] as number);
             for (let j = 0; j < output.length; j++) {
                 found[output[j] as number] = 1;
             }
@@ -624,6 +707,10 @@ export const createKeywordMatcher = (
                 return;
             }
             guardCounts = enabled && hasGuards ? new Float64Array(keywords.length * 2) : undefined;
+        },
+        getTables(): KeywordMatcherTables {
+            isShared = true;
+            return { automaton, prefilter: getSharedPrefilter().shared };
         },
         takeGuardCounts(): KeywordGuardCount[] {
             if (!guardCounts) {
@@ -645,7 +732,7 @@ export const createKeywordMatcher = (
         },
         scan,
         keywordsOfState(state: number): readonly number[] {
-            return outputs[state] ?? [];
+            return outputOf(state) ?? [];
         },
     };
 };

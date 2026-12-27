@@ -14,6 +14,7 @@
  *
  * The groups are made from the keywords only. Nothing here depends on what contents are usually like.
  */
+import { createTableBuffer } from "./table-buffer.js";
 import type { KeywordGuard } from "./keyword-guard.js";
 
 export type KeywordPrefilter = {
@@ -127,17 +128,29 @@ const assignGroups = (entries: readonly (readonly Half[])[], idCount: number): M
 const hashOf = (word: number): number => Math.imul(word, HASH_MULTIPLIER) >>> HASH_SHIFT;
 
 /**
- * Create the tables for the keywords. The keywords are ASCII, in any case.
+ * Create the empty tables. Their size does not depend on the keywords, so a caller can share them between threads
+ * before one of the threads writes them.
  * It returns undefined if the platform is big-endian, where the bytes of a word are in the other order.
  */
-export const createKeywordPrefilter = (
-    keywords: readonly string[],
-    guards: readonly (KeywordGuard | undefined)[],
-): KeywordPrefilter | undefined => {
+export const createEmptyPrefilter = (): KeywordPrefilter | undefined => {
     if (!isLittleEndian) {
         return undefined;
     }
-    const starts = new Uint8Array(1 << HASH_BITS);
+    return {
+        firstHalves: new Int32Array(createTableBuffer((1 << 16) * Int32Array.BYTES_PER_ELEMENT)),
+        lastHalves: new Int32Array(createTableBuffer((1 << 16) * Int32Array.BYTES_PER_ELEMENT)),
+        starts: new Uint8Array(createTableBuffer(1 << HASH_BITS)),
+    };
+};
+
+/**
+ * Write the empty tables for the keywords. The keywords are ASCII, in any case.
+ */
+export const writeKeywordPrefilter = (
+    { firstHalves, lastHalves, starts }: KeywordPrefilter,
+    keywords: readonly string[],
+    guards: readonly (KeywordGuard | undefined)[],
+): void => {
     let startCount = 0;
     const entries: Half[][] = [];
     const halfIds = new Map<string, number>();
@@ -191,8 +204,6 @@ export const createKeywordPrefilter = (
         starts.fill(1);
     }
     const groupOf = assignGroups(entries, halfIds.size);
-    const firstHalves = new Int32Array(1 << 16);
-    const lastHalves = new Int32Array(1 << 16);
     // Collect the bits of the same half, because writing them to the table can take many entries
     const bitsOf = [new Map<number, { half: Half; bits: number }>(), new Map<number, { half: Half; bits: number }>()];
     for (const halves of entries) {
@@ -218,7 +229,6 @@ export const createKeywordPrefilter = (
             }
         }
     });
-    return { firstHalves, lastHalves, starts };
 };
 
 /**

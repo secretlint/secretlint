@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import { type KeywordGuard, parseKeywordGuard } from "../../src/helper/keyword-guard.js";
 import { createKeywordMatcher } from "../../src/helper/keyword-matcher.js";
-import { createKeywordPrefilter, findCandidateWords } from "../../src/helper/keyword-prefilter.js";
+import { createEmptyPrefilter, findCandidateWords, writeKeywordPrefilter } from "../../src/helper/keyword-prefilter.js";
 
 type Guards = (KeywordGuard | undefined)[];
 /**
@@ -100,8 +100,9 @@ describe("keyword-prefilter", () => {
         }
     });
     it("has only the words where a keyword may start as candidates", () => {
-        const prefilter = createKeywordPrefilter(["ghp_"], []);
+        const prefilter = createEmptyPrefilter();
         assert.ok(prefilter);
+        writeKeywordPrefilter(prefilter, ["ghp_"], []);
         const words = new Int32Array(new TextEncoder().encode(`${"a".repeat(41)}GHP_${"a".repeat(55)}`).buffer);
         const candidates = new Int32Array(words.length);
         const count = findCandidateWords(prefilter, words, 0, words.length - 1, candidates);
@@ -110,8 +111,10 @@ describe("keyword-prefilter", () => {
     it("finds the keywords when they can start with too many combinations of 4 characters", () => {
         const guards = Array.from({ length: 100 }, (_, i) => parseKeywordGuard(`[A-Za-z0-9_-]{${i + 2},}`));
         const keywords = [...guards.map(() => "x"), "ghp_"];
-        const prefilter = createKeywordPrefilter(keywords, guards);
-        assert.ok(prefilter?.starts.every((start) => start === 1));
+        const prefilter = createEmptyPrefilter();
+        assert.ok(prefilter);
+        writeKeywordPrefilter(prefilter, keywords, guards);
+        assert.ok(prefilter.starts.every((start) => start === 1));
         const filler = " ".repeat(300);
         assertSameAsText(
             createScan(keywords, guards),
@@ -122,5 +125,47 @@ describe("keyword-prefilter", () => {
         const guard = parseKeywordGuard("[a-z]{2,}");
         const scan = createScan(["a", "key", "ghp_"], [guard, undefined, undefined]);
         assertSameAsText(scan, "a abc ghp_ key a1 ".repeat(20));
+    });
+    describe("tables of another matcher", () => {
+        const guard = parseKeywordGuard("[a-z]{2,}");
+        const keywords = ["ghp_", "a", "a", "hp_"];
+        const guards = [undefined, guard, undefined, undefined];
+        const text = "a abc ghp_ hp_ a1 ".repeat(20);
+        const bytes = new TextEncoder().encode(text);
+        // What another thread gets in a message
+        const cloneTables = (matcher: ReturnType<typeof createKeywordMatcher>) => structuredClone(matcher.getTables());
+        it("finds the same keywords, and uses the same memory", () => {
+            const first = createKeywordMatcher(keywords, guards, { prefilterMinBytes: 0 });
+            const expected = first.scan(text);
+            const tables = cloneTables(first);
+            const second = createKeywordMatcher(keywords, guards, { prefilterMinBytes: 0, tables });
+            assert.ok(tables.automaton.transitions.buffer instanceof SharedArrayBuffer);
+            assert.deepStrictEqual(second.scan(text), expected);
+            assert.deepStrictEqual(second.scan(bytes), expected);
+            // The second matcher wrote the prefilter, and the first one sees it
+            const starts = first.getTables().prefilter?.tables.starts;
+            assert.ok(starts?.includes(1));
+            assert.deepStrictEqual(first.scan(bytes), expected);
+        });
+        it("writes the prefilter once", () => {
+            const first = createKeywordMatcher(keywords, guards, { prefilterMinBytes: 0 });
+            const tables = cloneTables(first);
+            const expected = first.scan(bytes);
+            assert.strictEqual(tables.prefilter?.state[0], 2);
+            // Empty tables have no candidate, so the matcher finds less if it reads them and does not write them.
+            // The last bytes are read in order
+            tables.prefilter.tables.starts.fill(0);
+            const second = createKeywordMatcher(keywords, guards, { prefilterMinBytes: 0, tables });
+            assert.ok(second.scan(bytes).count < expected.count);
+        });
+        it("reads in order while another thread writes the prefilter", () => {
+            const first = createKeywordMatcher(keywords, guards, { prefilterMinBytes: 0 });
+            const tables = cloneTables(first);
+            assert.ok(tables.prefilter);
+            Atomics.store(tables.prefilter.state, 0, 1);
+            const second = createKeywordMatcher(keywords, guards, { prefilterMinBytes: 0, tables });
+            assert.deepStrictEqual(second.scan(bytes), first.scan(text));
+            assert.ok(!tables.prefilter.tables.starts.includes(1));
+        });
     });
 });

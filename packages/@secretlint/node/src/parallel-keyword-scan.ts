@@ -11,7 +11,12 @@
  */
 import os from "node:os";
 import { Worker } from "node:worker_threads";
-import type { KeywordScanGuardCount, KeywordScanLineTests, KeywordScanPlan } from "@secretlint/core/keyword-scan";
+import {
+    getKeywordScanTables,
+    type KeywordScanGuardCount,
+    type KeywordScanLineTests,
+    type KeywordScanPlan,
+} from "@secretlint/core/keyword-scan";
 import {
     CLAIM_SIZE,
     createSharedFileList,
@@ -271,6 +276,7 @@ export const createKeywordScanWorkers = ({
         }
         const workerData: WorkerData = {
             plan,
+            tables: getKeywordScanTables(plan),
             fileList: fileList.shared,
             header,
             pendingBytesLimit: PENDING_BYTES_LIMIT,
