@@ -120,7 +120,6 @@ describe("keyword-matcher", () => {
                 const keywords = Array.from({ length: 6 }, () =>
                     normalizeKeyword(randomText(1 + Math.floor(Math.random() * 3))),
                 ) as string[];
-                // Bytes of 512 or more are also read in lanes
                 const text = randomText(Math.floor(Math.random() * 600));
                 // The hits of the bytes, with the index of the last code unit instead of the last byte
                 const bytes = new TextEncoder().encode(text);
