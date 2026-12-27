@@ -260,9 +260,17 @@ describe("lintSource with meta.keywords", () => {
     it("should always call the rule if the keywords are empty or include an invalid keyword", async () => {
         const calls: string[] = [];
         const emptyRule = createRule([], calls);
-        const nonAsciiRule = createRule(["秘密", "ghp_"], calls);
-        await lint("nothing here", [emptyRule, nonAsciiRule]);
-        assert.deepStrictEqual(calls.sort(), [emptyRule.meta.id, nonAsciiRule.meta.id].sort());
+        const invalidRule = createRule(["\ud83d", "ghp_"], calls);
+        await lint("nothing here", [emptyRule, invalidRule]);
+        assert.deepStrictEqual(calls.sort(), [emptyRule.meta.id, invalidRule.meta.id].sort());
+    });
+    it("should filter a rule by its keywords that are not ASCII", async () => {
+        const calls: string[] = [];
+        const rule = createRule(["秘密", "ghp_"], calls);
+        await lint("nothing here 秘", [rule]);
+        assert.deepStrictEqual(calls, []);
+        await lint("これは秘密です", [rule]);
+        assert.deepStrictEqual(calls, [rule.meta.id]);
     });
     it("should filter each rule by its own keywords", async () => {
         const calls: string[] = [];

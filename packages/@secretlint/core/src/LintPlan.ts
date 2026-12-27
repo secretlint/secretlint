@@ -20,7 +20,8 @@ import type {
 } from "@secretlint/types";
 import { secretLintProfiler } from "@secretlint/profiler";
 import debug0 from "debug";
-import { getKeywordMatcher, type KeywordMatcher, normalizeKeyword } from "./helper/keyword-matcher.js";
+import { getKeywordMatcher, type KeywordMatcher } from "./helper/keyword-matcher.js";
+import { keywordLength, normalizeKeyword, toAsciiLowerCase } from "./helper/normalize-keyword.js";
 import {
     type KeywordGuard,
     keywordGuardKey,
@@ -230,7 +231,7 @@ const normalizeKeywords = (keywords: unknown): string[] | undefined => {
     const normalized: string[] = [];
     for (const keyword of keywords) {
         const normalizedKeyword = normalizeKeyword(keyword);
-        if (normalizedKeyword === undefined || normalizedKeyword.length < MIN_KEYWORD_LENGTH) {
+        if (normalizedKeyword === undefined || keywordLength(normalizedKeyword) < MIN_KEYWORD_LENGTH) {
             return undefined;
         }
         normalized.push(normalizedKeyword);
@@ -250,12 +251,12 @@ const normalizePatternKeywords = (ruleId: string, keywords: unknown): PlanKeywor
     }
     const normalized: (PlanKeyword | undefined)[] = keywords.map((item: unknown) => {
         if (item instanceof KeywordWithoutGuard) {
-            return { keyword: item.keyword.toLowerCase(), guard: undefined, after: undefined };
+            return { keyword: toAsciiLowerCase(item.keyword), guard: undefined, after: undefined };
         }
         if (typeof item === "object" && item !== null) {
             try {
                 const guarded = parseKeywordObject(item);
-                return { keyword: guarded.keyword.toLowerCase(), guard: guarded.guard, after: guarded.after };
+                return { keyword: toAsciiLowerCase(guarded.keyword), guard: guarded.guard, after: guarded.after };
             } catch (error) {
                 // The message has the reason, because a CLI shows only the message. `cause` is the error of the parser
                 throw new Error(

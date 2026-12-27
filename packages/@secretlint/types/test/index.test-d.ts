@@ -3,6 +3,7 @@ import type {
     SecretLintRuleContext,
     SecretLintRuleCreator,
     SecretLintRulePattern,
+    SecretLintRulePatternKeyword,
     SecretLintRulePresetCreator,
     SecretLintSourceCode,
 } from "../src/index.js";
@@ -51,3 +52,13 @@ declare var allowsRule: SecretLintRuleCreator<{ allows?: string[] }>;
 expectTypeOf([scanRule, allowsRule, creator]).toExtend<SecretLintRulePresetCreator["rules"]>();
 expectTypeOf(scanRule).toExtend<SecretLintRuleCreator<unknown>>();
 expectTypeOf(scanRule).toExtend<SecretLintRuleCreator>();
+
+// a keyword without a guard has 3 or more characters, or fewer characters without a case
+expectTypeOf<"ghp" | "ghp_" | "tökén" | "秘密" | "鍵" | "🔑">().toExtend<SecretLintRulePatternKeyword>();
+expectTypeOf<"">().not.toExtend<SecretLintRulePatternKeyword>();
+expectTypeOf<"SK">().not.toExtend<SecretLintRulePatternKeyword>();
+expectTypeOf<"k1">().not.toExtend<SecretLintRulePatternKeyword>();
+expectTypeOf<"é">().not.toExtend<SecretLintRulePatternKeyword>();
+expectTypeOf<string>().not.toExtend<SecretLintRulePatternKeyword>();
+// a guarded keyword can be short
+expectTypeOf<{ keyword: "00"; after: "[a-z]{40,}" }>().toExtend<SecretLintRulePatternKeyword>();

@@ -2,7 +2,7 @@ import assert from "node:assert";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { extractKeywords } from "../../src/helper/extract-keywords.js";
+import { extractKeywords, toKeywordCharacter } from "../../src/helper/extract-keywords.js";
 import { builtinRules } from "../../src/builtin/index.js";
 
 describe("extractKeywords", () => {
@@ -24,7 +24,18 @@ describe("extractKeywords", () => {
         [/ab|cdef/, undefined],
         [/.*/, undefined],
         [/(?<!\p{L})ab/u, undefined],
-        [/tökén/, undefined],
+        [/tökén/, ["tökén"]],
+        [/パスワード[:：]\s*\w+/u, ["パスワード"]],
+        [/(password|パスワード)=/i, ["password", "パスワード"]],
+        // One character is three bytes
+        [/鍵\d+/u, ["鍵"]],
+        [/é\d+/u, undefined],
+        // "é" also matches "É" with the "i" flag
+        [/abcé秘密/iu, ["秘密"]],
+        // With the "u" flag, a quantifier is for the whole character
+        [/abc🔑?def/u, ["abc"]],
+        [/🔑+\d/u, ["🔑"]],
+        [/🔑{2}abc/, ["abc"]],
         [/abc/v, undefined],
     ];
     for (const [regex, expected] of cases) {
@@ -66,6 +77,29 @@ describe("extractKeywords", () => {
             }
         }
     });
+    it("has only characters that match nothing else with the `i` flag, apart from ASCII letters", () => {
+        // A character class of all characters that the keywords can have. No other character should match it
+        let characterClass = "";
+        const others: string[] = [];
+        for (let code = 0x80; code <= 0x10ffff; code++) {
+            if (code === 0xd800) {
+                code = 0xe000;
+            }
+            const char = String.fromCodePoint(code);
+            if (toKeywordCharacter(char, true) === char) {
+                characterClass += char;
+            } else {
+                others.push(char);
+            }
+        }
+        const regex = new RegExp(`[${characterClass}]`, "iu");
+        assert.ok(others.length > 1000);
+        assert.deepStrictEqual(
+            others.filter((char) => regex.test(char)),
+            [],
+        );
+        assert.ok(!regex.test("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"));
+    });
     it("does not return a keyword that a match of a random pattern does not contain", () => {
         // A small grammar of patterns and texts. A wrong keyword makes a pattern miss a match.
         // mulberry32: a small random number generator with a seed, so that a failure can be reproduced
@@ -76,8 +110,11 @@ describe("extractKeywords", () => {
             t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
             return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n);
         };
-        const pick = (text: string) => text[random(text.length)] as string;
-        const alphabet = "abck-_";
+        const pick = (text: string) => {
+            const characters = Array.from(text);
+            return characters[random(characters.length)] as string;
+        };
+        const alphabet = "abck-_éあ🔑";
         const atom = (depth: number): string => {
             const r = random(10);
             if (r < 5) return pick(alphabet);
@@ -113,7 +150,7 @@ describe("extractKeywords", () => {
             for (let j = 0; j < 100; j++) {
                 let text = "";
                 const length = random(30);
-                for (let k = 0; k < length; k++) text += pick(`${alphabet}AB`);
+                for (let k = 0; k < length; k++) text += pick(`${alphabet}ABÉ`);
                 if (regex.test(text)) {
                     const lowerText = text.toLowerCase();
                     assert.ok(

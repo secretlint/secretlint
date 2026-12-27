@@ -1,4 +1,4 @@
-import type { SecretLintRuleCreator, SecretLintRulePattern } from "@secretlint/types";
+import type { SecretLintRuleCreator, SecretLintRulePattern, SecretLintRulePatternKeyword } from "@secretlint/types";
 import { matchPatterns } from "@textlint/regexp-string-matcher";
 
 export const messages = {
@@ -64,7 +64,7 @@ export type Options = {
  * - https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/authn/token_field/generator/routable_token.rb
  * A routable token is "{base64url payload}.{version}.{length and checksum}". An older version has no ".{version}".
  */
-const tokenTypes: { messageId: keyof typeof messages; keywords: string[]; pattern: RegExp }[] = [
+const tokenTypes: { messageId: keyof typeof messages; keywords: SecretLintRulePatternKeyword[]; pattern: RegExp }[] = [
     {
         messageId: "GITLAB_OAUTH_APPLICATION_SECRET",
         keywords: ["gloas-"],

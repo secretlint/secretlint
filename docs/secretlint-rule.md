@@ -379,7 +379,7 @@ type Options = { enableIDScan?: boolean };
 
 `@secretlint/tester` checks `keywords` and `scope` of your patterns: it fails if the result differs from running the patterns on the whole content.
 
-Keywords are matched ASCII case-insensitively, and a keyword without a guard has 3 or more characters. A shorter one in a pattern is an error, and in `meta.keywords` it makes the rule run on every file. If the prefix of a secret is short or common, such as `00` or `SK`, the keyword is in most files and the pattern runs for many lines.
+A keyword can have any character, and the case is ignored only for ASCII letters. A keyword without a guard has 3 or more characters, and a character that is not ASCII counts as its UTF-8 bytes. A shorter one in a pattern is an error, in most cases already in the type of TypeScript, and in `meta.keywords` it makes the rule run on every file. If the prefix of a secret is short or common, such as `00` or `SK`, the keyword is in most files and the pattern runs for many lines.
 For such a keyword, write the characters that follow it in the secret as a guard: `{ keyword, after }`. Secretlint finds the keyword only where the guard is met, while it scans for the keywords.
 
 ```ts

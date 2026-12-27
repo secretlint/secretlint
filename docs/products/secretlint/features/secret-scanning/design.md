@@ -113,8 +113,12 @@ sequenceDiagram
 
 The core collects the keywords of the rules and patterns in the view for text, and builds one keyword matcher for them. The matcher is cached by its keywords.
 The matcher uses an Aho-Corasick automaton, which can find all keywords by reading the content once from the start. For bytes, the matcher first narrows down the places that the automaton reads.
-Keywords are ASCII, and they always match without the case of ASCII letters: the matcher lower-cases the keywords and the ASCII letters of the content. A rule has no way to state a case-sensitive keyword.
-Because keywords are ASCII, scanning the UTF-8 bytes finds the same keywords as scanning the decoded string.
+A keyword can have any character. Keywords always match without the case of ASCII letters: the matcher lower-cases the keywords and the ASCII letters of the content. A rule has no way to state a case-sensitive keyword.
+Any other character matches only itself. For example, `é` does not match `É`, and the Kelvin sign (U+212A) does not match `k`.
+
+The automaton is made from the UTF-8 bytes of the keywords. `鍵` is the 3 bytes `E9 8D B5`, and the automaton reads it as it reads 3 ASCII characters. Where "Scan of the bytes" says "character", a character that is not ASCII counts as its bytes.
+When it reads a string, it reads each character that is not ASCII as its UTF-8 bytes, so scanning the bytes finds the same keywords as scanning the decoded string.
+U+FFFD and a lone surrogate can not be in a keyword, because only they can be in the string without being in the bytes: a byte that is not UTF-8 is decoded to U+FFFD.
 
 When the source has bytes, the core scans the bytes, from after the byte order mark. When it has none, such as STDIN, the core does only "Scan of the string".
 If no keyword is found and no rule or pattern runs without keywords, the result has no messages, and the content is never decoded.

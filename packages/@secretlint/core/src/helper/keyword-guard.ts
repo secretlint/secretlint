@@ -14,6 +14,8 @@
  *
  * This module has no dependency, because the core also runs in browsers.
  */
+import { keywordLength, normalizeKeyword } from "./normalize-keyword.js";
+
 const ASCII_SIZE = 128;
 /**
  * The scan reads at most this number of characters after a keyword
@@ -22,7 +24,6 @@ export const MAX_GUARD_MIN = 255;
 
 /**
  * A keyword is this number of UTF-8 bytes or more, with the characters of its guard if it has one.
- * A keyword is ASCII, so it is also the number of its characters.
  * A shorter one is found in most files, so it does not narrow down the files, and the scan reports many positions.
  */
 export const MIN_KEYWORD_LENGTH = 3;
@@ -241,8 +242,8 @@ A keyword with a guard is written as { keyword: "00", after: "[A-Za-z0-9_-]{40,}
         );
     }
     const { keyword, after } = item as { keyword?: unknown; after?: unknown };
-    if (typeof keyword !== "string" || keyword.length === 0 || !isAscii(keyword)) {
-        return fail("`keyword` should be a non-empty ASCII string.");
+    if (typeof keyword !== "string" || normalizeKeyword(keyword) === undefined) {
+        return fail("`keyword` should be a non-empty string without U+FFFD and lone surrogates.");
     }
     if (after === undefined) {
         return fail(
@@ -258,9 +259,9 @@ A keyword with a guard is written as { keyword: "00", after: "[A-Za-z0-9_-]{40,}
     } catch (error) {
         return fail(`\`after\`: ${error instanceof Error ? error.message : String(error)}`, error);
     }
-    if (keyword.length + guard.min < MIN_KEYWORD_LENGTH) {
+    if (keywordLength(keyword) + guard.min < MIN_KEYWORD_LENGTH) {
         return fail(
-            `The keyword and the characters of its guard should be ${MIN_KEYWORD_LENGTH} or more characters together.`,
+            `The keyword and the characters of its guard should be ${MIN_KEYWORD_LENGTH} or more characters together, counted as UTF-8 bytes.`,
         );
     }
     return { keyword, after, guard };
@@ -280,10 +281,10 @@ export class KeywordWithoutGuard {
  * The error message for a keyword that is a string and too short, or undefined if its length is supported
  */
 export const messageOfShortKeyword = (keyword: string): string | undefined => {
-    if (keyword.length >= MIN_KEYWORD_LENGTH) {
+    if (keywordLength(keyword) >= MIN_KEYWORD_LENGTH) {
         return undefined;
     }
-    return `The keyword ${JSON.stringify(keyword)} is too short: a keyword without a guard should have ${MIN_KEYWORD_LENGTH} or more characters, because a shorter one is found in almost every file.
+    return `The keyword ${JSON.stringify(keyword)} is too short: a keyword without a guard should have ${MIN_KEYWORD_LENGTH} or more characters (UTF-8 bytes), because a shorter one is found in almost every file.
 Write the characters that follow it as a guard, such as { keyword: "00", after: "[A-Za-z0-9_-]{40,}" }.`;
 };
 

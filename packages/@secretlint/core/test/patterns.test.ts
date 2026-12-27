@@ -239,7 +239,7 @@ describe("lintSource with patterns", () => {
                 [{ keyword: "00", after: "[あ]{4,}" }, /only ASCII/],
                 [{ keyword: "00", after: 4 }, /`after` should be a string/],
                 [{ keyword: "00" }, /`after` is required/],
-                [{ keyword: "", after: "[a-z]{4,}" }, /non-empty ASCII string/],
+                [{ keyword: "", after: "[a-z]{4,}" }, /non-empty string/],
                 [{ keyword: "00", after: "[a-z]{4,}", caseSensitive: true }, /unknown properties: caseSensitive/],
             ];
             for (const [keyword, expected] of cases) {
@@ -284,11 +284,23 @@ describe("lintSource with patterns", () => {
     });
     it("should use the 'file' scope if the keywords can not find a line", async () => {
         const content = "a\nb tok_\nc";
-        for (const keywords of [undefined, [], ["秘密"], ["tok_\nc"]]) {
+        for (const keywords of [undefined, [], ["\ufffd"], ["tok_\nc"]]) {
             const rule = createPatternRule([tokenPattern({ pattern: /b tok_\nc/g, keywords, scope: "line" })]);
             const { messages } = await lintBoth(content, toConfig(rule));
             assert.deepStrictEqual(toRangeTexts(content, messages), ["b tok_\nc"], JSON.stringify(keywords));
         }
+    });
+    it("should report the same with keywords that are not ASCII", async () => {
+        const rule = createPatternRule([
+            tokenPattern({ pattern: /パスワード=[a-z0-9]{4}/g, keywords: ["パスワード"] }),
+            tokenPattern({
+                pattern: /🔑[a-z0-9]{4}/g,
+                keywords: [{ keyword: "🔑", after: "[a-z0-9]{4,}" }],
+            }),
+        ]);
+        const content = "日本語 パスワード=ab12\nパスワード 🔑a\n🔑cd34 パスワード=ef56\n";
+        const { messages } = await lintBoth(content, toConfig(rule));
+        assert.deepStrictEqual(toRangeTexts(content, messages), ["パスワード=ab12", "🔑cd34", "パスワード=ef56"]);
     });
     it("should match keywords ASCII case-insensitively", async () => {
         const rule = createPatternRule([tokenPattern({ pattern: /TOK_[A-Z0-9]{4}/g, keywords: ["Tok_"] })]);

@@ -23,6 +23,7 @@ const createScan = (keywords: string[], guards: Guards) => {
 const assertSameAsText = (scan: ReturnType<typeof createScan>, text: string, start?: number) => {
     assert.deepStrictEqual(scan(new TextEncoder().encode(text), start), scan(text, start), JSON.stringify(text));
 };
+const encode = (text: string) => new TextEncoder().encode(text);
 let seed = 1;
 const random = (max: number): number => {
     seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
@@ -65,6 +66,29 @@ describe("keyword-prefilter", () => {
         }
         assert.ok(hitCount > 300);
     });
+    it("finds the same non-ASCII keywords as the automaton that reads the bytes in order", () => {
+        const keywords = ["パスワード", "鍵=", "é_", "\u212Aey", "🔑token", "ghp_"];
+        const scan = createScan(keywords, []);
+        const inOrder = createKeywordMatcher(keywords);
+        let hitCount = 0;
+        for (const filler of [" ", "a", "あ", "パス", "🔐", "é"]) {
+            for (const target of ["パスワード", "鍵=", "é_", "\u212AEY", "KEY", "🔑Token", "GHP_", "パスワー"]) {
+                // Each start in a word of 4 bytes
+                for (let offset = 0; offset < 4; offset++) {
+                    const bytes = encode(" ".repeat(offset) + filler.repeat(20) + target + filler.repeat(20));
+                    const expected = inOrder.scan(bytes);
+                    const { hits, found } = scan(bytes);
+                    assert.deepStrictEqual(found, [...expected.found], `${filler} ${target}`);
+                    assert.deepStrictEqual(
+                        hits.map(([index]) => index),
+                        Array.from({ length: expected.count }, (_, i) => expected.positions[i * 2 + 1]),
+                    );
+                    hitCount += hits.length;
+                }
+            }
+        }
+        assert.strictEqual(hitCount, 6 * 6 * 4);
+    });
     it("finds the keywords after a part that has too many candidates", () => {
         const scan = createScan(["key", "ghp_"], []);
         // Longer than a chunk of the prefilter, which is 16 KiB
@@ -102,7 +126,7 @@ describe("keyword-prefilter", () => {
     it("has only the words where a keyword may start as candidates", () => {
         const prefilter = createEmptyPrefilter();
         assert.ok(prefilter);
-        writeKeywordPrefilter(prefilter, ["ghp_"], []);
+        writeKeywordPrefilter(prefilter, [encode("ghp_")], []);
         const words = new Int32Array(new TextEncoder().encode(`${"a".repeat(41)}GHP_${"a".repeat(55)}`).buffer);
         const candidates = new Int32Array(words.length);
         const count = findCandidateWords(prefilter, words, 0, words.length - 1, candidates);
@@ -113,7 +137,7 @@ describe("keyword-prefilter", () => {
         const keywords = [...guards.map(() => "x"), "ghp_"];
         const prefilter = createEmptyPrefilter();
         assert.ok(prefilter);
-        writeKeywordPrefilter(prefilter, keywords, guards);
+        writeKeywordPrefilter(prefilter, keywords.map(encode), guards);
         assert.ok(prefilter.starts.every((start) => start === 1));
         const filler = " ".repeat(300);
         assertSameAsText(

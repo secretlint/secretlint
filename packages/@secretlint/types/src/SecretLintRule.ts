@@ -63,12 +63,13 @@ type SecretLintRuleCreatorBase = {
          * at least one of the keywords. Secretlint scans the content once for the keywords of all rules,
          * so a rule does not need to run its regular expressions on files that can not contain its secrets.
          *
-         * - Keywords are matched ASCII case-insensitively.
+         * - A keyword can have any character. The case is ignored only for ASCII letters.
          * - Every match the rule can report must contain one of the keywords. Otherwise the rule misses it.
          *   For example, `/ghp_[A-Za-z0-9]{36}/` can use `["ghp_"]`.
          * - Do not define keywords if the rule can report without a fixed string,
          *   for example a rule that checks the file name or uses a pattern from the options.
-         * - Empty keywords, keywords shorter than 3 characters, and non-ASCII keywords disable the pre-filter for the rule.
+         * - Empty keywords, keywords that are too short, and keywords with U+FFFD or a lone surrogate disable
+         *   the pre-filter for the rule. A keyword has 3 or more characters, counted as UTF-8 bytes.
          * - Keywords are checked only for text content. The rule's handlers are always called for binary content,
          *   if the rule supports it.
          *
@@ -78,6 +79,20 @@ type SecretLintRuleCreatorBase = {
     };
 };
 /**
+ * A keyword that is long enough without a guard: `"ab"` is a compile error.
+ *
+ * A type can not count UTF-8 bytes, so it is one of these:
+ * - 3 or more characters
+ * - 1 or 2 characters without a case, such as `秘密`. Most of them are 3 or more bytes.
+ *   ASCII digits and symbols are also accepted here, and secretlint throws an error for them at run time.
+ *
+ * The type of a keyword that is not written as a literal is `string`, and it is not accepted.
+ * Use `as const`, or give the type to the list of the keywords.
+ */
+export type SecretLintRulePatternKeywordText =
+    | `${any}${any}${any}${string}`
+    | (`${any}${string}` & Uppercase<string> & Lowercase<string>);
+/**
  * A keyword of a pattern: a string, or a keyword with a guard.
  *
  * A guard is for a keyword that is short or common, such as `00`. Such a keyword is in most files,
@@ -86,7 +101,7 @@ type SecretLintRuleCreatorBase = {
  * of the set follow it. Secretlint checks the guard while it looks for the keywords.
  *
  * - `keyword` is written as a keyword of a string is, and it is matched ASCII case-insensitively.
- * - The keyword and the least count of `after` are 3 or more characters together.
+ * - The keyword, counted as UTF-8 bytes, and the least count of `after` are 3 or more together.
  * - `after` is one set of ASCII characters and one least count, in the syntax of regular expressions:
  *   `[` and `]` around characters and ranges, and `{n,}` (n is from 1 to 255).
  *   In the set, `\` is written only before `\` and `]`, and a `-` as a character is the last item.
@@ -104,7 +119,7 @@ type SecretLintRuleCreatorBase = {
  *     report(match, context) {}
  * }
  */
-export type SecretLintRulePatternKeyword = string | { keyword: string; after: string };
+export type SecretLintRulePatternKeyword = SecretLintRulePatternKeywordText | { keyword: string; after: string };
 /**
  * A rule that is defined with code.
  * It is for a rule that can not be written as `patterns`, for example a rule that parses the content.
@@ -224,11 +239,12 @@ export type SecretLintRulePattern<
      * Keywords for pre-filtering.
      * Secretlint runs the pattern only when the content contains at least one of the keywords.
      *
-     * - Keywords are always matched ASCII case-insensitively.
+     * - A keyword can have any character. The case is always ignored for ASCII letters, and only for them.
      * - Every match of the pattern must contain one of the keywords.
      *   If `scope` is "line", the line of the match must contain one of the keywords.
-     * - Empty keywords and non-ASCII keywords disable the pre-filter for the pattern.
-     * - A string has 3 or more characters. A shorter one is an error, because it is found in almost every file.
+     * - Empty keywords, and a keyword with U+FFFD or a lone surrogate, disable the pre-filter for the pattern.
+     * - A string has 3 or more characters, counted as UTF-8 bytes. A shorter one is an error,
+     *   because it is found in almost every file. See {@link SecretLintRulePatternKeywordText}.
      * - An item can be a keyword with a guard. See {@link SecretLintRulePatternKeyword}.
      *
      * Default: undefined (the pattern runs for all content)
