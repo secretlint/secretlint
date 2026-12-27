@@ -120,7 +120,29 @@ describe("parallel keyword scan", () => {
             duration: (messages.at(-1) as { duration: number }).duration,
             lineTests: [],
             guardCounts: [],
+            startedAt: (messages.at(-1) as { startedAt: number }).startedAt,
+            clock: undefined,
         });
+    });
+    it("should return the time of the stages and the bytes of the files with the profile", async () => {
+        const plan = await loadPlan();
+        // A file that is scanned in parts, and a file that can not be read
+        const largeFilePath = path.join(files.dir, "large.txt");
+        fs.writeFileSync(largeFilePath, "nothing\n".repeat(FILE_PART_SIZE / 4));
+        const missingFilePath = path.join(files.dir, "not-found.txt");
+        const filePathList = [...files.filePathList, missingFilePath, largeFilePath];
+        const done = scan({ requiresKeyword: true, filePathList, profile: true }, plan).messages.at(-1);
+        assert.ok(done?.type === "done" && done.clock);
+        const { stages, bytes } = done.clock;
+        assert.strictEqual(
+            bytes,
+            [...files.filePathList, largeFilePath].reduce((total, filePath) => total + fs.statSync(filePath).size, 0),
+        );
+        assert.strictEqual(stages.open.count, filePathList.length);
+        assert.ok(stages.scan.count > FILE_COUNT);
+        // The thread is always in one stage
+        const total = Object.values(stages).reduce((sum, stage) => sum + stage.duration, 0);
+        assert.ok(Math.abs(total - done.duration) < 5, `${total} should be close to ${done.duration}`);
     });
     it("should hand all files if a rule runs without keywords", async () => {
         const plan = await loadPlan();

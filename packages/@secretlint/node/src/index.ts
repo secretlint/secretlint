@@ -28,6 +28,7 @@ import {
     CLAIM_SIZE,
     type ClaimedFile,
     createClaimedFileReader,
+    createThreadStageClock,
     FileScanState,
     type HandedFiles,
 } from "./keyword-scan-files.js";
@@ -360,12 +361,14 @@ const lintFiles = async ({
     }
     // The main thread reads the files that it claims in the same way as the workers
     let mainKeywordScanner: KeywordScanner | undefined;
+    const mainClock = secretLintProfiler.isEnabled ? createThreadStageClock() : undefined;
     const readClaimedFile = createClaimedFileReader({
         plan,
         getScanner: () => {
             mainKeywordScanner ??= createKeywordScanner(plan, { profile: secretLintProfiler.isEnabled });
             return mainKeywordScanner;
         },
+        clock: mainClock,
     });
     const createNoMessagesResult = (filePath: string): SecretLintCoreResult => {
         // No rule runs for the file. It is the same result as `lintSource()` returns for it
@@ -387,17 +390,11 @@ const lintFiles = async ({
     const lintClaimedFile = async (fileIndex: number): Promise<SecretLintCoreResult> => {
         const filePath = filePathList[fileIndex] as string;
         debug("executeOnFiles file: %s", filePath);
-        const startTime = secretLintProfiler.isEnabled ? secretLintProfiler.now() : 0;
         let content: ClaimedFile;
         try {
             content = readClaimedFile(filePath);
         } catch (error) {
             return createReadErrorResult(filePath, error);
-        }
-        if (secretLintProfiler.isEnabled) {
-            // "no-messages" is the result of the scan of a large file
-            const phase = content === "no-messages" ? "@core>keyword-scan" : "@node>read-file";
-            secretLintProfiler.record(phase, undefined, startTime);
         }
         if (content === "no-messages") {
             return createNoMessagesResult(filePath);
@@ -423,6 +420,68 @@ const lintFiles = async ({
             secretLintProfiler.count("@core>keyword-guard", guardCount.id, guardCount.found);
             secretLintProfiler.count("@core>keyword-guard-met", guardCount.id, guardCount.met);
         }
+    };
+    /**
+     * The time of the lines that the scan checked. The clock of a thread has it in the stage "scan"
+     */
+    const lineCheckOf = (lineTests: KeywordScanLineTests[]): { count: number; duration: number } => {
+        return lineTests.reduce(
+            (total, { count, duration }) => ({ count: total.count + count, duration: total.duration + duration }),
+            { count: 0, duration: 0 },
+        );
+    };
+    /**
+     * Add what the main thread did to read the files. `lintSource()` records the rest of the lint by itself
+     */
+    const addMainThreadStages = () => {
+        if (mainClock === undefined) {
+            return;
+        }
+        const { stages, bytes } = mainClock.totals();
+        const lineTests = mainKeywordScanner?.lineTests() ?? [];
+        const lineCheck = lineCheckOf(lineTests);
+        secretLintProfiler.addTotal("@node>open-file", undefined, stages.open);
+        secretLintProfiler.addTotal("@node>read-file", undefined, stages.read);
+        // Only a large file is scanned while it is read
+        secretLintProfiler.addTotal("@core>keyword-scan", undefined, {
+            count: stages.scan.count,
+            duration: Math.max(0, stages.scan.duration - lineCheck.duration),
+        });
+        secretLintProfiler.addTotal("@core>line-check", undefined, lineCheck);
+        secretLintProfiler.count("@node>bytes", undefined, bytes);
+        addScanCounts({ lineTests, guardCounts: mainKeywordScanner?.takeGuardCounts() ?? [] });
+    };
+    const addWorkerStages = (thread: (typeof workers.threads)[number]) => {
+        secretLintProfiler.addTotal("@node>thread-start", thread.name, {
+            count: 1,
+            duration: Math.max(0, thread.startTime - thread.createTime),
+            startTime: thread.createTime,
+        });
+        secretLintProfiler.addTotal("@node>keyword-scan-thread", thread.name, {
+            count: thread.scannedCount,
+            duration: thread.duration,
+            startTime: thread.startTime,
+        });
+        addScanCounts(thread);
+        if (thread.clock === undefined) {
+            return;
+        }
+        const { stages, bytes } = thread.clock;
+        const lineCheck = lineCheckOf(thread.lineTests);
+        const totals = {
+            "open-file": stages.open,
+            "read-file": stages.read,
+            "keyword-scan": {
+                count: stages.scan.count,
+                duration: Math.max(0, stages.scan.duration - lineCheck.duration),
+            },
+            "line-check": lineCheck,
+            wait: stages.wait,
+        };
+        for (const [stage, total] of Object.entries(totals)) {
+            secretLintProfiler.addTotal("@node>thread-stage", `${thread.name}>${stage}`, total);
+        }
+        secretLintProfiler.count("@node>bytes", undefined, bytes);
     };
     const workers = createKeywordScanWorkers({
         plan,
@@ -492,7 +551,9 @@ const lintFiles = async ({
         }
         const mainDuration = performance.now() - mainStartTime;
         while (workers.isRunning()) {
+            const waitStartTime = secretLintProfiler.now();
             await workers.waitForMessage();
+            secretLintProfiler.record("@node>wait-workers", undefined, waitStartTime);
             await lintHandedFiles();
         }
         await lintHandedFiles();
@@ -513,29 +574,20 @@ const lintFiles = async ({
             results[fileIndex] = await lintClaimedFile(fileIndex);
             mainCount++;
         }
-        if (secretLintProfiler.isEnabled && mainKeywordScanner !== undefined) {
-            addScanCounts({
-                lineTests: mainKeywordScanner.lineTests(),
-                guardCounts: mainKeywordScanner.takeGuardCounts(),
-            });
-        }
         if (secretLintProfiler.isEnabled && workers.threads.length > 0) {
             secretLintProfiler.addTotal("@node>keyword-scan-thread", "main", {
                 count: mainCount,
                 duration: mainDuration,
+                startTime: mainStartTime,
             });
-            for (const thread of workers.threads) {
-                secretLintProfiler.addTotal("@node>keyword-scan-thread", thread.name, {
-                    count: thread.scannedCount,
-                    duration: thread.duration,
-                });
-                addScanCounts(thread);
-            }
+            workers.threads.forEach(addWorkerStages);
         }
     };
     try {
         await lintWithWorkers();
     } finally {
+        // After a failure too: the profile has what was done until the failure
+        addMainThreadStages();
         // A worker that waits for the main thread would keep the process alive after a failure
         await workers.terminate();
     }

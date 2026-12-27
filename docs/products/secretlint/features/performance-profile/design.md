@@ -24,7 +24,7 @@ How the keyword scan and the patterns work. How formatters output the lint resul
 
 `@secretlint/profiler` exports one profiler instance, and every package records to it. The command, the engine, the configuration loader, and the core do not pass a profiler to each other.
 
-The profiler keeps a total for each pair of a type and an id: the count, the total time, and the longest time. It does not keep each record.
+The profiler keeps a total for each pair of a type and an id: the count, the total time, the longest time, and when the first record started. It does not keep each record.
 A run records for each file and each run of a pattern, so keeping each record would grow with the number of files, and creating an object for each record would cost time that the profile would then show.
 
 The profiler is disabled by default. The command enables it for `--profile`, and the engine enables it for `profile: true`.
@@ -33,6 +33,27 @@ The profiler is disabled by default. The command enables it for `--profile`, and
 
 - **A pair of marks** for a phase that runs once or a few times, such as loading the configuration. The code marks the start and the end with the type, and the profiler finds the start by the type and the id.
 - **A start time and a record** for code that runs for each file or each pattern, or that can run again before it ends. The code reads the clock, does the work, and records the type, the id, and the start time. Each call has its own start time, so lints that overlap are all recorded.
+
+### A clock for each thread that reads files
+
+A thread that reads files goes through short stages for each file: open, read, and scan. It has a clock that is always in one stage. `enter()` ends the current stage and starts the next one, so one reading of the time is both the end of a stage and the start of the next, and no time is lost between them.
+The code that reads a file enters the stages, and it is the same code for the main thread and the worker threads. A change of how files are read or scanned moves the calls of `enter()` with the code.
+
+A worker thread has its own clock and sends the totals with its last message. The origin of `performance.now()` is different in each thread, so a worker sends when it started as `performance.timeOrigin + performance.now()`, and the main thread converts it to its own clock.
+The scanner of a thread measures the tests of lines by itself, and the clock has them in the stage of the scan. The engine subtracts them from the scan and records them as the line check.
+
+The clock exists only when the profiler is enabled. Without it, the code that reads a file checks for `undefined`.
+
+### The time of all cores
+
+The command creates the core time from the totals, without a new measurement:
+
+- The main thread: the startup, the phases, and the wait for the workers. The rest of the time of the run is `other`
+- A worker thread: the time before it was created, the time to start, the stages of its clock, and the time after it ended. The rest is `other`
+- A core without a thread: the time of the whole run is `wait:not-started`
+
+So the stages of a thread always add up to the time of the run. A stage that is forgotten in the code makes `other` larger, and the sum stays right.
+`other` is shown as work. When it grows, a stage is missing in the profile.
 
 ### Cost when the profiler is disabled
 
@@ -51,8 +72,13 @@ When a change adds a measured point to code that runs for each file or each patt
 | `@node>load-config` | | engine | Load the configuration. It includes the `@config-loader>*` types |
 | `@node>execute` | | engine | Lint the files and format the results |
 | `@node>files` | | engine | The number of the files of the run, added after the lint of the files ends. It has no time |
+| `@node>bytes` | | engine | The bytes of the files that the threads read, each file once. It has no time |
+| `@node>thread-start` | thread name | engine | From creating a worker thread until it starts to read files |
+| `@node>thread-stage` | `{thread name}>{stage}` | engine | The time of a stage in a worker thread. The stages are `open-file`, `read-file`, `keyword-scan`, `line-check`, and `wait`, the wait for the main thread |
+| `@node>open-file` | | engine | Open a file and get its size, in the main thread |
+| `@node>wait-workers` | | engine | The main thread waits until a worker hands files or ends |
 | `@node>keyword-scan-thread` | thread name | engine | The time of a thread and the files that it read, when worker threads were used. A worker measures them and the engine adds them with `addTotal()` |
-| `@node>read-file` | | engine | Read a file |
+| `@node>read-file` | | engine | Read a file and decide if it is text, in the main thread. For the `mask-result` formatter it includes opening the file |
 | `@node>format` | | engine | Format the results |
 | `@core>lint` | file path | core | Lint a content |
 | `@core>setup-rules` | | core | Create the lint plan. It runs once for a configuration |
@@ -84,12 +110,15 @@ A diagram is not needed. Each package records to the shared profiler, and the co
 
 ## Data model and ER diagrams
 
-A total is `{ type, id, count, duration, maxDuration }`. `id` is `undefined` for a type without a target. Times are in milliseconds.
+A total is `{ type, id, count, duration, maxDuration, startTime }`. `id` is `undefined` for a type without a target. `startTime` is when the first record started, and it is `undefined` for a count. Times are in milliseconds.
 
-The summary is `{ total, startup, peakMemory, files, phases, rules, patterns, slowestFiles }`:
+The summary is `{ total, startup, peakMemory, files, bytes, cores, cpuTime, coreTime, threads, phases, keywordScanThreads, rules, patterns, keywordGuards, slowestFiles }`:
 
 - `startup`: `performance.now()` when the command starts, in milliseconds. Its origin is the start of the process
 - `peakMemory`: `process.resourceUsage().maxRSS` when the summary is created, in bytes. The profiler does not record these two: they are values of the process
+- `cores`: `os.availableParallelism()`. `cpuTime`: the user and system time of `process.cpuUsage()`, in milliseconds
+- `coreTime`: `{ stage, duration, percent, nsPerByte }`, in a fixed order of the stages
+- `threads`: `{ thread, stages: { stage, duration }[], timeline: { span, start, end }[] }`. `start` and `end` are milliseconds from the start of the process
 - `phases`: `{ name, depth, duration, percent, count }`
 - `rules`: `{ ruleId, duration, files }`
 - `patterns`: `{ ruleId, index, pattern, duration, runDuration, runs, matches, lineTestDuration, lineTests }`. `duration` is `runDuration + lineTestDuration`
@@ -149,6 +178,21 @@ It was not chosen because a run with `--profile` is for the profile: two documen
 
 An option such as `--profile=json` would leave `--format` for the lint results.
 It was not chosen because the lint results are not printed with `--profile`, so `--format` has no other meaning there, and one option for the format is simpler than two.
+
+### A script outside of the command that measures each stage
+
+A script would call the functions that read and scan a file, and measure them one by one.
+It was not chosen because it depends on functions that are not public, so it breaks when an optimization changes them, and it does not show how the threads of a real run wait for each other.
+
+### Measure the threads from outside of the process
+
+A tool would read the CPU time of each thread from the operating system while the command runs. It works with any build.
+It was not chosen because it shows how busy a thread is, but not what it does or what it waits for. The profile has the CPU time of the process as a check from outside.
+
+### Keep the timeline of each stage
+
+The profiler would keep the time of each stage for each part of the run, to show how the stages change during the run.
+It was not chosen because the stages of a file repeat for every file, so the timeline of a thread that lints is the same mixture from start to end. The start and the end of the thread show where a core waits.
 
 ### Use only a CPU profile of the JavaScript engine
 

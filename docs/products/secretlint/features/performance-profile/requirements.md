@@ -9,7 +9,7 @@ The parent Product is [Secretlint](../../product.md).
 
 ### Scope
 
-- The summary that `--profile` prints: phases, rules, patterns, and files
+- The summary that `--profile` prints: the time of the cores, phases, rules, patterns, and files
 - The summary as JSON
 - The cost of the profile for a run with it and a run without it
 - The totals that a program gets from the profiler
@@ -33,13 +33,37 @@ Scenario: When `--profile` is specified, the summary shows the time of each phas
 
 - Given: A directory has files to lint and a configuration.
 - When: The developer runs `secretlint "**/*" --profile`.
-- Then: The standard output has the summary and no lint results. The first line has the total time and the number of the linted files. The second line has the startup time and the peak memory. The summary has a row for each phase with its total time, its percentage of the total time, and how many times it ran.
+- Then: The standard output has the summary and no lint results. The first line has the total time and the number of the linted files. The second line has the startup time and the peak memory. The third line has the number of the cores and the CPU time. The summary has a row for each phase with its total time, its percentage of the total time, and how many times it ran.
 
 Scenario: When the number of files grows, the size of the summary does not grow
 
 - Given: One directory has 10 files and another has 10,000 files.
 - When: The developer runs `secretlint "**/*" --profile` in each directory.
 - Then: Both summaries have the same sections, and each section has at most 10 rows for rules, patterns, and files.
+
+### See what the cores do and what they wait for
+
+As a developer who makes Secretlint faster, I want to see how much of the time of all cores is work, how much is waiting, and what each wait is for, so that I can choose between making the work cheaper and giving work to a core that waits.
+
+**Acceptance criteria:**
+
+Scenario: When worker threads are used, the summary divides the time of all cores into the work and the waits
+
+- Given: A machine has several cores, and a directory has so many files that worker threads start.
+- When: The developer runs `secretlint "**/*" --profile`.
+- Then: The summary has a row for each stage of the work and for each reason to wait, with its time, its percentage, and its time for a byte. The rows add up to the time of the run multiplied by the number of the cores. The timeline has a line for the main thread and for each worker thread, and shows when each worker thread started and ended.
+
+Scenario: When no worker thread starts, the cores without a thread are shown as waiting
+
+- Given: A machine has several cores, and a directory has a few small files.
+- When: The developer runs `secretlint "**/*" --profile`.
+- Then: The row for the wait before a worker thread starts has the time of all cores except the core of the main thread. The timeline has the main thread only.
+
+Scenario: When two builds divide the work between threads in different ways, their profiles have the same stages
+
+- Given: One build starts its worker threads after the files are searched, and another build starts them while the files are searched.
+- When: The developer runs `secretlint "**/*" --profile --format json` with each build.
+- Then: Both have `coreTime` with the same names of stages, so the difference of each stage and each wait can be calculated.
 
 ### Find the rule or the pattern that costs time
 
@@ -75,7 +99,7 @@ Scenario: When `--profile` and `--format json` are specified, the summary is JSO
 
 - Given: A directory has files to lint and a configuration.
 - When: The agent runs `secretlint "**/*" --profile --format json`.
-- Then: The standard output is one JSON object that has `total`, `startup`, `peakMemory`, `files`, `phases`, `rules`, `patterns`, and `slowestFiles`. `rules` and `patterns` have every rule and pattern that ran, in the order of the time. `slowestFiles` has at most 10 files.
+- Then: The standard output is one JSON object that has `total`, `startup`, `peakMemory`, `files`, `bytes`, `cores`, `cpuTime`, `coreTime`, `threads`, `phases`, `rules`, `patterns`, and `slowestFiles`. `rules` and `patterns` have every rule and pattern that ran, in the order of the time. `slowestFiles` has at most 10 files.
 
 Scenario: When `--profile` and `--output` are specified, the lint results go to the file and the summary to the standard output
 
@@ -127,6 +151,8 @@ With `--output`, the lint results are written to the file as without `--profile`
 
 | Section | A row is | Values of a row | Rows in text | Rows in JSON |
 | --- | --- | --- | --- | --- |
+| Core time | A stage of the work, or a reason to wait | Total time of all cores, percentage of the core time, time for a byte | All that have a time | All that have a time |
+| Timeline | A thread: the main thread, or a worker thread | What the thread did in the order of the time | All | All, with the time of each stage |
 | Phases | A phase of the run | Total time, percentage of the total time of the command, count | All phases that ran | All phases that ran |
 | Threads | A thread that read files, when worker threads were used: the main thread, or a worker thread | Time of the thread, number of files that it read | All | All |
 | Rules | A rule that ran for a file | Total time, number of files | 10 with the longest time | All |
@@ -141,6 +167,42 @@ A phase can run in another phase, and the summary shows it with the indent of th
 The startup time is the time from the start of the process to the start of the command: the runtime starts and loads the modules. The total time does not include it.
 The peak memory is the largest resident set size of the process, with its worker threads.
 They have the same meaning in the npm package and in the single-executable binary, so the two can be compared.
+
+##### Core time
+
+The core time is the time of the run, with the startup, multiplied by the number of the cores that the process can use.
+Every moment of every core is in one stage, so the stages add up to the core time. A stage is work or a wait:
+
+| Stage | Name in JSON | Kind | Meaning |
+| --- | --- | --- | --- |
+| Start the runtime and load the modules | `startup` | Work | The time before the command starts |
+| Load the config | `load-config` | Work | Find and read the configuration, and load its rules |
+| Search files | `search-files` | Work | List the files to lint |
+| Set up the rules | `setup-rules` | Work | Create the keywords and the patterns to use from the rules |
+| Open files | `open-file` | Work | Open a file and get its size |
+| Read files | `read-file` | Work | Read the bytes, and decide if they are text |
+| Scan for keywords | `keyword-scan` | Work | Look for the keywords of all rules |
+| Check the lines with a keyword | `line-check` | Work | Test the line of a found keyword with the patterns |
+| Run the rules | `rules` | Work | Run the patterns and the rules for a file, and report |
+| Format the results | `format` | Work | Create the output |
+| Other work | `other` | Work | The time of a thread that no other stage has, such as decoding a content and passing files between threads |
+| No worker is started | `wait:not-started` | Wait | A core has no thread, because no worker thread is created yet or none is created in the run |
+| A worker is starting | `wait:starting` | Wait | A worker thread is created and does not read files yet |
+| A worker waits for the main thread | `wait:main-thread` | Wait | The main thread has too many files that it has not linted |
+| The main thread waits for workers | `wait:workers` | Wait | The main thread has no files, and a worker still has |
+| A worker has no files left | `wait:ended` | Wait | A worker thread ended before the run |
+
+The names say what is done, not how it is implemented. A change that moves work to another thread or another time keeps them, so that the profiles before and after it can be compared. A new reason to wait gets a new name.
+
+A stage is measured with a clock, so it includes the time in which the operating system reads the disk or runs another process. The CPU time in the third line is measured by the operating system, for all threads of the process. When it is much smaller than the work, the threads wait for the disk or for other processes.
+The two are not equal in a normal run: the CPU time also has the threads of the runtime, such as the garbage collector, and a worker thread that is starting uses the CPU.
+
+The time for a byte is the time of the stage divided by the bytes of the files that the threads read, in nanoseconds. It has the core time, not the time that a user waits. It is `-` in the text and `null` in JSON when no thread read a file, such as for the standard input.
+
+##### Timeline
+
+The timeline has a line for each thread, from the start of the process to the summary. All lines have the same length for any time of the run, and a character is what the thread did in the middle of its part of the time.
+A line below them explains the characters.
 
 ##### Keywords with a guard
 
@@ -157,7 +219,7 @@ Secretlint looks for the keywords of all rules in one scan of the content. The t
 When the lint of many files takes long, worker threads read files and look for keywords, and the main thread runs the rules.
 The summary then shows each thread with its time and the number of the files that it read. The section is not shown when no worker thread started.
 The lint runs in the same way with and without `--profile`.
-The time of reading a file and of the keyword scan in the phases is only the work of the main thread. The work of the workers is in this section.
+The time of opening and reading a file and of the keyword scan in the phases is only the work of the main thread. The core time has the work of all threads.
 The Patterns section includes the tests of lines that the workers did, and the Keywords with a guard section includes the places that the workers found.
 The number of files in the first line of the summary is the number of the files of the run. A file that no rule runs for is not in the Files section.
 
@@ -192,7 +254,7 @@ The profile is off unless `--profile` is specified, or a program enables the pro
 ##### The profile is on
 
 The times in the summary are for explaining a normal run, so a run with `--profile` must stay close to a run without it.
-A run with `--profile` can take a few percent longer than a run without it. Reading the clock for each file and each pattern has a cost, and it is accepted.
+A run with `--profile` can take a few percent longer than a run without it. Reading the clock for each file, each stage of a file, and each pattern has a cost, and it is accepted.
 
 ### Totals for a program
 
@@ -200,7 +262,7 @@ A run with `--profile` can take a few percent longer than a run without it. Read
 
 **Input:** The program enables the profiler, or passes `profile: true` when it creates the engine of `@secretlint/node`, and lints.
 
-**Output:** A list of totals. A total has a type (what was measured), an id (a file path, a rule id, or the id of a pattern; none for a phase without a target), a count, the total time, and the longest time of one record.
+**Output:** A list of totals. A total has a type (what was measured), an id (a file path, a rule id, or the id of a pattern; none for a phase without a target), a count, the total time, the longest time of one record, and when the first record started.
 
 #### Applicable conditions
 
@@ -211,7 +273,7 @@ Disabling the profiler clears the totals.
 
 ### Required data
 
-- **Total of a type and an id:** count, total time, and the longest time. It is kept in memory during the process.
+- **Total of a type and an id:** count, total time, the longest time, and when the first record started. It is kept in memory during the process.
 
 ### Relationships
 

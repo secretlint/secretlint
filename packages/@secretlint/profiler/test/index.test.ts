@@ -31,9 +31,16 @@ describe("profile", () => {
         profiler.mark({ type: "@core>lint::start", id: "b.txt" });
         profiler.mark({ type: "@core>lint::end", id: "b.txt" });
         assert.deepStrictEqual(profiler.getStats(), [
-            { type: "@config-loader>load-config-file", id: undefined, count: 1, duration: 10, maxDuration: 10 },
-            { type: "@core>lint", id: "a.txt", count: 1, duration: 15, maxDuration: 15 },
-            { type: "@core>lint", id: "b.txt", count: 1, duration: 1, maxDuration: 1 },
+            {
+                type: "@config-loader>load-config-file",
+                id: undefined,
+                count: 1,
+                duration: 10,
+                maxDuration: 10,
+                startTime: 0,
+            },
+            { type: "@core>lint", id: "a.txt", count: 1, duration: 15, maxDuration: 15, startTime: 10 },
+            { type: "@core>lint", id: "b.txt", count: 1, duration: 1, maxDuration: 1, startTime: 30 },
         ]);
     });
     it("should add up the records of the same type and id", () => {
@@ -45,7 +52,7 @@ describe("profile", () => {
         profiler.mark({ type: "@core>rule-handler::start", id });
         profiler.mark({ type: "@core>rule-handler::end", id });
         assert.deepStrictEqual(profiler.getStats(), [
-            { type: "@core>rule-handler", id, count: 2, duration: 7, maxDuration: 5 },
+            { type: "@core>rule-handler", id, count: 2, duration: 7, maxDuration: 5, startTime: 0 },
         ]);
     });
     it("should ignore ::end without ::start", () => {
@@ -62,7 +69,7 @@ describe("profile", () => {
         const second = profiler.now();
         profiler.record("@core>pattern", "rule#0 /a/g", second);
         assert.deepStrictEqual(profiler.getStats(), [
-            { type: "@core>pattern", id: "rule#0 /a/g", count: 2, duration: 4, maxDuration: 3 },
+            { type: "@core>pattern", id: "rule#0 /a/g", count: 2, duration: 4, maxDuration: 3, startTime: 100 },
         ]);
     });
     it("should count without duration with count()", () => {
@@ -71,7 +78,22 @@ describe("profile", () => {
         profiler.count("@core>pattern-match", "rule#0 /a/g");
         profiler.count("@core>pattern-match", "rule#0 /a/g", 3);
         assert.deepStrictEqual(profiler.getStats(), [
-            { type: "@core>pattern-match", id: "rule#0 /a/g", count: 4, duration: 0, maxDuration: 0 },
+            {
+                type: "@core>pattern-match",
+                id: "rule#0 /a/g",
+                count: 4,
+                duration: 0,
+                maxDuration: 0,
+                startTime: undefined,
+            },
+        ]);
+    });
+    it("should add a total that was measured somewhere else, with the time of the first start", () => {
+        const profiler = new SecretLintProfiler({ now: createClock([]).now, enabled: true });
+        profiler.addTotal("@node>thread-start", "worker 1", { count: 1, duration: 30, startTime: 200 });
+        profiler.addTotal("@node>thread-start", "worker 1", { count: 1, duration: 10, startTime: 300 });
+        assert.deepStrictEqual(profiler.getStats(), [
+            { type: "@node>thread-start", id: "worker 1", count: 2, duration: 40, maxDuration: 30, startTime: 200 },
         ]);
     });
     it("should be disabled by default", () => {
@@ -115,7 +137,7 @@ describe("profile", () => {
         profiler.mark({ type: "@node>format::end" });
         assert.strictEqual(profiler.isEnabled, true);
         assert.deepStrictEqual(profiler.getStats(), [
-            { type: "@node>format", id: undefined, count: 1, duration: 5, maxDuration: 5 },
+            { type: "@node>format", id: undefined, count: 1, duration: 5, maxDuration: 5, startTime: 1 },
         ]);
     });
 });
