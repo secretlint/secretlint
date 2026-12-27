@@ -79,6 +79,20 @@ type SecretLintRuleCreatorBase = {
     };
 };
 /**
+ * A keyword that is long enough without a guard: `"ab"` is a compile error.
+ *
+ * A type can not count UTF-8 bytes, so it is one of these:
+ * - 3 or more characters
+ * - 1 or 2 characters without a case, such as `秘密`. Most of them are 3 or more bytes.
+ *   ASCII digits and symbols are also accepted here, and secretlint throws an error for them at run time.
+ *
+ * The type of a keyword that is not written as a literal is `string`, and it is not accepted.
+ * Use `as const`, or give the type to the list of the keywords.
+ */
+export type SecretLintRulePatternKeywordText =
+    | `${any}${any}${any}${string}`
+    | (`${any}${string}` & Uppercase<string> & Lowercase<string>);
+/**
  * A keyword of a pattern: a string, or a keyword with a guard.
  *
  * A guard is for a keyword that is short or common, such as `00`. Such a keyword is in most files,
@@ -105,7 +119,7 @@ type SecretLintRuleCreatorBase = {
  *     report(match, context) {}
  * }
  */
-export type SecretLintRulePatternKeyword = string | { keyword: string; after: string };
+export type SecretLintRulePatternKeyword = SecretLintRulePatternKeywordText | { keyword: string; after: string };
 /**
  * A rule that is defined with code.
  * It is for a rule that can not be written as `patterns`, for example a rule that parses the content.
@@ -230,7 +244,7 @@ export type SecretLintRulePattern<
      *   If `scope` is "line", the line of the match must contain one of the keywords.
      * - Empty keywords, and a keyword with U+FFFD or a lone surrogate, disable the pre-filter for the pattern.
      * - A string has 3 or more characters, counted as UTF-8 bytes. A shorter one is an error,
-     *   because it is found in almost every file.
+     *   because it is found in almost every file. See {@link SecretLintRulePatternKeywordText}.
      * - An item can be a keyword with a guard. See {@link SecretLintRulePatternKeyword}.
      *
      * Default: undefined (the pattern runs for all content)

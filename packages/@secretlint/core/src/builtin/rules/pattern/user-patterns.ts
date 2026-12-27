@@ -150,7 +150,8 @@ A keyword is a non-empty string without U+FFFD and lone surrogates, or a keyword
         if (shortMessage !== undefined) {
             throw new Error(`Pattern "${entry.name}" has a keyword that is not supported.\n${shortMessage}`);
         }
-        return keyword as string;
+        // The checks above are the ones that the type describes
+        return keyword as SecretLintRulePatternKeyword;
     });
 };
 
@@ -213,7 +214,7 @@ export const compileUserPatterns = (options: Options): UserPattern[] => {
         return patternStrings.map((patternString): UserPattern => {
             // the same RegExp as `matchPatterns()` of @textlint/regexp-string-matcher creates
             const regex = createRegExp(patternString);
-            const keywords = entryKeywords ?? extractKeywords(regex);
+            const keywords = entryKeywords ?? (extractKeywords(regex) as SecretLintRulePatternKeyword[] | undefined);
             // The lines with a keyword can be checked without the rest of the file, also on a worker thread.
             // The keywords that a user wrote may be on another line than the match, so they select the whole file
             const scope = entryKeywords === undefined && matchesInLine(regex) ? "line" : "file";

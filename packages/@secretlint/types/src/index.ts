@@ -28,6 +28,7 @@ export type {
     SecretLintRuleContentType,
     SecretLintRulePattern,
     SecretLintRulePatternKeyword,
+    SecretLintRulePatternKeywordText,
     SecretLintRulePatternMatch,
     SecretLintRulePatternContext,
 } from "./SecretLintRule.js";

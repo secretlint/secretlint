@@ -25,7 +25,7 @@ describe("extractKeywords", () => {
         [/.*/, undefined],
         [/(?<!\p{L})ab/u, undefined],
         [/tökén/, ["tökén"]],
-        [/パスワード[::]\s*\w+/u, ["パスワード"]],
+        [/パスワード[:：]\s*\w+/u, ["パスワード"]],
         [/(password|パスワード)=/i, ["password", "パスワード"]],
         // One character is three bytes
         [/鍵\d+/u, ["鍵"]],
