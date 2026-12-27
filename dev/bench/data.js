@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798345859390,
+  "lastUpdate": 1798346552230,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -64790,6 +64790,44 @@ window.BENCHMARK_DATA = {
             "range": "±0.91%",
             "unit": "ops/sec",
             "extra": "17 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "azu@users.noreply.github.com",
+            "name": "azu",
+            "username": "azu"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b4d9108088ca6d074baab5d688cf185ab0b3060b",
+          "message": "feat(core): allow keywords with any character (#1913)\n\n<!-- claude-projects-attribution: {\"github_login\":\"azu\"} -->\n_Requested by **azu** · [project\nthread](https://claude.ai/code/project/chan_01ChfsKF1sN6vYsJMPZ7PuDt?thread=cmsg_01ChfsKF1sN6vYsJMPZ7PuDtCBkBasc9SDbzzJzhjQ51DF)_\n\n`keywords` can now have any character, not only ASCII.\n\n## What changes for a user\n\n| | Before | After |\n| --- | --- | --- |\n| `keywords: [\"パスワード\"]` in `secretlint-rule-pattern` | Error | Works |\n| `/パスワード: \\w+/` without `keywords` | Runs on every file | Gets the\nkeyword `パスワード` |\n| `keywords: [\"K\"]` (Kelvin sign, U+212A) | Error | Finds the Kelvin\nsign, and not `k` |\n| `keywords: [\"秘密\"]` in a custom rule | The rule runs on every file |\nThe rule runs only on files that have `秘密` |\n\nThe last row can change the result of a custom rule that declares a\nkeyword its matches do not always have. The documentation already said\nthat every match must contain a keyword.\n\n## How it works\n\nThe matcher looks for bytes. A keyword is turned into its UTF-8 bytes,\nso `鍵` is three bytes (`E9 8D B5`) and is found like three ASCII\ncharacters.\nInput without bytes, such as STDIN, is a string. There the matcher reads\neach non-ASCII character as its UTF-8 bytes, so both give the same\nresult.\n\n## Decisions\n\n- **The case is ignored only for ASCII letters.** `é` does not find `É`.\nA rule that needs both writes both.\n- **With the `i` flag, secretlint does not take a non-ASCII character\nthat has another case as a keyword.** `/é/i` also matches `É`, so a\nkeyword `é` would miss it. Characters without a case, such as Japanese,\nare used.\n- **The Kelvin sign is still not added automatically for `k`.** They are\ndifferent characters. A user who wants it writes it.\n- **U+FFFD and a lone surrogate can not be in a keyword.** Bytes that\nare not UTF-8 are decoded to U+FFFD, so the bytes and the string would\ndiffer. It is an error in `secretlint-rule-pattern`.\n- **The least length of a keyword (3, from #1912) is counted in UTF-8\nbytes.** `鍵` and the Kelvin sign are 3 bytes, so one character is\nenough. `é` is 2 bytes, so it is too short alone.\n- **The type of `keywords` in a pattern rejects a short keyword.**\n`keywords: [\"SK\"]` does not compile. A type can not count bytes, so it\naccepts 3 or more characters, and 1 or 2 characters without a case\n(`秘密`, `鍵`). A value whose type is only `string` is also rejected, so a\nTypeScript rule that builds its keywords needs `as const` or a type. The\ncheck at run time stays.\n- **The set of a guard (`after`) stays ASCII only.**\n\n## Performance\n\nRun time from `--profile` in ms (median of 9 to 15 runs). AOT binary,\ncanary rules, 4 vCPU. `main` already has #1912. The findings are the\nsame in all cases.\n\n| Repository | Rules | main | This PR |\n| --- | --- | ---: | ---: |\n| linux | canary | 823 | 787 |\n| linux | canary + `/パスワード: \\w+/` | 6,491 | 787 |\n| vscode | canary | 261 | 266 |\n| vscode | canary + `/パスワード: \\w+/` | 1,558 | 271 |\n| react | canary | 116 | 114 |\n| react | canary + `/パスワード: \\w+/` | 463 | 114 |\n\n- With only the existing rules, the difference is within the noise\nbetween runs.\n- With the Japanese pattern, `main` has no keyword for it, so the main\nthread runs the regular expression on every file and the other threads\nwait for it (55% of the time of all cores on linux). This PR searches\n`パスワード` in the same scan as the other keywords.\n- The peak memory of linux with the Japanese pattern is 511 → 174 MB.\n\nA common single character as a keyword, such as `ン`, makes the scan of\nJapanese text slower: 0.52 → 0.72 ns/byte on the Japanese documents of\nthis repository. `パスワード` is 0.56.\n\n`pnpm run compare --set small,medium` against #1912 shows no change in\nfindings and pattern runs. It lists two keyword guards as changed, but\ntheir counts are estimated from a sample, and no guard was met in either\nbuild.\n\n## Tests\n\n- Random non-ASCII keywords and texts give the same places for the\nbytes, for the string, and for `String#includes`.\n- The prefilter finds the same non-ASCII keywords as reading the bytes\nin order.\n- For all Unicode characters, no other character matches one that is\ntaken as a keyword with the `i` flag.\n- The Requirements and Design (en and ja) of \"Rules and rule presets\"\nand \"Secret scanning\" are updated.\n\nhttps://claude.ai/code/session_01TSdrAJf1cLbSgL5kQAMPWh\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n\n---------\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+          "timestamp": "2026-12-27T04:41:42Z",
+          "tree_id": "92576b1df55c69369920d3fa5a4a77cdf4339b96",
+          "url": "https://github.com/secretlint/secretlint/commit/b4d9108088ca6d074baab5d688cf185ab0b3060b"
+        },
+        "date": 1798346548696,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 6.91,
+            "range": "±0.66%",
+            "unit": "ops/sec",
+            "extra": "22 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 6.34,
+            "range": "±0.87%",
+            "unit": "ops/sec",
+            "extra": "20 samples"
           }
         ]
       }
