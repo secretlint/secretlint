@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { createEngine, type SecretLintEngineOptions, type SecretLintEngineResult } from "@secretlint/node";
 import { lintAndMaskFiles } from "./masked-content.js";
-import { searchFiles } from "./search.js";
+import { searchFiles, searchFilesIterable } from "./search.js";
 import { secretLintProfiler } from "@secretlint/profiler";
 
 /**
@@ -35,24 +35,37 @@ const lintFileOrText = async ({
 }): Promise<SecretLintEngineResult & { maskedContent?: Uint8Array }> => {
     const engine = await createEngine(engineOptions);
     if ("filePathOrGlobList" in cliOptions) {
-        secretLintProfiler.mark({ type: "secretlint>search-files::start" });
-        const { ok, items } = await searchFiles(cliOptions.filePathOrGlobList, {
+        const searchOptions = {
             cwd: cliOptions.cwd,
             ignoreFilePath: cliOptions.ignoreFilePath,
             noGlob: cliOptions.noGlob,
             respectGitignore: cliOptions.respectGitignore,
-        });
-        secretLintProfiler.mark({ type: "secretlint>search-files::end" });
-        if (!ok) {
-            throw new Error("Not found target files");
-        }
-        const lint = () => engine.executeOnFiles({ filePathList: items });
+        };
+        const assertFound = (ok: boolean) => {
+            if (!ok) {
+                throw new Error("Not found target files");
+            }
+        };
+        secretLintProfiler.mark({ type: "secretlint>search-files::start" });
         // `output` is a string, so it can not keep the bytes of a file that is not valid UTF-8.
         // The file of `--output` can be the linted file, so write the masked bytes to it
         if (engineOptions.formatter === "mask-result" && cliOptions.outputFilePath !== undefined) {
-            return lintAndMaskFiles(items, lint);
+            const { ok, items } = await searchFiles(cliOptions.filePathOrGlobList, searchOptions);
+            secretLintProfiler.mark({ type: "secretlint>search-files::end" });
+            assertFound(ok);
+            return lintAndMaskFiles(items, () => engine.executeOnFiles({ filePathList: items }));
         }
-        return lint();
+        // The engine starts to read the files while they are searched
+        const { ok, items } = await searchFilesIterable(cliOptions.filePathOrGlobList, searchOptions);
+        secretLintProfiler.mark({ type: "secretlint>search-files::end" });
+        assertFound(ok);
+        const itemsWithMark = function* () {
+            // The engine sets up the rules before it iterates the files, and that is not a part of the search
+            secretLintProfiler.mark({ type: "secretlint>search-files::start" });
+            yield* items;
+            secretLintProfiler.mark({ type: "secretlint>search-files::end" });
+        };
+        return engine.executeOnFiles({ filePathList: itemsWithMark() });
     } else if ("stdinFileName" in cliOptions) {
         return engine.executeOnContent({
             content: cliOptions.stdinContent,

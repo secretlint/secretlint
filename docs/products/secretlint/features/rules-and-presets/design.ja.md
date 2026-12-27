@@ -86,8 +86,9 @@ planにないパターンは、キーワードを探す処理に登録されま�
 `@secretlint/core`は、`@secretlint/secretlint-rule-pattern`のオプションを、他の組み込みルールの`patterns`と同じように、lint計画のパターンとして読みます。
 このルールのcreatorは`patterns: []`を持ち、`create()`を持ちません。coreは計画を作るときに、idではなくcreatorのオブジェクトでこのルールを見分け、`options.patterns`の各エントリを`src/builtin/rules/pattern/user-patterns.ts`の`compileUserPatterns()`で変換します。
 
-- `patterns`(または`pattern`)の各RegExp風の文字列は、スコープ`file`の計画のパターンになります。文字列は、これまで`matchPatterns()`が使っていた`@textlint/regexp-string-matcher`の`createRegExp()`でRegExpにするので、同じテキストに一致します。`/source/flags`は`new RegExp(source, flags + "ug")`になり、それ以外の文字列はエスケープします。
+- `patterns`(または`pattern`)の各RegExp風の文字列は、計画のパターンになります。文字列は、これまで`matchPatterns()`が使っていた`@textlint/regexp-string-matcher`の`createRegExp()`でRegExpにするので、同じテキストに一致します。`/source/flags`は`new RegExp(source, flags + "ug")`になり、それ以外の文字列はエスケープします。
 - 計画のパターンのキーワードは、エントリに`keywords`があればそれです。なければ`src/helper/extract-keywords.ts`の`extractKeywords(regex)`の結果で、見つからなければキーワードなしです。`keywords: []`はキーワードなしを意味し、パターンはすべてのファイルで実行します。見つけたキーワードが誤っているときの逃げ道になります。
+- キーワードが`extractKeywords()`の結果で、`src/helper/matches-in-line.ts`の`matchesInLine(regex)`がtrueなら、スコープは`line`です。キーワードのある行だけを確かめればよく、これはワーカースレッドでもできます。`matchesInLine()`は正規表現を読み、どの部分も改行に一致せず、内容全体の`^`と`$`を持たないときだけtrueを返します。知らない構文にはfalseを返します。誤って`line`にすると、一致を見落とすためです。それ以外のスコープは`file`です。利用者が書いたキーワードは、一致する場所とは別の行にあってもよいので、`file`になります。
 - 計画のパターンの`report()`は、全体の`allows`とエントリの`allows`を確認し、これまでのルールと同じく、エントリの名前を入れたメッセージ`PATTERN`を報告します。
 - `filePathGlobs`は、計画のパターンのファイルパスの条件になります。coreはパターンを実行する前にこれを確認し、globが一致しないパターンは、キーワードが見つかっても実行しません。パスはこれまでと同じく`picomatch`で照合します。
 - `filePathGlobs`だけのエントリはパスのパターンになります。パスが一致すると、内容全体を範囲にしてファイル名を報告します。パスのパターンはキーワードを必要とせず、計画はパスのパターンを別に持ちます。そのため、どのキーワードにもどのパスのパターンにも一致しないファイルでは、どのルールも実行しません。ワーカースレッドのキーワード走査はパスを確認しないので、パスのパターンが有効な間は、キーワード走査の計画の`requiresKeyword`をfalseにし、ワーカーはすべてのファイルをメインスレッドに渡します。
@@ -158,6 +159,7 @@ planにないパターンは、キーワードを探す処理に登録されま�
 - ガード付きキーワードではないオブジェクトでは、計画の作成時にルールIDと要素を示すエラーを投げます。`keyword`か`after`が文字列ではない、オブジェクトにほかのプロパティがある、ASCIIでない文字がある、集合が`^`で始まる、数が`{n}`、`{n,m}`、`+`、`*`、`?`、0、または255を超える、集合に`\w`か`\d`がある、集合に同じ文字が2回ある、範囲の順序が逆である、`after`にそれ以外のものがある、という場合です。`{40}`、`+`、`\d`のように、同じ意味のサポートしている書き方があるものでは、エラーがその書き方を伝えます。そのため、新しいcoreがサポートするガードを別の意味に読むことはありません。キーワードの前にあるものなどの条件は、あとから新しい名前のプロパティとして追加できます。
 - キーワードは、文字列でもオブジェクトの`keyword`でも、小文字にして、ASCIIの英字の大文字と小文字を区別せずに照合します。キーワードマッチャーから、大文字と小文字を区別するキーワードはなくなります。gitleaks、Betterleaks、TruffleHogも、キーワードと内容を小文字にして比べており、これを変えるオプションはありません([gitleaksのdetect.go](https://raw.githubusercontent.com/gitleaks/gitleaks/master/detect/detect.go)、[TruffleHogのahocorasickcore.go](https://raw.githubusercontent.com/trufflesecurity/trufflehog/main/pkg/engine/ahocorasick/ahocorasickcore.go))。
 - パーサーは集合を書いたとおりに返し、走査は内容をそのまま集合と比べます。`[a-f0-9]`は`A`では満たされません。正規表現に`i`フラグがあるルールは、`[A-Fa-f0-9]`のように集合に大文字と小文字の両方を書きます。集合が狭すぎる場合は、そのようなキーを含むテストケースがあればテストが失敗します。
+- キーワードの最小の長さはUTF-8のバイト数で数え、計画の作成時に確かめます。キーワードはASCIIなので、文字数と同じです。coreが正規表現から取り出すキーワードの最小の長さも同じです。`@secretlint/core/testing`のガードの検査は、パターンをガードなしで実行するので、そこだけは短いキーワードを使えます。
 - `after`は必須です。`{ keyword: "SG." }`はエラーです。`"SG."`と同じ意味の、2つ目の書き方になるからです。
 - メンテナーの判断で、パターンのプロパティ`caseSensitiveKeywords`は削除し、代わりのものも置きません。これはパターンのすべてのキーワードについて大文字と小文字の区別を指定するもので、使い道は、別の大文字小文字でよく出てくる語でパターンを実行しないことだけでした。SendGridのルールの`SG.`と、AWSのルールの`AKIA`などの接頭辞と`ACCOUNT`が該当します。宣言的なパターンはまだリリースしていないので、このプロパティを持つリリース済みのルールはありません。このプロパティを受け取ったcoreは、ほかの未知のプロパティと同じようにエラーを投げます。キーワードは正規表現を実行する場所を選ぶだけなので、ルールの結果は変わりません。変わる可能性があるのは、正規表現を試す行の数です。
     - AWSのアクセスキーIDの接頭辞は、`{ keyword: "AKIA", after: "[A-Z0-9]{16,}" }`のようなガード付きキーワードにします。集合は書いたとおりに確かめるので、`asia-northeast1`はガードを満たしません。

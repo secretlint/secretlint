@@ -47,6 +47,18 @@ Synchronous version of `walk()`. It takes the same options.
 
 `walk()` runs the same synchronous walk internally and returns the result as a promise, because reading directories with the promise-based `fs` API is much slower when walking many files. I/O errors are reported as a rejected promise.
 
+### `walkIterateSync(options): Generator<string>`
+
+Yields each file as soon as it is found, so a program can start to use the files during the walk. It takes the same options as `walk()`, and yields the same files in the same order.
+
+A directory is read only when the program asks for the next file. An error is thrown from the iteration.
+
+```ts
+for (const filePath of walkIterateSync({ cwd: process.cwd(), patterns: ["**/*"] })) {
+    // ...
+}
+```
+
 ## Glob patterns
 
 The entries of `patterns` select the files, and the ignore rules leave files out. The two have different syntax on purpose:
@@ -144,7 +156,7 @@ The matcher compiles a pattern into states and advances all the states that can 
 
 ### Limits
 
-`walk()` and `walkSync()` throw a `GlobPatternError` for a pattern over one of these limits. The limits keep the time and the memory of compiling a pattern small.
+`walk()`, `walkSync()`, and `walkIterateSync()` throw a `GlobPatternError` for a pattern over one of these limits. The limits keep the time and the memory of compiling a pattern small.
 
 The error has `code`, which says which limit, and `pattern`, the entry of `patterns` as it was given. The codes are stable: test `error.code`, not the text of `error.message`.
 

@@ -369,11 +369,6 @@ type WalkContext = {
     patternRoot: string;
     /** The files that the walk selects */
     matcher: FileMatcher;
-    /**
-     * Absolute file paths in POSIX form. A walk does not add a path twice,
-     * but two groups of patterns can find the same file, so {@link walkSync} removes the duplicates.
-     */
-    results: string[];
     /** When true, descend into directory symlinks (with cycle detection). */
     followSymlinks: boolean;
     /** When true and not following, symlinks are returned by their own path. */
@@ -430,14 +425,14 @@ type DirectoryFrame = {
  * Walk a directory whose ignore stack has already been seeded for the
  * directory itself. Reads `absDir` once and processes entries.
  */
-const walkSeeded = (absDir: string, chain: IgnoreChain, ctx: WalkContext): void => {
+const walkSeeded = (absDir: string, chain: IgnoreChain, ctx: WalkContext): Iterable<string> => {
     // No file can be selected
-    if (ctx.matcher.start === null) return;
+    if (ctx.matcher.start === null) return [];
     const entries = safeReaddir(absDir);
-    if (entries === null) return;
+    if (entries === null) return [];
     // Normalize the directory once, so `prefix + name` is the same as `path.join(absDir, name)`.
     const prefix = path.join(absDir, path.sep);
-    processEntries(
+    return processEntries(
         {
             prefix,
             entries,
@@ -488,9 +483,9 @@ const walkSubdir = (
     parentChain: IgnoreChain,
     parentState: DirIgnoreState | null,
     ctx: WalkContext,
-): void => {
+): Iterable<string> => {
     const frame = openSubdir(absDir, parentChain, parentState, ctx);
-    if (frame !== null) processEntries(frame, ctx);
+    return frame === null ? [] : processEntries(frame, ctx);
 };
 
 /**
@@ -573,7 +568,10 @@ const isBelowSkippedDirectory = (skip: SkipNames, cwd: string, absPath: string, 
     return false;
 };
 
-const processEntries = (root: DirectoryFrame, ctx: WalkContext): void => {
+/**
+ * Yield the absolute paths of the selected files in POSIX form. It does not yield a path twice
+ */
+const processEntries = function* (root: DirectoryFrame, ctx: WalkContext): Generator<string, void> {
     // The directories from `root` to the one that is being walked.
     // It is a list and not a recursive call, so a very deep tree does not overflow the call stack.
     const frames: DirectoryFrame[] = [root];
@@ -622,7 +620,7 @@ const processEntries = (root: DirectoryFrame, ctx: WalkContext): void => {
         } else if (
             ctx.matcher.matches(frame.matchState, entry.name, () => toPosix(relativeFrom(ctx.patternRoot, full)))
         ) {
-            ctx.results.push(toPosix(full));
+            yield toPosix(full);
         }
     }
 };
@@ -635,7 +633,6 @@ const handleStaticPath = (options: {
     absPath: string;
     parentChain: IgnoreChain;
     ignoreFiles: readonly string[];
-    results: string[];
     followSymlinks: boolean;
     listSymlinks: boolean;
     visitedRealPaths: Set<string>;
@@ -646,8 +643,8 @@ const handleStaticPath = (options: {
     /** See {@link WalkContext.cwd} */
     cwd: string;
     skipNames: SkipNames;
-}): void => {
-    const { absPath, parentChain, ignoreFiles, results, followSymlinks, listSymlinks, visitedRealPaths } = options;
+}): Iterable<string> => {
+    const { absPath, parentChain, ignoreFiles, followSymlinks, listSymlinks, visitedRealPaths } = options;
     // `stat` resolves symlinks. With followSymlinks, a path that points at a
     // directory through a link is walked. Without it, walkSync does not call
     // this function for a link. The ignore check uses absPath, never the resolved target.
@@ -656,7 +653,7 @@ const handleStaticPath = (options: {
         info = statSync(absPath);
     } catch (error) {
         const code = (error as NodeJS.ErrnoException).code;
-        if (code === "ENOENT" || code === "EACCES") return;
+        if (code === "ENOENT" || code === "EACCES") return [];
         throw error;
     }
     if (info.isDirectory()) {
@@ -664,41 +661,37 @@ const handleStaticPath = (options: {
         // directory path explicitly passed by the user is still subject
         // to the cascade, so we don't descend into e.g. `node_modules`
         // when the caller asked us to walk it directly.
-        if (isIgnoredByChain(parentChain, absPath, true)) return;
-        if (isBelowSkippedDirectory(options.skipNames, options.cwd, absPath, true)) return;
-        walkSubdir(absPath, parentChain, null, {
+        if (isIgnoredByChain(parentChain, absPath, true)) return [];
+        if (isBelowSkippedDirectory(options.skipNames, options.cwd, absPath, true)) return [];
+        return walkSubdir(absPath, parentChain, null, {
             ignoreFiles,
             cwd: options.cwd,
             skipNames: options.skipNames,
             patternRoot: absPath,
             matcher: options.matcher,
-            results,
             followSymlinks,
             listSymlinks,
             visitedRealPaths,
         });
     } else if (info.isFile()) {
-        if (isIgnoredByChain(parentChain, absPath, false)) return;
-        if (options.isExcluded) return;
-        if (isSkippedFile(options.skipNames, path.basename(absPath))) return;
-        if (isBelowSkippedDirectory(options.skipNames, options.cwd, absPath, false)) return;
-        results.push(toPosix(absPath));
+        if (isIgnoredByChain(parentChain, absPath, false)) return [];
+        if (options.isExcluded) return [];
+        if (isSkippedFile(options.skipNames, path.basename(absPath))) return [];
+        if (isBelowSkippedDirectory(options.skipNames, options.cwd, absPath, false)) return [];
+        return [toPosix(absPath)];
     }
+    return [];
 };
 
 /**
- * Walk the file system rooted at `options.cwd`, returning POSIX-form
- * absolute paths of files that match `options.patterns` (or every file when
- * `patterns` is omitted), with `.gitignore`-style cascade applied per the
- * given `ignoreFileNames`.
+ * Yield the files of each group of patterns. Two groups can yield the same file.
  */
-export const walkSync = (options: WalkOptions): string[] => {
+const walkGroups = function* (options: WalkOptions): Generator<{ files: Iterable<string>; groupCount: number }, void> {
     const cwd = path.resolve(options.cwd);
     const ignoreFiles = options.ignoreFileNames ?? [];
     const ignoreRules = options.ignoreRules ?? [];
     const rootChain = createRootIgnore(cwd, ignoreRules[0] ?? [], options.ignoreCase === true, ignoreRules.slice(1));
     const skipNames = createSkipNames(options);
-    const results: string[] = [];
     const followSymlinks = options.followSymlinks !== false;
     const listSymlinks = !followSymlinks && options.listSymlinks === true;
     // Shared across all groups so two patterns under the same job don't
@@ -734,7 +727,7 @@ export const walkSync = (options: WalkOptions): string[] => {
                         !isSkippedFile(skipNames, path.basename(group.rootDir)) &&
                         !isBelowSkippedDirectory(skipNames, cwd, group.rootDir, false)
                     ) {
-                        results.push(toPosix(group.rootDir));
+                        yield { files: [toPosix(group.rootDir)], groupCount: groups.length };
                     }
                 }
                 continue;
@@ -749,11 +742,10 @@ export const walkSync = (options: WalkOptions): string[] => {
                 ignoreFiles,
             });
             const fileFromCwd = toPosix(path.relative(cwd, group.rootDir));
-            handleStaticPath({
+            const files = handleStaticPath({
                 absPath: group.rootDir,
                 parentChain: seededChain,
                 ignoreFiles,
-                results,
                 followSymlinks,
                 listSymlinks,
                 visitedRealPaths,
@@ -762,6 +754,7 @@ export const walkSync = (options: WalkOptions): string[] => {
                 cwd,
                 skipNames,
             });
+            yield { files, groupCount: groups.length };
             continue;
         }
         // The directory of a glob pattern can be a file, as `README.md` of `{src,README.md}/**`,
@@ -787,20 +780,52 @@ export const walkSync = (options: WalkOptions): string[] => {
             cwd,
             group.rootDir,
         );
-        walkSeeded(group.rootDir, seededChain, {
+        const files = walkSeeded(group.rootDir, seededChain, {
             ignoreFiles,
             cwd,
             skipNames,
             patternRoot: group.rootDir,
             matcher,
-            results,
             followSymlinks,
             listSymlinks,
             visitedRealPaths,
         });
+        yield { files, groupCount: groups.length };
     }
+};
+
+/**
+ * Walk the file system rooted at `options.cwd`, and yield each file as soon as it is found.
+ * The files and their order are the same as {@link walkSync} returns. The next directory is read
+ * only when the caller asks for the next file, so the caller can start to use the files during the walk.
+ * An I/O error and an error of a pattern are thrown from the iteration.
+ */
+export const walkIterateSync = function* (options: WalkOptions): Generator<string, void> {
     // One group does not find a file twice
-    return groups.length === 1 ? results : [...new Set(results)];
+    let found: Set<string> | undefined;
+    for (const { files, groupCount } of walkGroups(options)) {
+        if (groupCount === 1) {
+            yield* files;
+            continue;
+        }
+        found ??= new Set();
+        for (const file of files) {
+            if (!found.has(file)) {
+                found.add(file);
+                yield file;
+            }
+        }
+    }
+};
+
+/**
+ * Walk the file system rooted at `options.cwd`, returning POSIX-form
+ * absolute paths of files that match `options.patterns` (or every file when
+ * `patterns` is omitted), with `.gitignore`-style cascade applied per the
+ * given `ignoreFileNames`.
+ */
+export const walkSync = (options: WalkOptions): string[] => {
+    return [...walkIterateSync(options)];
 };
 
 /**

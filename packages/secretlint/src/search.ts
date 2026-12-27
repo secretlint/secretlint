@@ -1,7 +1,7 @@
 import { lstatSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { walk } from "@secretlint/walker";
+import { walk, walkIterateSync, type WalkOptions } from "@secretlint/walker";
 import debug0 from "debug";
 
 const debug = debug0("secretlint");
@@ -115,8 +115,14 @@ const isExistingPathInSkippedDirectory = (pattern: string, cwd: string): boolean
  * Patterns are interpreted as globs by default. To pass a literal path —
  * for example a file whose name contains glob special characters such as
  * `[`, `(`, `{`, or `?` — set `noGlob: true` (CLI: `--no-glob`).
+ *
+ * `items` finds the files while it is iterated, so the caller can start to use them during the search.
+ * It can be iterated once. An error of the search after the first file is thrown from the iteration.
  */
-export const searchFiles = async (patterns: string[], options: SearchFilesOptions) => {
+export const searchFilesIterable = async (
+    patterns: string[],
+    options: SearchFilesOptions,
+): Promise<{ ok: boolean; items: Iterable<string> }> => {
     // Each kind of ignore file decides by itself, and a path is ignored if any kind ignores it:
     // `!` in `.gitignore` does not include again what `.secretlintignore` or the given file ignores.
     const ignoreFileNames: string[] = [DEFAULT_IGNORE_FILE_NAME];
@@ -129,7 +135,7 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
     debug("search ignoreFileNames: %o", ignoreFileNames);
     debug("search ignoreRules: %o", ignoreRules);
 
-    const items = await walk({
+    const walkOptions: WalkOptions = {
         cwd: options.cwd,
         patterns,
         ignoreFileNames,
@@ -141,10 +147,19 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
         dot: true,
         followSymlinks: false,
         ignoreCase: IGNORE_CASE,
-    });
-
-    if (items.length > 0) {
-        return { ok: true, items };
+    };
+    // Find the first file here, because an empty result needs another search
+    const items = walkIterateSync(walkOptions);
+    const first = items.next();
+    if (!first.done) {
+        const firstItem = first.value;
+        return {
+            ok: true,
+            items: (function* () {
+                yield firstItem;
+                yield* items;
+            })(),
+        };
     }
 
     /**
@@ -156,7 +171,7 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
      * A path in `.git/` or `node_modules/` that is given directly and exists is not "not found" either.
      */
     if (patterns.some((pattern) => isExistingPathInSkippedDirectory(pattern, options.cwd))) {
-        return { ok: true, items: [] as string[] };
+        return { ok: true, items: [] };
     }
     const itemsWithoutIgnore = await walk({
         cwd: options.cwd,
@@ -175,6 +190,17 @@ export const searchFiles = async (patterns: string[], options: SearchFilesOption
     });
     return {
         ok: itemsWithoutIgnore.length > 0,
-        items: [] as string[],
+        items: [],
     };
+};
+
+/**
+ * The same as {@link searchFilesIterable}, but find all files first
+ */
+export const searchFiles = async (
+    patterns: string[],
+    options: SearchFilesOptions,
+): Promise<{ ok: boolean; items: string[] }> => {
+    const { ok, items } = await searchFilesIterable(patterns, options);
+    return { ok, items: [...items] };
 };

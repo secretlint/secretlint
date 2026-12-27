@@ -275,7 +275,8 @@ It uses only the keywords of the enabled rules.
 ##### The number of keywords
 
 The number of keywords grows as rules are added.
-The time of looking for keywords stays about the same when keywords are added.
+When keywords are added, the time of looking for keywords can get a little longer, but it has a limit that does not depend on how many there are. There is no number of keywords from which the lint suddenly becomes slow.
+This is checked with 10 to 20 times the rules that Secretlint has, about 1,000 rules or more. Decided by the maintainer.
 
 ##### Keywords that are short or common
 
@@ -332,6 +333,12 @@ So files are linted one after another, and with many files the time of the lint 
 Most of that time goes to looking for keywords.
 Running the rules costs little, because the rules run only for the few sources that the keywords select.
 So what Secretlint does at the same time on several CPU cores is the part that narrows down the sources: reading the files and looking for keywords.
+
+##### Starting before all files are found
+
+Finding the files to lint also takes time, and it is done on one CPU core. In a very large repository it is a large part of the lint.
+So the other CPU cores start to read files and look for keywords while the files are still searched.
+A program that calls the Node.js API can also give the files while it finds them.
 
 ##### Narrowing down to the files that a rule runs for
 
@@ -418,6 +425,10 @@ When the work on another CPU core fails, the files of that work are linted as wi
 ##### A file that can not be read
 
 The result is the same as with one CPU core. See "Report a file that can not be read".
+
+##### The search for files fails
+
+The lint fails with the same error as with one CPU core, also when other CPU cores have already read files.
 
 ##### A file that changes during the lint
 

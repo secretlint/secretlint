@@ -226,6 +226,12 @@ describe("lintSource with meta.keywords", () => {
         await lint("bbb_", [rule]);
         assert.deepStrictEqual(calls, [rule.meta.id]);
     });
+    it("should call the rule for every file if a keyword is too short", async () => {
+        const calls: string[] = [];
+        const rule = createRule(["aaa_", "bb"], calls);
+        await lint("ccc_", [rule]);
+        assert.deepStrictEqual(calls, [rule.meta.id]);
+    });
     it("should not start any rule handler if create() of a rule throws", async () => {
         const calls: string[] = [];
         const okRule = createRule(["ghp_"], calls);

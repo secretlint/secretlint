@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { getKeywordScanPlan, lintSource } from "../src/index.js";
-import { createKeywordScanner } from "../src/keyword-scan.js";
+import { createKeywordScanner, getKeywordScanTables } from "../src/keyword-scan.js";
 import type { SecretLintCoreConfig, SecretLintRawSource, SecretLintRuleCreator } from "@secretlint/types";
 
 const messages = {
@@ -53,6 +53,19 @@ describe("keyword scan", () => {
         assert.strictEqual(scannerOf(["tok_", { keyword: "key_", after: "[a-z0-9]{4,}" }]).scansInParts, true);
         assert.strictEqual(scannerOf(["tok_", "a\nb"]).scansInParts, false);
         assert.strictEqual(scannerOf([{ keyword: "key_", after: "[a-z\n]{4,}" }]).scansInParts, false);
+    });
+    it("should return the same result with the tables of another thread", () => {
+        const plan = getKeywordScanPlan({ config: tokenConfig });
+        assert.ok(plan);
+        const tables = structuredClone(getKeywordScanTables(plan));
+        const scanner = createKeywordScanner(plan);
+        for (const profile of [false, true]) {
+            const otherScanner = createKeywordScanner(structuredClone(plan), { tables, profile });
+            for (const content of ["tok_ab12", "tok_", "nothing"]) {
+                const bytes = new TextEncoder().encode(content);
+                assert.deepStrictEqual(otherScanner.scan(bytes), scanner.scan(bytes));
+            }
+        }
     });
     it("should skip a byte order mark only at the start of the source", () => {
         const rule = createRule("bom", "tok_");

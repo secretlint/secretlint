@@ -22,7 +22,8 @@ The lint of the chosen files.
 
 ## Implementation approach
 
-`searchFiles()` of the `secretlint` package calls `walk()` of `@secretlint/walker` with `skipDirectoryNames: [".git", "node_modules"]`, `skipFileNames` (the names of the configuration files and `.secretlintignore`), the names of the ignore files, the rules of the file given by `--secretlintignore` as `ignoreRules`, and `ignoreCase: true`.
+`searchFiles()` and `searchFilesIterable()` of the `secretlint` package call `@secretlint/walker` with `skipDirectoryNames: [".git", "node_modules"]`, `skipFileNames` (the names of the configuration files and `.secretlintignore`), the names of the ignore files, the rules of the file given by `--secretlintignore` as `ignoreRules`, and `ignoreCase: true`.
+The command uses `searchFilesIterable()`, which returns the files while the walk finds them, so that the lint can start before the walk ends (see [Secret scanning](../secret-scanning/requirements.md#starting-before-all-files-are-found)). `searchFiles()` collects them into one list.
 `skipDirectoryNames` and `skipFileNames` are checked by name with one lookup in a `Set`: the walk does not enter a directory with one of the names and does not select a file with one of the names, and a group of patterns, or a path given directly, is dropped when a directory on its path from `cwd` (without `..`) has one, or when the file has one. They are separate options from `ignoreRules`, whose rules keep the meaning of a `.gitignore` and are matched from `cwd`.
 
 ### An argument is a path or a glob
@@ -220,7 +221,7 @@ sequenceDiagram
 
 ## APIs and interfaces
 
-- `walk({ cwd, patterns, ignoreFileNames, ignoreRules, ignoreCase, ... })` and `walkSync()` of `@secretlint/walker`. `ignoreFileNames` has the names of the ignore files that the walker looks up in each directory, and `ignoreRules` has sets of rules that are matched from `cwd`. The vocabulary has two words: an ignore file, and a rule, which is a line of one. `ignoreCase` is false by default in the library, like Git on a case-sensitive file system. The command always passes true.
+- `walk({ cwd, patterns, ignoreFileNames, ignoreRules, ignoreCase, ... })` and `walkSync()` of `@secretlint/walker` return all files. `walkIterateSync()` has the same options and is a generator: it gives the same files in the same order, each one when it is found. `ignoreFileNames` has the names of the ignore files that the walker looks up in each directory, and `ignoreRules` has sets of rules that are matched from `cwd`. The vocabulary has two words: an ignore file, and a rule, which is a line of one. `ignoreCase` is false by default in the library, like Git on a case-sensitive file system. The command always passes true.
 - `dot` of `walk()` is false by default in the library, like `path.matchesGlob()` of Node.js. The command always passes true.
 - `compileGlobPattern(pattern, { dot })` returns a function that tests a relative path with `/`, and throws `GlobPatternError` for a pattern over a limit. `compileGlobStepper(pattern, { dot })` returns the same pattern as a stepper with `start`, `advance(state, text)`, `isMatch(state)` and `test(path)`, so a path can be read in parts. For a pattern that can not be read in parts, `advance` returns `STEP_UNSUPPORTED`. They are internal to `@secretlint/walker`, and `GlobPatternError` is exported. The error has `code` (see [Time of a match of a glob](#time-of-a-match-of-a-glob)) and `pattern`.
 - `compileGitignore(contents, { ignoreCase })` returns a matcher with `test(path)` for a path, and `forDirectory(dir)`, `forSubdirectory(rules, name)` and `testEntry(rules, name, isDirectory)` for the entries of a directory. It is internal to `@secretlint/walker`.

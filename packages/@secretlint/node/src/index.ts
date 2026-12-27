@@ -32,7 +32,7 @@ import {
     FileScanState,
     type HandedFiles,
 } from "./keyword-scan-files.js";
-import { createKeywordScanWorkers, getMaxKeywordScanThreads } from "./parallel-keyword-scan.js";
+import { createKeywordScanWorkers, getMaxKeywordScanThreads, SEARCH_GROUP_SIZE } from "./parallel-keyword-scan.js";
 
 export { applyMask } from "@secretlint/core";
 
@@ -330,11 +330,11 @@ const executeOnContent = async ({
  * only if a rule may run for it. The rules run only on the main thread.
  */
 const lintFiles = async ({
-    filePathList,
+    filePathList: files,
     config,
     options,
 }: {
-    filePathList: string[];
+    filePathList: Iterable<string>;
     config: SecretLintCoreConfig;
     options: SecretLintEngineOptions;
 }): Promise<{ results: SecretLintCoreResult[]; contents: Map<string, string> }> => {
@@ -342,7 +342,9 @@ const lintFiles = async ({
     const contents = new Map<string, string>();
     const lintFile = createFileLinter({ config, options });
     const lintOptions = { ...options, config };
-    const results: (SecretLintCoreResult | undefined)[] = new Array(filePathList.length).fill(undefined);
+    // The files are found while they are iterated, so `lintWithWorkers()` starts workers during the iteration
+    const filePathList: string[] = [];
+    const results: (SecretLintCoreResult | undefined)[] = [];
     // "mask-result" needs the content of all files as strings.
     // The keyword scan is for text, so it needs a plan of keywords
     const plan =
@@ -350,6 +352,10 @@ const lintFiles = async ({
             ? undefined
             : getKeywordScanPlan({ config, locale: options.locale, contentType: "text" });
     if (plan === undefined) {
+        // Find all files first: an error of the search stops the lint before a rule runs
+        for (const filePath of files) {
+            filePathList.push(filePath);
+        }
         for (const [fileIndex, filePath] of filePathList.entries()) {
             debug("executeOnFiles file: %s", filePath);
             const { result, content } = await lintFile(filePath);
@@ -363,13 +369,14 @@ const lintFiles = async ({
     }
     // The main thread reads the files that it claims in the same way as the workers
     let mainKeywordScanner: KeywordScanner | undefined;
+    const getMainKeywordScanner = (): KeywordScanner => {
+        mainKeywordScanner ??= createKeywordScanner(plan, { profile: secretLintProfiler.isEnabled });
+        return mainKeywordScanner;
+    };
     const mainTimer = secretLintProfiler.isEnabled ? createThreadStageTimer() : undefined;
     const readClaimedFile = createClaimedFileReader({
         plan,
-        getScanner: () => {
-            mainKeywordScanner ??= createKeywordScanner(plan, { profile: secretLintProfiler.isEnabled });
-            return mainKeywordScanner;
-        },
+        getScanner: getMainKeywordScanner,
         timer: mainTimer,
     });
     const createNoMessagesResult = (filePath: string): SecretLintCoreResult => {
@@ -404,9 +411,16 @@ const lintFiles = async ({
         if (content === "binary") {
             return lintBinaryFile(filePath);
         }
+        // Scan in the same way as the workers. Most files end here, without the work of `lintSource()` for each file
+        mainTimer?.enter("scan");
+        const keywordScanResult = getMainKeywordScanner().scan(content);
+        mainTimer?.enter("other");
+        if (!keywordScanResult.runsRules && plan.requiresKeyword) {
+            return createNoMessagesResult(filePath);
+        }
         // Start the lint in the same turn as the read: the next read reuses the memory of the content
         const source = createRawSourceFromBytes(filePath, content, "text");
-        const result = await lintSource({ source, options: lintOptions });
+        const result = await lintSource({ source, options: lintOptions, keywordScanResult });
         if (result.messages.length > 0) {
             contents.set(result.filePath, source.content);
         }
@@ -444,7 +458,6 @@ const lintFiles = async ({
         const lineCheck = lineCheckOf(lineTests);
         secretLintProfiler.addTotal("@node>open-file", undefined, stages.open);
         secretLintProfiler.addTotal("@node>read-file", undefined, stages.read);
-        // Only a large file is scanned while it is read
         secretLintProfiler.addTotal("@core>keyword-scan", undefined, {
             count: stages.scan.count,
             duration: Math.max(0, stages.scan.duration - lineCheck.duration),
@@ -479,6 +492,7 @@ const lintFiles = async ({
             },
             "line-check": lineCheck,
             wait: stages.wait,
+            "wait-file": stages["wait-file"],
         };
         for (const [stage, total] of Object.entries(totals)) {
             secretLintProfiler.addTotal("@node>thread-stage", `${thread.name}>${stage}`, total);
@@ -487,12 +501,18 @@ const lintFiles = async ({
     };
     const workers = createKeywordScanWorkers({
         plan,
-        filePathList,
         maxThreads: getMaxKeywordScanThreads(),
         profile: secretLintProfiler.isEnabled,
     });
     const lintWithWorkers = async () => {
         const state = workers.state;
+        for (const filePath of files) {
+            filePathList.push(filePath);
+            if (filePathList.length % SEARCH_GROUP_SIZE === 0) {
+                workers.addFoundFiles(filePathList);
+            }
+        }
+        workers.completeFiles(filePathList);
         // The result of the keyword scan for a text file that has no keyword
         const noKeyword: KeywordScanResult = {
             planId: plan.id,
@@ -564,11 +584,12 @@ const lintFiles = async ({
                 continue;
             }
             const filePath = filePathList[fileIndex] as string;
-            if (state.states[fileIndex] === FileScanState.NoMessages) {
+            const scanState = workers.scanStateOf(fileIndex);
+            if (scanState === FileScanState.NoMessages) {
                 results[fileIndex] = createNoMessagesResult(filePath);
                 continue;
             }
-            if (state.states[fileIndex] === FileScanState.Binary) {
+            if (scanState === FileScanState.Binary) {
                 results[fileIndex] = await lintBinaryFile(filePath);
                 continue;
             }
@@ -602,14 +623,14 @@ const executeOnFiles = async ({
     configResults,
     options,
 }: {
-    filePathList: string[];
+    filePathList: Iterable<string>;
     config: SecretLintCoreConfig;
     configResults: SecretLintCoreResult[];
     options: SecretLintEngineOptions;
 }): Promise<SecretLintEngineResult> => {
     const { results, contents } = await lintFiles({ filePathList, config, options });
     // Count after the lint: if the lint fails, the profile does not count the files that were not linted
-    secretLintProfiler.count("@node>files", undefined, filePathList.length);
+    secretLintProfiler.count("@node>files", undefined, results.length);
     debug("executeOnFiles result counts: %s", results.length);
     secretLintProfiler.mark({
         type: "@node>format::start",
@@ -717,10 +738,11 @@ export const createEngine = async (engineOptions: SecretLintEngineOptions) => {
         },
         /**
          * Lint files and return the formatted results
-         * @param filePathList
+         * @param filePathList the files in the order of the results. It is iterated once.
+         * If it finds the files while it is iterated, such as a generator, the lint starts before all files are found.
+         * If the iteration throws, the lint fails with the error
          */
-        executeOnFiles: ({ filePathList }: { filePathList: string[] }) => {
-            debug("executeOnFiles file counts: %s", filePathList.length);
+        executeOnFiles: ({ filePathList }: { filePathList: Iterable<string> }) => {
             secretLintProfiler.mark({
                 type: "@node>execute::start",
             });

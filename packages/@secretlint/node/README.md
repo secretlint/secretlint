@@ -59,6 +59,8 @@ const stats = secretLintProfiler.getStats();
 
 `executeOnFiles` returns an object with the formatted `output` string, an `ok` flag, and the lint `results` of the files. `ok` is `false` if any file has a lint message. Configuration and file-reading errors reject the promise.
 
+`filePathList` is any iterable of file paths, such as an array or a generator, and the results are in its order. With a generator that finds files while it is iterated, such as `walkIterateSync()` of [`@secretlint/walker`](../walker), the lint of many files starts before all files are found.
+
 ### Mask the reported values
 
 `applyMask(content, messages)` returns the content with the reported values replaced by `*`. It does not read or write a file.

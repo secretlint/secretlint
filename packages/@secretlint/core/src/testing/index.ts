@@ -14,7 +14,13 @@ import type {
     SecretLintRulePatternKeyword,
     SecretLintRulePresetCreator,
 } from "@secretlint/types";
-import { createGuardTable, isGuardMetInText, keywordGuardKey, parseKeywordObject } from "../helper/keyword-guard.js";
+import {
+    createGuardTable,
+    isGuardMetInText,
+    keywordGuardKey,
+    KeywordWithoutGuard,
+    parseKeywordObject,
+} from "../helper/keyword-guard.js";
 import { lintSource } from "../index.js";
 import { getLintPlan, getPlanView } from "../LintPlan.js";
 import { getBuiltinRule } from "../builtin/index.js";
@@ -301,7 +307,7 @@ ${unused.map(({ guarded }) => `${guarded.ruleId}: the keyword "${guarded.keyword
 Add a test case that the rule reports, with a secret that has the keyword and the characters that meet the guard after it.`);
 };
 /**
- * Return the keywords without their guards: `{ keyword, after }` becomes the string `keyword`.
+ * Return the keywords without their guards: `{ keyword, after }` becomes `KeywordWithoutGuard`.
  * The guarded keywords are added to `guardedKeywords`.
  */
 const toUnguardedKeywords = (
@@ -324,7 +330,7 @@ const toUnguardedKeywords = (
             planKey: planKeyOf(keyword, keywordGuardKey(guard)),
             isMet: (text, start) => isGuardMetInText(text, start, table, guard.min),
         });
-        return keyword;
+        return new KeywordWithoutGuard(keyword) as unknown as SecretLintRulePatternKeyword;
     });
 };
 const toUnguardedRule = <T>(

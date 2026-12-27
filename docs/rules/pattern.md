@@ -99,14 +99,16 @@ When no keyword is found, such as for `/[0-9a-f]{64}/`, the pattern runs on ever
 ```
 
 - Keywords are ASCII strings, matched case-insensitively.
+- A keyword has 3 or more characters. A shorter one is in almost every file, so it is an error. Use a longer keyword, or [write what follows it](#a-keyword-that-is-short-or-common).
 - Every match of the patterns must contain one of the keywords. A match without one is not reported.
 - `"keywords": []` runs the patterns on every file.
+- Write `keywords` only when secretlint finds none, or to give a better one. With the keywords that secretlint finds, it can check a single-line pattern only on the lines that have a keyword. With your own `keywords`, it runs the pattern on the whole file.
 - `secretlint --profile` shows a pattern that runs on every file as `<name> (no keywords)`.
-- Keywords are ASCII, so a pattern with the `i` flag can miss a match that uses a non-ASCII letter in place of a letter of the keyword. secretlint adds the `u` flag to every pattern, and with `iu`, `k` also matches the Kelvin sign `K` (U+212A) and `s` also matches the long s `ſ` (U+017F). For example, `/token=\w+/i` gets the keyword `token=`, and `to\u212Aen=abc123` (written with the Kelvin sign) is not reported, because the file does not contain `token=`. Write `"keywords": []` if a pattern should also find such text.
+- Keywords are ASCII, so a pattern with the `i` flag can miss a match that uses a non-ASCII letter in place of a letter of the keyword. secretlint adds the `u` flag to every pattern, and with `iu`, `k` also matches the Kelvin sign `K` (U+212A) and `s` also matches the long s `ſ` (U+017F). For example, `/token=\w+/i` gets the keyword `token=`, and `to\u212Aen=abc123` (written with the Kelvin sign) is not reported, because it does not contain `token=`. Another `token=` in the file does not always change this, because most patterns are checked only on the lines that have the keyword. Write `"keywords": []` if a pattern should also find such text.
 
 #### A keyword that is short or common
 
-A short keyword such as `00` is in most files, so it does not tell where the secret can be.
+A short keyword such as `00` is in most files, so it does not tell where the secret can be, and it is an error without a guard.
 For such a keyword, write the characters that follow it as a guard: `{ "keyword": ..., "after": ... }`.
 secretlint finds the keyword only where the guard is met.
 
@@ -118,7 +120,7 @@ secretlint finds the keyword only where the guard is met.
 }
 ```
 
-- `after` is one set of ASCII characters and one least count: `[...]` and `{n,}`. `n` is from 1 to 255.
+- `after` is one set of ASCII characters and one least count: `[...]` and `{n,}`. `n` is from 1 to 255. The keyword and `n` characters are 3 or more characters together.
 - In the set, write characters and ranges such as `a-z`. Write `\` only before `\` and `]`, and write a `-` as the last item.
 - The keyword is matched case-insensitively, and the set is compared as it is written: `[a-f0-9]` does not have `A`.
 - The syntax is strict. Other forms, such as `{40}`, `{32,40}`, `+`, `\d`, and `[^...]`, are an error, and the error tells the supported form.

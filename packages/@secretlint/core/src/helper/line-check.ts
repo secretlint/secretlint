@@ -35,6 +35,23 @@ const decodeBytes = (bytes: Uint8Array, start: number, end: number): string => {
     return textDecoder.decode(bytes.subarray(start, end));
 };
 
+/**
+ * Return the patterns of each keyword, in the order of the patterns.
+ * It reads each pattern once, so its time does not grow with "keywords x patterns".
+ */
+export const groupPatternsByKeyword = <P extends { readonly keywordIndexes: readonly number[] | undefined }>(
+    keywordCount: number,
+    patterns: readonly P[],
+): P[][] => {
+    const patternsOfKeyword = Array.from({ length: keywordCount }, (): P[] => []);
+    for (const pattern of patterns) {
+        for (const keywordIndex of new Set(pattern.keywordIndexes)) {
+            (patternsOfKeyword[keywordIndex] as P[]).push(pattern);
+        }
+    }
+    return patternsOfKeyword;
+};
+
 export const isKeywordFound = (keywordIndexes: readonly number[], found: Readonly<Uint8Array>): boolean => {
     return keywordIndexes.some((keywordIndex) => found[keywordIndex] === 1);
 };

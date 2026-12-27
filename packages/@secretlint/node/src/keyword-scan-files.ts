@@ -2,8 +2,9 @@
  * The work of a worker thread: read files, detect the content type, and scan them for the keywords of the rules.
  *
  * It does not import rules or config: a worker needs only the keyword scan of `@secretlint/core`.
- * The main thread and the workers share the list of the files and a SharedArrayBuffer,
+ * The main thread and the workers share the list of the files in SharedArrayBuffers,
  * and each thread claims the next files until no file is left.
+ * The workers can start before the list is complete: the main thread adds files while they read the first ones.
  * So a thread that starts late, or that fails, only handles fewer files.
  *
  * A worker also checks the lines that have a keyword, with the regular expressions that the plan has as data.
@@ -18,6 +19,7 @@ import {
     type KeywordScanLineTests,
     type KeywordScanPlan,
     type KeywordScanResult,
+    type KeywordScanTables,
 } from "@secretlint/core/keyword-scan";
 import { detectContentType } from "@secretlint/source-creator";
 
@@ -59,11 +61,24 @@ export const MAX_BATCH_SIZE = 1024 * 1024;
 export const FILE_PART_SIZE = 512 * 1024;
 const LINE_FEED = 0x0a;
 /**
- * The layout of the shared buffer: Int32 values, and then one byte of state for each file
+ * The layout of the shared header: Int32 values
  */
 const NEXT_INDEX = 0;
 const PENDING_BYTES = 1;
-const HEADER_SIZE = 8;
+/**
+ * The number of the files in the shared list. When the list is complete, it is `~count`, which is negative.
+ * One value has both, so that a worker that waits for a change of it can not miss the end of the list
+ */
+const FILE_COUNT = 2;
+/**
+ * The number of the workers that started to claim files
+ */
+const READY_WORKERS = 3;
+const HEADER_LENGTH = 4;
+/**
+ * A worker checks again after this time, in milliseconds, in case that the main thread stopped
+ */
+const WAIT_TIMEOUT = 1000;
 
 export type SharedScanState = {
     /**
@@ -72,10 +87,23 @@ export type SharedScanState = {
      */
     claim(): number;
     /**
-     * The number of the files that the threads claimed
+     * The number of the files that the threads claimed. It can be more than the number of the files
      */
     claimedCount(): number;
-    readonly states: Uint8Array;
+    /**
+     * Tell the workers that the list has this number of files. `isComplete`: no file is added after it
+     */
+    publishFiles(fileCount: number, isComplete: boolean): void;
+    /**
+     * Wait until the list has the file or is complete, and return the number of the files in the list.
+     * Only a worker thread can wait
+     */
+    waitForFile(fileIndex: number): number;
+    /**
+     * A worker calls it once, when it is about to claim its first files
+     */
+    addReadyWorker(): void;
+    readyWorkerCount(): number;
     /**
      * The bytes that the workers handed and the main thread has not linted yet
      */
@@ -89,15 +117,34 @@ export type SharedScanState = {
      */
     waitForPendingBytes(limit: number): void;
 };
-export const createSharedScanBuffer = (fileCount: number): SharedArrayBuffer => {
-    return new SharedArrayBuffer(HEADER_SIZE + fileCount);
+export const createSharedScanHeader = (): SharedArrayBuffer => {
+    return new SharedArrayBuffer(HEADER_LENGTH * Int32Array.BYTES_PER_ELEMENT);
 };
-export const openSharedScanState = (shared: SharedArrayBuffer, fileCount: number): SharedScanState => {
-    const header = new Int32Array(shared, 0, HEADER_SIZE / 4);
+export const openSharedScanState = (shared: SharedArrayBuffer): SharedScanState => {
+    const header = new Int32Array(shared);
     return {
         claim: () => Atomics.add(header, NEXT_INDEX, CLAIM_SIZE),
-        claimedCount: () => Math.min(Atomics.load(header, NEXT_INDEX), fileCount),
-        states: new Uint8Array(shared, HEADER_SIZE),
+        claimedCount: () => Atomics.load(header, NEXT_INDEX),
+        publishFiles(fileCount, isComplete) {
+            Atomics.store(header, FILE_COUNT, isComplete ? ~fileCount : fileCount);
+            Atomics.notify(header, FILE_COUNT);
+        },
+        waitForFile(fileIndex) {
+            while (true) {
+                const value = Atomics.load(header, FILE_COUNT);
+                if (value < 0) {
+                    return ~value;
+                }
+                if (fileIndex < value) {
+                    return value;
+                }
+                Atomics.wait(header, FILE_COUNT, value, WAIT_TIMEOUT);
+            }
+        },
+        addReadyWorker() {
+            Atomics.add(header, READY_WORKERS, 1);
+        },
+        readyWorkerCount: () => Atomics.load(header, READY_WORKERS),
         addPendingBytes(bytes) {
             Atomics.add(header, PENDING_BYTES, bytes);
             Atomics.notify(header, PENDING_BYTES);
@@ -109,47 +156,130 @@ export const openSharedScanState = (shared: SharedArrayBuffer, fileCount: number
                 if (pending <= limit) {
                     return;
                 }
-                // The timeout is for a main thread that stops reading: the worker checks again
-                Atomics.wait(header, PENDING_BYTES, pending, 1000);
+                Atomics.wait(header, PENDING_BYTES, pending, WAIT_TIMEOUT);
             }
         },
     };
 };
 
 /**
- * The paths of the files in memory that the threads share, so that a worker does not have its own copy of the list.
+ * The files in memory that the threads share, so that a worker does not have its own copy of the list.
+ * The buffers grow while the main thread adds files.
  */
-export type SharedFilePaths = {
+export type SharedFileList = {
     /**
      * The UTF-8 bytes of all paths, one after another
      */
-    bytes: SharedArrayBuffer;
+    readonly bytes: SharedArrayBuffer;
     /**
      * Int32 values: where each path ends in `bytes`
      */
-    ends: SharedArrayBuffer;
+    readonly ends: SharedArrayBuffer;
+    /**
+     * One byte for each file: a value of {@link FileScanState}
+     */
+    readonly states: SharedArrayBuffer;
 };
-export const createSharedFilePaths = (filePathList: readonly string[]): SharedFilePaths => {
-    // A path of Windows can have a lone surrogate, which UTF-8 can not have.
-    // It is shared as an empty path: a worker can not read it, so the main thread lints the file
-    const paths = filePathList.map((filePath) => (filePath.isWellFormed() ? filePath : ""));
-    const bytes = new SharedArrayBuffer(paths.reduce((total, filePath) => total + Buffer.byteLength(filePath), 0));
-    const ends = new SharedArrayBuffer(paths.length * Int32Array.BYTES_PER_ELEMENT);
-    const bytesView = Buffer.from(bytes);
-    const endsView = new Int32Array(ends);
-    let end = 0;
-    paths.forEach((filePath, index) => {
-        end += bytesView.write(filePath, end);
-        endsView[index] = end;
-    });
-    return { bytes, ends };
-};
-const openSharedFilePaths = (shared: SharedFilePaths): { count: number; pathOf(fileIndex: number): string } => {
-    const bytes = Buffer.from(shared.bytes);
-    const ends = new Int32Array(shared.ends);
+/**
+ * The files that a list can have. The memory is only reserved for them, and it is used when files are added
+ */
+export type SharedFileListLimit = { readonly fileCount: number; readonly pathBytes: number };
+/**
+ * The limit of a list whose files are not known yet
+ */
+export const MAX_FILE_LIST_LIMIT: SharedFileListLimit = { fileCount: 2 ** 23, pathBytes: 2 ** 30 };
+const INITIAL_FILE_LIST_LIMIT: SharedFileListLimit = { fileCount: 4096, pathBytes: 256 * 1024 };
+
+/**
+ * A path of Windows can have a lone surrogate, which UTF-8 can not have.
+ * It is shared as an empty path: a worker can not read it, so the main thread lints the file
+ */
+const toSharedPath = (filePath: string): string => (filePath.isWellFormed() ? filePath : "");
+export const getFileListLimit = (filePathList: readonly string[]): SharedFileListLimit => {
     return {
-        count: ends.length,
-        pathOf: (fileIndex) => bytes.toString("utf8", fileIndex === 0 ? 0 : ends[fileIndex - 1], ends[fileIndex]),
+        fileCount: filePathList.length,
+        pathBytes: filePathList.reduce((total, filePath) => total + Buffer.byteLength(toSharedPath(filePath)), 0),
+    };
+};
+export type SharedFileListWriter = {
+    readonly shared: SharedFileList;
+    /**
+     * The number of the files in the list
+     */
+    count(): number;
+    /**
+     * Add a file to the end. It returns false if the list has no space for the file, and then no file is added any more
+     */
+    add(filePath: string): boolean;
+};
+/**
+ * It throws a RangeError if the platform can not reserve the memory for the limit
+ */
+export const createSharedFileList = (limit: SharedFileListLimit): SharedFileListWriter => {
+    const initialFileCount = Math.min(INITIAL_FILE_LIST_LIMIT.fileCount, limit.fileCount);
+    const createBuffer = (byteLength: number, maxByteLength: number) => {
+        return new SharedArrayBuffer(byteLength, { maxByteLength });
+    };
+    const shared: SharedFileList = {
+        bytes: createBuffer(Math.min(INITIAL_FILE_LIST_LIMIT.pathBytes, limit.pathBytes), limit.pathBytes),
+        ends: createBuffer(
+            initialFileCount * Int32Array.BYTES_PER_ELEMENT,
+            limit.fileCount * Int32Array.BYTES_PER_ELEMENT,
+        ),
+        states: createBuffer(initialFileCount, limit.fileCount),
+    };
+    // A typed array without a length follows the size of the buffer, but a Buffer does not
+    const ends = new Int32Array(shared.ends);
+    let bytes = Buffer.from(shared.bytes);
+    let count = 0;
+    let end = 0;
+    let isFull = false;
+    const grow = (buffer: SharedArrayBuffer, minByteLength: number): boolean => {
+        if (minByteLength > buffer.maxByteLength) {
+            return false;
+        }
+        if (minByteLength > buffer.byteLength) {
+            buffer.grow(Math.min(Math.max(buffer.byteLength * 2, minByteLength), buffer.maxByteLength));
+        }
+        return true;
+    };
+    return {
+        shared,
+        count: () => count,
+        add(filePath) {
+            const sharedPath = toSharedPath(filePath);
+            // UTF-8 has at most 3 bytes for a code unit of a string. Count the bytes only if they may not fit
+            if (end + sharedPath.length * 3 > bytes.length) {
+                isFull ||= !grow(shared.bytes, end + Buffer.byteLength(sharedPath));
+                bytes = Buffer.from(shared.bytes);
+            }
+            if (count >= ends.length) {
+                isFull ||= !(
+                    grow(shared.ends, (count + 1) * Int32Array.BYTES_PER_ELEMENT) && grow(shared.states, count + 1)
+                );
+            }
+            if (isFull) {
+                return false;
+            }
+            end += bytes.write(sharedPath, end);
+            ends[count] = end;
+            count++;
+            return true;
+        },
+    };
+};
+const openSharedFileList = (shared: SharedFileList): { pathOf(fileIndex: number): string; states: Uint8Array } => {
+    const ends = new Int32Array(shared.ends);
+    let bytes = Buffer.from(shared.bytes);
+    return {
+        states: new Uint8Array(shared.states),
+        pathOf(fileIndex) {
+            const end = ends[fileIndex] as number;
+            if (end > bytes.length) {
+                bytes = Buffer.from(shared.bytes);
+            }
+            return bytes.toString("utf8", fileIndex === 0 ? 0 : ends[fileIndex - 1], end);
+        },
     };
 };
 
@@ -160,9 +290,10 @@ const openSharedFilePaths = (shared: SharedFilePaths): { count: number; pathOf(f
  * - "read": read the bytes, decide if they are text, and close the file
  * - "scan": scan the bytes for the keywords, and check the lines that have a keyword
  * - "wait": wait until the main thread has linted the handed files
+ * - "wait-file": wait until the main thread finds the next files
  * - "other": everything else
  */
-export type ThreadStage = "open" | "read" | "scan" | "wait" | "other";
+export type ThreadStage = "open" | "read" | "scan" | "wait" | "wait-file" | "other";
 export type ThreadStageTimes = Record<ThreadStage, { count: number; duration: number; maxDuration: number }>;
 /**
  * The timer of a thread. It measures the elapsed time (wall clock time) of the stages.
@@ -189,6 +320,7 @@ export const createThreadStageTimer = (now: () => number = () => performance.now
         read: { count: 0, duration: 0, maxDuration: 0 },
         scan: { count: 0, duration: 0, maxDuration: 0 },
         wait: { count: 0, duration: 0, maxDuration: 0 },
+        "wait-file": { count: 0, duration: 0, maxDuration: 0 },
         other: { count: 0, duration: 0, maxDuration: 0 },
     };
     let bytes = 0;
@@ -416,8 +548,15 @@ export type WorkerMessage =
       };
 export type WorkerData = {
     plan: KeywordScanPlan;
-    filePaths: SharedFilePaths;
-    shared: SharedArrayBuffer;
+    /**
+     * The tables of the scan, in shared memory. All threads read the same tables
+     */
+    tables: KeywordScanTables;
+    fileList: SharedFileList;
+    /**
+     * The buffer of `createSharedScanHeader()`
+     */
+    header: SharedArrayBuffer;
     /**
      * A worker waits while the main thread has more bytes than this to lint
      */
@@ -429,14 +568,14 @@ export type WorkerData = {
 };
 
 export const scanFilesInWorker = (
-    { plan, filePaths, shared, pendingBytesLimit, profile }: WorkerData,
+    { plan, tables, fileList, header, pendingBytesLimit, profile }: WorkerData,
     post: (message: WorkerMessage, transfer: ArrayBuffer[]) => void,
 ): void => {
     const startTime = performance.now();
     const timer = profile ? createThreadStageTimer() : undefined;
-    const scanner = createKeywordScanner(plan, { profile });
-    const { count: fileCount, pathOf } = openSharedFilePaths(filePaths);
-    const state = openSharedScanState(shared, fileCount);
+    const scanner = createKeywordScanner(plan, { profile, tables });
+    const { pathOf, states } = openSharedFileList(fileList);
+    const state = openSharedScanState(header);
     const readFile = createClaimedFileReader({ plan, getScanner: () => scanner, timer });
     const waitForMainThread = () => {
         timer?.enter("wait");
@@ -444,9 +583,13 @@ export const scanFilesInWorker = (
         timer?.enter("other");
     };
     let scannedCount = 0;
+    state.addReadyWorker();
     while (true) {
         waitForMainThread();
         const start = state.claim();
+        timer?.enter("wait-file");
+        const fileCount = state.waitForFile(start);
+        timer?.enter("other");
         if (start >= fileCount) {
             post(
                 {
@@ -492,11 +635,11 @@ export const scanFilesInWorker = (
             }
             scannedCount++;
             if (content === "no-messages") {
-                state.states[fileIndex] = FileScanState.NoMessages;
+                states[fileIndex] = FileScanState.NoMessages;
                 continue;
             }
             if (content === "binary") {
-                state.states[fileIndex] = FileScanState.Binary;
+                states[fileIndex] = FileScanState.Binary;
                 continue;
             }
             const byteLength = content.length;
@@ -505,7 +648,7 @@ export const scanFilesInWorker = (
             timer?.enter("other");
             if (!scan.runsRules && plan.requiresKeyword) {
                 // No rule runs for the file
-                state.states[fileIndex] = FileScanState.NoMessages;
+                states[fileIndex] = FileScanState.NoMessages;
                 continue;
             }
             if (batchLength > 0 && batchLength + byteLength > MAX_BATCH_SIZE) {
@@ -528,7 +671,7 @@ export const scanFilesInWorker = (
             const keywordScanResult = scan.hasKeyword ? scan : undefined;
             files.push({ fileIndex, offset: batchLength, byteLength, keywordScanResult });
             batchLength += byteLength;
-            state.states[fileIndex] = FileScanState.Handed;
+            states[fileIndex] = FileScanState.Handed;
         }
         handBatch();
     }

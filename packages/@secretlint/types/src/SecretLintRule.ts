@@ -68,7 +68,7 @@ type SecretLintRuleCreatorBase = {
          *   For example, `/ghp_[A-Za-z0-9]{36}/` can use `["ghp_"]`.
          * - Do not define keywords if the rule can report without a fixed string,
          *   for example a rule that checks the file name or uses a pattern from the options.
-         * - Empty keywords and non-ASCII keywords disable the pre-filter for the rule.
+         * - Empty keywords, keywords shorter than 3 characters, and non-ASCII keywords disable the pre-filter for the rule.
          * - Keywords are checked only for text content. The rule's handlers are always called for binary content,
          *   if the rule supports it.
          *
@@ -86,6 +86,7 @@ type SecretLintRuleCreatorBase = {
  * of the set follow it. Secretlint checks the guard while it looks for the keywords.
  *
  * - `keyword` is written as a keyword of a string is, and it is matched ASCII case-insensitively.
+ * - The keyword and the least count of `after` are 3 or more characters together.
  * - `after` is one set of ASCII characters and one least count, in the syntax of regular expressions:
  *   `[` and `]` around characters and ranges, and `{n,}` (n is from 1 to 255).
  *   In the set, `\` is written only before `\` and `]`, and a `-` as a character is the last item.
@@ -227,6 +228,7 @@ export type SecretLintRulePattern<
      * - Every match of the pattern must contain one of the keywords.
      *   If `scope` is "line", the line of the match must contain one of the keywords.
      * - Empty keywords and non-ASCII keywords disable the pre-filter for the pattern.
+     * - A string has 3 or more characters. A shorter one is an error, because it is found in almost every file.
      * - An item can be a keyword with a guard. See {@link SecretLintRulePatternKeyword}.
      *
      * Default: undefined (the pattern runs for all content)

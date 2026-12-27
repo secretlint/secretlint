@@ -671,7 +671,8 @@ const compareSet = ({ target, set, baseDir, headDir, runs, hasHyperfine, tmpDir 
             base.profile.keywordGuards ?? [],
             head.profile.keywordGuards ?? [],
             (guard) => guard.keyword,
-            (guard) => ({ found: guard.found, met: guard.met }),
+            // Not `found`: it is an estimate for a large directory, so it differs in each run
+            (guard) => guard.met,
         ),
         findings: diffFindings(base.findings, head.findings),
         profiles: { base: relativeProfile(base.profile), head: relativeProfile(head.profile) },
@@ -688,8 +689,6 @@ const formatCount = (value) => (value === null || value === undefined ? "-" : va
 const formatMB = (value) => (value === undefined ? "-" : `${(value / 1024 / 1024).toFixed(1)} MB`);
 const formatMs = (value) => `${value.toFixed(1)} ms`;
 const shortCommit = (commit) => (commit ? commit.slice(0, 10) : "");
-
-const guardCounts = (value) => (value ? `${formatCount(value.found)} / ${formatCount(value.met)}` : "-");
 
 /**
  * The profile as `secretlint --profile` prints it, formatted by the formatter of the head.
@@ -761,9 +760,9 @@ const markdownSummaryTable = (result) => {
         countRow("Pattern runs", sumOf(base.patterns, "runs"), sumOf(head.patterns, "runs")),
         countRow("Pattern matches", sumOf(base.patterns, "matches"), sumOf(head.patterns, "matches")),
         countRow(
-            "Keywords found by a guard",
-            sumOf(base.keywordGuards ?? [], "found"),
-            sumOf(head.keywordGuards ?? [], "found"),
+            "Keywords whose guard is met",
+            sumOf(base.keywordGuards ?? [], "met"),
+            sumOf(head.keywordGuards ?? [], "met"),
         ),
     );
     return ["| | Base | Head | Change |", "| --- | ---: | ---: | ---: |", ...rows, ""];
@@ -798,12 +797,12 @@ const markdownChanges = (result) => {
     }
     if (result.keywordGuards.length > 0) {
         lines.push(
-            "**Keyword guards with a change** (found / met the guard)",
+            "**Keyword guards with a change** (the places where the guard is met)",
             "",
             "| Keyword | Base | Head |",
             "| --- | ---: | ---: |",
             ...result.keywordGuards.map(
-                (guard) => `| ${escapeCell(guard.id)} | ${guardCounts(guard.base)} | ${guardCounts(guard.head)} |`,
+                (guard) => `| ${escapeCell(guard.id)} | ${formatCount(guard.base)} | ${formatCount(guard.head)} |`,
             ),
             "",
         );

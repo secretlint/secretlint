@@ -130,6 +130,32 @@ describe("keyword-matcher", () => {
             assert.strictEqual(none.count, 0);
             assert.deepStrictEqual([...none.found], [0, 0]);
         });
+        // The indexes are the same for ASCII, so the string gives the expected result
+        const assertSameAsText = (keywords: string[], text: string, start?: number) => {
+            assert.deepStrictEqual(
+                scanPositions(keywords, new TextEncoder().encode(text), start),
+                scanPositions(keywords, text, start),
+                JSON.stringify({ keywords, text, start }),
+            );
+        };
+        it("finds a keyword at any place of long bytes", () => {
+            for (const filler of [".", " a", "ab"]) {
+                const text = filler.repeat(600).slice(0, 600);
+                for (let i = 0; i <= text.length - 4; i++) {
+                    assertSameAsText(["abcd", "bc", "c"], `${text.slice(0, i)}abcd${text.slice(i + 4)}`);
+                }
+            }
+        });
+        it("finds the same keywords in long bytes as in the string on random texts", () => {
+            for (let i = 0; i < 300; i++) {
+                const alphabet = i % 3 === 0 ? "abAB" : "abAB. \n";
+                const random = (length: number) =>
+                    Array.from({ length }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
+                const keywords = ["a", "b", "ab", "bab", "aabb", "abababab"].filter(() => Math.random() < 0.5);
+                const start = Math.floor(Math.random() * 4);
+                assertSameAsText(keywords, random(400 + Math.floor(Math.random() * 4000)), start);
+            }
+        });
         it("finds nothing without keywords", () => {
             assert.deepStrictEqual(scanPositions([], "abc"), { found: false, positions: [], flags: [] });
         });
