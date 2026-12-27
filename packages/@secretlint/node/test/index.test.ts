@@ -364,6 +364,23 @@ describe("createEngine profile option", () => {
             assert.ok(types.includes(type as (typeof types)[number]), `should have ${type}: ${types.join(", ")}`);
         });
     });
+    it("should count the bytes of the files with any formatter and without keywords", async () => {
+        const filePath = path.join(import.meta.dirname, "index.test.ts");
+        const bytesOf = async (formatter: string, ruleId: string) => {
+            secretLintProfiler.setEnabled(false);
+            const engine = await createEngine({
+                formatter,
+                configFileJSON: { rules: [{ id: ruleId }] },
+                profile: true,
+            });
+            await engine.executeOnFiles({ filePathList: [filePath] });
+            return secretLintProfiler.getStats().find((stat) => stat.type === "@node>bytes")?.count;
+        };
+        const size = fs.statSync(filePath).size;
+        assert.strictEqual(await bytesOf("json", "@secretlint/secretlint-rule-example"), size);
+        assert.strictEqual(await bytesOf("mask-result", "@secretlint/secretlint-rule-example"), size);
+        assert.strictEqual(await bytesOf("json", "@secretlint/secretlint-rule-no-dotenv"), size);
+    });
     it("should disable the profiler if profile is false", async () => {
         secretLintProfiler.setEnabled(true);
         await createEngine({ ...options, profile: false });

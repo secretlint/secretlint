@@ -431,6 +431,7 @@ const lintWithPlan = (
     };
     // 3. Run the rules in the registered order
     const promises: Promise<void>[] = [];
+    const rulesStartTime = secretLintProfiler.isEnabled ? secretLintProfiler.now() : 0;
     try {
         for (const ruleToRun of rulesToRun) {
             const viewRule = ruleToRun.viewRule;
@@ -483,10 +484,12 @@ const lintWithPlan = (
     } catch (error) {
         // wait for the started handlers, then report the error of the pattern or the handler
         return Promise.allSettled(promises).then(() => {
+            secretLintProfiler.record("@core>rules", undefined, rulesStartTime);
             throw error;
         });
     }
     const finish = (): SecretLintCoreResult => {
+        secretLintProfiler.record("@core>rules", undefined, rulesStartTime);
         if (reportedMessages.length === 0) {
             return createResult(source, []);
         }

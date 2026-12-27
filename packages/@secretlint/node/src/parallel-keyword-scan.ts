@@ -17,6 +17,7 @@ import {
     type HandedFiles,
     openSharedScanState,
     type SharedScanState,
+    type ThreadStageTimer,
     type WorkerData,
     type WorkerMessage,
 } from "./keyword-scan-files.js";
@@ -97,7 +98,16 @@ export type KeywordScanWorkers = {
     readonly threads: {
         name: string;
         scannedCount: number;
+        /**
+         * When the main thread created the worker, on `performance.now()` of the main thread
+         */
+        createTime: number;
+        /**
+         * When the worker started to read files, on `performance.now()` of the main thread
+         */
+        startTime: number;
         duration: number;
+        timer: ReturnType<ThreadStageTimer["totals"]> | undefined;
         lineTests: KeywordScanLineTests[];
         guardCounts: KeywordScanGuardCount[];
     }[];
@@ -133,6 +143,7 @@ export const createKeywordScanWorkers = ({
     };
     const startWorker = (name: string, workerData: WorkerData) => {
         runningCount++;
+        const createTime = performance.now();
         let ended = false;
         // A failed worker only ends: the main thread lints the files that the worker did not hand
         const end = () => {
@@ -156,7 +167,10 @@ export const createKeywordScanWorkers = ({
                 threads.push({
                     name,
                     scannedCount: message.scannedCount,
+                    createTime,
+                    startTime: message.startedAt - performance.timeOrigin,
                     duration: message.duration,
+                    timer: message.timer,
                     lineTests: message.lineTests,
                     guardCounts: message.guardCounts,
                 });

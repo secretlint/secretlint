@@ -181,6 +181,11 @@ describe("--profile", () => {
             "startup",
             "peakMemory",
             "files",
+            "bytes",
+            "cores",
+            "cpuTime",
+            "coreTime",
+            "threads",
             "phases",
             "keywordScanThreads",
             "rules",
@@ -190,6 +195,12 @@ describe("--profile", () => {
         ]);
         assert.strictEqual(report.files, 1);
         assert.strictEqual(report.phases[0].name, "secretlint>cli");
+        assert.strictEqual(report.bytes, fs.statSync(patternInputFilePath).size);
+        assert.ok(report.cpuTime > 0);
+        // the stages of all cores add up to the time of the run x the cores
+        const coreTime = (report.startup + report.total) * report.cores;
+        const sum = report.coreTime.reduce((total: number, stage: { duration: number }) => total + stage.duration, 0);
+        assert.ok(Math.abs(sum - coreTime) < 1, `${sum} should be ${coreTime}`);
         // the file path of a searched file uses "/" on Windows
         assert.strictEqual(
             report.slowestFiles[0].filePath.replaceAll("\\", "/"),

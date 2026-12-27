@@ -1,3 +1,4 @@
+import os from "node:os";
 import { parseArgs } from "node:util";
 import { runSecretLint, type SecretLintOptions } from "./index.js";
 import { runConfigCreator } from "./create-secretlintrc.js";
@@ -288,10 +289,14 @@ export const run = async (
         secretLintProfiler.mark({
             type: "secretlint>cli::end",
         });
+        const cpuUsage = process.cpuUsage();
         const report = createProfileReport(secretLintProfiler.getStats(), {
             startup,
             // maxRSS is in kilobytes
             peakMemory: process.resourceUsage().maxRSS * 1024,
+            cores: os.availableParallelism(),
+            // in microseconds
+            cpuTime: (cpuUsage.user + cpuUsage.system) / 1000,
         });
         return flags.format === "json"
             ? JSON.stringify(report, null, 4)

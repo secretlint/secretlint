@@ -104,13 +104,22 @@ type SecretLintProfilerMarkedSpanType = SpanOfMarker<SecretLintProfilerMarker>;
  * - "@node>files": the number of the files of `executeOnFiles()`. It has no duration
  * - "@node>keyword-scan-thread": the files that a thread read, and the time of the thread, when worker threads
  *    read files and scan them for the keywords of the rules. `id` is the name of the thread: "main" or "worker {number}"
+ * - "@node>thread-start": the time from creating a worker thread until it starts to read files. `id` is the name of
+ *    the thread
+ * - "@node>thread-stage": the time that a worker thread took for a stage. `id` is `{name of the thread}>{stage}`
+ * - "@node>bytes": the number of the bytes of the files that the threads read. It has no duration
+ * - "@node>open-file": open a file and get its size
  * - "@node>read-file": read a file and decide if it is text or binary
+ * - "@node>wait-workers": the main thread has nothing to do until a worker thread hands files or ends.
+ *    `id` is the number of the wait in the run. The waits are few, because they are only at the end of the lint
  * - "@core>keyword-scan": scan the content once for the keywords of all rules. It is shared by all rules
  * - "@core>keyword-guard": the number of the places where a keyword with a guard was found. It has no duration.
  *    `id` is the keyword and its guard, such as `00 [0-9A-Za-z_-]{40,}`
  * - "@core>keyword-guard-met": the number of the places where the guard of the keyword was met. It has no duration
  * - "@core>line-check": check the lines that have a keyword with the patterns, before decoding the whole content.
  *    It includes "@core>pattern-line-test"
+ * - "@core>rules": run all rules for a content, from the start of the first to the end of the last. The handlers of
+ *    async rules can overlap, so the sum of "@core>rule-handler" can be longer than this
  * - "@core>pattern-line-test": test a line with a pattern, in "@core>line-check". `id` is the id of the pattern
  * - "@core>pattern": run a pattern on the content or a line and report the matches. `id` is the id of the pattern
  * - "@core>pattern-match": the number of the matches of a pattern. It has no duration. `id` is the id of the pattern
@@ -119,11 +128,17 @@ export type SecretLintProfilerStatType =
     | SecretLintProfilerMarkedSpanType
     | "@node>files"
     | "@node>keyword-scan-thread"
+    | "@node>thread-start"
+    | "@node>thread-stage"
+    | "@node>bytes"
+    | "@node>open-file"
     | "@node>read-file"
+    | "@node>wait-workers"
     | "@core>keyword-scan"
     | "@core>keyword-guard"
     | "@core>keyword-guard-met"
     | "@core>line-check"
+    | "@core>rules"
     | "@core>pattern-line-test"
     | "@core>pattern"
     | "@core>pattern-match";
@@ -149,6 +164,11 @@ export type SecretLintProfilerStat = {
      * The longest time of a record in milliseconds
      */
     maxDuration: number;
+    /**
+     * When the first record started, on the clock of the profiler in milliseconds.
+     * undefined if it was not recorded, such as for a count
+     */
+    startTime: number | undefined;
 };
 export type SecretLintProfilerOptions = {
     /**
@@ -163,7 +183,7 @@ export type SecretLintProfilerOptions = {
     enabled?: boolean;
 };
 
-type MutableStat = { count: number; duration: number; maxDuration: number };
+type MutableStat = { count: number; duration: number; maxDuration: number; startTime: number | undefined };
 const NO_ID = "";
 
 /**
@@ -217,7 +237,7 @@ export class SecretLintProfiler {
         const key = id ?? NO_ID;
         let stat = statsOfType.get(key);
         if (!stat) {
-            stat = { count: 0, duration: 0, maxDuration: 0 };
+            stat = { count: 0, duration: 0, maxDuration: 0, startTime: undefined };
             statsOfType.set(key, stat);
         }
         return stat;
@@ -248,7 +268,7 @@ export class SecretLintProfiler {
             return;
         }
         this.startTimes.delete(name);
-        this.add(span as SecretLintProfilerStatType, id, now - startTime);
+        this.add(span as SecretLintProfilerStatType, id, startTime, now);
     }
 
     /**
@@ -266,22 +286,36 @@ export class SecretLintProfiler {
         if (!this.enabled) {
             return;
         }
-        this.add(type, id, this.nowFn() - startTime);
+        this.add(type, id, startTime, this.nowFn());
     }
 
     /**
      * Add a total that was measured somewhere else, such as in a worker thread
      */
-    addTotal(type: SecretLintProfilerStatType, id: string | undefined, total: { count: number; duration: number }) {
+    addTotal(
+        type: SecretLintProfilerStatType,
+        id: string | undefined,
+        total: {
+            count: number;
+            duration: number;
+            /**
+             * The longest time of a record in milliseconds. Default: `duration`
+             */
+            maxDuration?: number;
+            /**
+             * When it started, on the clock of the profiler in milliseconds
+             */
+            startTime?: number;
+        },
+    ) {
         if (!this.enabled) {
             return;
         }
         const stat = this.statOf(type, id);
         stat.count += total.count;
         stat.duration += total.duration;
-        if (total.duration > stat.maxDuration) {
-            stat.maxDuration = total.duration;
-        }
+        stat.maxDuration = Math.max(stat.maxDuration, total.maxDuration ?? total.duration);
+        stat.startTime ??= total.startTime;
     }
 
     /**
@@ -294,8 +328,10 @@ export class SecretLintProfiler {
         this.statOf(type, id).count += count;
     }
 
-    private add(type: SecretLintProfilerStatType, id: string | undefined, duration: number) {
+    private add(type: SecretLintProfilerStatType, id: string | undefined, startTime: number, endTime: number) {
         const stat = this.statOf(type, id);
+        const duration = endTime - startTime;
+        stat.startTime ??= startTime;
         stat.count++;
         stat.duration += duration;
         if (duration > stat.maxDuration) {

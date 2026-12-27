@@ -154,6 +154,72 @@ const openSharedFilePaths = (shared: SharedFilePaths): { count: number; pathOf(f
 };
 
 /**
+ * What a thread does at a time, for the profile:
+ *
+ * - "open": open a file and get its size
+ * - "read": read the bytes, decide if they are text, and close the file
+ * - "scan": scan the bytes for the keywords, and check the lines that have a keyword
+ * - "wait": wait until the main thread has linted the handed files
+ * - "other": everything else
+ */
+export type ThreadStage = "open" | "read" | "scan" | "wait" | "other";
+export type ThreadStageTimes = Record<ThreadStage, { count: number; duration: number; maxDuration: number }>;
+/**
+ * The timer of a thread. It measures the elapsed time (wall clock time) of the stages.
+ * The thread is always in one stage, so the times of the stages add up to the time of the thread.
+ * It is created only for the profile
+ */
+export type ThreadStageTimer = {
+    /**
+     * End the current stage, and start this stage
+     */
+    enter(stage: ThreadStage): void;
+    /**
+     * Add the bytes of a file that the thread read. Each file is added once
+     */
+    addBytes(bytes: number): void;
+    /**
+     * The totals until now
+     */
+    totals(): { stages: ThreadStageTimes; bytes: number };
+};
+export const createThreadStageTimer = (now: () => number = () => performance.now()): ThreadStageTimer => {
+    const stages: ThreadStageTimes = {
+        open: { count: 0, duration: 0, maxDuration: 0 },
+        read: { count: 0, duration: 0, maxDuration: 0 },
+        scan: { count: 0, duration: 0, maxDuration: 0 },
+        wait: { count: 0, duration: 0, maxDuration: 0 },
+        other: { count: 0, duration: 0, maxDuration: 0 },
+    };
+    let bytes = 0;
+    let current = stages.other;
+    let enteredAt = now();
+    const endCurrent = () => {
+        const time = now();
+        const duration = time - enteredAt;
+        current.duration += duration;
+        if (duration > current.maxDuration) {
+            current.maxDuration = duration;
+        }
+        enteredAt = time;
+    };
+    return {
+        enter(stage) {
+            endCurrent();
+            current = stages[stage];
+            current.count++;
+        },
+        addBytes(length) {
+            bytes += length;
+        },
+        totals() {
+            endCurrent();
+            return { stages, bytes };
+        },
+    };
+};
+
+/**
  * What a thread gets when it reads a file that it claimed:
  *
  * - The bytes, if the file is text and a rule may run for it
@@ -189,9 +255,14 @@ const fillBuffer = (fd: number, buffer: Buffer, length: number, position: number
 export const createClaimedFileReader = ({
     plan,
     getScanner,
+    timer,
 }: {
     plan: KeywordScanPlan;
     getScanner: () => KeywordScanner;
+    /**
+     * The timer of the thread, for the profile. The thread is in the stage "other" when the file is read
+     */
+    timer?: ThreadStageTimer | undefined;
 }): ((filePath: string) => ClaimedFile) => {
     // The memory of the parts. It is created for the first large file
     let part: Buffer | undefined;
@@ -206,6 +277,7 @@ export const createClaimedFileReader = ({
         let offset = 0;
         let length = fillBuffer(fd, part, 0, 0);
         if (detectContentType(filePath, part.subarray(0, length)) === "binary") {
+            timer?.addBytes(length);
             return "binary";
         }
         if (!plan.requiresKeyword || !getScanner().scansInParts) {
@@ -219,10 +291,14 @@ export const createClaimedFileReader = ({
                 // A line is longer than a part
                 return "whole";
             }
-            if (getScanner().scan(part.subarray(0, end), { offset }).runsRules) {
+            timer?.enter("scan");
+            const { runsRules } = getScanner().scan(part.subarray(0, end), { offset });
+            timer?.enter("read");
+            if (runsRules) {
                 return "whole";
             }
             if (isLast) {
+                timer?.addBytes(offset + length);
                 return "no-messages";
             }
             const restLength = length - end;
@@ -233,10 +309,11 @@ export const createClaimedFileReader = ({
     };
     // The buffer that is reused for the files. It does not grow for a large file
     let sharedBuffer = Buffer.allocUnsafeSlow(INITIAL_BUFFER_SIZE);
-    return (filePath) => {
+    const readFile = (filePath: string): ClaimedFile => {
         const fd = fs.openSync(filePath, "r");
         try {
             const size = fs.fstatSync(fd).size;
+            timer?.enter("read");
             let buffer = sharedBuffer;
             if (size > FILE_PART_SIZE) {
                 const result = scanInParts(fd, filePath);
@@ -266,9 +343,21 @@ export const createClaimedFileReader = ({
                 sharedBuffer = buffer;
             }
             const content = buffer.subarray(0, length);
+            timer?.addBytes(length);
             return detectContentType(filePath, content) === "binary" ? "binary" : content;
         } finally {
             fs.closeSync(fd);
+        }
+    };
+    if (timer === undefined) {
+        return readFile;
+    }
+    return (filePath) => {
+        timer.enter("open");
+        try {
+            return readFile(filePath);
+        } finally {
+            timer.enter("other");
         }
     };
 };
@@ -315,6 +404,15 @@ export type WorkerMessage =
            * The places of each keyword with a guard. It is empty without the profile
            */
           guardCounts: KeywordScanGuardCount[];
+          /**
+           * When the worker started, in milliseconds of `performance.timeOrigin + performance.now()`.
+           * The origin of `performance.now()` is different in each thread
+           */
+          startedAt: number;
+          /**
+           * The time of each stage and the bytes of the files. undefined without the profile
+           */
+          timer: ReturnType<ThreadStageTimer["totals"]> | undefined;
       };
 export type WorkerData = {
     plan: KeywordScanPlan;
@@ -335,13 +433,19 @@ export const scanFilesInWorker = (
     post: (message: WorkerMessage, transfer: ArrayBuffer[]) => void,
 ): void => {
     const startTime = performance.now();
+    const timer = profile ? createThreadStageTimer() : undefined;
     const scanner = createKeywordScanner(plan, { profile });
     const { count: fileCount, pathOf } = openSharedFilePaths(filePaths);
     const state = openSharedScanState(shared, fileCount);
-    const readFile = createClaimedFileReader({ plan, getScanner: () => scanner });
+    const readFile = createClaimedFileReader({ plan, getScanner: () => scanner, timer });
+    const waitForMainThread = () => {
+        timer?.enter("wait");
+        state.waitForPendingBytes(pendingBytesLimit);
+        timer?.enter("other");
+    };
     let scannedCount = 0;
     while (true) {
-        state.waitForPendingBytes(pendingBytesLimit);
+        waitForMainThread();
         const start = state.claim();
         if (start >= fileCount) {
             post(
@@ -351,6 +455,8 @@ export const scanFilesInWorker = (
                     duration: performance.now() - startTime,
                     lineTests: scanner.lineTests(),
                     guardCounts: scanner.takeGuardCounts(),
+                    startedAt: performance.timeOrigin + startTime,
+                    timer: timer?.totals(),
                 },
                 [],
             );
@@ -394,7 +500,9 @@ export const scanFilesInWorker = (
                 continue;
             }
             const byteLength = content.length;
+            timer?.enter("scan");
             const scan = scanner.scan(content);
+            timer?.enter("other");
             if (!scan.runsRules && plan.requiresKeyword) {
                 // No rule runs for the file
                 state.states[fileIndex] = FileScanState.NoMessages;
@@ -402,7 +510,7 @@ export const scanFilesInWorker = (
             }
             if (batchLength > 0 && batchLength + byteLength > MAX_BATCH_SIZE) {
                 handBatch();
-                state.waitForPendingBytes(pendingBytesLimit);
+                waitForMainThread();
             }
             batchBytes ??= new Uint8Array(new ArrayBuffer(Math.max(INITIAL_BATCH_SIZE, byteLength)));
             if (batchLength + byteLength > batchBytes.length) {
