@@ -183,7 +183,7 @@ Every moment of every core is in one stage, so the stages add up to the core tim
 | Open files | `open-file` | Work | Open a file and get its size |
 | Read files | `read-file` | Work | Read the bytes, and decide if they are text |
 | Scan for keywords | `keyword-scan` | Work | Look for the keywords of all rules |
-| Check the lines with a keyword | `line-check` | Work | Test the line of a found keyword with the patterns |
+| Check the lines with a keyword | `line-check` | Work | Test the line of a found keyword with the patterns. A pattern whose match can go over a line, or that has no keywords, is tested on the whole content |
 | Run the rules | `rules` | Work | Run the patterns and the rules for a file, and report |
 | Format the results | `format` | Work | Create the output |
 | Other work | `other` | Work | The time of a thread that no other stage has, such as decoding a content and passing files between threads |
@@ -225,7 +225,7 @@ When the lint of many files takes long, worker threads read files and look for k
 The summary then shows each thread with its time and the number of the files that it read. The section is not shown when no worker thread started.
 The lint runs in the same way with and without `--profile`.
 The time of opening and reading a file and of the keyword scan in the phases is only the work of the main thread. The core time has the work of all threads.
-The Patterns section includes the tests of lines that the workers did, and the Keywords with a guard section includes the places that the workers found.
+The Patterns section includes the tests of lines that the workers did, with a test of the whole content as one line test, and the Keywords with a guard section includes the places that the workers found.
 The number of files in the first line of the summary is the number of the files of the run. A file that no rule runs for is not in the Files section.
 
 ##### Text of the summary

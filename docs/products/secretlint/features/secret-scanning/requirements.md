@@ -343,7 +343,8 @@ A program that calls the Node.js API can also give the files while it finds them
 ##### Narrowing down to the files that a rule runs for
 
 A keyword alone selects more files than the rules report for. For example, a keyword such as `https://` is in many files, and a pattern matches only a few of them.
-So the part that is done on several CPU cores narrows down to the files that a rule runs for: it also tells the content type of a file, and it checks the lines that have a keyword with the regular expression of the pattern of that keyword.
+So the part that is done on several CPU cores narrows down to the files that a rule runs for: it also tells the content type of a file, and it tests the regular expressions of the patterns, on the lines that have a keyword or on the whole content.
+This is the same for the patterns of the built-in rules and for the patterns that a user writes in the configuration, with or without `keywords`. A user does not know which keywords are common in the linted files, so a common keyword must not make the lint much slower.
 The place where the rules run gets only the files that a rule runs for, so it does not become the limit when many files have a keyword.
 
 ##### A file is read once
@@ -366,8 +367,9 @@ It does not apply to the `mask-result` formatter, which needs the content of eve
 
 ##### Rules without keywords
 
-A rule without keywords runs for every file, so every file reaches the rules.
-Reading the files, looking for keywords, and checking the lines are still done on several CPU cores. The rules run in one place, so in this case the time of the rules sets the limit.
+A pattern without keywords is tested on every file, and this is also done on several CPU cores. Only the files that it matches reach the rules.
+A rule that has code instead of patterns, and no keywords, runs for every file, so every file reaches the rules. A pattern that reports a file by its path is the same.
+Reading the files, looking for keywords, and testing the patterns are still done on several CPU cores. The rules run in one place, so in this case the time of the rules sets the limit.
 
 ##### The cost of starting
 
@@ -472,7 +474,7 @@ Secretlint stops with the error and outputs nothing, because the output would si
 
 ##### Without rules
 
-Looking for keywords needs only the keywords, and checking the lines that have a keyword needs only the regular expressions of the patterns. Both are data. The step does not load rules or the configuration, and it does not depend on Node.js.
+Looking for keywords needs only the keywords, and testing the patterns needs only their regular expressions. Both are data. The step does not load rules or the configuration, and it does not depend on Node.js.
 
 ##### The same result
 
@@ -480,8 +482,8 @@ Looking for keywords needs only the keywords, and checking the lines that have a
 
 ##### Sources that no rule runs for
 
-The result tells if a rule that has keywords runs for the source. No such rule runs if the source has no keyword, or if no pattern matches the lines that have its keyword.
-The program can tell from the configuration whether a rule runs without keywords. If no rule does, the program does not need to lint a source that no rule runs for.
+The result tells if a pattern matches the source, or if the source has a keyword of a rule that has code instead of patterns. If neither is true, no such rule runs.
+The program can tell from the configuration whether a rule runs for every source, whatever this step finds. If no rule does, the program does not need to lint a source that no rule runs for.
 
 #### Exceptional behavior
 
@@ -560,4 +562,4 @@ The content of a source can have secrets. Secretlint reads it only in memory, an
 - A directory that can not be read, such as one whose name is not valid UTF-8, is skipped without a message. Should it be reported in the same way as a file? Choosing files belongs to [File selection](../file-selection/requirements.md).
 - Is an option needed to turn off other CPU cores or to limit their number? ESLint has `--concurrency`.
 - Should the number of CPU cores have a limit on a machine with many cores? It was measured only on 4 cores. ripgrep limits it to 12.
-- With a rule without keywords, the rules on one thread are the limit. Should such a rule be able to declare keywords?
+- With a pattern that reports a file by its path, every file reaches the rules, which run on one thread. Should the paths be checked before that?

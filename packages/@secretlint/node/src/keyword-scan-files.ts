@@ -7,7 +7,8 @@
  * The workers can start before the list is complete: the main thread adds files while they read the first ones.
  * So a thread that starts late, or that fails, only handles fewer files.
  *
- * A worker also checks the lines that have a keyword, with the regular expressions that the plan has as data.
+ * A worker also tests the regular expressions that the plan has as data, on the lines that have a keyword
+ * or on the whole content.
  * It hands the bytes of a file to the main thread only if a rule runs for the file,
  * so the main thread does not read that file again.
  */
@@ -288,7 +289,7 @@ const openSharedFileList = (shared: SharedFileList): { pathOf(fileIndex: number)
  *
  * - "open": open a file and get its size
  * - "read": read the bytes, decide if they are text, and close the file
- * - "scan": scan the bytes for the keywords, and check the lines that have a keyword
+ * - "scan": scan the bytes for the keywords, and test the patterns
  * - "wait": wait until the main thread has linted the handed files
  * - "wait-file": wait until the main thread finds the next files
  * - "other": everything else
@@ -412,7 +413,7 @@ export const createClaimedFileReader = ({
             timer?.addBytes(length);
             return "binary";
         }
-        if (!plan.requiresKeyword || !getScanner().scansInParts) {
+        if (plan.alwaysRunsRules || !getScanner().scansInParts) {
             return "whole";
         }
         while (true) {
@@ -644,9 +645,9 @@ export const scanFilesInWorker = (
             }
             const byteLength = content.length;
             timer?.enter("scan");
-            const scan = scanner.scan(content);
+            const scan = scanner.scan(content, { isWhole: true });
             timer?.enter("other");
-            if (!scan.runsRules && plan.requiresKeyword) {
+            if (!scan.runsRules && !plan.alwaysRunsRules) {
                 // No rule runs for the file
                 states[fileIndex] = FileScanState.NoMessages;
                 continue;

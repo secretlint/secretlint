@@ -413,9 +413,9 @@ const lintFiles = async ({
         }
         // Scan in the same way as the workers. Most files end here, without the work of `lintSource()` for each file
         mainTimer?.enter("scan");
-        const keywordScanResult = getMainKeywordScanner().scan(content);
+        const keywordScanResult = getMainKeywordScanner().scan(content, { isWhole: true });
         mainTimer?.enter("other");
-        if (!keywordScanResult.runsRules && plan.requiresKeyword) {
+        if (!keywordScanResult.runsRules && !plan.alwaysRunsRules) {
             return createNoMessagesResult(filePath);
         }
         // Start the lint in the same turn as the read: the next read reuses the memory of the content

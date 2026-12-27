@@ -691,15 +691,19 @@ const createView = (plan: LintPlan, contentType: ContentType): PlanView => {
                       guards: matcherGuards,
                       // A path pattern runs by the file path, which the scan does not check
                       requiresKeyword: !hasAlwaysPattern && !hasAlwaysRule && pathPatterns.length === 0,
+                      alwaysRunsRules: hasAlwaysRule || pathPatterns.length > 0,
                       ruleCheck: {
-                          contentKeywordIndexes: [
-                              ...rules.flatMap((rule) =>
-                                  rule.patterns === undefined ? (rule.keywordIndexes ?? []) : [],
-                              ),
-                              ...keywordPatterns.flatMap((pattern) => {
-                                  return pattern.scope === "file" ? (pattern.keywordIndexes as readonly number[]) : [];
-                              }),
-                          ],
+                          contentKeywordIndexes: rules.flatMap((rule) =>
+                              rule.patterns === undefined ? (rule.keywordIndexes ?? []) : [],
+                          ),
+                          contentPatterns: allPatterns
+                              .filter((pattern) => pattern.keywordIndexes === undefined || pattern.scope === "file")
+                              .map((pattern) => ({
+                                  source: pattern.source.source,
+                                  flags: toStatelessFlags(pattern.source.flags),
+                                  keywordIndexes: pattern.keywordIndexes,
+                                  profileId: pattern.profileId,
+                              })),
                           linePatterns: keywordPatterns
                               .filter((pattern) => pattern.scope === "line")
                               .map((pattern) => ({

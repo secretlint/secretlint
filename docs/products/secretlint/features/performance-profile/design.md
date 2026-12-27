@@ -86,8 +86,8 @@ When a change adds a measured point to code that runs for each file or each patt
 | `@core>keyword-scan` | | core | Scan the content for the keywords of all rules |
 | `@core>keyword-guard` | keyword and guard | core | The places where a keyword with a guard was found. It has no time. In a large lint it is an estimate from one of 32 files. When worker threads were used, it includes the places of the workers: a worker counts them and the engine adds them with `count()` |
 | `@core>keyword-guard-met` | keyword and guard | core | The places where the guard of the keyword was met. It has no time |
-| `@core>line-check` | | core | Test the lines that have a keyword. It includes `@core>pattern-line-test` |
-| `@core>pattern-line-test` | pattern id | core | Test a line with a pattern. When worker threads were used, it includes the tests of the workers: a worker measures them and the engine adds them with `addTotal()`. They are not in `@core>line-check`, which is the time of the main thread |
+| `@core>line-check` | | core | Test the lines that have a keyword, and in the scan of the engine also the whole content, to decide if a rule runs. It includes `@core>pattern-line-test` |
+| `@core>pattern-line-test` | pattern id | core | Test a line, or the whole content as one test, with a pattern. When worker threads were used, it includes the tests of the workers: a worker measures them and the engine adds them with `addTotal()`. They are not in `@core>line-check`, which is the time of the main thread |
 | `@core>pattern` | pattern id | core | Run a pattern and report the matches |
 | `@core>pattern-match` | pattern id | core | The number of matches. It has no time |
 | `@core>rules` | | core | Run all rules for a content, from the start of the first to the end of the last. The core time uses it, because async rules can overlap and the sum of `@core>rule-handler` can be longer |
