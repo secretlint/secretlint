@@ -23,7 +23,7 @@ The base is secretlint `ba2f51c` (v15.4.0 and #1916).
 
 secretlint has no SIMD, so the results are without it. `USES_VECTORS` in `core/matcher.blood` turns on one more filter, written with `std.simd`, that runs before the n-gram filter. It checks 32 places at once with small tables, for the first four bytes of the keywords and their guards, and never drops a place where a keyword starts. When it leaves more than 1 of 32 places, a thread changes to the n-gram filter after 8 MB. That happens with the 272 keywords of `canary`, and not with the 113 of `recommend`.
 
-With it, the runs on react, vscode, and linux took 15-21% less time with `recommend`, and 0-10% less with `canary` (`Blood + SIMD` in `results/perf.json`).
+With it, the runs on react, vscode, and linux took 15-21% less time with `recommend`, and 0-10% less with `canary` (`results/simd.json`).
 
 ## Layout
 
@@ -66,4 +66,10 @@ The 5 failures: 1 loads a formatter in JavaScript, 3 read the report of `--profi
 
 ![Browser: run time and download size](results/browser.png)
 
-`results/perf.json` also has the numbers for `recommend`.
+`results/perf.json` also has the numbers for `recommend`. For `canary`, the memory is the median of 5 runs, each with a new copy of the binary, because the state of the page cache changes it by up to 10 MB. For `recommend`, it is the maximum of the runs.
+
+### Bun AOT, trimmed
+
+The released binary of Bun AOT can load rules, formatters, and configs in JavaScript from disk, and the Blood build can not. `bench/build-bun-aot-trimmed.ts` builds the same source of secretlint without that, and without all other parts of Bun that secretlint does not use (`compile.trim.remove` of Bun). It has no interpreter, and both Bun binaries have no JIT.
+
+Its JSON output is the same as that of Bun AOT for react, vscode, and linux, and its output is the same in 34 of 34 runs with all formats, and in 472 of 487 runs with configs, options, and errors. The other 15 differ only in the message for a broken `.secretlintrc`. In the tests of `packages/secretlint`, only the test that loads a rule and a formatter from disk fails in addition to those that fail with Bun AOT.

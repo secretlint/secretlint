@@ -1,0 +1,142 @@
+{
+    "one file|recommend": {
+        "Blood": {
+            "ms": 2.5,
+            "min": 2.371,
+            "max": 3.275,
+            "mb": 4.8
+        },
+        "Blood + SIMD": {
+            "ms": 2.5,
+            "min": 2.354,
+            "max": 2.839,
+            "mb": 4.7
+        }
+    },
+    "one file|canary": {
+        "Blood": {
+            "ms": 3.5,
+            "min": 3.224,
+            "max": 4.072,
+            "mb": 5.4
+        },
+        "Blood + SIMD": {
+            "ms": 3.5,
+            "min": 3.307,
+            "max": 4.44,
+            "mb": 5.4
+        }
+    },
+    "react|recommend": {
+        "Blood": {
+            "ms": 91.3,
+            "min": 67.145,
+            "max": 95.071,
+            "mb": 10.6
+        },
+        "Blood + SIMD": {
+            "ms": 74.1,
+            "min": 54.216,
+            "max": 77.439,
+            "mb": 10.0
+        }
+    },
+    "react|canary": {
+        "Blood": {
+            "ms": 99.2,
+            "min": 81.416,
+            "max": 101.428,
+            "mb": 11.2
+        },
+        "Blood + SIMD": {
+            "ms": 89.6,
+            "min": 72.361,
+            "max": 92.825,
+            "mb": 11.1
+        }
+    },
+    "vscode|recommend": {
+        "Blood": {
+            "ms": 148.4,
+            "min": 132.289,
+            "max": 158.665,
+            "mb": 22.9
+        },
+        "Blood + SIMD": {
+            "ms": 126.1,
+            "min": 116.352,
+            "max": 146.106,
+            "mb": 23.0
+        }
+    },
+    "vscode|canary": {
+        "Blood": {
+            "ms": 175.7,
+            "min": 152.658,
+            "max": 188.843,
+            "mb": 23.2
+        },
+        "Blood + SIMD": {
+            "ms": 160.0,
+            "min": 142.414,
+            "max": 179.685,
+            "mb": 23.5
+        }
+    },
+    "linux|recommend": {
+        "Blood": {
+            "ms": 521.9,
+            "min": 474.58,
+            "max": 646.604,
+            "mb": 51.6
+        },
+        "Blood + SIMD": {
+            "ms": 410.8,
+            "min": 399.477,
+            "max": 493.543,
+            "mb": 51.9
+        }
+    },
+    "linux|canary": {
+        "Blood": {
+            "ms": 545.5,
+            "min": 530.056,
+            "max": 585.417,
+            "mb": 52.6
+        },
+        "Blood + SIMD": {
+            "ms": 530.4,
+            "min": 521.011,
+            "max": 662.222,
+            "mb": 52.6
+        }
+    },
+    "linux@1|recommend": {
+        "Blood": {
+            "ms": 1504.3,
+            "min": 1473.044,
+            "max": 1633.163,
+            "mb": 35.5
+        },
+        "Blood + SIMD": {
+            "ms": 1244.7,
+            "min": 1217.667,
+            "max": 1260.978,
+            "mb": 35.4
+        }
+    },
+    "linux@1|canary": {
+        "Blood": {
+            "ms": 1735.8,
+            "min": 1695.393,
+            "max": 1807.936,
+            "mb": 35.9
+        },
+        "Blood + SIMD": {
+            "ms": 1737.2,
+            "min": 1710.585,
+            "max": 1815.099,
+            "mb": 35.9
+        }
+    }
+}
