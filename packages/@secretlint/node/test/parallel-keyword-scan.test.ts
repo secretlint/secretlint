@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { Worker } from "node:worker_threads";
 import { getKeywordScanPlan } from "@secretlint/core";
+import { getKeywordScanTables } from "@secretlint/core/keyword-scan";
 import { loadPackagesFromConfigDescriptor } from "@secretlint/config-loader";
 import { createEngine } from "../src/index.js";
 import {
@@ -82,6 +83,7 @@ describe("parallel keyword scan", () => {
         scanFilesInWorker(
             {
                 plan: { ...plan, requiresKeyword: options.requiresKeyword },
+                tables: getKeywordScanTables(plan),
                 fileList,
                 header,
                 pendingBytesLimit: Number.MAX_SAFE_INTEGER,
@@ -443,6 +445,7 @@ describe("parallel keyword scan", () => {
         const worker = new Worker(new URL("../module/keyword-scan-worker.js", import.meta.url), {
             workerData: {
                 plan,
+                tables: getKeywordScanTables(plan),
                 fileList,
                 header,
                 pendingBytesLimit: PENDING_BYTES_LIMIT,

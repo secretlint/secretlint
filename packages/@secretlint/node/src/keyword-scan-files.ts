@@ -19,6 +19,7 @@ import {
     type KeywordScanLineTests,
     type KeywordScanPlan,
     type KeywordScanResult,
+    type KeywordScanTables,
 } from "@secretlint/core/keyword-scan";
 import { detectContentType } from "@secretlint/source-creator";
 
@@ -547,6 +548,10 @@ export type WorkerMessage =
       };
 export type WorkerData = {
     plan: KeywordScanPlan;
+    /**
+     * The tables of the scan, in shared memory. All threads read the same tables
+     */
+    tables: KeywordScanTables;
     fileList: SharedFileList;
     /**
      * The buffer of `createSharedScanHeader()`
@@ -563,12 +568,12 @@ export type WorkerData = {
 };
 
 export const scanFilesInWorker = (
-    { plan, fileList, header, pendingBytesLimit, profile }: WorkerData,
+    { plan, tables, fileList, header, pendingBytesLimit, profile }: WorkerData,
     post: (message: WorkerMessage, transfer: ArrayBuffer[]) => void,
 ): void => {
     const startTime = performance.now();
     const timer = profile ? createThreadStageTimer() : undefined;
-    const scanner = createKeywordScanner(plan, { profile });
+    const scanner = createKeywordScanner(plan, { profile, tables });
     const { pathOf, states } = openSharedFileList(fileList);
     const state = openSharedScanState(header);
     const readFile = createClaimedFileReader({ plan, getScanner: () => scanner, timer });

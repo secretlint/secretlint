@@ -11,7 +11,7 @@
  * so it tells if a rule runs for the source.
  * It does not import rules or config, and it does not depend on Node.js.
  */
-import { createKeywordMatcher, getKeywordMatcher } from "./helper/keyword-matcher.js";
+import { createKeywordMatcher, getKeywordMatcher, type KeywordMatcherTables } from "./helper/keyword-matcher.js";
 import { formatGuardedKeyword, type KeywordGuard } from "./helper/keyword-guard.js";
 import { groupPatternsByKeyword, hasLineMatchInBytes, isKeywordFound } from "./helper/line-check.js";
 import { lazy } from "./helper/lazy.js";
@@ -66,6 +66,11 @@ export type KeywordScanRuleCheck = {
         readonly profileId: string;
     }[];
 };
+/**
+ * The tables that the scan reads. They depend only on the plan, and they are large if the plan has many keywords.
+ * A worker thread that gets them does not create its own. Their content is internal.
+ */
+export type KeywordScanTables = KeywordMatcherTables;
 /**
  * The result of the keyword scan of a source
  */
@@ -160,13 +165,36 @@ export type KeywordScanLineTests = { profileId: string; count: number; duration:
  */
 export type KeywordScanGuardCount = { id: string; found: number; met: number };
 
-export const createKeywordScanner = (plan: KeywordScanPlan, options: { profile?: boolean } = {}): KeywordScanner => {
+// A plan that was sent as JSON has `null` for a keyword without a guard
+const guardsOfPlan = (plan: KeywordScanPlan): (KeywordGuard | undefined)[] => {
+    return plan.keywords.map((_, index) => plan.guards?.[index] ?? undefined);
+};
+/**
+ * Return the tables for the scanners of other threads. Send them to a thread together with the plan.
+ */
+export const getKeywordScanTables = (plan: KeywordScanPlan): KeywordScanTables => {
+    return getKeywordMatcher(plan.keywords, guardsOfPlan(plan)).getTables();
+};
+
+export const createKeywordScanner = (
+    plan: KeywordScanPlan,
+    options: {
+        profile?: boolean;
+        /**
+         * The result of `getKeywordScanTables()` for the same plan. The scanner creates its own if it is undefined
+         */
+        tables?: KeywordScanTables;
+    } = {},
+): KeywordScanner => {
+    const guards = guardsOfPlan(plan);
     // The matcher counts the places of the guarded keywords only for the profile
-    // A plan that was sent as JSON has `null` for a keyword without a guard
-    const guards = plan.keywords.map((_, index) => plan.guards?.[index] ?? undefined);
-    const matcher = options.profile
-        ? createKeywordMatcher(plan.keywords, guards, { countGuards: true })
-        : getKeywordMatcher(plan.keywords, guards);
+    const matcher =
+        options.profile || options.tables
+            ? createKeywordMatcher(plan.keywords, guards, {
+                  countGuards: options.profile ?? false,
+                  tables: options.tables,
+              })
+            : getKeywordMatcher(plan.keywords, guards);
     const ruleCheck = plan.ruleCheck;
     const linePatterns = ruleCheck.linePatterns.map((pattern) => {
         return {
