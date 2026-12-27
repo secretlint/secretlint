@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798348782155,
+  "lastUpdate": 1798361178076,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -64902,6 +64902,44 @@ window.BENCHMARK_DATA = {
             "name": "run secretlint for js-primer",
             "value": 3.68,
             "range": "±1.31%",
+            "unit": "ops/sec",
+            "extra": "14 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "azu@users.noreply.github.com",
+            "name": "azu",
+            "username": "azu"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ba2f51ccb31a85baba69862f341baa92891e07ee",
+          "message": "perf(core): test all patterns in the worker threads (#1916)\n\nWith this change, a worker thread decides for **every** pattern whether\na file reaches the main thread. Patterns that a user writes no longer\nmake the main thread the limit, and the results stay the same.\n\n## The problem\n\nRules run only on the main thread, so the lint is fast only while few\nfiles reach it. The workers tested only the patterns that are checked\nline by line. For the other patterns, a keyword alone was enough to hand\nthe file over:\n\n- a pattern whose match can go over a line, such as `/password\\s*=/`\n- a pattern without keywords, such as `/[0-9]{41}/`\n- a pattern with `keywords` that the user wrote\n\nSo writing `keywords` did not help when the keyword is common, such as\n`password` or `token`. Four built-in patterns (aws, privatekey, npm) had\nthe same limit.\n\n## The change\n\n```mermaid\nflowchart LR\n    F[file] --> K{has a keyword?<br>or a pattern has no keywords}\n    K -- no --> N[no messages]\n    K -- yes --> T{does a pattern match?}\n    T -- no --> N\n    T -- yes --> M[main thread runs the rules]\n    subgraph worker threads\n        F\n        K\n        T\n    end\n```\n\nThe second question is now asked for all patterns. A pattern that is not\nchecked by line is tested on the whole content, with the same regular\nexpression that the main thread uses. The messages are still created\nonly by the main thread.\n\n- `KeywordScanPlan.alwaysRunsRules` (new): a rule may run whatever the\nscan finds. `requiresKeyword` keeps its meaning.\n- `scan(bytes, { isWhole: true })` (new): test the patterns that run on\nthe whole content. A part of a large file is scanned without it, because\na match can go over the end of the part. Then a keyword is enough to\nread the whole file, as before.\n- `--profile` counts a test of the whole content as one line test of the\npattern.\n\n## Results\n\nLinux x64, 4 vCPU, single-executable binary, median ms (3 runs for\nvscode, 1 run after a warm-up for linux). The configuration is the\nrecommended preset plus the patterns.\n\n| Patterns of the user | vscode before | after | linux before | after |\n| --- | ---: | ---: | ---: | ---: |\n| none | 208 | 200 | 661 | 663 |\n| company: token prefix, internal hosts, private addresses | 227 | 217 |\n729 | 650 |\n| personal data: mail, phone, card (many matches) | 1,578 | 960 | 6,127\n| 4,167 |\n| assignments, `/\\bpassword\\s*[:=]…/i` and 7 more | 2,265 | 474 | 1,906\n| 611 |\n| the same with `keywords` | 2,322 | 483 | 1,926 | 626 |\n| Japanese words | 2,192 | 240 | 2,942 | 704 |\n| anchors, flags, look-around, over many lines | 2,626 | 659 | 22,382 |\n14,369 |\n| 295 patterns of Betterleaks | 7,684 | 1,638 | not measured | not\nmeasured |\n\n- With the canary preset: linux 660 → 652, vscode 220 → 213, react 108 →\n107, which is within the noise.\n- One core, vscode, assignments: 2,617 → 1,414. Node.js, vscode,\nassignments: 4,005 → 1,454 (1 run).\n- Peak memory is about the same in most cases. It grows when the workers\ndecode many contents: linux with only two patterns and no preset 363 →\n468 MB.\n\n## Findings\n\n- `pnpm run compare --set repositories` (300 public repositories,\n478,694 files): 2,562 findings before and after, and the same pattern\nmatches. Pattern runs on the main thread: 87,538 → 30,702.\n- 12 configurations of users on the same 300 repositories: the messages\nare identical, up to 242,280 for one configuration.\n- New tests: patterns over lines, without keywords, with keywords on\nanother line, a match over the end of a part of a large file, a byte\norder mark, and the same output with 1 and 3 threads.\n\n## Not changed\n\n- An entry with only `filePathGlobs`, and a rule with `create()` and no\nkeywords, still send every file to the main thread, because the scan\ndoes not know the path and can not run the code of a rule.\n- A configuration without any keyword has no scan plan, so it still runs\non the main thread alone.\n\nThe Requirements and the Design of secret scanning and the performance\nprofile are updated (English and Japanese).\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n\n---------\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+          "timestamp": "2026-12-27T08:45:08Z",
+          "tree_id": "1c006455cbcf9e3d2f5a17c348d153f56f32bca5",
+          "url": "https://github.com/secretlint/secretlint/commit/ba2f51ccb31a85baba69862f341baa92891e07ee"
+        },
+        "date": 1798361173511,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 4.32,
+            "range": "±1.10%",
+            "unit": "ops/sec",
+            "extra": "15 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 3.9,
+            "range": "±0.85%",
             "unit": "ops/sec",
             "extra": "14 samples"
           }
