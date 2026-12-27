@@ -112,11 +112,11 @@ sequenceDiagram
 3. **Scan of the string**: looks for the places again in the string, because a character such as `あ` makes the places in the bytes and in the string different.
 
 The core collects the keywords of the rules and patterns in the view for text, and builds one keyword matcher for them. The matcher is cached by its keywords.
-The matcher is an Aho-Corasick automaton: it reads the content once from the start to the end, and finds all keywords in that one pass.
+The matcher is an Aho-Corasick automaton: it reads the content once, and finds all keywords in that one pass.
 Keywords are ASCII, and they always match without the case of ASCII letters: the matcher lower-cases the keywords and the ASCII letters of the content. A rule has no way to state a case-sensitive keyword.
 Because keywords are ASCII, scanning the UTF-8 bytes finds the same keywords as scanning the decoded string.
 
-When the source has bytes, the core scans the bytes, from after the byte order mark.
+When the source has bytes, the core scans the bytes, from after the byte order mark. When it has none, such as STDIN, the core does only "Scan of the string".
 If no keyword is found and no rule or pattern runs without keywords, the result has no messages, and the content is never decoded.
 If a keyword is found, the core checks the lines that have a keyword on the bytes, and decodes the content only when a pattern or a rule runs.
 A pattern without keywords runs on the whole string, so the core does not need to look for the keywords again.
