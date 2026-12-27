@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798337913963,
+  "lastUpdate": 1798345859390,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -64752,6 +64752,44 @@ window.BENCHMARK_DATA = {
             "range": "±0.81%",
             "unit": "ops/sec",
             "extra": "16 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "azu@users.noreply.github.com",
+            "name": "azu",
+            "username": "azu"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fc40f321587ec9c489fecd7b5479dbc8b9c8b802",
+          "message": "perf: lint while files are searched, and skip the places where no keyword starts (#1912)\n\n<!-- claude-projects-attribution: {\"github_login\":\"azu\"} -->\n_Requested by **azu** · [project\nthread](https://claude.ai/code/project/chan_01ChfsKF1sN6vYsJMPZ7PuDt?thread=cmsg_01ChfsKF1sN6vYsJMPZ7PuDtNvguygyUR9FfbaGQtD7Acr)_\n\nThe lint of the linux source takes about half of the time of `main` with\nthe Bun AOT binary (1,182 → 615 ms), and it does not suddenly slow down\nwith 1,000 more rules. The results are the same.\n\n<img width=\"2480\" height=\"1856\" alt=\"image\"\nsrc=\"https://github.com/user-attachments/assets/6acfe229-08e1-47f0-b690-7b2ee50e3564\"\n/>\n\n_The chart was measured with an earlier commit of this PR. The tables\nbelow are current._\n\nIt replaces #1906 and #1909. The measurements follow the guide of #1911.\n\n## What changed\n\nBefore, one core searched for all files first, while the others had no\nwork. Now the other cores lint the files that are already found, and\neach core also looks for the keywords faster.\n\n```mermaid\ngantt\n    title The lint of a large repository (not to scale)\n    dateFormat x\n    axisFormat ·\n    section Before: main\n    Search files :0, 4\n    Lint :4, 12\n    section Before: workers\n    No work :done, 0, 5\n    Lint :5, 12\n    section After: main\n    Search files :active, 0, 4\n    Lint :active, 4, 6\n    section After: workers\n    No work :done, 0, 1\n    Lint :active, 1, 6\n```\n\n**1. Lint while the files are searched.** The main thread adds files to\na shared list as it finds them, and the workers claim them at once. The\nworkers start one by one while the search goes on, so a short lint still\nstarts none. After the search, the main thread estimates the rest and\nstarts more workers if they are worth it.\n\n**2. Read less for the keywords.** No keyword starts at most places of a\nfile. The matcher looks at 4 bytes at a time with small tables and skips\nthose places (from #1909). With very many or very common keywords there\nis little to skip. The matcher notices this and reads the bytes in order\ninstead. It chooses by what it finds in the files, not by the number of\nrules.\n\n```mermaid\nflowchart LR\n    bytes[\"Bytes of a file\"] --> choice{\"Few places<br>to check?\"}\n    choice -->|\"yes\"| skip[\"Skip most places,<br>check the rest\"]\n    choice -->|\"no\"| order[\"Read all bytes<br>in order\"]\n    skip --> hits[\"Keywords\"]\n    order --> hits\n```\n\nThe three \"lanes\" of #1906 are not in this PR. They are faster than the\nfilter only from about 5,800 keywords, and the canary preset has 271.\n\n**3. Let the workers check user patterns.** A pattern of\n`@secretlint/secretlint-rule-pattern` with a common keyword sent every\nfile with that keyword to the main thread, which was then the limit. If\na match can not go over a line, the workers now check only the lines\nthat have the keyword.\n\n**4. Share the tables between the threads.** The tables for the keywords\ndo not change after they are created. Each thread had its own copy, and\nnow all threads read one copy in shared memory. So the memory no longer\ngrows with keywords × threads, and the tables are created only once.\n\n**5. Smaller parts.** Creating the lint plan no longer takes keywords ×\npatterns steps. The main thread skips the work of `lintSource()` for a\nfile that no rule runs for.\n\n## Measurements\n\nMedian ms on a VM with 4 vCPU, canary preset, Bun AOT binary, runs of\nthe two builds in turn. The findings of all runs are the same. The runs\nare without `--profile`.\n\n| Repository (files) | main | This PR | |\n| --- | ---: | ---: | ---: |\n| linux (94,633) | 1,182 | 615 | 52% |\n| vscode (21,002) | 311 | 213 | 68% |\n| react (7,221) | 127 | 107 | 84% |\n| One file | 12 | 11 | |\n\n| Condition | main | This PR | |\n| --- | ---: | ---: | ---: |\n| linux, 1 core | 3,986 | 2,001 | 50% |\n| linux, 2 cores | 2,162 | 1,303 | 60% |\n| react, 1 core | 172 | 126 | 73% |\n| linux, recommended preset | 1,089 | 499 | 46% |\n| linux, +1,000 patterns | 1,252 | 644 | 51% |\n| linux, +5,000 patterns | 1,907 | 1,121 | 59% |\n| linux, +10,000 patterns | 2,664 | 1,413 | 53% |\n| linux, +1,000 patterns with a prefix of 3 to 6 letters | 9,749 | 1,041\n| 11% |\n| linux, a pattern without keywords | 4,145 | 3,560 | 86% |\n\nThe chart [Where the time of 4 cores\ngoes](https://github.com/secretlint/secretlint/pull/1912/artifacts/1)\nshows what the cores do and where they wait, before and after. Its runs\nare with `--profile`, so the times differ from the tables.\n\n| Node.js 22 | main | This PR |\n| --- | ---: | ---: |\n| linux | 1,677 | 1,027 |\n| vscode | 676 | 642 |\n| react | 295 | 254 |\n| One file | 126 | 124 |\n\nThe VM is shared, so the times change between sessions. In another\nsession of the same day, linux took 1,160 ms with `main` and 671 ms with\nthis PR (58%).\n\n## What to know before merging\n\n- **Memory:** all threads share one copy of the tables of the keywords.\nWith the canary preset, the peak on linux is 11 to 27 MB higher than\n`main` (131 → 142 MB in the last run). With many patterns it is lower:\n+5,000 patterns 283 → 233 MB, +10,000 patterns 432 → 311 MB.\n- **What stays slow:** a pattern without keywords, and a pattern with\ncommon `keywords` that the user wrote, still run for each file on the\nmain thread.\n- **User patterns with `i`:** a match that has a non-ASCII letter in\nplace of a letter of the keyword, such as `K` (U+212A) for `k`, is now\nfound only if its own line also has the keyword. Before, a keyword\nanywhere in the file was enough. The Requirements accept such a miss,\nand `\"keywords\": []` still finds it.\n- **Short keywords:** a keyword of a pattern needs 3 or more characters,\nand the characters of its guard count too. A shorter one, such as\n`\"keywords\": [\"k\"]`, is now an error. It is in almost every file, so it\nonly made the lint slower. In `meta.keywords` of a rule, it makes the\nrule run on every file.\n- **`--profile`:** the number of places where a keyword with a guard was\n*found* is now an estimate in a large lint. The number where the guard\nwas *met* is exact. `pnpm run compare` compares only the exact one.\nThere is a new row for a worker that waits for the search.\n- **API:** `executeOnFiles()` of `@secretlint/node` also accepts an\niterable, and `@secretlint/walker` has the new `walkIterateSync()`.\nArrays work as before.\n- **Requirements:** \"The number of keywords\" now says that the time has\na limit that does not depend on how many keywords there are. Please\ncheck this wording.\n\nThe way each part works is in the [Design of secret\nscanning](https://github.com/secretlint/secretlint/blob/claude/project-thread-x3kbyw/docs/products/secretlint/features/secret-scanning/design.md#keyword-scan).\n\n## Tests\n\n- `pnpm test`, `pnpm run lint:code`, `pnpm run format:check`,\n`./bin/sdev lint`, and the test of the binary pass.\n- New tests check that both ways to read the bytes find the same\nkeywords, that a scan with the tables of another thread gives the same\nresult, also while that thread still writes them, that the workers lint\na list that still grows, that an error of the search stops the lint, and\nwhich patterns are checked line by line.\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n\n---------\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+          "timestamp": "2026-12-27T13:30:02+09:00",
+          "tree_id": "9c93e479c6def18521dc9c1f2d77a9a4d9b44ae5",
+          "url": "https://github.com/secretlint/secretlint/commit/fc40f321587ec9c489fecd7b5479dbc8b9c8b802"
+        },
+        "date": 1798345855694,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 5.68,
+            "range": "±0.96%",
+            "unit": "ops/sec",
+            "extra": "19 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 5.16,
+            "range": "±0.91%",
+            "unit": "ops/sec",
+            "extra": "17 samples"
           }
         ]
       }
