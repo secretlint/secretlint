@@ -71,6 +71,15 @@ describe("keyword-prefilter", () => {
         const text = `${" ".repeat(20_000)}ghp_${" key".repeat(6_000)}${" ".repeat(20_000)}ghp_`;
         assertSameAsText(scan, text);
     });
+    it("counts the places where the guard is not met", () => {
+        const guard = parseKeywordGuard("[0-9]{5,}");
+        const text = `${"key-12345 key-abcde ".repeat(20)}key-`;
+        for (const input of [text, new TextEncoder().encode(text)]) {
+            const matcher = createKeywordMatcher(["key-"], [guard], { countGuards: true, prefilterMinBytes: 0 });
+            assert.strictEqual(matcher.scan(input).count, 20);
+            assert.deepStrictEqual(matcher.takeGuardCounts(), [{ keywordIndex: 0, found: 41, met: 20 }]);
+        }
+    });
     it("scans bytes that are not aligned to 4 bytes", () => {
         const scan = createScan(["ghp_"], []);
         const text = `${" ".repeat(50)}ghp_${" ".repeat(50)}`;
@@ -90,8 +99,8 @@ describe("keyword-prefilter", () => {
     });
     it("is not created for a keyword that can be at almost any place", () => {
         assert.strictEqual(createKeywordPrefilter(["ghp_", "a"], []), undefined);
-        assert.strictEqual(createKeywordPrefilter(["ab"], []), undefined);
-        assert.ok(createKeywordPrefilter(["ab"], [parseKeywordGuard("[A-Za-z0-9]{20,}")]));
+        assert.ok(createKeywordPrefilter(["ab"], []));
+        assert.ok(createKeywordPrefilter(["a"], [parseKeywordGuard("[a-z]{20,}")]));
         assertSameAsText(createScan(["a", "ghp_"], []), "a ghp_ ".repeat(20));
     });
 });

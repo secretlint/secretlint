@@ -50,9 +50,9 @@ const HASH_SHIFT = 32 - HASH_BITS;
 const HASH_MULTIPLIER = 0x9e3779b1;
 /**
  * A keyword that can start with more combinations of 4 bytes than this makes almost any place a candidate.
- * It is a keyword of 1 or 2 characters without a guard
+ * It is a keyword of 1 character without a guard
  */
-const MAX_START_COUNT = 10_000;
+const MAX_START_COUNT = 20_000;
 
 const isLittleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 

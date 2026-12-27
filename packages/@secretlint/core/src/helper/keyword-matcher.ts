@@ -19,6 +19,7 @@ import {
     type KeywordGuard,
     keywordGuardKey,
 } from "./keyword-guard.js";
+import { lazy } from "./lazy.js";
 import { createKeywordPrefilter, findCandidateWords, type KeywordPrefilter } from "./keyword-prefilter.js";
 
 /**
@@ -384,28 +385,21 @@ export const createKeywordMatcher = (
         });
         return depths;
     };
-    let prefilter: { tables: KeywordPrefilter; depths: Int32Array; candidates: Int32Array } | undefined;
-    let isPrefilterCreated = false;
+    type Prefilter = { tables: KeywordPrefilter; depths: Int32Array; candidates: Int32Array };
+    const createPrefilter = (prefilterGuards: readonly (KeywordGuard | undefined)[]): Prefilter | undefined => {
+        const tables = createKeywordPrefilter(trieKeywords, prefilterGuards);
+        return tables && { tables, depths: createDepths(), candidates: new Int32Array(PREFILTER_CHUNK_WORDS + 1) };
+    };
+    const getScanPrefilter = lazy(() => ({ prefilter: createPrefilter(guards) }));
+    // The profile counts each place of a keyword with a guard, so the prefilter does not skip places by the guards
+    const getCountingPrefilter = lazy(() => ({ prefilter: createPrefilter([]) }));
     let scannedBytes = 0;
-    const getPrefilter = (bytes: Uint8Array): typeof prefilter => {
-        // The profile counts each place of a keyword with a guard, but the prefilter also skips places by the guard
-        if (guardCounts) {
+    const getPrefilter = (bytes: Uint8Array): Prefilter | undefined => {
+        scannedBytes += bytes.length;
+        if (scannedBytes < (options.prefilterMinBytes ?? PREFILTER_MIN_BYTES)) {
             return undefined;
         }
-        if (!isPrefilterCreated) {
-            scannedBytes += bytes.length;
-            if (scannedBytes < (options.prefilterMinBytes ?? PREFILTER_MIN_BYTES)) {
-                return undefined;
-            }
-            isPrefilterCreated = true;
-            const tables = createKeywordPrefilter(trieKeywords, guards);
-            prefilter = tables && {
-                tables,
-                depths: createDepths(),
-                candidates: new Int32Array(PREFILTER_CHUNK_WORDS + 1),
-            };
-        }
-        return prefilter;
+        return (guardCounts ? getCountingPrefilter() : getScanPrefilter()).prefilter;
     };
     // The scan loops write the hits to this buffer, and `scan()` returns a copy of the used part.
     // It is the only state of the matcher that changes, and it is not visible from outside:
