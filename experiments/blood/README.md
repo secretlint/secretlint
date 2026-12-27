@@ -62,8 +62,8 @@ The 5 failures: 1 loads a formatter in JavaScript, 3 read the report of `--profi
 
 ## Results
 
-![Run time](results/time.png)
+![Command line: run time, peak memory, and size](results/cli.png)
 
-![Peak memory and size](results/memory.png)
+![Browser: run time and download size](results/browser.png)
 
 `results/perf.json` also has the numbers for `recommend`.
