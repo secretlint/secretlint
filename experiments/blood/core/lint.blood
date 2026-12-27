@@ -1,0 +1,607 @@
+/// Lints one source with a plan, as `lintWithPlan()` of @secretlint/core does.
+namespace slcore
+
+/// A message. The range is in the bytes of the text; `finish()` adds the place in UTF-16 units and the line.
+pub struct Message {
+    pub rule: u32
+    /// The index of the message in the built-in rules, or `NO_INDEX` for a message of secretlint itself.
+    pub id: u32
+    pub start: u64
+    pub end: u64
+    pub text: str
+    pub data: Vec<str>
+    pub from: Place
+    pub to: Place
+}
+
+/// A place in a text: the index in UTF-16 units, the line from 1, and the column from 0.
+@derive(Copy)
+pub struct Place { pub index: u64, pub line: u64, pub column: u64 }
+
+/// What the scan of a file found. The keywords are in `Linter.scan`.
+@derive(Copy)
+pub struct ScanResult { pub has_keyword: bool, pub line_matched: bool, pub runs_rules: bool }
+
+/// The memory of one thread: the state of the scan, and the regular expressions that it has compiled.
+pub struct Linter {
+    pub scan: Scan
+    machine: Machine
+    regexes: Vec<Option<Regex>>
+    allow_regexes: Vec<Option<Vec<Regex>>>
+    handler_regexes: Vec<Regex>
+    decoded: std.bytes.Bytes
+    use_decoded: bool
+    line_items: Vec<u32>
+    /// The lines of each pattern: start and end.
+    lines: Vec<Vec<u64>>
+    pub messages: Vec<Message>
+}
+
+pub fn Linter.new(p: Plan) -> Linter {
+    let regexes: Vec<Option<Regex>> = []
+    let lines: Vec<Vec<u64>> = []
+    for _i in 0..p.patterns.len() { regexes.push(.None); lines.push([]) }
+    let allow_regexes: Vec<Option<Vec<Regex>>> = []
+    for _i in 0..p.allows.len() { allow_regexes.push(.None) }
+    Linter {
+        scan: Scan.new(), machine: Machine.new(), regexes, allow_regexes, handler_regexes: [], decoded: std.bytes.Bytes.new(),
+        use_decoded: false, line_items: [], lines, messages: [],
+    }
+}
+
+/// Whether the content is binary, as Git decides it: a NUL in the first 8,000 bytes.
+pub fn is_binary(content: [u8]) -> bool {
+    let end: u64 = if content.len() < 8000 { content.len() } else { 8000 }
+    std.bytes.find_byte(content, 0, end, 0) < end
+}
+
+pub fn has_bom(content: [u8]) -> bool { has_at(content, 0, b"\xef\xbb\xbf") }
+
+pub fn base_name(path: [u8]) -> [u8] from { path } {
+    let end: u64 = path.len()
+    while end > 0 && (path[end - 1] == '/' || path[end - 1] == '\\') { end -= 1 }
+    let from: u64 = 0
+    for i in 0..end { if path[i] == '/' || path[i] == '\\' { from = i + 1 } }
+    path[from..end]
+}
+
+/// `path.extname()` of Node.js for a POSIX path.
+pub fn ext_name(path: [u8]) -> [u8] from { path } {
+    let end: u64 = path.len()
+    while end > 0 && path[end - 1] == '/' { end -= 1 }
+    let from: u64 = end
+    while from > 0 && path[from - 1] != '/' { from -= 1 }
+    let dot: u64 = end
+    while dot > from && path[dot - 1] != '.' { dot -= 1 }
+    // no dot, only a dot at the start, or `..`
+    if dot <= from + 1 || (dot == end && end - from == 2 && path[from] == '.') { return path[0..0] }
+    path[(dot - 1)..end]
+}
+
+/// The text that the ranges of the last messages point into.
+pub fn Linter.text(l: Linter, content: [u8]) -> [u8] from { l, content } {
+    if l.use_decoded { l.decoded.view_of() } else if has_bom(content) { content[3..] } else { content }
+}
+
+// ---- compiled expressions ----
+
+priv fn Linter.prepare(mut l: Linter, p: Plan, id: u32) fails { LintError } {
+    if l.regexes[id.to_u64()] is .Some(_) { return }
+    l.regexes[id.to_u64()] = .Some(compile_pattern(p.pattern(id).regex)?)
+}
+
+/// Whether the pattern matches somewhere in the bytes.
+priv fn Linter.test(mut l: Linter, p: Plan, id: u32, h: [u8]) -> bool fails { LintError } {
+    l.prepare(p, id)?
+    if l.regexes[id.to_u64()] is .Some(re) { re.find(h, 0, mut l.machine) } else { false }
+}
+
+/// Whether the text has a match of an allowed text of the options.
+priv fn Linter.is_allowed(mut l: Linter, p: Plan, allows: u32, text: [u8]) -> bool fails { LintError } {
+    let at: u64 = allows.to_u64()
+    if p.allows[at].len() == 0 { return false }
+    if l.allow_regexes[at] is .None {
+        let list: Vec<Regex> = []
+        for a in p.allows[at] { list.push(compile_pattern(read_pattern(a)?)?) }
+        l.allow_regexes[at] = .Some(list)
+    }
+    if l.allow_regexes[at] is .Some(list) { for re in list { if re.find(text, 0, mut l.machine) { return true } } }
+    false
+}
+
+// ---- lines ----
+
+/// The next line that has keywords of line patterns. It leaves the patterns in `items`.
+priv fn next_keyword_line(v: View, s: Scan, h: [u8], start: u64, mut cursor: u64, mut items: Vec<u32>) -> Option<(u64, u64)> {
+    while cursor < s.hits.len() {
+        items.clear()
+        add_line_patterns(v, s, cursor, mut items)
+        if items.len() == 0 { cursor += 1; continue }
+        let index: u64 = s.hits[cursor].index
+        let from: u64 = index
+        while from > start && h[from - 1] != '\n' { from -= 1 }
+        let end: u64 = std.bytes.find_byte(h, index, h.len(), '\n')
+        if end < h.len() { end += 1 }
+        cursor += 1
+        while cursor < s.hits.len() && s.hits[cursor].index < end {
+            add_line_patterns(v, s, cursor, mut items)
+            cursor += 1
+        }
+        return .Some((from, end))
+    }
+    .None
+}
+
+priv fn add_line_patterns(v: View, s: Scan, cursor: u64, mut items: Vec<u32>) {
+    for k in v.matcher.keywords_of(s, s.hits[cursor].id) {
+        for p in v.line_patterns[k.to_u64()] { if !items.contains(p) { items.push(p) } }
+    }
+}
+
+priv fn has_line_match(mut l: Linter, p: Plan, v: View, h: [u8], start: u64) -> bool fails { LintError } {
+    let cursor: u64 = 0
+    let items: Vec<u32> = []
+    loop {
+        let line: Option<(u64, u64)> = next_keyword_line(v, l.scan, h, start, mut cursor, mut items)
+        if line is .Some(r) {
+            let bytes: [u8] = h[r.0..r.1]
+            if bytes.is_valid_utf8() { for id in items { if l.test(p, id, bytes)? { return true } } }
+            else { let t: str = std.text.from_utf8_lossy(bytes); for id in items { if l.test(p, id, t)? { return true } } }
+        } else { return false }
+    }
+}
+
+priv fn is_found(indexes: Vec<u32>, s: Scan) -> bool {
+    if s.hits.len() == 0 { return false }
+    for i in indexes { if s.found[i.to_u64()] == 1 { return true } }
+    false
+}
+
+/// Scans the bytes of a text file, and tests if a rule can report something, as the threads of @secretlint/node do.
+/// `at_start` is true for the first part of a file, and `is_whole` if the bytes are the whole file.
+pub fn Linter.scan_bytes(mut l: Linter, p: Plan, h: [u8], at_start: bool, is_whole: bool) -> ScanResult fails { LintError } {
+    let v: view View = p.text
+    let start: u64 = if at_start && has_bom(h) { 3 } else { 0 }
+    v.matcher.scan(h, start, mut l.scan)
+    let has_keyword: bool = l.scan.hits.len() > 0
+    let line_matched: bool = has_keyword && has_line_match(mut l, p, v, h, start)?
+    let runs_rules: bool = line_matched || is_found(v.content_keywords, l.scan)
+    if !runs_rules {
+        let targets: Vec<u32> = []
+        for id in v.content_patterns { if !p.pattern(id).has_keywords || is_found(v.keywords_of[id.to_u64()], l.scan) { targets.push(id) } }
+        if targets.len() > 0 && !is_whole { runs_rules = true }
+        else if targets.len() > 0 {
+            let content: [u8] = h[start..]
+            if content.is_valid_utf8() { for id in targets { if !runs_rules && l.test(p, id, content)? { runs_rules = true } } }
+            else { let t: str = std.text.from_utf8_lossy(content); for id in targets { if !runs_rules && l.test(p, id, t)? { runs_rules = true } } }
+        }
+    }
+    ScanResult { has_keyword, line_matched, runs_rules }
+}
+
+// ---- lint ----
+
+/// Lints a text that another thread scanned with `scan_bytes()`. The hits are not handed over, so they are found again.
+pub fn Linter.lint_scanned(mut l: Linter, p: Plan, content: [u8], path: str, scanned: ScanResult) fails { LintError } {
+    if p.text.has_matcher && scanned.has_keyword { p.text.matcher.scan(content, if has_bom(content) { 3 } else { 0 }, mut l.scan) }
+    else { l.scan.hits.clear() }
+    l.lint(p, content, path, false, .Some(scanned))?
+}
+
+/// Whether a rule reads the content of the binary file.
+pub fn reads_binary(p: Plan, path: str) -> bool {
+    if to_text(ext_name(path)) != ".p12" { return false }
+    for r in p.binary.rules { if p.rules[r.to_u64()].kind == KIND_GCP { return true } }
+    false
+}
+
+priv struct Ignored { start: u64, end: u64, rule: str }
+
+/// Lints a source. `scanned` is the result of `scan_bytes()` for the same bytes, if it was called just before.
+pub fn Linter.lint(mut l: Linter, p: Plan, content: [u8], path: str, binary: bool, scanned: Option<ScanResult>) fails { LintError } {
+    l.messages.clear()
+    l.use_decoded = false
+    let v: view View = if binary { p.binary } else { p.text }
+    let start: u64 = if has_bom(content) { 3 } else { 0 }
+    let path_match: bool = false
+    for id in v.path_patterns { if is_target(p.pattern(id), path, mut l.machine) { path_match = true } }
+    let runs_keywords: bool = false
+    let has_keyword: bool = false
+    if v.has_matcher {
+        let line_matched: bool = false
+        if scanned is .Some(r) { has_keyword = r.has_keyword; line_matched = r.line_matched }
+        else { v.matcher.scan(content, start, mut l.scan); has_keyword = l.scan.hits.len() > 0 }
+        if has_keyword {
+            for r in 0..v.rules.len() {
+                let rule: view PlanRule = p.rules[v.rules[r].to_u64()]
+                for id in rule.from..rule.to {
+                    let x: view PlanPattern = p.patterns[id.to_u64()]
+                    if x.has_keywords && !x.line && is_found(v.keywords_of[x.id.to_u64()], l.scan) { runs_keywords = true }
+                }
+            }
+            if !runs_keywords { runs_keywords = if scanned is .Some(_) { line_matched } else { has_line_match(mut l, p, v, content, start)? } }
+        }
+    } else { l.scan.hits.clear() }
+    if !has_keyword && !v.has_always_pattern && !v.has_always_rule && !path_match { return }
+    let runs_content: bool = v.has_always_pattern || runs_keywords
+    // the keywords of the rules without patterns are found in the bytes, before the text is decoded
+    let runs_handler: Vec<bool> = []
+    for r in 0..v.rules.len() { runs_handler.push(v.rule_keywords[r].len() == 0 || is_found(v.rule_keywords[r], l.scan)) }
+    let needs_text: bool = runs_content || path_match
+    for r in 0..v.rules.len() {
+        let kind: u32 = p.rules[v.rules[r].to_u64()].kind
+        if kind != KIND_PATTERNS && kind != KIND_USER && runs_handler[r] { needs_text = true }
+    }
+    if !needs_text { return }
+    if !content[start..].is_valid_utf8() {
+        // the places in the bytes are not the places in the text, so the keywords of the text are found again
+        let t: str = std.text.from_utf8_lossy(content[start..])
+        l.decoded.clear()
+        l.decoded.push_str(t)
+        l.use_decoded = true
+    }
+    let decoded: std.bytes.Bytes = std.mem.take(mut l.decoded)
+    let text: [u8] = if l.use_decoded { decoded.view_of() } else { content[start..] }
+    let shift: u64 = 0
+    if runs_content && v.has_matcher {
+        if l.use_decoded { v.matcher.scan(text, 0, mut l.scan) } else { shift = start }
+        for i in 0..l.lines.len() { l.lines[i].clear() }
+        let cursor: u64 = 0
+        let items: Vec<u32> = []
+        loop {
+            let line: Option<(u64, u64)> = next_keyword_line(v, l.scan, if l.use_decoded { text } else { content }, shift, mut cursor, mut items)
+            if line is .Some(r) { for id in items { l.lines[id.to_u64()].push(r.0 - shift); l.lines[id.to_u64()].push(r.1 - shift) } }
+            else { break }
+        }
+    }
+    let ignored: Vec<Ignored> = []
+    let failed: Option<str> = .None
+    try {
+        for r in 0..v.rules.len() {
+            let index: u32 = v.rules[r]
+            let rule: view PlanRule = p.rules[index.to_u64()]
+            if rule.kind == KIND_PATTERNS || rule.kind == KIND_USER {
+                if runs_content || path_match { for id in rule.from..rule.to { run_target(mut l, p, v, index, p.patterns[id.to_u64()], text, path, runs_content)? } }
+            } else if runs_handler[r] {
+                if rule.kind == KIND_GCP { run_gcp(mut l, p, index, content, text, path)? }
+                else if rule.kind == KIND_FILTER { find_disabled(text, mut ignored) }
+                else { run_azure(mut l, p, index, text)? }
+            }
+        }
+    } catch { LintError { message } => { failed = .Some(message) } }
+    clean_messages(mut l, p, ignored)
+    finish(text, mut l.messages)
+    l.decoded = decoded
+    if failed is .Some(message) { fail LintError { message: message.clone() } }
+}
+
+priv fn is_target(x: PlanPattern, path: str, mut m: Machine) -> bool { x.globs.len() == 0 || path == "" || matches_globs(x.globs, path, mut m) }
+
+priv fn run_target(mut l: Linter, p: Plan, v: View, rule: u32, x: PlanPattern, text: [u8], path: str, runs_content: bool) fails { LintError } {
+    if !is_target(x, path, mut l.machine) { return }
+    if x.path_only {
+        l.report(p, rule, rule_field(p.rules[rule.to_u64()].builtin, 5), 0, text.len(), [x.name.clone(), to_text(base_name(path))])
+        return
+    }
+    if !runs_content { return }
+    let at: u64 = x.id.to_u64()
+    if !x.has_keywords || (!x.line && is_found(v.keywords_of[at], l.scan)) { run_pattern(mut l, p, rule, x, text, 0, path)?; return }
+    if !x.line { return }
+    let i: u64 = 0
+    while i < l.lines[at].len() {
+        let from: u64 = l.lines[at][i]
+        run_pattern(mut l, p, rule, x, text[from..l.lines[at][i + 1]], from, path)?
+        i += 2
+    }
+}
+
+/// Reports the matches in `h`, which starts at `offset` of the text.
+priv fn run_pattern(mut l: Linter, p: Plan, rule: u32, x: PlanPattern, h: [u8], offset: u64, path: str) fails { LintError } {
+    l.prepare(p, x.id)?
+    let sticky: bool = has_flag(x.regex.flags, 'y')
+    let ignores_dummy: bool = rule_field(p.rules[rule.to_u64()].builtin, 9) == 1
+    let from: u64 = 0
+    while from <= h.len() {
+        let found: bool = {
+            if l.regexes[x.id.to_u64()] is .Some(re) { re.find(h, from, mut l.machine) } else { false }
+        }
+        if !found || (sticky && l.machine.caps[0] != from) { return }
+        from = next_from(h, l.machine)
+        let caps: Vec<u64> = l.machine.caps.clone()
+        let secret: u64 = l.group_index(x.id, "secret")
+        let secret_text: [u8] = group_text(h, caps, secret)
+        if ignores_dummy {
+            let has_secret: bool = secret != NONE && caps[secret * 2] != NONE
+            if is_dummy_value(if has_secret { secret_text } else { h[caps[0]..caps[1]] }) { continue }
+        }
+        if x.builtin == NO_INDEX {
+            let matched: [u8] = h[caps[0]..caps[1]]
+            if l.is_allowed(p, x.allows, matched)? { continue }
+            l.report(p, rule, rule_field(p.rules[rule.to_u64()].builtin, 5), offset + caps[0], offset + caps[1], [x.name.clone(), to_text(matched)])
+        } else { report_match(mut l, p, rule, x, h, caps, offset, path)? }
+    }
+}
+
+priv fn Linter.group_index(l: Linter, pattern: u32, name: str) -> u64 {
+    if l.regexes[pattern.to_u64()] is .Some(re) { re.group_of(name) } else { NONE }
+}
+
+priv const SWARM_EXAMPLES: [str; 4] = [
+    "SWMKEY-1-+MrE8NgAyKj5r3NcR4FiQMdgu+7W72urH0EZeSmP/0Y", "SWMKEY-1-8jDgbUNlJtUe5P/lcr9IXGVxqZpZUXPzd+qzcGp4ZYA",
+    "SWMKEY-1-WuYH/IX284+lRcXuoVf38viIDK3HJEKY13MIHX+tTt8", "SWMKEY-1-7c37Cc8654o6p38HnroywCi19pllOnGtbdZEgtKxZu8",
+]
+priv const GITHUB_TYPES: [str; 6] = ["ghp", "gho", "ghu", "ghs", "ghr", "github_pat"]
+priv const GITHUB_NAMES: [str; 6] = [
+    "GitHub personal access tokens", "OAuth access tokens", "GitHub user-to-server tokens", "GitHub server-to-server tokens",
+    "refresh tokens", "fine-grained personal access tokens",
+]
+
+/// What the `report()` of a built-in pattern does with a match.
+priv fn report_match(mut l: Linter, p: Plan, rule: u32, x: PlanPattern, h: [u8], caps: Vec<u64>, offset: u64, path: str) fails { LintError } {
+    let m: [u8] = h[caps[0]..caps[1]]
+    let from: u64 = caps[0]
+    let to: u64 = caps[1]
+    let id: u32 = pattern_field(x.builtin, 4)
+    let data: Vec<str> = []
+    let ok: bool = true
+    match pattern_field(x.builtin, 3) {
+        1 => { ok = !std.bytes.eq(m, b"AKIAIOSFODNN7EXAMPLE") },
+        2 => {
+            from = caps[2]
+            to = caps[3]
+            ok = !std.bytes.eq(h[from..to], b"wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")
+        },
+        3 => { ok = is_private_key_body(group_text(h, caps, 1)) },
+        4 => { ok = is_package_file(path); from = caps[2]; to = caps[3] },
+        5 => { ok = path == "" || (!is_package_file(path) && path.ends_with(".npmrc")); from = caps[2]; to = caps[3] },
+        6 => { ok = is_real_basic_auth(group_text(h, caps, 2), group_text(h, caps, 3)) },
+        7 => { ok = utf16_len(m) == 69 },
+        8 => {
+            ok = !p.rules[rule.to_u64()].check_checksum || valid_github_checksum(m)
+            let kind: str = to_text(group_text(h, caps, 1))
+            data.push(to_text(m))
+            for i in 0..6 { if GITHUB_TYPES[i] == kind { data.push(GITHUB_NAMES[i].clone()) } }
+        },
+        9 => { ok = is_1password_payload(group_text(h, caps, 1)) },
+        10 => {
+            ok = group_text(h, caps, 1).len() > 0 && is_real_db_login(group_text(h, caps, 1), group_text(h, caps, 2))
+                && !is_local_or_placeholder_host(group_text(h, caps, 3), group_text(h, caps, 5))
+        },
+        11 => { for i in 0..4 { if std.bytes.eq(m, SWARM_EXAMPLES[i]) { ok = false } } },
+        12 => { ok = has_checksum(group_text(h, caps, 2), group_text(h, caps, 3)) },
+        13 => { ok = is_sentry_payload(group_text(h, caps, 1)) },
+        14 => { ok = !std.bytes.eq(m[10..], b"N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz") },
+        _ => {},
+    }
+    if !ok { return }
+    let value: [u8] = h[from..to]
+    if l.is_allowed(p, x.allows, value)? { return }
+    let group: str = PATTERN_GROUPS[x.builtin.to_u64()]
+    if group != "" {
+        let index: u64 = l.group_index(x.id, group)
+        let name: str = to_text(group_text(h, caps, index))
+        for c in pattern_field(x.builtin, 5)..pattern_field(x.builtin, 6) { if CHOICE_NAMES[c.to_u64()] == name { id = CHOICE_MSGS[c.to_u64()] } }
+    }
+    if data.len() == 0 { data.push(to_text(value)) }
+    l.report(p, rule, id, offset + from, offset + to, data)
+}
+
+priv fn is_package_file(path: str) -> bool { path == "" || path.ends_with("package.json") || path.ends_with("package-lock.json") }
+
+/// Adds a message. `data` has the values of the message in the order of its keys.
+priv fn Linter.report(mut l: Linter, p: Plan, rule: u32, id: u32, start: u64, end: u64, move data: Vec<str>) {
+    let at: u64 = id.to_u64()
+    let template: str = if p.japanese && MSG_JA[at] != "" { MSG_JA[at] } else { MSG_EN[at] }
+    let zero: Place = Place { index: 0, line: 1, column: 0 }
+    let text: str = format_message(template, MSG_KEYS[at], data)
+    l.messages.push(Message { rule, id, start, end, text, data, from: zero, to: zero })
+}
+
+/// Puts the values in the places `\u{1}NAME\u{1}` of the text.
+priv fn format_message(template: str, keys: str, data: Vec<str>) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let names: Vec<str> = []
+    for k in keys.split(",") { names.push(k.clone()) }
+    let i: u64 = 0
+    for part in template.split("\u{1}") {
+        if i % 2 == 0 { out.push_str(part) }
+        else { for k in 0..names.len() { if names[k] == part { out.push_str(data[k]) } } }
+        i += 1
+    }
+    to_text(out.view_of())
+}
+
+// ---- rules without patterns ----
+
+priv fn run_gcp(mut l: Linter, p: Plan, rule: u32, content: [u8], text: [u8], path: str) fails { LintError } {
+    let allows: u32 = p.patterns[p.rules[rule.to_u64()].from.to_u64()].allows
+    let first: u32 = rule_field(p.rules[rule.to_u64()].builtin, 5)
+    let ext: str = to_text(ext_name(path))
+    let name: str = to_text(base_name(path))
+    if ext == ".p12" {
+        if l.is_allowed(p, allows, name)? || !is_gcp_p12(content) { return }
+        l.report(p, rule, first, 0, text.len(), [name])
+    } else if ext == ".json" {
+        if index_of(text, b"private_key_id", false) == NONE || !is_gcp_key_json(text) { return }
+        // an error of an allowed text is not reported here, as in secretlint
+        let d: Doc = Doc.new()
+        let root: u32 = d.parse_json(text) catch { DocError { .. } => return }
+        for key in ["private_key_id", "private_key"] {
+            let value: u32 = d.get(root, key)
+            if d.is_text(value) { if l.is_allowed(p, allows, d.text(value)) catch { LintError { .. } => return } { return } }
+        }
+        l.report(p, rule, first + 1, 0, text.len(), [name])
+    }
+}
+
+priv const AZURE_SOURCES: [str; 3] = [
+    "[\"']?(?:azure|ad)_?tenant_?id[\"']?\\s*(?::|=>|=|:=)\\s*[\"']?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})[\"']?\\b",
+    "[\"']?(?:azure)?_?client_?id[\"']?\\s*(?::|=>|=|:=)\\s*[\"']?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})[\"']?\\b",
+    "[\"']?(?:azure)?_?client_?secret[\"']?\\s*(?::|=>|=|:=)\\s*[\"']?([-_.~a-z0-9]{40})[\"']?\\b",
+]
+
+priv fn run_azure(mut l: Linter, p: Plan, rule: u32, text: [u8]) fails { LintError } {
+    let allows: u32 = p.patterns[p.rules[rule.to_u64()].from.to_u64()].allows
+    let first: u32 = rule_field(p.rules[rule.to_u64()].builtin, 5)
+    if l.handler_regexes.len() == 0 { for i in 0..3 { l.handler_regexes.push(compile_pattern(RegexText { source: AZURE_SOURCES[i], flags: "gi" })?) } }
+    for i in 0..3 {
+        let from: u64 = 0
+        while from <= text.len() && l.handler_regexes[i].find(text, from, mut l.machine) {
+            from = next_from(text, l.machine)
+            let start: u64 = l.machine.caps[0]
+            let value: [u8] = group_text(text, l.machine.caps, 1)
+            if l.is_allowed(p, allows, value)? { continue }
+            // the range starts at the match, and has the length of the value
+            let length: u64 = bytes_of_units(text, start, utf16_len(value))
+            l.report(p, rule, first + i.to_u32(), start, start + length, [to_text(value)])
+        }
+    }
+}
+
+priv fn bytes_of_units(h: [u8], from: u64, units: u64) -> u64 {
+    let i: u64 = from
+    let n: u64 = 0
+    while n < units && i < h.len() { n += if h[i] >= 0xf0 { 2 } else { 1 }; i += seq_len(h[i]) }
+    i - from
+}
+
+// ---- secretlint-disable comments ----
+
+/// The start of the line after `at`, or `NONE`.
+priv fn next_line(h: [u8], at: u64) -> u64 {
+    let i: u64 = at
+    while i < h.len() {
+        if is_line_break(h, i) { return if h[i] == 0xe2 { i + 3 } else if h[i] == '\r' && i + 1 < h.len() && h[i + 1] == '\n' { i + 2 } else { i + 1 } }
+        i += 1
+    }
+    NONE
+}
+
+priv fn find_disabled(h: [u8], mut list: Vec<Ignored>) {
+    let at: u64 = 0
+    while at < h.len() {
+        let p: u64 = std.bytes.find_byte(h, at, h.len(), 's')
+        if p >= h.len() { break }
+        at = p + 1
+        if !has_at(h, p, b"secretlint-") { continue }
+        let q: u64 = p + 11
+        let kind: u64 = 0
+        let len: u64 = 0
+        if has_at(h, q, b"disable-next-line") { kind = 1; len = 17 }
+        else if has_at(h, q, b"disable-line") { kind = 2; len = 12 }
+        else if has_at(h, q, b"disable") { kind = 3; len = 7 }
+        else if has_at(h, q, b"enable") { kind = 4; len = 6 }
+        if kind == 0 { continue }
+        let from: u64 = q + len
+        let end: u64 = from
+        while end < h.len() && !is_line_break(h, end) { end += 1 }
+        at = end
+        let stop: u64 = from
+        while stop < end && !has_at(h, stop, b"--") { stop += 1 }
+        let start: u64 = p
+        let close: u64 = NONE
+        if kind <= 2 {
+            start = line_start(h, p)
+            if kind == 1 { start = next_line(h, start) }
+            if start == NONE { continue }
+            close = next_line(h, start)
+            // the last line has no next line, and secretlint has no end for it
+            if close == NONE { continue }
+            close = if h[close - 1] >= 0x80 { close - 3 } else { close - 1 }
+        }
+        let rules: Vec<str> = []
+        for part in to_text(h[from..stop]).split(",") { let name: str = to_text(trim_js(part)); if name != "" { rules.push(name) } }
+        if kind < 4 {
+            if rules.len() == 0 { rules.push("*") }
+            for rule in rules { list.push(Ignored { start, end: close, rule: rule.clone() }) }
+        } else if rules.len() == 0 { for i in 0..list.len() { if list[i].end == NONE { list[i].end = p } } }
+        else {
+            for rule in rules {
+                let i: u64 = list.len()
+                while i > 0 { i -= 1; if list[i].end == NONE && list[i].rule == rule { list[i].end = p; break } }
+            }
+        }
+    }
+}
+
+priv fn line_start(h: [u8], at: u64) -> u64 {
+    let start: u64 = 0
+    loop {
+        let next: u64 = next_line(h, start)
+        if next == NONE || next > at { return start }
+        start = next
+    }
+}
+
+// ---- messages ----
+
+priv fn clean_messages(mut l: Linter, p: Plan, ignored: Vec<Ignored>) {
+    let messages: Vec<Message> = std.mem.take(mut l.messages)
+    let kept: Vec<Message> = []
+    for m in messages {
+        let rule: view PlanRule = p.rules[m.rule.to_u64()]
+        let off: bool = false
+        for g in ignored {
+            if m.start >= g.start && m.start <= g.end && m.end >= g.start && m.end <= g.end && (g.rule == "*" || g.rule == rule.id) { off = true }
+        }
+        // the ids of messages to allow are for all rules with the same built-in rule
+        for r in p.rules { if r.builtin == rule.builtin && r.allow_message_ids.contains(MSG_IDS[m.id.to_u64()]) { off = true } }
+        if !off { kept.push(copy_message(m)) }
+    }
+    // the last one of equal messages stays
+    for i in 0..kept.len() {
+        let same: bool = false
+        for k in (i + 1)..kept.len() {
+            if kept[k].start == kept[i].start && kept[k].end == kept[i].end && kept[k].text == kept[i].text
+                && p.rules[kept[k].rule.to_u64()].severity == p.rules[kept[i].rule.to_u64()].severity { same = true; break }
+        }
+        if !same { l.messages.push(copy_message(kept[i])) }
+    }
+    l.messages.sort_by { a, b => if a.start != b.start { a.start.cmp(b.start) } else { a.end.cmp(b.end) } }
+}
+
+pub fn copy_message(m: Message) -> Message {
+    Message { rule: m.rule, id: m.id, start: m.start, end: m.end, text: m.text.clone(), data: m.data.clone(), from: m.from, to: m.to }
+}
+
+/// Moves from byte `from` with the place `p` to byte `to`.
+priv fn advance(h: [u8], from: u64, to: u64, p: Place) -> Place {
+    let index: u64 = p.index
+    let line: u64 = p.line
+    let column: u64 = p.column
+    let i: u64 = from
+    while i < to {
+        let b: u8 = h[i]
+        let units: u64 = if b >= 0xf0 { 2 } else { 1 }
+        index += units
+        column += units
+        if is_line_break(h, i) && !(b == '\r' && i + 1 < h.len() && h[i + 1] == '\n') { line += 1; column = 0 }
+        i += seq_len(b)
+    }
+    Place { index, line, column }
+}
+
+/// Adds the places of the messages, which are in the order of their starts.
+priv fn finish(text: [u8], mut messages: Vec<Message>) {
+    let at: u64 = 0
+    let place: Place = Place { index: 0, line: 1, column: 0 }
+    for i in 0..messages.len() {
+        place = advance(text, at, messages[i].start, place)
+        at = messages[i].start
+        messages[i].from = place
+        messages[i].to = advance(text, at, messages[i].end, place)
+    }
+}
+
+/// Replaces the values of the data with `*`, in the data and in the text of the message.
+pub fn mask_messages(mut messages: Vec<Message>) {
+    for i in 0..messages.len() {
+        for k in 0..messages[i].data.len() {
+            let value: str = messages[i].data[k].clone()
+            if value == "" { continue }
+            let stars: str = "*".repeat(utf16_len(value))
+            messages[i].text = messages[i].text.replace(value, stars)
+            messages[i].data[k] = stars
+        }
+    }
+}

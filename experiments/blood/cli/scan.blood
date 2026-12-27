@@ -1,0 +1,372 @@
+/// Lints files with threads, as @secretlint/node does: the main thread finds the files, claims files itself, and runs the rules.
+/// The other threads read files and scan them for keywords, and hand a file to the main thread only if a rule may run for it.
+namespace slcli
+
+priv const CLAIM_SIZE: u64 = 32
+priv const SEARCH_GROUP_SIZE: u64 = 128
+priv const FILE_PART_SIZE: u64 = 524288
+priv const INITIAL_BATCH_SIZE: u64 = 262144
+priv const MAX_BATCH_SIZE: u64 = 1048576
+priv const PENDING_BYTES_LIMIT: u64 = 33554432
+priv const WORKER_START_COST: u64 = 100
+priv const ESTIMATE_INTERVAL: u64 = 20_000_000
+priv const SEARCH_TIME_PER_WORKER: u64 = 10_000_000
+priv const COMPLETE: u64 = 0x8000_0000_0000_0000
+
+/// How the lint of a file ended before the rules, or its content for the rules.
+enum Claimed { NoMessages, Binary, Whole }
+
+priv struct Handed { index: u64, start: u64, end: u64, scanned: slcore.ScanResult }
+priv struct Batch { bytes: std.bytes.Bytes, files: Vec<Handed> }
+
+/// The paths that are found, one after another, and where each ends.
+priv struct Paths { bytes: std.bytes.Bytes, ends: Vec<u64> }
+
+/// What the threads share.
+priv struct Shared_ {
+    paths: std.sync.Mutex<Paths>,
+    next: std.sync.Atomic<u64>,
+    /// The number of the files that the threads can claim. `COMPLETE` is set when the search ended.
+    count: std.sync.Atomic<u64>,
+    pending: std.sync.Atomic<u64>,
+    ready: std.sync.Atomic<u64>,
+    running: std.sync.Atomic<u64>,
+    /// Threads that sleep for more files or for the main thread, and the messages that wake them.
+    sleepers: std.sync.Atomic<u64>,
+    wake: std.sync.Channel<u8>,
+    batches: std.sync.Channel<Batch>,
+}
+
+/// What a worker keeps about the files that it did not hand.
+priv struct WorkerResult { binary: Vec<u64>, failed: Vec<u64>, error: str, scanned: u64 }
+
+/// Wakes the threads that sleep, after a change of what they wait for.
+priv fn wake_all(s: Shared_) {
+    let n: u64 = s.sleepers.swap(0, std.sync.Ordering.AcqRel)
+    for _i in 0..n { let _ = s.wake.send(1) }
+}
+
+/// Sleeps until `wake_all()`, or for a second. The caller checks its condition before and after.
+priv fn sleep_until(s: Shared_, is_ready: || -> bool) {
+    while !is_ready() {
+        let _ = s.sleepers.fetch_add(1, std.sync.Ordering.SeqCst)
+        if is_ready() { return }
+        let _ = s.wake.recv_timeout(1_000_000_000)
+    }
+}
+
+/// The memory of a thread to read and scan files.
+priv struct Reader { linter: slcore.Linter, buffer: std.bytes.Bytes, part: std.bytes.Bytes, bytes: u64 }
+
+priv fn Reader.new(p: slcore.Plan) -> Reader {
+    Reader { linter: slcore.Linter.new(p), buffer: std.bytes.Bytes.with_capacity(65536), part: std.bytes.Bytes.new(), bytes: 0 }
+}
+
+struct ReadError { code: i32 }
+
+/// Reads until `into` has `size` bytes or the file ends.
+priv fn fill(fd: std.os.Fd, mut into: std.bytes.Bytes, size: u64) needs { std.os.Libc } fails { std.os.Errno } {
+    while into.len() < size { if into.read_from_fd_upto(fd, size - into.len())? == 0 { return } }
+}
+
+/// Scans a large file in parts that end at a line feed, so a file without a match is never in memory as a whole.
+priv fn scan_in_parts(mut r: Reader, p: slcore.Plan, fd: std.os.Fd) -> Claimed needs { std.os.Libc } fails { std.os.Errno, slcore.LintError } {
+    r.part.clear()
+    fill(fd, mut r.part, FILE_PART_SIZE)?
+    let offset: u64 = 0
+    if slcore.is_binary(r.part.view_of()) { r.bytes += r.part.len(); return Claimed.Binary }
+    if p.text.always_runs_rules() || !p.text.scans_in_parts { return Claimed.Whole }
+    loop {
+        let length: u64 = r.part.len()
+        let last: bool = length < FILE_PART_SIZE
+        let end: u64 = length
+        if !last { let h: [u8] = r.part.view_of(); while end > 0 && h[end - 1] != '\n' { end -= 1 } }
+        if end == 0 && !last { return Claimed.Whole }
+        let result: slcore.ScanResult = r.linter.scan_bytes(p, r.part.view_of()[0..end], offset == 0, false)?
+        if result.runs_rules { return Claimed.Whole }
+        if last { r.bytes += offset + length; return Claimed.NoMessages }
+        let rest: std.bytes.Bytes = std.bytes.Bytes.with_capacity(length - end)
+        rest.push_bytes(r.part.view_of()[end..])
+        r.part.clear()
+        r.part.push_bytes(rest.view_of())
+        offset += end
+        fill(fd, mut r.part, FILE_PART_SIZE)?
+    }
+}
+
+/// Reads a file into `r.buffer`, unless its parts show that no rule runs for it.
+priv fn read_claimed(mut r: Reader, p: slcore.Plan, path: str) -> Claimed needs { std.os.Libc } fails { ReadError, slcore.LintError } {
+    try {
+        let fd: std.os.Fd = std.os.open(path, std.os.O_RDONLY, 0)?
+        defer std.os.close_quiet(move fd)
+        let size: u64 = std.sys.stat_size(fd.fstat()?).to_u64()
+        r.buffer.clear()
+        if size > FILE_PART_SIZE {
+            let result: Claimed = scan_in_parts(mut r, p, fd)?
+            if !(result is .Whole) { return result }
+            // the part is the start of the file
+            if r.part.len() > 0 { let _ = fd.lseek(0, 0)? }
+        }
+        loop {
+            let length: u64 = r.buffer.len()
+            let got: u64 = r.buffer.read_from_fd_upto(fd, if size > length { size - length } else { 65536 })?
+            if got == 0 || r.buffer.len() == size { break }
+        }
+        r.bytes += r.buffer.len()
+        if slcore.is_binary(r.buffer.view_of()) { Claimed.Binary } else { Claimed.Whole }
+    } catch { std.os.Errno { code } => fail ReadError { code }, _ => ? }
+}
+
+/// Reads and scans files until all are claimed.
+priv fn run_worker(p: slcore.Plan, s: Shared_) -> WorkerResult needs { std.os.Libc } {
+    let out: WorkerResult = WorkerResult { binary: [], failed: [], error: "", scanned: 0 }
+    let r: Reader = Reader.new(p)
+    let names: std.bytes.Bytes = std.bytes.Bytes.new()
+    let ends: Vec<u64> = []
+    let _ = s.ready.fetch_add(1, std.sync.Ordering.AcqRel)
+    try {
+        loop {
+            sleep_until(s, || -> bool { s.pending.load(std.sync.Ordering.SeqCst) <= PENDING_BYTES_LIMIT })
+            let start: u64 = s.next.fetch_add(CLAIM_SIZE, std.sync.Ordering.AcqRel)
+            sleep_until(s, || -> bool { let c: u64 = s.count.load(std.sync.Ordering.SeqCst); c >= COMPLETE || start < c })
+            let count: u64 = s.count.load(std.sync.Ordering.SeqCst) & (COMPLETE - 1)
+            if start >= count { break }
+            let end: u64 = if start + CLAIM_SIZE < count { start + CLAIM_SIZE } else { count }
+            names.clear()
+            ends.clear()
+            s.paths.with(|mut paths: Paths| -> () {
+                let from: u64 = if start == 0 { 0 } else { paths.ends[start - 1] }
+                names.push_bytes(paths.bytes.view_range(from, paths.ends[end - 1]))
+                for i in start..end { ends.push(paths.ends[i] - from) }
+            })
+            let batch: Batch = Batch { bytes: std.bytes.Bytes.new(), files: [] }
+            for i in start..end {
+                let path: str = slcore.to_text(names.view_range(if i == start { 0 } else { ends[i - start - 1] }, ends[i - start]))
+                let claimed: Claimed = read_claimed(mut r, p, path) catch { ReadError { .. } => { out.failed.push(i); continue }, _ => ? }
+                out.scanned += 1
+                if claimed is .NoMessages { continue }
+                if claimed is .Binary { out.binary.push(i); continue }
+                let content: [u8] = r.buffer.view_of()
+                let scanned: slcore.ScanResult = r.linter.scan_bytes(p, content, true, true)?
+                if !scanned.runs_rules && !p.text.always_runs_rules() { continue }
+                if batch.bytes.len() > 0 && batch.bytes.len() + content.len() > MAX_BATCH_SIZE {
+                    hand(s, std.mem.replace(mut batch, Batch { bytes: std.bytes.Bytes.new(), files: [] }))
+                    sleep_until(s, || -> bool { s.pending.load(std.sync.Ordering.SeqCst) <= PENDING_BYTES_LIMIT })
+                }
+                if batch.bytes.len() == 0 { batch.bytes.reserve(if content.len() > INITIAL_BATCH_SIZE { content.len() } else { INITIAL_BATCH_SIZE }) }
+                let from: u64 = batch.bytes.len()
+                batch.bytes.push_bytes(content)
+                batch.files.push(Handed { index: i, start: from, end: from + content.len(), scanned })
+            }
+            hand(s, move batch)
+        }
+    } catch { slcore.LintError { message } => { out.error = message } }
+    let _ = s.running.fetch_sub(1, std.sync.Ordering.AcqRel)
+    // the main thread may wait for a batch
+    let _ = s.batches.send(Batch { bytes: std.bytes.Bytes.new(), files: [] })
+    out
+}
+
+priv fn hand(s: Shared_, move batch: Batch) {
+    if batch.files.len() == 0 { return }
+    let _ = s.pending.fetch_add(batch.bytes.len(), std.sync.Ordering.SeqCst)
+    let _ = s.batches.send(move batch)
+}
+
+/// The results of the files. `slots` has the index of the result of a file, and `NONE` for a file without messages.
+struct Linted { paths: Paths, slots: Vec<u64>, results: Vec<slcore.FileResult>, binary: Vec<bool>, threads: u64, bytes: u64, found_at: u64 }
+
+struct LintOptions { with_json: bool, mask: bool }
+
+fn Linted.path(l: Linted, i: u64) -> [u8] from { l } { l.paths.bytes.view_range(if i == 0 { 0 } else { l.paths.ends[i - 1] }, l.paths.ends[i]) }
+
+priv fn take_messages(mut l: slcore.Linter, p: slcore.Plan, o: LintOptions) -> Vec<slcore.OutMessage> {
+    if o.mask { slcore.mask_messages(mut l.messages) }
+    slcore.out_messages(p, l.messages, o.with_json)
+}
+
+/// The main thread's part.
+priv struct Main_ { reader: Reader, paths: Vec<str>, slots: Vec<u64>, results: Vec<slcore.FileResult>, binary: Vec<bool> }
+
+priv fn Main_.keep(mut m: Main_, i: u64, binary: bool, messages: Vec<slcore.OutMessage>, kind: str) {
+    if binary { m.binary[i] = true }
+    if messages.len() == 0 { return }
+    m.slots[i] = m.results.len()
+    m.results.push(slcore.FileResult { path: m.paths[i].clone(), kind: kind.clone(), messages: messages.clone(), source: .None })
+}
+
+/// Runs the rules for a binary file. Its content is read only if a rule reads it.
+priv fn lint_binary(mut m: Main_, p: slcore.Plan, o: LintOptions, i: u64) needs { std.sys.Fs } fails { slcore.LintError } {
+    if p.binary.rules.len() == 0 { m.binary[i] = true; return }
+    let content: Vec<u8> = []
+    if slcore.reads_binary(p, m.paths[i]) {
+        content = std.sys.Fs.read(m.paths[i]) catch { std.sys.IoError { kind, .. } => { m.keep(i, false, [unreadable(m.paths[i], slwalk.io_code(kind))], "unknown"); return } }
+    }
+    m.reader.linter.lint(p, content, m.paths[i], true, .None)?
+    let messages: Vec<slcore.OutMessage> = take_messages(mut m.reader.linter, p, o)
+    m.keep(i, true, messages, "binary")
+}
+
+fn unreadable(path: str, code: i32) -> slcore.OutMessage {
+    let text: str = slwalk.errno_text(code, "", "")
+    slcore.unreadable_message(path, slcore.to_text(text[0..std.bytes.find_byte(text, 0, text.len(), ':')]))
+}
+
+/// Reads and lints a file that the main thread claimed.
+priv fn lint_claimed(mut m: Main_, p: slcore.Plan, o: LintOptions, i: u64) needs { std.sys.Fs, std.os.Libc } fails { slcore.LintError } {
+    let claimed: Claimed = read_claimed(mut m.reader, p, m.paths[i]) catch { ReadError { code } => { m.keep(i, false, [unreadable(m.paths[i], code)], "unknown"); return }, _ => ? }
+    if claimed is .NoMessages { return }
+    if claimed is .Binary { lint_binary(mut m, p, o, i)?; return }
+    let content: std.bytes.Bytes = std.mem.take(mut m.reader.buffer)
+    let scanned: slcore.ScanResult = m.reader.linter.scan_bytes(p, content.view_of(), true, true)?
+    if scanned.runs_rules || p.text.always_runs_rules() {
+        m.reader.linter.lint(p, content.view_of(), m.paths[i], false, .Some(scanned))?
+        let messages: Vec<slcore.OutMessage> = take_messages(mut m.reader.linter, p, o)
+        m.keep(i, false, messages, "text")
+    }
+    if content.len() <= FILE_PART_SIZE { m.reader.buffer = content }
+}
+
+/// Lints the files that a worker read.
+priv fn lint_batch(mut m: Main_, p: slcore.Plan, o: LintOptions, s: Shared_, batch: Batch) fails { slcore.LintError } {
+    for f in batch.files {
+        m.reader.linter.lint_scanned(p, batch.bytes.view_of()[f.start..f.end], m.paths[f.index], f.scanned)?
+        let messages: Vec<slcore.OutMessage> = take_messages(mut m.reader.linter, p, o)
+        m.keep(f.index, false, messages, "text")
+    }
+    if batch.bytes.len() > 0 {
+        let _ = s.pending.fetch_sub(batch.bytes.len(), std.sync.Ordering.SeqCst)
+        wake_all(s)
+    }
+}
+
+priv fn lint_batches(mut m: Main_, p: slcore.Plan, o: LintOptions, s: Shared_) fails { slcore.LintError } {
+    let list: Vec<Batch> = []
+    let _ = s.batches.drain(mut list)
+    for batch in move list { lint_batch(mut m, p, o, s, batch)? }
+}
+
+/// Adds the paths after `from` to the list that the workers read.
+priv fn share_files(m: Main_, s: Shared_, complete: bool) {
+    let from: u64 = s.count.load(std.sync.Ordering.Relaxed)
+    s.paths.with(|mut paths: Paths| -> () { for i in from..m.paths.len() { paths.bytes.push_str(m.paths[i]); paths.ends.push(paths.bytes.len()) } })
+    s.count.store(if complete { m.paths.len() | COMPLETE } else { m.paths.len() }, std.sync.Ordering.SeqCst)
+    wake_all(s)
+}
+
+priv fn now() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() }
+
+/// Lints the files that `walker` finds. `first` is the file that it already found.
+fn lint_files(p: slcore.Plan, o: LintOptions, mut walker: slwalk.Walker, first: Option<str>, max_threads: u64) -> Linted
+    needs { std.sys.Fs, std.os.Libc, std.tasks.Tasks, std.sys.Clock, walk.DarwinBulkSys } fails { slwalk.WalkError, slcore.LintError } {
+    let s: Shared_ = Shared_ {
+        paths: std.sync.Mutex.new(Paths { bytes: std.bytes.Bytes.new(), ends: [] }), next: std.sync.Atomic.new<u64>(0), count: std.sync.Atomic.new<u64>(0),
+        pending: std.sync.Atomic.new<u64>(0), ready: std.sync.Atomic.new<u64>(0), running: std.sync.Atomic.new<u64>(0), sleepers: std.sync.Atomic.new<u64>(0),
+        wake: std.sync.Channel.unbounded<u8>(), batches: std.sync.Channel.unbounded<Batch>(),
+    }
+    let m: Main_ = Main_ { reader: Reader.new(p), paths: [], slots: [], results: [], binary: [] }
+    let failed_walk: str = ""
+    let failed_lint: str = ""
+    let found_at: u64 = 0
+    let workers: u64 = 0
+    let bytes: u64 = 0
+    scope {
+        let tasks = Vec.new_linear<std.tasks.Task<WorkerResult, std.tasks.NoError>>()
+        try {
+            // the search: workers start one by one while it runs
+            let search_start: u64 = now()
+            if first is .Some(path) { m.paths.push(path.clone()) }
+            loop {
+                let .Some(path) = (if m.paths.len() == 0 { Option<str>.None } else { walker.next()? }) else { break }
+                m.paths.push(path)
+                if m.paths.len() % SEARCH_GROUP_SIZE != 0 { continue }
+                if workers > 0 { share_files(m, s, false) }
+                if workers + 1 < max_threads && workers == s.ready.load(std.sync.Ordering.Acquire) && now() - search_start >= (workers + 1) * SEARCH_TIME_PER_WORKER {
+                    if workers == 0 { share_files(m, s, false) }
+                    workers += 1
+                    let _ = s.running.fetch_add(1, std.sync.Ordering.AcqRel)
+                    tasks.push_linear(fork { run_worker(p, s) })
+                }
+            }
+            share_files(m, s, true)
+            found_at = now()
+            let count: u64 = m.paths.len()
+            for _i in 0..count { m.slots.push(slcore.NONE); m.binary.push(false) }
+            // the lint
+            let estimated: bool = max_threads <= 1
+            let sample_time: u64 = found_at
+            let sample_count: u64 = slcore.NONE
+            loop {
+                if !estimated {
+                    let time: u64 = now()
+                    let elapsed: u64 = time - sample_time
+                    if elapsed >= ESTIMATE_INTERVAL {
+                        let next: u64 = s.next.load(std.sync.Ordering.Acquire)
+                        let claimed: u64 = if next < count { next } else { count }
+                        if sample_count == slcore.NONE { sample_time = time; sample_count = claimed }
+                        else {
+                            estimated = true
+                            if claimed > sample_count {
+                                let threads: u64 = s.running.load(std.sync.Ordering.Acquire) + 1
+                                let needed: u64 = elapsed * threads / (claimed - sample_count) * (count - claimed) / (WORKER_START_COST * 1_000_000)
+                                if needed > max_threads - 1 { needed = max_threads - 1 }
+                                while workers < needed {
+                                    workers += 1
+                                    let _ = s.running.fetch_add(1, std.sync.Ordering.AcqRel)
+                                    tasks.push_linear(fork { run_worker(p, s) })
+                                }
+                            }
+                        }
+                    }
+                }
+                if s.running.load(std.sync.Ordering.Acquire) > 0 {
+                    // the files of the workers first: they hold memory
+                    lint_batches(mut m, p, o, s)?
+                    if s.running.load(std.sync.Ordering.Acquire) > 0 && s.pending.load(std.sync.Ordering.SeqCst) > 0 { continue }
+                }
+                let start: u64 = s.next.fetch_add(CLAIM_SIZE, std.sync.Ordering.AcqRel)
+                if start >= count { break }
+                let end: u64 = if start + CLAIM_SIZE < count { start + CLAIM_SIZE } else { count }
+                for i in start..end { lint_claimed(mut m, p, o, i)? }
+            }
+            while s.running.load(std.sync.Ordering.Acquire) > 0 {
+                let batch: Batch = try { s.batches.recv()? } catch { std.sync.ChannelClosed {} => break }
+                lint_batch(mut m, p, o, s, batch)?
+            }
+            lint_batches(mut m, p, o, s)?
+        } catch {
+            slwalk.WalkError { message } => { failed_walk = message },
+            slcore.LintError { message } => { failed_lint = message },
+        }
+        if failed_walk != "" || failed_lint != "" {
+            // a worker that waits for the main thread ends by itself
+            s.count.store(COMPLETE, std.sync.Ordering.SeqCst)
+            s.pending.store(0, std.sync.Ordering.SeqCst)
+            wake_all(s)
+        }
+        for task in move tasks {
+            let w: WorkerResult = task.join_ok()
+            if failed_walk != "" || failed_lint != "" { continue }
+            if w.error != "" { failed_lint = w.error; continue }
+            try {
+                for i in w.binary { lint_binary(mut m, p, o, i)? }
+                for i in w.failed { lint_claimed(mut m, p, o, i)? }
+            } catch { slcore.LintError { message } => { failed_lint = message } }
+        }
+    }
+    let Shared_ { paths, next, count, pending, ready, running, sleepers, wake, batches } = move s
+    let list: Paths = std.sync.Mutex.into_inner<Paths>(move paths)
+    let _ = std.sync.Atomic.into_inner<u64>(move next)
+    let _ = std.sync.Atomic.into_inner<u64>(move count)
+    let _ = std.sync.Atomic.into_inner<u64>(move pending)
+    let _ = std.sync.Atomic.into_inner<u64>(move ready)
+    let _ = std.sync.Atomic.into_inner<u64>(move running)
+    let _ = std.sync.Atomic.into_inner<u64>(move sleepers)
+    let _ = std.sync.Channel.into_vec<u8>(move wake)
+    let _ = std.sync.Channel.into_vec<Batch>(move batches)
+    if failed_walk != "" { fail slwalk.WalkError { message: failed_walk } }
+    if failed_lint != "" { fail slcore.LintError { message: failed_lint } }
+    bytes = m.reader.bytes
+    let Main_ { slots, results, binary, .. } = move m
+    Linted { paths: list, slots, results, binary, threads: workers + 1, bytes, found_at }
+}

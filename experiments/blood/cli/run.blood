@@ -1,0 +1,188 @@
+/// Runs the command, as `cli.ts` and `index.ts` of secretlint and the engine of @secretlint/node do.
+namespace slcli
+
+const VERSION: str = "15.4.0"
+
+struct Output { status: u8, out: std.bytes.Bytes }
+
+priv fn plain(status: u8, text: str) -> Output {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    out.push_str(text)
+    Output { status, out }
+}
+
+struct Times { start: u64, config: u64, plan: u64, search: u64, lint: u64, threads: u64, files: u64, bytes: u64 }
+
+fn run(args: Vec<str>, mut times: Times) -> Output
+    needs { std.sys.Fs, std.sys.FsSys, std.sys.Env, std.sys.Stdio, std.sys.Clock, std.os.Libc, std.tasks.Tasks, walk.DarwinBulkSys }
+    fails { CliError, slcore.LintError, slwalk.WalkError, std.sys.IoError } {
+    let f: Flags = parse_args(args)?
+    if f.on("help", false) { return plain(0, help_text()) }
+    if f.on("version", false) { return plain(0, VERSION) }
+    let base: str = std.sys.cwd()?
+    let cwd: str = slwalk.resolve(base, f.text("cwd"))
+    if f.on("init", false) {
+        let created: Option<str> = init_config(cwd)?
+        if created is .Some(path) { return plain(0, "Create $path") }
+        std.sys.Stdio.eprintln("secretlint config file is already existed.")
+        return plain(1, "")
+    }
+    let stdin_name: str = f.text("stdinFileName")
+    let stdin: Vec<u8> = []
+    if stdin_name != "" { stdin = std.sys.Stdio.read_all_bytes(std.u64.MAX)?.into_vec() }
+    let config: Config = load_config(f.text("secretlintrcJSON"), f.get("secretlintrc"), cwd, base)?
+    times.config = std.sys.Clock.now()
+    let name: str = f.get("format") ?? "stylish"
+    let styles: bool = has_colors()
+    let o: slcore.FormatOptions = slcore.FormatOptions { name: name.clone(), color: f.on("color", true), links: f.on("color", true) && f.on("terminalLink", true) && has_links(args), styles }
+    let lint: LintOptions = LintOptions { with_json: name == "json", mask: f.on("maskSecrets", true) }
+    let results: Vec<slcore.FileResult> = []
+    if config.path != "" && config.is_empty && name != "mask-result" { results.push(empty_rules(config.path)) }
+    let own: u64 = results.len()
+    let output: Option<str> = f.get("output")
+    if stdin_name != "" {
+        let text: str = slcore.to_text(if slcore.has_bom(stdin) { stdin[3..] } else { stdin[..] })
+        let p: slcore.Plan = slcore.Plan.new(config.doc, config.rules, f.text("locale"))?
+        let l: slcore.Linter = slcore.Linter.new(p)
+        l.lint(p, text, stdin_name, false, .None)?
+        let messages: Vec<slcore.OutMessage> = take_messages(mut l, p, lint)
+        let source: Option<Vec<u8>> = if name == "mask-result" { .Some(std.slice.to_vec<u8>(text)) } else { .None }
+        results.push(slcore.FileResult { path: stdin_name, kind: "text", messages, source })
+        return finish(move results, own, o, output)?
+    }
+    let walker: slwalk.Walker = slwalk.Walker.new(slwalk.WalkOptions {
+        cwd: cwd.clone(), patterns: f.positionals.clone(), ignore_names: if f.on("gitignore", true) { [".secretlintignore", ".gitignore"] } else { [".secretlintignore"] },
+        ignore_rules: ignore_rules(cwd, f.text("secretlintignore"))?, no_glob: !f.on("glob", true), list_symlinks: false,
+    })?
+    let first: Option<str> = walker.next()?
+    if first is .None { if !is_ignored_target(cwd, f.positionals, !f.on("glob", true))? { fail error("Not found target files") } }
+    let p: slcore.Plan = slcore.Plan.new(config.doc, config.rules, f.text("locale"))?
+    times.plan = std.sys.Clock.now()
+    if name == "mask-result" {
+        let paths: Vec<str> = []
+        if first is .Some(path) { paths.push(path.clone()); loop { let .Some(x) = walker.next()? else { break }; paths.push(x) } }
+        return mask_files(p, paths, o, output)?
+    }
+    let done: Linted = lint_files(p, lint, mut walker, first, std.os.cpu_count())?
+    times.search = done.found_at
+    times.lint = std.sys.Clock.now()
+    times.threads = done.threads
+    times.files = done.slots.len()
+    times.bytes = done.bytes
+    let with_all: bool = name != "stylish" && name != "table" && name != "compact" && name != "unix" && name != "github" && name != "pretty-error"
+    let slots: Vec<u64> = done.slots.clone()
+    let list: Vec<Option<slcore.FileResult>> = []
+    let found: Vec<slcore.FileResult> = std.mem.take(mut done.results)
+    for r in move found { list.push(.Some(r)) }
+    for i in 0..slots.len() {
+        if slots[i] != slcore.NONE {
+            let .Some(r) = std.mem.replace(mut list[slots[i]], Option<slcore.FileResult>.None) else { continue }
+            results.push(r)
+        } else if with_all {
+            results.push(slcore.FileResult { path: slcore.to_text(done.path(i)), kind: if done.binary[i] { "binary" } else { "text" }, messages: [], source: .None })
+        }
+    }
+    finish(move results, own, o, output)?
+}
+
+/// Formats the results, and writes them to the file of `--output`.
+priv fn finish(move results: Vec<slcore.FileResult>, own: u64, o: slcore.FormatOptions, output: Option<str>) -> Output needs { std.sys.Fs } fails { slcore.LintError, CliError } {
+    let ok: bool = true
+    for i in own..results.len() { for m in results[i].messages { if m.severity == "error" { ok = false } } }
+    if o.name == "pretty-error" {
+        for r in mut results {
+            if r.messages.len() == 0 { continue }
+            r.source = try { .Some(std.sys.Fs.read(r.path)?) } catch { std.sys.IoError { .. } => Option<Vec<u8>>.None }
+        }
+    }
+    let text: std.bytes.Bytes = slcore.format_results(results, o)?
+    if output is .Some(path) { write_file(path, text)?; return plain(0, "") }
+    Output { status: if ok { 0 } else { 1 }, out: text }
+}
+
+priv fn write_file(path: str, bytes: std.bytes.Bytes) needs { std.sys.Fs } fails { CliError } {
+    std.sys.Fs.write(path, bytes.clone().into_vec()) catch { std.sys.IoError { kind, .. } => fail error(slwalk.errno_text(slwalk.io_code(kind), "open", path)) }
+}
+
+priv fn empty_rules(path: str) -> slcore.FileResult {
+    let text: str = "No rules are configured. secretlint does not detect any secrets. Add rules to \"rules\" in the config file."
+    let url: str = "https://github.com/secretlint/secretlint/blob/master/packages/secretlint/README.md#EMPTY_RULES"
+    slcore.FileResult { path: path.clone(), kind: "text", messages: [slcore.engine_message("EMPTY_RULES", text, url, "warning")], source: .None }
+}
+
+priv fn ignore_rules(cwd: str, file: str) -> Vec<str> needs { std.sys.Fs, std.sys.Stdio } fails { CliError } {
+    if file == "" { return [] }
+    let path: str = slwalk.resolve(cwd, file)
+    let bytes: Vec<u8> = std.sys.Fs.read(path) catch {
+        std.sys.IoError { kind, .. } => {
+            if kind is .NotFound { std.sys.Stdio.eprintln("secretlint: ignore file not found: $path"); return [] }
+            fail error("Failed to read ignore file: $path")
+        },
+    }
+    let out: Vec<str> = []
+    for line in slcore.to_text(bytes).split("\n") { out.push(slcore.to_text(line)) }
+    for i in 0..(out.len() - 1) { if out[i].ends_with("\r") { out[i] = slcore.to_text(out[i][0..(out[i].len() - 1)]) } }
+    out
+}
+
+/// Whether the patterns select something that is ignored or a link, so finding no file is not an error.
+priv fn is_ignored_target(cwd: str, patterns: Vec<str>, no_glob: bool) -> bool needs { std.sys.Fs, std.os.Libc, walk.DarwinBulkSys } fails { slwalk.WalkError } {
+    for p in patterns { if is_in_skipped_directory(p, cwd) { return true } }
+    let w: slwalk.Walker = slwalk.Walker.new(slwalk.WalkOptions { cwd: cwd.clone(), patterns: patterns.clone(), ignore_names: [], ignore_rules: [], no_glob, list_symlinks: true })?
+    w.next()? is .Some(_)
+}
+
+priv fn is_in_skipped_directory(pattern: str, cwd: str) -> bool needs { std.sys.Fs } {
+    let path: str = slwalk.resolve(cwd, pattern.replace("\\", "/"))
+    let rel: str = slwalk.relative(cwd, path)
+    if rel == "" { return false }
+    let names: Vec<str> = []
+    for x in rel.split("/") { names.push(x.clone()) }
+    let skipped: bool = false
+    for n in names { let l: str = n.lower(); if l == ".git" || l == "node_modules" { skipped = true } }
+    if !skipped { return false }
+    if names[0] != ".." {
+        let current: str = cwd.clone()
+        for i in 0..(names.len() - 1) {
+            current = slwalk.join(current, names[i])
+            if !is_present(current) || slwalk.is_symlink(current) { return false }
+        }
+    }
+    is_present(path)
+}
+
+priv fn is_present(path: str) -> bool needs { std.sys.Fs } { try { let _ = std.sys.Fs.lstat(path)?; true } catch { std.sys.IoError { .. } => false } }
+
+/// Lints the files one by one for the format "mask-result", which needs the content of all files.
+priv fn mask_files(p: slcore.Plan, paths: Vec<str>, o: slcore.FormatOptions, output: Option<str>) -> Output needs { std.sys.Fs } fails { slcore.LintError, CliError } {
+    let l: slcore.Linter = slcore.Linter.new(p)
+    let before: Vec<Vec<u8>> = []
+    if output is .Some(_) { for path in paths { before.push(read_file(path, "open")?) } }
+    let results: Vec<slcore.FileResult> = []
+    let ok: bool = true
+    for path in paths {
+        let content: Vec<u8> = read_file(path, "open")?
+        let binary: bool = slcore.is_binary(content)
+        l.lint(p, content, path, binary, .None)?
+        let messages: Vec<slcore.OutMessage> = slcore.out_messages(p, l.messages, false)
+        for m in messages { if m.severity == "error" { ok = false } }
+        results.push(slcore.FileResult { path: path.clone(), kind: if binary { "binary" } else { "text" }, messages, source: .Some(content) })
+    }
+    let text: std.bytes.Bytes = slcore.format_results(results, o)?
+    let .Some(target) = output else { return Output { status: if ok { 0 } else { 1 }, out: text } }
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for i in 0..paths.len() {
+        let now: Vec<u8> = read_file(paths[i], "open")?
+        if !std.bytes.eq(now, before[i]) { fail error("--format=mask-result: The file was changed during the lint, and nothing is written: ${paths[i]}") }
+        out.push_bytes(slcore.apply_mask(before[i], slcore.ranges_of(results[i].messages)))
+    }
+    write_file(target, out)?
+    plain(0, "")
+}
+
+priv fn ms(a: u64, b: u64) -> str { if b < a { "-" } else { "${(b - a) / 1000000}.${(b - a) / 100000 % 10} ms" } }
+
+/// The summary of `--profile`. It has the same parts as the one of secretlint, but in its own format.
+fn profile_text(t: Times, now: u64) -> str {
+    "Files     ${t.files}\nRead      ${t.bytes} bytes (main thread)\nThreads   ${t.threads}\n\nConfig    ${ms(t.start, t.config)}\nPlan      ${ms(t.config, t.plan)}\nSearch    ${ms(t.plan, t.search)}\nLint      ${ms(t.search, t.lint)}\nOutput    ${ms(t.lint, now)}\nTotal     ${ms(t.start, now)}"
+}

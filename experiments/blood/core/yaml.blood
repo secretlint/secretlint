@@ -1,0 +1,1165 @@
+/// YAML, as js-yaml 5 reads it with the core schema, merge keys, and timestamps.
+/// The source is read into a flat list of events first, and then the events into a document.
+namespace slcore
+
+priv const DOCUMENT: u8 = 1
+priv const SEQUENCE: u8 = 2
+priv const MAPPING: u8 = 3
+priv const SCALAR: u8 = 4
+priv const ALIAS: u8 = 5
+priv const POP: u8 = 6
+
+priv const PLAIN: u8 = 1
+priv const SINGLE: u8 = 2
+priv const DOUBLE: u8 = 3
+priv const LITERAL: u8 = 4
+priv const FOLDED: u8 = 5
+
+priv const CLIP: u8 = 1
+priv const STRIP: u8 = 2
+priv const KEEP: u8 = 3
+
+priv const FLOW_IN: u8 = 1
+priv const FLOW_OUT: u8 = 2
+priv const BLOCK_IN: u8 = 3
+priv const BLOCK_OUT: u8 = 4
+
+@derive(Copy)
+priv struct Props { anchor: u64, anchor_end: u64, tag: u64, tag_end: u64 }
+
+@derive(Copy)
+priv struct Event { kind: u8, style: u8, chomping: u8, fast: bool, start: u64, value: u64, value_end: u64, indent: i64, props: Props, handles: u64 }
+
+@derive(Copy)
+priv struct Mark { at: u64, line: u64, line_start: u64, line_indent: i64, first_tab: u64, events: u64 }
+
+priv struct Yaml {
+    at: u64, line: u64, line_start: u64, line_indent: i64, first_tab: u64, depth: u64,
+    events: Vec<Event>, has_version: bool,
+    /// The tag handles of the documents: the handle and its prefix. The first list is empty.
+    handles: Vec<Vec<(str, str)>>,
+}
+
+priv fn no_props() -> Props { Props { anchor: NONE, anchor_end: NONE, tag: NONE, tag_end: NONE } }
+priv fn Props.is_any(p: Props) -> bool { p.anchor != NONE || p.tag != NONE }
+
+priv fn ev(kind: u8, start: u64, props: Props) -> Event {
+    Event { kind, style: PLAIN, chomping: CLIP, fast: false, start, value: NONE, value_end: NONE, indent: -1, props, handles: 0 }
+}
+
+@inline
+priv fn c(h: [u8], at: u64) -> u8 { if at < h.len() { h[at] } else { 0 } }
+priv fn is_eol(b: u8) -> bool { b == '\n' || b == '\r' }
+priv fn is_white(b: u8) -> bool { b == ' ' || b == '\t' }
+priv fn is_ws(b: u8) -> bool { is_white(b) || is_eol(b) }
+priv fn is_ws_end(b: u8) -> bool { b == 0 || is_ws(b) }
+priv fn is_flow(b: u8) -> bool { b == ',' || b == '[' || b == ']' || b == '{' || b == '}' }
+
+// ---- errors ----
+
+priv fn yaml_error(h: [u8], at: u64, message: str) -> DocError {
+    let units: Vec<u32> = []
+    let position: u64 = 0
+    let i: u64 = 0
+    while i < h.len() {
+        if i == at { position = units.len() }
+        let cp: u32 = decode_at(h, i)
+        if cp > 0xffff { units.push(0xd800 + ((cp - 0x10000) >> 10)); units.push(0xdc00 + ((cp - 0x10000) & 0x3ff)) } else { units.push(cp) }
+        i += seq_len(h[i])
+    }
+    if at >= h.len() { position = units.len() }
+    let line: u64 = 0
+    let line_start: u64 = 0
+    i = 0
+    while i < position {
+        if units[i] == '\n' { line += 1; line_start = i + 1 }
+        else if units[i] == '\r' { line += 1; if i + 1 < units.len() && units[i + 1] == '\n' { i += 1 }; line_start = i + 1 }
+        i += 1
+    }
+    let column: i64 = position.to_i64() - line_start.to_i64() + 1
+    let where_: str = "$message (${line + 1}:$column)"
+    let text: str = if units.len() > 0 { snippet(units, position, line) } else { "" }
+    DocError { message: if text == "" { where_ } else { "$where_\n\n$text" }, at }
+}
+
+priv fn snippet_line(units: Vec<u32>, start: i64, end: i64, position: i64, max: i64, mut out: std.bytes.Bytes) -> i64 {
+    let half: i64 = max / 2 - 1
+    let head: bool = position - start > half
+    let from: i64 = if head { position - half + 5 } else { start }
+    let tail: bool = end - position > half
+    let to: i64 = if tail { position + half - 4 } else { end }
+    if head { out.push_str(" ... ") }
+    let i: i64 = from
+    while i < to {
+        let u: u32 = units[i.to_u64()]
+        i += 1
+        if u == '\t' { out.push_str("→"); continue }
+        if u >= 0xd800 && u < 0xdc00 && i < to { push_cp(mut out, 0x10000 + ((u - 0xd800) << 10) + (units[i.to_u64()] - 0xdc00)); i += 1; continue }
+        push_cp(mut out, if u >= 0xd800 && u < 0xe000 { 0xfffd } else { u })
+    }
+    if tail { out.push_str(" ...") }
+    out.push_byte('\n')
+    position - from + if head { 5 } else { 0 }
+}
+
+priv fn snippet(units: Vec<u32>, position: u64, line: u64) -> str {
+    let starts: Vec<i64> = [0]
+    let ends: Vec<i64> = []
+    let found: u64 = NONE
+    let i: u64 = 0
+    while i < units.len() {
+        let u: u32 = units[i]
+        if u == '\n' || u == '\r' || u == 0 {
+            let len: u64 = if u == '\r' && i + 1 < units.len() && units[i + 1] == '\n' { 2 } else { 1 }
+            ends.push(i.to_i64())
+            starts.push((i + len).to_i64())
+            if position <= i && found == NONE { found = starts.len() - 2 }
+            i += len
+        } else { i += 1 }
+    }
+    // the source ends with a NUL in js-yaml's parser, but not in its errors
+    if found == NONE { found = starts.len() - 1 }
+    let last: u64 = if line + 2 < ends.len() { line + 2 } else { ends.len() }
+    let width: u64 = "$last".len()
+    let max: i64 = 79 - (width.to_i64() + 4)
+    let found_end: i64 = if found < ends.len() { ends[found] } else { units.len().to_i64() }
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let at: i64 = position.to_i64()
+    let k: u64 = if found > 3 { found - 3 } else { 0 }
+    while k < found { number_line(mut out, line + 1 - (found - k), width); let _ = snippet_line(units, starts[k], ends[k], at - (starts[found] - starts[k]), max, mut out); k += 1 }
+    number_line(mut out, line + 1, width)
+    let mark: i64 = snippet_line(units, starts[found], found_end, at, max, mut out)
+    for _i in 0..(width.to_i64() + 4 + mark).to_u64() { out.push_byte('-') }
+    out.push_str("^\n")
+    for n in 1..3 {
+        if found + n >= ends.len() { break }
+        number_line(mut out, line + n + 1, width)
+        let _ = snippet_line(units, starts[found + n], ends[found + n], at - (starts[found] - starts[found + n]), max, mut out)
+    }
+    to_text(out.view_of()[0..(out.len() - 1)])
+}
+
+priv fn number_line(mut out: std.bytes.Bytes, n: u64, width: u64) {
+    let shown: str = "$n"
+    out.push_byte(' ')
+    for _i in shown.len()..width { out.push_byte(' ') }
+    out.push_str(shown)
+    out.push_str(" | ")
+}
+
+priv fn Yaml.err(y: Yaml, h: [u8], message: str) -> DocError { yaml_error(h, y.at, message) }
+
+// ---- events ----
+
+priv fn Yaml.mark(y: Yaml) -> Mark { Mark { at: y.at, line: y.line, line_start: y.line_start, line_indent: y.line_indent, first_tab: y.first_tab, events: y.events.len() } }
+
+priv fn Yaml.restore(mut y: Yaml, m: Mark) {
+    y.at = m.at
+    y.line = m.line
+    y.line_start = m.line_start
+    y.line_indent = m.line_indent
+    y.first_tab = m.first_tab
+    y.events.truncate(m.events)
+}
+
+/// Puts a mapping before the events from `at`.
+priv fn Yaml.insert_mapping(mut y: Yaml, at: u64, start: u64, props: Props) {
+    y.events.push(ev(MAPPING, start, props))
+    let i: u64 = y.events.len() - 1
+    while i > at { let x: Event = y.events[i - 1]; y.events[i - 1] = y.events[i]; y.events[i] = x; i -= 1 }
+}
+
+priv fn Yaml.add_empty(mut y: Yaml) { y.events.push(ev(SCALAR, NONE, no_props())) }
+priv fn Yaml.add_pop(mut y: Yaml) { y.events.push(ev(POP, NONE, no_props())) }
+
+priv fn Yaml.add_scalar(mut y: Yaml, from: u64, to: u64, props: Props, style: u8, fast: bool) {
+    let e: Event = ev(SCALAR, from, props)
+    e.value = from
+    e.value_end = to
+    e.style = style
+    e.fast = fast
+    y.events.push(e)
+}
+
+// ---- spaces ----
+
+priv fn line_break(h: [u8], mut y: Yaml) {
+    if c(h, y.at) == '\n' { y.at += 1 } else { y.at += 1; if c(h, y.at) == '\n' { y.at += 1 } }
+    y.line += 1
+    y.line_start = y.at
+    y.line_indent = 0
+    y.first_tab = NONE
+}
+
+priv fn skip_space_y(h: [u8], mut y: Yaml, comments: bool) -> u64 {
+    let breaks: u64 = 0
+    let separated: bool = y.at == y.line_start || is_ws(c(h, y.at - 1))
+    while c(h, y.at) != 0 {
+        while is_white(c(h, y.at)) {
+            separated = true
+            if h[y.at] == '\t' && y.first_tab == NONE { y.first_tab = y.at }
+            y.at += 1
+        }
+        if comments && separated && c(h, y.at) == '#' { skip_line(h, mut y) }
+        if !is_eol(c(h, y.at)) { break }
+        line_break(h, mut y)
+        breaks += 1
+        separated = true
+        while c(h, y.at) == ' ' { y.line_indent += 1; y.at += 1 }
+    }
+    breaks
+}
+
+priv fn skip_line(h: [u8], mut y: Yaml) { while c(h, y.at) != 0 && !is_eol(h[y.at]) { y.at += 1 } }
+
+priv fn is_separator(h: [u8], at: u64) -> bool {
+    let b: u8 = c(h, at)
+    (b == '-' || b == '.') && c(h, at + 1) == b && c(h, at + 2) == b && is_ws_end(c(h, at + 3))
+}
+
+priv fn is_bom(h: [u8], at: u64) -> bool { has_at(h, at, b"\xef\xbb\xbf") }
+
+priv fn skip_bom(h: [u8], mut y: Yaml) { if y.at == y.line_start && is_bom(h, y.at) { y.at += 3; y.line_start = y.at } }
+
+priv fn is_boundary(h: [u8], mut y: Yaml) -> bool {
+    if y.at != y.line_start { return false }
+    if is_separator(h, y.at) { return true }
+    if !is_bom(h, y.at) { return false }
+    let m: Mark = y.mark()
+    skip_bom(h, mut y)
+    let _ = skip_space_y(h, mut y, true)
+    let result: bool = y.at == y.line_start && (c(h, y.at) == '%' || (c(h, y.at) == '-' && is_separator(h, y.at)))
+    y.restore(m)
+    result
+}
+
+priv fn check_printable(h: [u8], mut y: Yaml, from: u64, to: u64) fails { DocError } {
+    let i: u64 = from
+    while i < to {
+        let cp: u32 = decode_at(h, i)
+        if cp < 9 || cp == 11 || cp == 12 || (cp > 13 && cp < 32) || (cp >= 0x7f && cp <= 0x9f && cp != 0x85) || cp == 0xfffe || cp == 0xffff {
+            y.at = i
+            fail y.err(h, "the stream contains non-printable characters")
+        }
+        i += seq_len(h[i])
+    }
+}
+
+// ---- properties ----
+
+priv fn is_tag_char(h: [u8], at: u64, uri: bool) -> u64 {
+    let b: u8 = h[at]
+    if b == '%' { return if at + 2 < h.len() && hex_value(h[at + 1]) < 16 && hex_value(h[at + 2]) < 16 { 3 } else { 0 } }
+    if is_alpha(b) || is_digit(b) || b == '$' { return 1 }
+    for x in b"-#;/?:@&=+.~*'()_" { if x == b { return 1 } }
+    if uri { for x in b",![]" { if x == b { return 1 } } }
+    0
+}
+
+priv fn is_tag_text(t: [u8], uri: bool) -> bool {
+    let i: u64 = 0
+    while i < t.len() { let n: u64 = is_tag_char(t, i, uri); if n == 0 { return false }; i += n }
+    true
+}
+
+priv fn is_tag_handle(t: [u8]) -> bool {
+    if std.bytes.eq(t, b"!") || std.bytes.eq(t, b"!!") { return true }
+    if t.len() < 3 || t[0] != '!' || t[t.len() - 1] != '!' { return false }
+    for b in t[1..(t.len() - 1)] { if !is_alpha(b) && !is_digit(b) && b != '-' { return false } }
+    true
+}
+
+priv fn Yaml.has_handle(y: Yaml, name: str) -> bool {
+    for x in y.handles[y.handles.len() - 1] { if x.0 == name { return true } }
+    false
+}
+
+priv fn read_tag(h: [u8], mut y: Yaml, mut p: Props, in_flow: bool) -> bool fails { DocError } {
+    if c(h, y.at) != '!' { return false }
+    if p.tag != NONE { fail y.err(h, "duplication of a tag property") }
+    let start: u64 = y.at
+    let verbatim: bool = false
+    let named: bool = false
+    let handle: str = "!"
+    y.at += 1
+    if c(h, y.at) == '<' { verbatim = true; y.at += 1 }
+    else if c(h, y.at) == '!' { named = true; handle = "!!"; y.at += 1 }
+    let from: u64 = y.at
+    let to: u64 = 0
+    if verbatim {
+        while c(h, y.at) != 0 && h[y.at] != '>' { y.at += 1 }
+        if c(h, y.at) != '>' { fail y.err(h, "unexpected end of the stream within a verbatim tag") }
+        to = y.at
+        y.at += 1
+    } else {
+        loop {
+            let b: u8 = c(h, y.at)
+            if b == 0 || is_ws(b) || (in_flow && is_flow(b)) { break }
+            if b == '!' {
+                if named { fail y.err(h, "tag suffix cannot contain exclamation marks") }
+                handle = to_text(h[(from - 1)..(y.at + 1)])
+                if !is_tag_handle(handle) { fail y.err(h, "named tag handle cannot contain such characters") }
+                named = true
+                from = y.at + 1
+            }
+            y.at += 1
+        }
+        to = y.at
+        for b in h[from..to] { if is_flow(b) { fail y.err(h, "tag suffix cannot contain flow indicator characters") } }
+    }
+    let name: str = to_text(h[from..to])
+    if name != "" && !is_tag_text(name, verbatim) { fail y.err(h, "tag name cannot contain such characters: $name") }
+    if !verbatim && handle != "!" && handle != "!!" && !y.has_handle(handle) { fail y.err(h, "undeclared tag handle \"$handle\"") }
+    p.tag = start
+    p.tag_end = y.at
+    true
+}
+
+priv fn read_name(h: [u8], mut y: Yaml, message: str) -> u64 fails { DocError } {
+    y.at += 1
+    let start: u64 = y.at
+    while !is_ws_end(c(h, y.at)) && !is_flow(h[y.at]) { y.at += 1 }
+    if y.at == start { fail y.err(h, message) }
+    start
+}
+
+priv fn read_anchor(h: [u8], mut y: Yaml, mut p: Props) -> bool fails { DocError } {
+    if c(h, y.at) != '&' { return false }
+    if p.anchor != NONE { fail y.err(h, "duplication of an anchor property") }
+    p.anchor = read_name(h, mut y, "name of an anchor node must contain at least one character")?
+    p.anchor_end = y.at
+    true
+}
+
+priv fn read_alias(h: [u8], mut y: Yaml, p: Props) -> bool fails { DocError } {
+    if c(h, y.at) != '*' { return false }
+    if p.is_any() { fail y.err(h, "alias node should not have any properties") }
+    let start: u64 = read_name(h, mut y, "name of an alias node must contain at least one character")?
+    let props: Props = no_props()
+    props.anchor = start
+    props.anchor_end = y.at
+    y.events.push(ev(ALIAS, start, props))
+    true
+}
+
+// ---- scalars ----
+
+priv fn flow_break(h: [u8], mut y: Yaml, indent: i64) fails { DocError } {
+    let _ = skip_space_y(h, mut y, false)
+    if y.line_indent < indent { fail y.err(h, "deficient indentation") }
+}
+
+priv fn is_simple_escape(b: u8) -> bool {
+    for x in b"0abt\tnvfre \"/\\N_LP" { if x == b { return true } }
+    false
+}
+
+priv fn read_quoted(h: [u8], mut y: Yaml, indent: i64, p: Props, quote: u8) -> bool fails { DocError } {
+    if c(h, y.at) != quote { return false }
+    let name: str = if quote == '"' { "double" } else { "single" }
+    let style: u8 = if quote == '"' { DOUBLE } else { SINGLE }
+    y.at += 1
+    let start: u64 = y.at
+    let simple: bool = true
+    while c(h, y.at) != 0 {
+        let b: u8 = h[y.at]
+        if b == quote {
+            if quote == '\'' && c(h, y.at + 1) == '\'' { simple = false; y.at += 2; continue }
+            let end: u64 = y.at
+            y.at += 1
+            y.add_scalar(start, end, p, style, simple)
+            return true
+        }
+        if b == '\\' && quote == '"' {
+            simple = false
+            let escape: u64 = y.at
+            y.at += 1
+            let e: u8 = c(h, y.at)
+            if is_eol(e) { flow_break(h, mut y, indent)? }
+            else if is_simple_escape(e) && e != 0 { y.at += 1 }
+            else {
+                let count: u64 = if e == 'x' { 2 } else if e == 'u' { 4 } else if e == 'U' { 8 } else { 0 }
+                if count == 0 { fail y.err(h, "unknown escape sequence") }
+                let cp: u64 = 0
+                for _i in 0..count {
+                    y.at += 1
+                    let v: u32 = hex_value(c(h, y.at))
+                    if v > 15 { fail y.err(h, "expected hexadecimal character") }
+                    cp = cp * 16 + v.to_u64()
+                }
+                if cp > 0x10ffff { y.at = escape; fail y.err(h, "expected a valid Unicode code point") }
+                y.at += 1
+            }
+        } else if is_eol(b) { simple = false; flow_break(h, mut y, indent)? }
+        else if y.at == y.line_start && is_separator(h, y.at) { fail y.err(h, "unexpected end of the document within a $name quoted scalar") }
+        else if b != '\t' && b < 32 { fail y.err(h, "expected valid JSON character") }
+        else { y.at += 1 }
+    }
+    fail y.err(h, "unexpected end of the stream within a $name quoted scalar")
+}
+
+priv fn read_block_scalar(h: [u8], mut y: Yaml, parent: i64, p: Props) -> bool fails { DocError } {
+    let kind: u8 = c(h, y.at)
+    if kind != '|' && kind != '>' { return false }
+    let chomping: u8 = CLIP
+    let indent: i64 = -1
+    let detected: bool = false
+    y.at += 1
+    loop {
+        let b: u8 = c(h, y.at)
+        if b == '+' || b == '-' {
+            if chomping != CLIP { fail y.err(h, "repeat of a chomping mode identifier") }
+            chomping = if b == '+' { KEEP } else { STRIP }
+        } else if is_digit(b) {
+            if b == '0' { fail y.err(h, "bad explicit indentation width of a block scalar; it cannot be less than one") }
+            if detected { fail y.err(h, "repeat of an indentation width identifier") }
+            indent = parent + (b - '0').to_i64() - 1
+            detected = true
+        } else { break }
+        y.at += 1
+    }
+    let had_white: bool = is_white(c(h, y.at))
+    while is_white(c(h, y.at)) { y.at += 1 }
+    if had_white && c(h, y.at) == '#' { skip_line(h, mut y) }
+    if is_eol(c(h, y.at)) { line_break(h, mut y) } else if c(h, y.at) != 0 { fail y.err(h, "a line break is expected") }
+    let content: i64 = if detected { indent } else { -1 }
+    let max_leading: i64 = 0
+    let start: u64 = y.at
+    let end: u64 = y.at
+    while c(h, y.at) != 0 {
+        let line: u64 = y.at
+        let column: i64 = 0
+        while c(h, line + column.to_u64()) == ' ' { column += 1 }
+        let at: u64 = line + column.to_u64()
+        let first: u8 = c(h, at)
+        if first == 0 {
+            if content >= 0 { if column > content { end = at } } else if column > 0 { end = at }
+            break
+        }
+        if is_boundary(h, mut y) { break }
+        if !detected && content == -1 {
+            if is_eol(first) { if column > max_leading { max_leading = column } }
+            else {
+                if first == '\t' && column < parent { y.at = at; fail y.err(h, "tab characters must not be used in indentation") }
+                if column >= parent && column < max_leading { y.at = at; fail y.err(h, "bad indentation of a mapping entry") }
+            }
+        }
+        if content == -1 && !is_eol(first) && column < parent { y.line_indent = column; y.at = at; break }
+        if !detected && !is_eol(first) && content == -1 { content = column }
+        let required: i64 = if content == -1 { parent + 1 } else { content }
+        if !is_eol(first) && column < required { y.line_indent = column; y.at = at; break }
+        skip_line(h, mut y)
+        end = y.at
+        if is_eol(c(h, y.at)) { line_break(h, mut y); end = y.at }
+    }
+    check_printable(h, mut y, start, end)?
+    y.add_scalar(start, end, p, if kind == '|' { LITERAL } else { FOLDED }, false)
+    let last: u64 = y.events.len() - 1
+    y.events[last].chomping = chomping
+    y.events[last].indent = content
+    true
+}
+
+priv fn read_plain(h: [u8], mut y: Yaml, indent: i64, context: u8, p: Props) -> bool fails { DocError } {
+    let b: u8 = c(h, y.at)
+    let in_flow: bool = context == FLOW_IN
+    if is_ws_end(b) || is_flow(b) { return false }
+    for x in b"#&*!|>'\"%@`" { if x == b { return false } }
+    if b == '?' || b == '-' { let n: u8 = c(h, y.at + 1); if is_ws_end(n) || (in_flow && is_flow(n)) { return false } }
+    let start: u64 = y.at
+    let end: u64 = y.at
+    let multiline: bool = false
+    while c(h, y.at) != 0 {
+        if is_boundary(h, mut y) { break }
+        b = h[y.at]
+        if b == ':' { let n: u8 = c(h, y.at + 1); if is_ws_end(n) || (in_flow && is_flow(n)) { break } }
+        else if b == '#' { if y.at > 0 && is_ws(h[y.at - 1]) { break } }
+        else if in_flow && is_flow(b) { break }
+        else if is_eol(b) {
+            let m: Mark = y.mark()
+            let _ = skip_space_y(h, mut y, false)
+            if y.line_indent >= indent { multiline = true; continue }
+            y.at = m.at
+            y.line = m.line
+            y.line_start = m.line_start
+            y.line_indent = m.line_indent
+            break
+        }
+        if !is_white(b) { end = y.at + 1 }
+        y.at += 1
+    }
+    if end == start { return false }
+    check_printable(h, mut y, start, end)?
+    y.add_scalar(start, end, p, PLAIN, !multiline)
+    true
+}
+
+// ---- collections ----
+
+priv fn flow_space(h: [u8], mut y: Yaml, indent: i64) fails { DocError } {
+    let line: u64 = y.line
+    let _ = skip_space_y(h, mut y, true)
+    if (y.line > line && y.line_indent < indent) || (y.first_tab != NONE && y.line_indent < indent) { fail y.err(h, "deficient indentation") }
+}
+
+priv fn read_flow(h: [u8], mut y: Yaml, indent: i64, p: Props) -> bool fails { DocError } {
+    let open: u8 = c(h, y.at)
+    if open != '[' && open != '{' { return false }
+    let is_mapping: bool = open == '{'
+    let close: u8 = if is_mapping { '}' } else { ']' }
+    y.events.push(ev(if is_mapping { MAPPING } else { SEQUENCE }, y.at, p))
+    y.at += 1
+    let next: bool = true
+    while c(h, y.at) != 0 {
+        flow_space(h, mut y, indent)?
+        let b: u8 = c(h, y.at)
+        if b == close { y.at += 1; y.add_pop(); return true }
+        if !next { fail y.err(h, "missed comma between flow collection entries") }
+        if b == ',' { fail y.err(h, "expected the node content, but found ','") }
+        let pair: bool = false
+        let explicit: bool = false
+        if b == '?' && is_ws(c(h, y.at + 1)) { pair = true; explicit = true; y.at += 1; flow_space(h, mut y, indent)? }
+        let line: u64 = y.line
+        let entry: Mark = y.mark()
+        let has_key: bool = parse_node(h, mut y, indent, FLOW_IN, false, true, true)?
+        flow_space(h, mut y, indent)?
+        if (is_mapping || explicit || y.line == line) && c(h, y.at) == ':' {
+            pair = true
+            y.at += 1
+            flow_space(h, mut y, indent)?
+            if !is_mapping { y.insert_mapping(entry.events, entry.at, no_props()) }
+            if !has_key { y.add_empty() }
+            if !parse_node(h, mut y, indent, FLOW_IN, false, true, true)? { y.add_empty() }
+            flow_space(h, mut y, indent)?
+            if !is_mapping { y.add_pop() }
+        } else if is_mapping && pair { if !has_key { y.add_empty() }; y.add_empty() }
+        else if is_mapping { y.add_empty() }
+        else if pair {
+            y.insert_mapping(entry.events, entry.at, no_props())
+            if !has_key { y.add_empty() }
+            y.add_empty()
+            y.add_pop()
+        }
+        next = c(h, y.at) == ','
+        if next { y.at += 1 }
+    }
+    fail y.err(h, "unexpected end of the stream within a flow collection")
+}
+
+priv fn is_dash(h: [u8], at: u64) -> bool { c(h, at) == '-' && is_ws_end(c(h, at + 1)) }
+
+priv fn read_sequence(h: [u8], mut y: Yaml, indent: i64, p: Props) -> bool fails { DocError } {
+    if y.first_tab != NONE || !is_dash(h, y.at) { return false }
+    y.events.push(ev(SEQUENCE, y.at, p))
+    while is_dash(h, y.at) {
+        if y.first_tab != NONE { y.at = y.first_tab; fail y.err(h, "tab characters must not be used in indentation") }
+        let line: u64 = y.line
+        y.at += 1
+        let had_break: bool = skip_space_y(h, mut y, true) > 0
+        if y.first_tab != NONE && is_dash(h, y.at) { fail y.err(h, "bad indentation of a sequence entry") }
+        if had_break && y.line_indent <= indent { y.add_empty() } else { let _ = parse_node(h, mut y, indent, BLOCK_IN, false, true, true)? }
+        let _ = skip_space_y(h, mut y, true)
+        if y.line_indent < indent || y.at >= h.len() { break }
+        if y.line_indent > indent { fail y.err(h, "bad indentation of a sequence entry") }
+        if y.line == line && is_dash(h, y.at) { fail y.err(h, "bad indentation of a sequence entry") }
+    }
+    y.add_pop()
+    true
+}
+
+priv fn read_mapping(h: [u8], mut y: Yaml, indent: i64, flow_indent: i64, p: Props) -> bool fails { DocError } {
+    let at_key: bool = false
+    let detected: bool = false
+    let opened: bool = false
+    let pending: bool = false
+    if y.first_tab != NONE { return false }
+    let b: u8 = c(h, y.at)
+    while b != 0 {
+        if !at_key && y.first_tab != NONE { y.at = y.first_tab; fail y.err(h, "tab characters must not be used in indentation") }
+        let line: u64 = y.line
+        if (b == '?' || b == ':') && is_ws_end(c(h, y.at + 1)) {
+            if !opened { y.events.push(ev(MAPPING, y.at, p)); opened = true }
+            if b == '?' {
+                if at_key { y.add_empty() }
+                detected = true
+                at_key = true
+            } else if at_key { at_key = false }
+            else { y.add_empty(); detected = true }
+            y.at += 1
+            pending = true
+        } else {
+            if at_key { y.add_empty(); at_key = false }
+            let before: Mark = y.mark()
+            if !parse_node(h, mut y, flow_indent, FLOW_OUT, false, true, true)? { break }
+            let is_key: bool = false
+            if y.line == line {
+                while is_white(c(h, y.at)) { y.at += 1 }
+                if c(h, y.at) == ':' {
+                    y.at += 1
+                    if !is_ws_end(c(h, y.at)) { fail y.err(h, "a whitespace character is expected after the key-value separator within a block mapping") }
+                    if !opened { y.insert_mapping(before.events, before.at, p); opened = true }
+                    detected = true
+                    at_key = false
+                    pending = false
+                    is_key = true
+                } else if detected { fail y.err(h, "expected ':' after a mapping key") }
+            } else if detected { fail y.err(h, "can not read a block mapping entry; a multiline key may not be an implicit key") }
+            if !is_key {
+                if p.is_any() { y.restore(before); return false }
+                return true
+            }
+        }
+        if parse_node(h, mut y, indent, BLOCK_OUT, true, pending, true)? { pending = false }
+        if !at_key && pending { y.add_empty(); pending = false }
+        let _ = skip_space_y(h, mut y, true)
+        b = c(h, y.at)
+        if (y.line == line || y.line_indent > indent) && b != 0 { fail y.err(h, "bad indentation of a mapping entry") }
+        if y.line_indent < indent { break }
+    }
+    if !detected { return false }
+    if at_key { y.add_empty() }
+    if opened { y.add_pop() }
+    true
+}
+
+priv fn indent_status(y: Yaml, parent: i64) -> i64 { if y.line_indent > parent { 1 } else if y.line_indent == parent { 0 } else { -1 } }
+
+priv fn Yaml.is_mapping_at(y: Yaml, at: u64) -> bool { at < y.events.len() && y.events[at].kind == MAPPING }
+
+priv fn parse_node(h: [u8], mut y: Yaml, parent: i64, context: u8, seek: bool, compact: bool, property_mapping: bool) -> bool fails { DocError } {
+    if y.depth >= 100 { fail y.err(h, "nesting exceeded maxDepth (100)") }
+    y.depth += 1
+    let status: i64 = 1
+    let new_line: bool = false
+    let has_content: bool = false
+    let property: Option<Mark> = .None
+    let p: Props = no_props()
+    let block: bool = context == BLOCK_OUT || context == BLOCK_IN
+    let collections: bool = block
+    if seek && skip_space_y(h, mut y, true) > 0 { new_line = true; status = indent_status(y, parent) }
+    if status == 1 {
+        loop {
+            let b: u8 = c(h, y.at)
+            if b != '!' && b != '&' { break }
+            if new_line && status != 1 { break }
+            if new_line && block && p.is_any() {
+                let m: Mark = y.mark()
+                if read_mapping(h, mut y, (y.at - y.line_start).to_i64(), parent + 1, p)? && y.is_mapping_at(m.events) { y.depth -= 1; return true }
+                y.restore(m)
+            }
+            if new_line && ((b == '!' && p.tag != NONE) || (b == '&' && p.anchor != NONE)) { break }
+            let m: Mark = y.mark()
+            if !read_tag(h, mut y, mut p, context == FLOW_IN)? && !read_anchor(h, mut y, mut p)? { break }
+            if property is .None { property = .Some(m) }
+            if skip_space_y(h, mut y, true) > 0 { new_line = true; collections = block; status = indent_status(y, parent) } else { collections = false }
+        }
+    }
+    if collections { collections = new_line || compact }
+    if status == 1 || context == BLOCK_OUT {
+        let flow_indent: i64 = if block { parent + 1 } else { parent }
+        let block_indent: i64 = (y.at - y.line_start).to_i64()
+        if status == 1 {
+            if (collections && (read_sequence(h, mut y, block_indent, p)? || read_mapping(h, mut y, block_indent, flow_indent, p)?)) || read_flow(h, mut y, flow_indent, p)? { has_content = true }
+            else {
+                let b: u8 = c(h, y.at)
+                if property is .Some(start) {
+                    if property_mapping && block && !collections && b != '|' && b != '>' {
+                        let m: Mark = y.mark()
+                        // the events after the start of the properties are put back when it is no mapping
+                        let kept: Vec<Event> = []
+                        for i in start.events..y.events.len() { kept.push(y.events[i]) }
+                        y.restore(start)
+                        if read_mapping(h, mut y, (start.at - start.line_start).to_i64(), flow_indent, no_props())? && y.is_mapping_at(m.events) { has_content = true }
+                        else { y.events.truncate(start.events); for e in kept { y.events.push(e) }; y.restore(m) }
+                    }
+                }
+                if !has_content && ((block && read_block_scalar(h, mut y, flow_indent, p)?) || read_quoted(h, mut y, flow_indent, p, '\'')?
+                    || read_quoted(h, mut y, flow_indent, p, '"')? || read_alias(h, mut y, p)? || read_plain(h, mut y, flow_indent, context, p)?) { has_content = true }
+            }
+        } else if status == 0 { has_content = collections && read_sequence(h, mut y, block_indent, p)? }
+    }
+    if !has_content && (p.is_any() || block) { y.events.push(ev(SCALAR, NONE, p)); has_content = true }
+    y.depth -= 1
+    has_content || p.is_any()
+}
+
+// ---- documents ----
+
+priv fn read_directive(h: [u8], mut y: Yaml) -> bool fails { DocError } {
+    if y.line_indent > 0 || c(h, y.at) != '%' { return false }
+    y.at += 1
+    let start: u64 = y.at
+    while !is_ws_end(c(h, y.at)) { y.at += 1 }
+    let name: str = to_text(h[start..y.at])
+    let args: Vec<str> = []
+    if name == "" { fail y.err(h, "directive name must not be less than one character in length") }
+    while c(h, y.at) != 0 && !is_eol(h[y.at]) {
+        while is_white(c(h, y.at)) { y.at += 1 }
+        let b: u8 = c(h, y.at)
+        if b == '#' || is_eol(b) || b == 0 { break }
+        let from: u64 = y.at
+        while !is_ws_end(c(h, y.at)) { y.at += 1 }
+        args.push(to_text(h[from..y.at]))
+    }
+    if is_eol(c(h, y.at)) { line_break(h, mut y) }
+    if name == "YAML" {
+        if y.has_version { fail y.err(h, "duplication of %YAML directive") }
+        if args.len() != 1 { fail y.err(h, "YAML directive accepts exactly one argument") }
+        let v: [u8] = args[0]
+        let i: u64 = 0
+        while i < v.len() && is_digit(v[i]) { i += 1 }
+        let k: u64 = i + 1
+        while k < v.len() && is_digit(v[k]) { k += 1 }
+        if i == 0 || i >= v.len() || v[i] != '.' || k != v.len() || k == i + 1 { fail y.err(h, "ill-formed argument of the YAML directive") }
+        if parse_decimal(v[0..i]) != 1.0 { fail y.err(h, "unacceptable YAML version of the document") }
+        y.has_version = true
+    } else if name == "TAG" {
+        if args.len() != 2 { fail y.err(h, "TAG directive accepts exactly two arguments") }
+        let handle: str = args[0]
+        if !is_tag_handle(handle) { fail y.err(h, "ill-formed tag handle (first argument) of the TAG directive") }
+        if y.has_handle(handle) { fail y.err(h, "there is a previously declared suffix for \"$handle\" tag handle") }
+        let x: [u8] = args[1]
+        let n: u64 = if x[0] == '!' { 1 } else { is_tag_char(x, 0, false) }
+        if n == 0 || !is_tag_text(x[n..], true) { fail y.err(h, "ill-formed tag prefix (second argument) of the TAG directive") }
+        let last: u64 = y.handles.len() - 1
+        y.handles[last].push((handle.clone(), args[1].clone()))
+    }
+    true
+}
+
+priv fn read_document(h: [u8], mut y: Yaml) fails { DocError } {
+    y.has_version = false
+    y.handles.push([])
+    let directives: bool = false
+    let _ = skip_space_y(h, mut y, true)
+    while read_directive(h, mut y)? { directives = true; let _ = skip_space_y(h, mut y, true) }
+    let explicit: bool = false
+    let compact: bool = true
+    if y.line_indent == 0 && c(h, y.at) == '-' && is_separator(h, y.at) {
+        explicit = true
+        let line: u64 = y.line
+        y.at += 3
+        let _ = skip_space_y(h, mut y, true)
+        compact = y.line > line
+    } else if directives { fail y.err(h, "directives end mark is expected") }
+    if !explicit && y.at == y.line_start && c(h, y.at) == '.' && is_separator(h, y.at) { return end_mark(h, mut y)? }
+    let e: Event = ev(DOCUMENT, NONE, no_props())
+    e.handles = y.handles.len() - 1
+    y.events.push(e)
+    if !parse_node(h, mut y, y.line_indent - 1, BLOCK_OUT, false, compact, compact)? { y.add_empty() }
+    let _ = skip_space_y(h, mut y, true)
+    let ended: bool = false
+    if y.at == y.line_start && is_separator(h, y.at) { ended = h[y.at] == '.'; if ended { end_mark(h, mut y)? } }
+    y.add_pop()
+    if !ended && y.at < h.len() && !is_boundary(h, mut y) { fail y.err(h, "end of the stream or a document separator is expected") }
+}
+
+/// Skips `...` and the rest of its line.
+priv fn end_mark(h: [u8], mut y: Yaml) fails { DocError } {
+    let line: u64 = y.line
+    y.at += 3
+    let _ = skip_space_y(h, mut y, true)
+    if y.line == line && y.at < h.len() { fail y.err(h, "end of the stream or a document separator is expected") }
+}
+
+// ---- values of scalars ----
+
+/// Skips line breaks and the space around them, and returns the number of the breaks.
+priv fn skip_folded(h: [u8], mut at: u64, end: u64) -> u64 {
+    let breaks: u64 = 0
+    while at < end {
+        if h[at] == '\n' { breaks += 1; at += 1 }
+        else if h[at] == '\r' { breaks += 1; at += 1; if c(h, at) == '\n' { at += 1 } }
+        else if is_white(h[at]) { at += 1 }
+        else { break }
+    }
+    breaks
+}
+
+priv fn push_breaks(mut out: std.bytes.Bytes, count: u64) {
+    if count == 1 { out.push_byte(' '); return }
+    for _i in 1..count { out.push_byte('\n') }
+}
+
+priv fn flow_value(h: [u8], start: u64, end: u64, style: u8) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let at: u64 = start
+    let from: u64 = start
+    let kept: u64 = start
+    let high: u32 = 0
+    while at < end {
+        let b: u8 = h[at]
+        if is_eol(b) {
+            if kept > from { flush_high(mut out, mut high) }
+            out.push_bytes(h[from..kept])
+            let breaks: u64 = skip_folded(h, mut at, end)
+            flush_high(mut out, mut high)
+            push_breaks(mut out, breaks)
+            from = at
+            kept = at
+        } else if style == SINGLE && b == '\'' {
+            out.push_bytes(h[from..at])
+            out.push_byte('\'')
+            at += 2
+            from = at
+            kept = at
+        } else if style == DOUBLE && b == '\\' {
+            if at > from { flush_high(mut out, mut high) }
+            out.push_bytes(h[from..at])
+            at += 1
+            let e: u8 = h[at]
+            if is_eol(e) { let _ = skip_folded(h, mut at, end) }
+            else {
+                let count: u64 = if e == 'x' { 2 } else if e == 'u' { 4 } else if e == 'U' { 8 } else { 0 }
+                let cp: u32 = 0
+                for i in 0..count { cp = (cp << 4) | hex_value(h[at + 1 + i]) }
+                if count == 0 {
+                    cp = if e == '0' { 0 } else if e == 'a' { 7 } else if e == 'b' { 8 } else if e == 't' || e == '\t' { 9 } else if e == 'n' { 10 } else if e == 'v' { 11 }
+                        else if e == 'f' { 12 } else if e == 'r' { 13 } else if e == 'e' { 27 } else if e == 'N' { 0x85 } else if e == '_' { 0xa0 }
+                        else if e == 'L' { 0x2028 } else if e == 'P' { 0x2029 } else { e.to_u32() }
+                }
+                push_unit(mut out, cp, mut high)
+                at += count + 1
+            }
+            from = at
+            kept = at
+        } else {
+            at += 1
+            if !is_white(b) { kept = at }
+        }
+    }
+    let last: u64 = if style == PLAIN { kept } else { end }
+    if last > from { flush_high(mut out, mut high) }
+    out.push_bytes(h[from..last])
+    flush_high(mut out, mut high)
+    to_text(out.view_of())
+}
+
+priv fn flush_high(mut out: std.bytes.Bytes, mut high: u32) { if high != 0 { push_cp(mut out, 0xfffd); high = 0 } }
+
+priv fn push_lines(mut out: std.bytes.Bytes, count: u64) { for _i in 0..count { out.push_byte('\n') } }
+
+priv fn block_value(h: [u8], e: Event) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let text_indent: u64 = if e.indent < 0 { 0 } else { e.indent.to_u64() }
+    let read: bool = false
+    let empty: u64 = 0
+    let more: bool = false
+    let at: u64 = e.value
+    while at < e.value_end {
+        let end: u64 = at
+        while end < e.value_end && !is_eol(h[end]) { end += 1 }
+        let next: u64 = if end < e.value_end && h[end] == '\r' && end + 1 < e.value_end && h[end + 1] == '\n' { end + 2 } else { end + 1 }
+        let line: [u8] = h[at..end]
+        at = next
+        let column: u64 = 0
+        while column < text_indent && column < line.len() && line[column] == ' ' { column += 1 }
+        if e.indent < 0 || column >= line.len() { empty += 1; continue }
+        let first: u8 = line[text_indent]
+        if e.style == FOLDED {
+            if is_white(first) { more = true; push_lines(mut out, if read { 1 + empty } else { empty }) }
+            else if more { more = false; push_lines(mut out, empty + 1) }
+            else if empty == 0 { if read { out.push_byte(' ') } }
+            else { push_lines(mut out, empty) }
+        } else { push_lines(mut out, if read { 1 + empty } else { empty }) }
+        out.push_bytes(line[text_indent..])
+        read = true
+        empty = 0
+    }
+    if e.chomping == KEEP { push_lines(mut out, if read { 1 + empty } else { empty }) }
+    else if e.chomping != STRIP && read { out.push_byte('\n') }
+    to_text(out.view_of())
+}
+
+priv fn scalar_value(h: [u8], e: Event) -> str {
+    if e.value == NONE { return "" }
+    if e.fast { return to_text(h[e.value..e.value_end]) }
+    if e.style == LITERAL || e.style == FOLDED { return block_value(h, e) }
+    flow_value(h, e.value, e.value_end, e.style)
+}
+
+// ---- tags ----
+
+priv const TAG_PREFIX: str = "tag:yaml.org,2002:"
+
+priv fn percent_decode(t: [u8]) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < t.len() {
+        if t[i] == '%' { out.push_byte(((hex_value(t[i + 1]) << 4) | hex_value(t[i + 2])).to_u8()); i += 3 } else { out.push_byte(t[i]); i += 1 }
+    }
+    to_text(out.view_of())
+}
+
+priv fn full_tag(raw: str, handles: Vec<(str, str)>) -> str {
+    let r: [u8] = raw
+    if raw.starts_with("!<") && raw.ends_with(">") { return percent_decode(r[2..(r.len() - 1)]) }
+    let end: u64 = 1
+    while end < r.len() && r[end] != '!' { end += 1 }
+    let handle: str = if end >= r.len() { "!" } else { to_text(r[0..(end + 1)]) }
+    let prefix: str = if handle == "!!" { TAG_PREFIX.clone() } else { handle.clone() }
+    for x in handles { if x.0 == handle { prefix = x.1.clone() } }
+    let start: str = percent_decode(prefix)
+    let rest: str = percent_decode(r[handle.len()..])
+    "$start$rest"
+}
+
+priv fn is_one_of(s: str, list: [str]) -> bool { for x in list { if x == s { return true } }; false }
+
+priv fn yaml_int(s: [u8], explicit: bool) -> Option<f64> {
+    let i: u64 = 0
+    let negative: bool = s.len() > 0 && s[0] == '-'
+    if s.len() > 0 && (s[0] == '-' || s[0] == '+') { i = 1 }
+    let base: u32 = 10
+    if s.len() > i + 1 && s[i] == '0' && (i == 0 || explicit) {
+        if s[i + 1] == 'x' { base = 16 } else if s[i + 1] == 'o' { base = 8 } else if s[i + 1] == 'b' && explicit { base = 2 }
+        if base != 10 { i += 2 }
+    }
+    if i >= s.len() { return .None }
+    for b in s[i..] { if hex_value(b) >= base { return .None } }
+    let v: f64 = if base == 10 { parse_decimal(s[i..]) } else { parse_digits(s[i..], base.to_f64()) }
+    if v >= INFINITY { return .None }
+    .Some(if negative { 0.0 - v } else { v })
+}
+
+priv fn yaml_float(s: [u8]) -> Option<f64> {
+    let i: u64 = 0
+    let negative: bool = s.len() > 0 && s[0] == '-'
+    if s.len() > 0 && (s[0] == '-' || s[0] == '+') { i = 1 }
+    let rest: str = to_text(s[i..])
+    if is_one_of(rest, [".inf", ".Inf", ".INF"]) { return .Some(if negative { 0.0 - INFINITY } else { INFINITY }) }
+    if i == 0 && is_one_of(rest, [".nan", ".NaN", ".NAN"]) { return .Some(INFINITY - INFINITY) }
+    let k: u64 = i
+    while k < s.len() && is_digit(s[k]) { k += 1 }
+    let whole: u64 = k - i
+    if k < s.len() && s[k] == '.' {
+        k += 1
+        let from: u64 = k
+        while k < s.len() && is_digit(s[k]) { k += 1 }
+        if whole == 0 && k == from { return .None }
+    } else if whole == 0 { return .None }
+    if k < s.len() && (s[k] == 'e' || s[k] == 'E') {
+        k += 1
+        if k < s.len() && (s[k] == '-' || s[k] == '+') { k += 1 }
+        let from: u64 = k
+        while k < s.len() && is_digit(s[k]) { k += 1 }
+        if k == from { return .None }
+    }
+    if k != s.len() { return .None }
+    let v: f64 = parse_decimal(s[i..])
+    if v >= INFINITY { return .None }
+    .Some(if negative { 0.0 - v } else { v })
+}
+
+priv fn number_at(s: [u8], mut at: u64, min: u64, max: u64) -> i64 {
+    let from: u64 = at
+    let v: i64 = 0
+    while at < s.len() && at - from < max && is_digit(s[at]) { v = v * 10 + (s[at] - '0').to_i64(); at += 1 }
+    if at - from < min { -1 } else { v }
+}
+
+priv fn is_timestamp(s: [u8]) -> bool {
+    let at: u64 = 0
+    let year: i64 = number_at(s, mut at, 4, 4)
+    if year < 0 || c(s, at) != '-' { return false }
+    at += 1
+    let month_at: u64 = at
+    let month: i64 = number_at(s, mut at, 1, 2)
+    let two: bool = at - month_at == 2
+    if month < 0 || c(s, at) != '-' { return false }
+    at += 1
+    let day_at: u64 = at
+    let day: i64 = number_at(s, mut at, 1, 2)
+    if day < 0 { return false }
+    let leap: bool = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+    let days: i64 = if month == 2 { if leap { 29 } else { 28 } } else if month == 4 || month == 6 || month == 9 || month == 11 { 30 } else { 31 }
+    let valid: bool = month >= 1 && month <= 12 && day >= 1 && day <= days
+    if at == s.len() { return two && at - day_at == 2 && valid }
+    if s[at] == 'T' || s[at] == 't' { at += 1 } else if is_white(s[at]) { while is_white(c(s, at)) { at += 1 } } else { return false }
+    let hour: i64 = number_at(s, mut at, 1, 2)
+    if hour < 0 || c(s, at) != ':' { return false }
+    at += 1
+    let minute: i64 = number_at(s, mut at, 2, 2)
+    if minute < 0 || c(s, at) != ':' { return false }
+    at += 1
+    let second: i64 = number_at(s, mut at, 2, 2)
+    if second < 0 || hour > 23 || minute > 59 || second > 59 || !valid { return false }
+    if c(s, at) == '.' { at += 1; while is_digit(c(s, at)) { at += 1 } }
+    if at == s.len() { return true }
+    while is_white(c(s, at)) { at += 1 }
+    if c(s, at) == 'Z' { return at + 1 == s.len() }
+    if c(s, at) != '+' && c(s, at) != '-' { return false }
+    at += 1
+    let zone: i64 = number_at(s, mut at, 1, 2)
+    if zone < 0 || zone > 23 { return false }
+    if at == s.len() { return true }
+    if s[at] != ':' { return false }
+    at += 1
+    let zone_minute: i64 = number_at(s, mut at, 2, 2)
+    zone_minute >= 0 && zone_minute <= 59 && at == s.len()
+}
+
+priv fn add_date(mut d: Doc, move text: str) -> u32 {
+    let n: u32 = d.add(NodeKind.Object, text)
+    d.nodes[n.to_u64()].on = true
+    n
+}
+
+priv const NULLS: [str; 5] = ["", "~", "null", "Null", "NULL"]
+priv const TRUES: [str; 3] = ["true", "True", "TRUE"]
+priv const FALSES: [str; 3] = ["false", "False", "FALSE"]
+
+// ---- document ----
+
+priv struct Frame { kind: u8, at: u64, node: u32, anchor: u64, has_key: bool, key: str, key_kind: u8, key_at: u64, merge: bool, overridable: Vec<str> }
+priv struct Anchor { name: str, node: u32, merge: bool }
+priv struct Loader { frames: Vec<Frame>, anchors: Vec<Anchor>, merged: u64, at: u64, handles: u64 }
+
+/// The node of a scalar, and whether it is a merge key.
+priv fn load_scalar(mut d: Doc, h: [u8], y: Yaml, l: Loader, e: Event) -> (u32, bool) fails { DocError } {
+    let s: str = scalar_value(h, e)
+    if e.props.tag != NONE {
+        let raw: str = to_text(h[e.props.tag..e.props.tag_end])
+        if raw == "!" { return (d.add(NodeKind.Text, s), false) }
+        let tag: str = full_tag(raw, y.handles[l.handles])
+        if !tag.starts_with(TAG_PREFIX) { fail yaml_error(h, l.at, "unknown scalar tag !<$tag>") }
+        let name: str = to_text(tag[TAG_PREFIX.len()..])
+        if name == "str" { return (d.add(NodeKind.Text, s), false) }
+        if name == "null" { if is_one_of(s, NULLS) { return (d.add(NodeKind.Null, "null"), false) } }
+        else if name == "bool" { if is_one_of(s, TRUES) { return (d.add_bool(true), false) }; if is_one_of(s, FALSES) { return (d.add_bool(false), false) } }
+        else if name == "int" { if yaml_int(s, true) is .Some(v) { return (d.add(NodeKind.Number, js_number(v)), false) } }
+        else if name == "float" { if yaml_float(s) is .Some(v) { return (d.add(NodeKind.Number, js_number(v)), false) } }
+        else if name == "merge" { if s == "<<" || s == "" { return (d.add(NodeKind.Text, "<<"), true) } }
+        else if name == "timestamp" { if is_timestamp(s) { return (add_date(mut d, s), false) } }
+        else if name == "map" { if s == "" { return (d.add(NodeKind.Object, ""), false) } }
+        else if name == "seq" { if s == "" { return (d.add(NodeKind.List, ""), false) } }
+        else { fail yaml_error(h, l.at, "unknown scalar tag !<$tag>") }
+        fail yaml_error(h, l.at, "cannot resolve a node with !<$tag> explicit tag")
+    }
+    if e.style == PLAIN {
+        if is_one_of(s, NULLS) { return (d.add(NodeKind.Null, "null"), false) }
+        if is_one_of(s, TRUES) { return (d.add_bool(true), false) }
+        if is_one_of(s, FALSES) { return (d.add_bool(false), false) }
+        if yaml_int(s, false) is .Some(v) { return (d.add(NodeKind.Number, js_number(v)), false) }
+        if yaml_float(s) is .Some(v) { return (d.add(NodeKind.Number, js_number(v)), false) }
+        if s == "<<" { return (d.add(NodeKind.Text, s), true) }
+        if is_timestamp(s) { return (add_date(mut d, s), false) }
+    }
+    (d.add(NodeKind.Text, s), false)
+}
+
+priv fn charge(mut l: Loader, h: [u8]) fails { DocError } {
+    l.merged += 1
+    if l.merged > 10000 { fail yaml_error(h, l.at, "merge keys exceeded maxTotalMergeKeys (10000)") }
+}
+
+priv fn Doc.is_map(d: Doc, n: u32) -> bool { d.is_object(n) && !d.on(n) }
+
+priv fn merge_keys(mut d: Doc, h: [u8], mut l: Loader, source: u32) fails { DocError } {
+    let top: u64 = l.frames.len() - 1
+    let node: u32 = l.frames[top].node
+    charge(mut l, h)?
+    let i: u64 = 0
+    while i < d.len(source) {
+        charge(mut l, h)?
+        let key: str = d.key(source, i)
+        if !d.has(node, key) { d.set(node, key.clone(), d.kid(source, i)); l.frames[top].overridable.push(key) }
+        i += 1
+    }
+}
+
+priv fn add_value(mut d: Doc, h: [u8], mut l: Loader, node: u32, merge: bool) fails { DocError } {
+    let top: u64 = l.frames.len() - 1
+    if l.frames[top].kind == DOCUMENT { l.frames[top].node = node; return }
+    if l.frames[top].kind == SEQUENCE { d.push(l.frames[top].node, node); return }
+    if !l.frames[top].has_key {
+        l.frames[top].key = d.text(node)
+        l.frames[top].key_kind = if d.is_object(node) || d.is_list(node) { 1 } else { 0 }
+        l.frames[top].key_at = l.at
+        l.frames[top].has_key = true
+        l.frames[top].merge = merge
+        return
+    }
+    l.frames[top].has_key = false
+    l.at = l.frames[top].key_at
+    if l.frames[top].merge {
+        if d.is_map(node) { return merge_keys(mut d, h, mut l, node)? }
+        if !d.is_list(node) { fail yaml_error(h, l.at, "cannot merge mappings; the provided source object is unacceptable") }
+        if d.len(node) > 100 { fail yaml_error(h, l.at, "abnormal merge sequence size") }
+        for i in 0..d.len(node) {
+            if !d.is_map(d.kid(node, i)) { fail yaml_error(h, l.at, "cannot merge mappings; the provided source object is unacceptable") }
+            merge_keys(mut d, h, mut l, d.kid(node, i))?
+        }
+        return
+    }
+    let key: str = l.frames[top].key.clone()
+    let map: u32 = l.frames[top].node
+    let k: u64 = 0
+    while k < l.frames[top].overridable.len() && l.frames[top].overridable[k] != key { k += 1 }
+    let overrides: bool = k < l.frames[top].overridable.len()
+    if l.frames[top].key_kind == 0 && d.has(map, key) && !overrides { fail yaml_error(h, l.at, "duplicated mapping key") }
+    if l.frames[top].key_kind == 1 { fail yaml_error(h, l.at, "object-based map does not support complex keys") }
+    d.set(map, key, node)
+    if overrides { l.frames[top].overridable[k] = "\u{0}" }
+}
+
+pub fn Doc.has(d: Doc, object: u32, key: str) -> bool {
+    for k in d.nodes[object.to_u64()].keys { if k == key { return true } }
+    false
+}
+
+/// Parses all documents of YAML, and returns their roots.
+pub fn Doc.parse_yaml(mut d: Doc, src: str) -> Vec<u32> fails { DocError } {
+    let h: [u8] = src
+    let nul: u64 = std.bytes.find_byte(h, 0, h.len(), 0)
+    if nul < h.len() { fail yaml_error(h, nul, "null byte is not allowed in input") }
+    let y: Yaml = Yaml { at: 0, line: 0, line_start: 0, line_indent: 0, first_tab: NONE, depth: 0, events: [], has_version: false, handles: [[]] }
+    while y.at < h.len() {
+        skip_bom(h, mut y)
+        let _ = skip_space_y(h, mut y, true)
+        if y.at >= h.len() { break }
+        let start: u64 = y.at
+        read_document(h, mut y)?
+        if y.at == start { fail y.err(h, "can not read a document") }
+    }
+    let roots: Vec<u32> = []
+    let l: Loader = Loader { frames: [], anchors: [], merged: 0, at: 0, handles: 0 }
+    for i in 0..y.events.len() {
+        let e: Event = y.events[i]
+        l.at = if e.kind == POP || e.kind == DOCUMENT { 0 } else if e.props.tag != NONE { e.props.tag } else if e.props.anchor != NONE { e.props.anchor } else if e.start != NONE { e.start } else { 0 }
+        if e.kind == DOCUMENT {
+            l.anchors.clear()
+            l.handles = e.handles
+            l.frames.push(new_frame(DOCUMENT, 0, UNDEFINED, NONE))
+        } else if e.kind == SCALAR {
+            let (node, merge) = load_scalar(mut d, h, y, l, e)?
+            if e.props.anchor != NONE { l.anchors.push(Anchor { name: to_text(h[e.props.anchor..e.props.anchor_end]), node, merge }) }
+            add_value(mut d, h, mut l, node, merge)?
+        } else if e.kind == ALIAS {
+            let name: str = to_text(h[e.props.anchor..e.props.anchor_end])
+            let k: u64 = l.anchors.len()
+            while k > 0 && l.anchors[k - 1].name != name { k -= 1 }
+            if k == 0 { fail yaml_error(h, l.at, "unidentified alias \"$name\"") }
+            add_value(mut d, h, mut l, l.anchors[k - 1].node, l.anchors[k - 1].merge)?
+        } else if e.kind == POP {
+            let top: u64 = l.frames.len() - 1
+            let kind: u8 = l.frames[top].kind
+            let node: u32 = l.frames[top].node
+            l.frames.truncate(top)
+            if kind == DOCUMENT { roots.push(node) } else { add_value(mut d, h, mut l, node, false)? }
+        } else {
+            let want: str = if e.kind == SEQUENCE { "seq" } else { "map" }
+            let raw: str = if e.props.tag == NONE { "" } else { to_text(h[e.props.tag..e.props.tag_end]) }
+            let tag: str = if raw == "" || raw == "!" { "$TAG_PREFIX$want" } else { full_tag(raw, y.handles[l.handles]) }
+            if tag != "$TAG_PREFIX$want" { let name: str = if e.kind == SEQUENCE { "sequence" } else { "mapping" }; fail yaml_error(h, l.at, "unknown $name tag !<$tag>") }
+            let node: u32 = d.add(if e.kind == SEQUENCE { NodeKind.List } else { NodeKind.Object }, "")
+            if e.props.anchor != NONE { l.anchors.push(Anchor { name: to_text(h[e.props.anchor..e.props.anchor_end]), node, merge: false }) }
+            l.frames.push(new_frame(e.kind, l.at, node, NONE))
+        }
+    }
+    roots
+}
+
+priv fn new_frame(kind: u8, at: u64, node: u32, anchor: u64) -> Frame {
+    Frame { kind, at, node, anchor, has_key: false, key: "", key_kind: 0, key_at: at, merge: false, overridable: [] }
+}

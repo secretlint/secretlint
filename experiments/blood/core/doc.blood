@@ -1,0 +1,353 @@
+/// A document of JSON or YAML as a list of nodes. Node 0 stands for a value that does not exist.
+namespace slcore
+
+pub enum NodeKind { Undefined, Null, Bool, Number, Text, List, Object }
+
+pub struct DocNode {
+    pub kind: NodeKind
+    pub on: bool
+    /// The value of a text, or a number as it is written.
+    pub text: str
+    pub keys: Vec<str>
+    pub kids: Vec<u32>
+}
+
+pub struct Doc { pub nodes: Vec<DocNode> }
+
+pub struct DocError { pub message: str, pub at: u64 }
+
+pub const UNDEFINED: u32 = 0
+
+pub fn Doc.new() -> Doc {
+    let d: Doc = Doc { nodes: [] }
+    d.add(NodeKind.Undefined, "")
+    d
+}
+
+pub fn Doc.add(mut d: Doc, move kind: NodeKind, move text: str) -> u32 {
+    d.nodes.push(DocNode { kind, on: false, text, keys: [], kids: [] })
+    (d.nodes.len() - 1).to_u32()
+}
+
+pub fn Doc.add_bool(mut d: Doc, on: bool) -> u32 {
+    let n: u32 = d.add(NodeKind.Bool, if on { "true" } else { "false" })
+    d.nodes[n.to_u64()].on = on
+    n
+}
+
+/// Sets a member of an object. A later member with the same key replaces the first one, as in JavaScript.
+pub fn Doc.set(mut d: Doc, object: u32, move key: str, value: u32) {
+    let o: u64 = object.to_u64()
+    for i in 0..d.nodes[o].keys.len() { if d.nodes[o].keys[i] == key { d.nodes[o].kids[i] = value; return } }
+    d.nodes[o].keys.push(key)
+    d.nodes[o].kids.push(value)
+}
+
+pub fn Doc.push(mut d: Doc, list: u32, value: u32) { d.nodes[list.to_u64()].kids.push(value) }
+
+/// The member of an object, or `UNDEFINED`.
+pub fn Doc.get(d: Doc, object: u32, key: str) -> u32 {
+    let o: u64 = object.to_u64()
+    for i in 0..d.nodes[o].keys.len() { if d.nodes[o].keys[i] == key { return d.nodes[o].kids[i] } }
+    UNDEFINED
+}
+
+pub fn Doc.is_undefined(d: Doc, n: u32) -> bool { n == UNDEFINED }
+pub fn Doc.is_null(d: Doc, n: u32) -> bool { d.nodes[n.to_u64()].kind is .Null }
+pub fn Doc.is_text(d: Doc, n: u32) -> bool { d.nodes[n.to_u64()].kind is .Text }
+pub fn Doc.is_bool(d: Doc, n: u32) -> bool { d.nodes[n.to_u64()].kind is .Bool }
+pub fn Doc.is_list(d: Doc, n: u32) -> bool { d.nodes[n.to_u64()].kind is .List }
+pub fn Doc.is_object(d: Doc, n: u32) -> bool { d.nodes[n.to_u64()].kind is .Object }
+pub fn Doc.text(d: Doc, n: u32) -> str { d.nodes[n.to_u64()].text.clone() }
+pub fn Doc.on(d: Doc, n: u32) -> bool { d.nodes[n.to_u64()].on }
+pub fn Doc.len(d: Doc, n: u32) -> u64 { d.nodes[n.to_u64()].kids.len() }
+pub fn Doc.kid(d: Doc, n: u32, i: u64) -> u32 { d.nodes[n.to_u64()].kids[i] }
+pub fn Doc.key(d: Doc, n: u32, i: u64) -> str { d.nodes[n.to_u64()].keys[i].clone() }
+
+/// Whether the value counts as true in JavaScript.
+pub fn Doc.truthy(d: Doc, n: u32) -> bool {
+    match d.nodes[n.to_u64()].kind {
+        .Undefined => false, .Null => false, .Bool => d.on(n), .List => true, .Object => true,
+        .Text => d.nodes[n.to_u64()].text.len() > 0,
+        .Number => d.nodes[n.to_u64()].text != "0" && d.nodes[n.to_u64()].text != "NaN",
+    }
+}
+
+/// The result of `typeof`.
+pub fn Doc.type_of(d: Doc, n: u32) -> str {
+    match d.nodes[n.to_u64()].kind {
+        .Undefined => "undefined", .Bool => "boolean", .Number => "number", .Text => "string",
+        .Null => "object", .List => "object", .Object => "object",
+    }
+}
+
+/// The texts of a list. Other values are left out.
+pub fn Doc.texts(d: Doc, n: u32) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..d.len(n) { if d.is_text(d.kid(n, i)) { out.push(d.text(d.kid(n, i))) } }
+    out
+}
+
+priv const HEX: [u8; 16] = b"0123456789abcdef"
+
+/// Adds `s` as a JSON string, as `JSON.stringify()` writes it.
+pub fn push_json_string(mut out: std.bytes.Bytes, s: [u8]) {
+    out.push_byte('"')
+    let from: u64 = 0
+    for i in 0..s.len() {
+        let b: u8 = s[i]
+        if b >= 32 && b != '"' && b != '\\' { continue }
+        out.push_bytes(s[from..i])
+        from = i + 1
+        if b == '"' || b == '\\' { out.push_byte('\\'); out.push_byte(b) }
+        else if b == '\n' { out.push_str("\\n") }
+        else if b == '\t' { out.push_str("\\t") }
+        else if b == '\r' { out.push_str("\\r") }
+        else if b == 8 { out.push_str("\\b") }
+        else if b == 12 { out.push_str("\\f") }
+        else { out.push_str("\\u00"); out.push_byte(HEX[(b >> 4).to_u64()]); out.push_byte(HEX[(b & 15).to_u64()]) }
+    }
+    out.push_bytes(s[from..])
+    out.push_byte('"')
+}
+
+/// Adds a node as `JSON.stringify()` writes it. `indent` is 0 for one line.
+pub fn Doc.write(d: Doc, n: u32, indent: u64, level: u64, mut out: std.bytes.Bytes) {
+    let at: u64 = n.to_u64()
+    match d.nodes[at].kind {
+        .Undefined => out.push_str("undefined"), .Null => out.push_str("null"),
+        .Bool => out.push_str(if d.nodes[at].on { "true" } else { "false" }), .Number => { if d.nodes[at].text.ends_with("y") || d.nodes[at].text == "NaN" { out.push_str("null") } else { out.push_str(d.nodes[at].text) } },
+        .Text => push_json_string(mut out, d.nodes[at].text),
+        .List => {
+            out.push_byte('[')
+            for i in 0..d.nodes[at].kids.len() {
+                if i > 0 { out.push_byte(',') }
+                new_line(mut out, indent, level + 1)
+                d.write(d.nodes[at].kids[i], indent, level + 1, mut out)
+            }
+            if d.nodes[at].kids.len() > 0 { new_line(mut out, indent, level) }
+            out.push_byte(']')
+        },
+        .Object => {
+            out.push_byte('{')
+            for i in 0..d.nodes[at].kids.len() {
+                if i > 0 { out.push_byte(',') }
+                new_line(mut out, indent, level + 1)
+                push_json_string(mut out, d.nodes[at].keys[i])
+                out.push_byte(':')
+                if indent > 0 { out.push_byte(' ') }
+                d.write(d.nodes[at].kids[i], indent, level + 1, mut out)
+            }
+            if d.nodes[at].kids.len() > 0 { new_line(mut out, indent, level) }
+            out.push_byte('}')
+        },
+    }
+}
+
+pub fn new_line(mut out: std.bytes.Bytes, indent: u64, level: u64) {
+    if indent == 0 { return }
+    out.push_byte('\n')
+    for _i in 0..(indent * level) { out.push_byte(' ') }
+}
+
+pub fn Doc.stringify(d: Doc, n: u32) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    d.write(n, 0, 0, mut out)
+    to_text(out.view_of())
+}
+
+// ---- JSON ----
+
+priv struct JsonParser { at: u64 }
+
+/// Parses JSON as `JSON.parse()` does, and returns the root.
+pub fn Doc.parse_json(mut d: Doc, src: [u8]) -> u32 fails { DocError } {
+    let p: JsonParser = JsonParser { at: 0 }
+    let root: u32 = parse_value(mut d, src, mut p, 0)?
+    skip_space(src, mut p)
+    if p.at < src.len() { fail json_error(src, p.at, "Unexpected non-whitespace character after JSON") }
+    root
+}
+
+/// The error of `JSON.parse()` in Node.js for the token at `at`.
+priv fn unexpected(src: [u8], at: u64) -> DocError {
+    if at >= src.len() { return DocError { message: "Unexpected end of JSON input", at } }
+    let b: u8 = src[at]
+    if b == '"' { return json_error(src, at, "Unexpected string in JSON") }
+    if is_digit(b) || b == '-' { return json_error(src, at, "Unexpected number in JSON") }
+    for special in ["undefined", "NaN", "Infinity", "[object Object]"] {
+        if std.bytes.eq(src, special) { return DocError { message: "\"$special\" is not valid JSON", at } }
+    }
+    let c: str = to_text(src[at..(at + seq_len(b))])
+    let units: Vec<u32> = []
+    let position: u64 = 0
+    let i: u64 = 0
+    while i < src.len() {
+        if i == at { position = units.len() }
+        push_units(mut units, decode_at(src, i))
+        i += seq_len(src[i])
+    }
+    let from: u64 = 0
+    let to: u64 = units.len()
+    if to >= 21 {
+        if position >= 10 { from = position - 10 }
+        if position < 10 || position < to - 10 { to = position + 10 }
+    }
+    let before: str = if to - from < units.len() && position >= 10 && units.len() >= 21 { "..." } else { "" }
+    let after: str = if to < units.len() { "..." } else { "" }
+    DocError { message: "Unexpected token '$c', $before\"${units_text(units, from, to)}\"$after is not valid JSON", at }
+}
+
+pub fn push_units(mut units: Vec<u32>, cp: u32) {
+    if cp > 0xffff { units.push(0xd800 + ((cp - 0x10000) >> 10)); units.push(0xdc00 + ((cp - 0x10000) & 0x3ff)) } else { units.push(cp) }
+}
+
+/// The text of the UTF-16 units from `from` to `to`.
+pub fn units_text(units: Vec<u32>, from: u64, to: u64) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let i: u64 = from
+    while i < to {
+        let u: u32 = units[i]
+        i += 1
+        if u >= 0xd800 && u < 0xdc00 && i < to { push_cp(mut out, 0x10000 + ((u - 0xd800) << 10) + (units[i] - 0xdc00)); i += 1 }
+        else { push_cp(mut out, if u >= 0xd800 && u < 0xe000 { 0xfffd } else { u }) }
+    }
+    to_text(out.view_of())
+}
+
+priv fn json_error(src: [u8], at: u64, what: str) -> DocError {
+    let line: u64 = 1
+    let start: u64 = 0
+    for i in 0..at {
+        if src[i] == '\n' || (src[i] == '\r' && !(i + 1 < src.len() && src[i + 1] == '\n')) { line += 1; start = i + 1 }
+    }
+    let position: u64 = utf16_len(src[0..at])
+    let column: u64 = position - utf16_len(src[0..start]) + 1
+    DocError { message: "$what at position $position (line $line column $column)", at }
+}
+
+/// An error with its own words, or the one for the end of the source.
+priv fn expected(src: [u8], at: u64, what: str) -> DocError {
+    if at >= src.len() { json_error(src, src.len(), what) } else { json_error(src, at, what) }
+}
+
+priv fn skip_space(src: [u8], mut p: JsonParser) {
+    while p.at < src.len() && (src[p.at] == ' ' || src[p.at] == '\n' || src[p.at] == '\t' || src[p.at] == '\r') { p.at += 1 }
+}
+
+priv fn parse_value(mut d: Doc, src: [u8], mut p: JsonParser, depth: u64) -> u32 fails { DocError } {
+    skip_space(src, mut p)
+    if p.at >= src.len() || depth > 500 { fail unexpected(src, p.at) }
+    let b: u8 = src[p.at]
+    if b == '{' {
+        p.at += 1
+        let n: u32 = d.add(NodeKind.Object, "")
+        skip_space(src, mut p)
+        if p.at < src.len() && src[p.at] == '}' { p.at += 1; return n }
+        let first: bool = true
+        loop {
+            skip_space(src, mut p)
+            if p.at >= src.len() || src[p.at] != '"' { fail expected(src, p.at, if first { "Expected property name or '}' in JSON" } else { "Expected double-quoted property name in JSON" }) }
+            first = false
+            let key: str = parse_string(src, mut p)?
+            skip_space(src, mut p)
+            if p.at >= src.len() || src[p.at] != ':' { fail expected(src, p.at, "Expected ':' after property name in JSON") }
+            p.at += 1
+            let value: u32 = parse_value(mut d, src, mut p, depth + 1)?
+            d.set(n, key, value)
+            skip_space(src, mut p)
+            if p.at < src.len() && src[p.at] == ',' { p.at += 1; continue }
+            if p.at < src.len() && src[p.at] == '}' { p.at += 1; return n }
+            fail expected(src, p.at, "Expected ',' or '}' after property value in JSON")
+        }
+    }
+    if b == '[' {
+        p.at += 1
+        let n: u32 = d.add(NodeKind.List, "")
+        skip_space(src, mut p)
+        if p.at < src.len() && src[p.at] == ']' { p.at += 1; return n }
+        loop {
+            let value: u32 = parse_value(mut d, src, mut p, depth + 1)?
+            d.push(n, value)
+            skip_space(src, mut p)
+            if p.at < src.len() && src[p.at] == ',' { p.at += 1; continue }
+            if p.at < src.len() && src[p.at] == ']' { p.at += 1; return n }
+            fail expected(src, p.at, "Expected ',' or ']' after array element in JSON")
+        }
+    }
+    if b == '"' { let t: str = parse_string(src, mut p)?; return d.add(NodeKind.Text, t) }
+    if has_at(src, p.at, b"true") { p.at += 4; return d.add_bool(true) }
+    if has_at(src, p.at, b"false") { p.at += 5; return d.add_bool(false) }
+    if has_at(src, p.at, b"null") { p.at += 4; return d.add(NodeKind.Null, "null") }
+    for word in ["true", "false", "null"] {
+        if b == word.byte(0) {
+            let i: u64 = 0
+            while i < word.len() && p.at + i < src.len() && src[p.at + i] == word.byte(i) { i += 1 }
+            fail unexpected(src, p.at + i)
+        }
+    }
+    let from: u64 = p.at
+    if src[p.at] != '-' && !is_digit(b) { fail unexpected(src, p.at) }
+    if src[p.at] == '-' { p.at += 1 }
+    if p.at >= src.len() || !is_digit(src[p.at]) { fail expected(src, p.at, "No number after minus sign in JSON") }
+    if src[p.at] == '0' { p.at += 1; if p.at < src.len() && is_digit(src[p.at]) { fail unexpected(src, p.at) } } else { skip_digits(src, mut p) }
+    if p.at < src.len() && src[p.at] == '.' {
+        p.at += 1
+        if p.at >= src.len() || !is_digit(src[p.at]) { fail expected(src, p.at, "Unterminated fractional number in JSON") }
+        skip_digits(src, mut p)
+    }
+    if p.at < src.len() && (src[p.at] == 'e' || src[p.at] == 'E') {
+        p.at += 1
+        if p.at < src.len() && (src[p.at] == '+' || src[p.at] == '-') { p.at += 1 }
+        if p.at >= src.len() || !is_digit(src[p.at]) { fail expected(src, p.at, "Exponent part is missing a number in JSON") }
+        skip_digits(src, mut p)
+    }
+    let negative: bool = src[from] == '-'
+    let v: f64 = parse_decimal(if negative { src[(from + 1)..p.at] } else { src[from..p.at] })
+    d.add(NodeKind.Number, js_number(if negative { 0.0 - v } else { v }))
+}
+
+priv fn skip_digits(src: [u8], mut p: JsonParser) { while p.at < src.len() && is_digit(src[p.at]) { p.at += 1 } }
+
+priv fn parse_hex4(src: [u8], at: u64) -> u32 fails { DocError } {
+    let v: u32 = 0
+    for i in at..(at + 4) {
+        if i >= src.len() { fail expected(src, i, "Bad Unicode escape in JSON") }
+        let x: u32 = hex_value(src[i])
+        if x > 15 { fail expected(src, i, "Bad Unicode escape in JSON") }
+        v = (v << 4) | x
+    }
+    v
+}
+
+priv fn parse_string(src: [u8], mut p: JsonParser) -> str fails { DocError } {
+    if p.at >= src.len() || src[p.at] != '"' { fail unexpected(src, p.at) }
+    p.at += 1
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    loop {
+        if p.at >= src.len() { fail expected(src, p.at, "Unterminated string in JSON") }
+        let b: u8 = src[p.at]
+        if b == '"' { p.at += 1; return to_text(out.view_of()) }
+        if b < 32 { fail expected(src, p.at, "Bad control character in string literal in JSON") }
+        p.at += 1
+        if b != '\\' { out.push_byte(b); continue }
+        if p.at >= src.len() { fail unexpected(src, p.at) }
+        let e: u8 = src[p.at]
+        p.at += 1
+        if e == '"' || e == '\\' || e == '/' { out.push_byte(e) }
+        else if e == 'n' { out.push_byte('\n') }
+        else if e == 't' { out.push_byte('\t') }
+        else if e == 'r' { out.push_byte('\r') }
+        else if e == 'b' { out.push_byte(8) }
+        else if e == 'f' { out.push_byte(12) }
+        else if e == 'u' {
+            let cp: u32 = parse_hex4(src, p.at)?
+            p.at += 4
+            if cp >= 0xd800 && cp < 0xdc00 && has_at(src, p.at, b"\\u") {
+                let low: u32 = parse_hex4(src, p.at + 2)?
+                if low >= 0xdc00 && low < 0xe000 { cp = 0x10000 + ((cp - 0xd800) << 10) + (low - 0xdc00); p.at += 6 }
+            }
+            push_cp(mut out, if cp >= 0xd800 && cp < 0xe000 { 0xfffd } else { cp })
+        } else { fail expected(src, p.at - 1, "Bad escaped character in JSON") }
+    }
+}

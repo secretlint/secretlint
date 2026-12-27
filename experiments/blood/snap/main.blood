@@ -1,0 +1,164 @@
+/// Runs cases of the snapshot tests. Each line of the input is a case, and each line of the output is its result.
+namespace slsnap
+pub fn main() -> u8 { provide { std.sys.Host, std.os.Libc, walk.DarwinBulkSys } {
+    try {
+        let all: Vec<u8> = std.sys.Stdio.read_all_bytes(std.u64.MAX)?.into_vec()
+        let out: std.bytes.Bytes = std.bytes.Bytes.new()
+        let from: u64 = 0
+        while from < all.len() {
+            let end: u64 = std.bytes.find_byte(all, from, all.len(), '\n')
+            run_case(all[from..end], mut out)
+            out.push_byte('\n')
+            from = end + 1
+        }
+        std.sys.Stdio.write_out(out)?
+        0
+    } catch { std.sys.IoError { .. } => 2 }
+} }
+
+fn run_case(line: [u8], mut out: std.bytes.Bytes) needs { std.sys.Fs, std.os.Libc, walk.DarwinBulkSys } {
+    let mark: u64 = out.len()
+    try {
+        let d: slcore.Doc = slcore.Doc.new()
+        let root: u32 = d.parse_json(line)?
+        let op: str = d.text(d.get(root, "op"))
+        if op == "glob" {
+            let g: slcore.Glob = slcore.Glob.new(d.text(d.get(root, "glob")))?
+            let m: slcore.Machine = slcore.Machine.new()
+            out.push_str(if g.negated { "!" } else { "." })
+            for p in d.texts(d.get(root, "paths")) { out.push_str(if g.matches(p, mut m) { "1" } else { "0" }) }
+            let (src, _n) = slcore.glob_source(d.text(d.get(root, "glob")))?
+            out.push_byte(' ')
+            out.push_str(src.replace("\n", "\\n"))
+            return
+        }
+        if op == "walkglob" {
+            let g: slwalk.GlobStepper = slwalk.GlobStepper.new(d.text(d.get(root, "glob")))?
+            for p in d.texts(d.get(root, "paths")) { out.push_str(if g.test(p) { "1" } else { "0" }) }
+            return
+        }
+        if op == "walk" {
+            let cwd: str = d.text(d.get(root, "cwd"))
+            let w: slwalk.Walker = slwalk.Walker.new(slwalk.WalkOptions {
+                cwd, patterns: d.texts(d.get(root, "patterns")), ignore_names: d.texts(d.get(root, "names")), ignore_rules: d.texts(d.get(root, "rules")),
+                no_glob: d.on(d.get(root, "noGlob")), list_symlinks: d.on(d.get(root, "list")),
+            })?
+            out.push_byte('[')
+            let i: u64 = 0
+            loop {
+                let .Some(p) = w.next()? else { break }
+                if i > 0 { out.push_byte(',') }
+                i += 1
+                slcore.push_json_string(mut out, p)
+            }
+            out.push_byte(']')
+            return
+        }
+        if op == "json" || op == "json5" || op == "yaml" {
+            let text: str = d.text(d.get(root, "text"))
+            let nodes: Vec<u32> = if op == "json" { [d.parse_json(text)?] } else if op == "json5" { [d.parse_json5(text)?] } else { d.parse_yaml(text)? }
+            out.push_byte('[')
+            for i in 0..nodes.len() { if i > 0 { out.push_byte(',') }; d.write(nodes[i], 0, 0, mut out) }
+            out.push_byte(']')
+            return
+        }
+        if op == "format" {
+            let name: str = d.text(d.get(root, "name"))
+            let list: u32 = d.get(root, "results")
+            let results: Vec<slcore.FileResult> = []
+            let files: Vec<slcore.LintFile> = []
+            let raw: bool = d.on(d.get(root, "raw"))
+            for i in 0..d.len(list) {
+                let n: u32 = d.kid(list, i)
+                let source: Option<Vec<u8>> = try { .Some(std.sys.Fs.read(d.text(d.get(n, "filePath")))?) } catch { std.sys.IoError { .. } => .None }
+                let messages: Vec<slcore.OutMessage> = []
+                let lints: Vec<slcore.LintMessage> = []
+                for k in 0..d.len(d.get(n, "messages")) {
+                    let m: u32 = d.kid(d.get(n, "messages"), k)
+                    let from: u32 = d.get(d.get(m, "loc"), "start")
+                    let to: u32 = d.get(d.get(m, "loc"), "end")
+                    if raw {
+                        lints.push(slcore.LintMessage {
+                            rule: d.text(d.get(m, "ruleId")), text: d.text(d.get(m, "message")), severity: num(d, d.get(m, "severity")).to_u8(), line: num(d, d.get(m, "line")),
+                            column: num(d, d.get(m, "column")), start_line: num(d, d.get(from, "line")), start_column: num(d, d.get(from, "column")),
+                            end_line: num(d, d.get(to, "line")), end_column: num(d, d.get(to, "column")),
+                        })
+                    }
+                    let range: u32 = d.get(m, "range")
+                    messages.push(slcore.OutMessage {
+                        rule: d.text(d.get(m, "ruleId")), parent: d.text(d.get(m, "ruleParentId")), id: d.text(d.get(m, "messageId")), text: d.text(d.get(m, "message")),
+                        url: d.text(d.get(m, "docsUrl")), severity: d.text(d.get(m, "severity")), start: num(d, d.kid(range, 0)), end: num(d, d.kid(range, 1)),
+                        line: num(d, d.get(from, "line")), column: num(d, d.get(from, "column")), end_line: num(d, d.get(to, "line")), end_column: num(d, d.get(to, "column")),
+                        json: d.stringify(m),
+                    })
+                }
+                files.push(slcore.LintFile { path: d.text(d.get(n, "filePath")), messages: lints, source: source.clone() })
+                results.push(slcore.FileResult { path: d.text(d.get(n, "filePath")), kind: d.text(d.get(n, "sourceContentType")), messages, source })
+            }
+            let color: bool = d.on(d.get(root, "color"))
+            let text: std.bytes.Bytes = std.bytes.Bytes.new()
+            if raw { let t: slcore.Terminal = slcore.Terminal.new(d.on(d.get(root, "styles"))); slcore.format_lint(files, name, mut t, mut text) }
+            else { text = slcore.format_results(results, slcore.FormatOptions { name, color, links: d.on(d.get(root, "links")), styles: d.on(d.get(root, "styles")) })? }
+            slcore.push_json_string(mut out, text.view_of())
+            return
+        }
+        if op == "mask" {
+            let ranges: Vec<(u64, u64)> = []
+            let list: u32 = d.get(root, "ranges")
+            for i in 0..d.len(list) { ranges.push((num(d, d.kid(d.kid(list, i), 0)), num(d, d.kid(d.kid(list, i), 1)))) }
+            let bytes: std.bytes.Bytes = std.bytes.Bytes.new()
+            let list2: u32 = d.get(root, "bytes")
+            for i in 0..d.len(list2) { bytes.push_byte(num(d, d.kid(list2, i)).to_u8()) }
+            let masked: std.bytes.Bytes = slcore.apply_mask(bytes.view_of(), ranges)
+            for b in masked.view_of() { out.push_u64(b.to_u64()); out.push_byte(' ') }
+            return
+        }
+        if op == "pattern" {
+            let r: slcore.RegexText = slcore.read_pattern(d.text(d.get(root, "text")))?
+            let _c: slcore.Regex = slcore.compile_pattern(r)?
+            out.push_str("{\"flags\":")
+            slcore.push_json_string(mut out, r.flags)
+            out.push_str(if slcore.matches_in_line(r) { ",\"line\":true,\"keywords\":[" } else { ",\"line\":false,\"keywords\":[" })
+            let i: u64 = 0
+            for k in slcore.extract_keywords(r) { if i > 0 { out.push_byte(',') }; i += 1; slcore.push_json_string(mut out, k) }
+            out.push_str("]}")
+            return
+        }
+        if op == "guard" {
+            let k: slcore.Keyword = slcore.parse_keyword_object(d, d.get(root, "item"))?
+            if k.guard is .Some(g) { out.push_u64(g.min); out.push_byte(':'); out.push_bytes(g.chars) }
+            return
+        }
+        let rules_node: u32 = d.get(root, "rules")
+        let rules: Vec<slcore.ConfigRule> = slcore.config_rules(d, rules_node)
+        for i in 0..rules.len() {
+            let as_rule: u32 = d.get(d.kid(rules_node, i), "as")
+            if d.is_text(as_rule) { rules[i].builtin = slcore.find_builtin(d.text(as_rule)) }
+        }
+        let locale: str = d.text(d.get(root, "locale"))
+        let plan: slcore.Plan = slcore.Plan.new(d, rules, locale)?
+        let l: slcore.Linter = slcore.Linter.new(plan)
+        if d.on(d.get(root, "filter")) { l.scan.filter_min = 0 }
+        let content: Vec<u8> = std.sys.Fs.read(d.text(d.get(root, "file")))?
+        let path: str = d.text(d.get(root, "path"))
+        let binary: bool = slcore.is_binary(content)
+        if d.on(d.get(root, "scan")) && !binary {
+            let r: slcore.ScanResult = l.scan_bytes(plan, content, true, true)?
+            if r.runs_rules || plan.text.always_runs_rules() { l.lint(plan, content, path, binary, .Some(r))? }
+        } else { l.lint(plan, content, path, binary, .None)? }
+        if d.on(d.get(root, "mask")) { slcore.mask_messages(mut l.messages) }
+        slcore.push_result(mut out, plan, path, binary, l.messages)
+    } catch {
+        slcore.LintError { message } => { out.push_str("{\"error\":"); slcore.push_json_string(mut out, message); out.push_byte('}') },
+        slwalk.WalkError { message } => { out.truncate(mark); out.push_str("{\"error\":"); slcore.push_json_string(mut out, message); out.push_byte('}') },
+        slwalk.GlobError { code, reason, pattern } => {
+            out.truncate(mark)
+            let e: slwalk.GlobError = slwalk.GlobError { code, reason, pattern }
+            out.push_str("{\"error\":"); slcore.push_json_string(mut out, e.message()); out.push_byte('}')
+        },
+        slcore.DocError { message, .. } => { out.push_str("{\"error\":"); slcore.push_json_string(mut out, message); out.push_byte('}') },
+        std.sys.IoError { .. } => { out.push_str("{\"error\":\"io\"}") },
+    }
+}
+
+fn num(d: slcore.Doc, n: u32) -> u64 { std.num.parse_u64(d.text(n)) ?? 0 }

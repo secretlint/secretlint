@@ -1,0 +1,24 @@
+/// The entry of the command line tool. The exit status is 0 for no error, 1 for a lint error, and 2 for a fatal error.
+namespace slcli
+
+pub fn main() -> u8 { provide { std.sys.Host, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, walk.DarwinBulkSys } {
+    let failed: str = ""
+    let args: Vec<str> = std.os.args()
+    let times: Times = Times { start: std.sys.Clock.now(), config: 0, plan: 0, search: 0, lint: 0, threads: 1, files: 0, bytes: 0 }
+    try {
+        let result: Output = run(args, mut times)?
+        if args.contains("--profile") && times.config > 0 { result.out.clear(); result.out.push_str(profile_text(times, std.sys.Clock.now())) }
+        if result.out.len() > 0 { result.out.push_byte('\n'); std.sys.Stdio.write_out(result.out)? }
+        return result.status
+    } catch {
+        CliError { message } => { failed = message },
+        slcore.LintError { message } => { failed = message },
+        slwalk.WalkError { message } => { failed = message },
+        std.sys.IoError { kind, .. } => {
+            if kind is .BrokenPipe { return 0 }
+            failed = slwalk.errno_text(slwalk.io_code(kind), "read", "")
+        },
+    }
+    std.sys.Stdio.eprintln("Error: $failed")
+    2
+} }

@@ -1,0 +1,425 @@
+/// What rule-pattern needs for the patterns of users: the syntax of the patterns, the keywords that a pattern always has,
+/// whether a match stays in a line, and the guards of keywords. A port of `helper/extract-keywords.ts`,
+/// `helper/matches-in-line.ts`, `helper/keyword-guard.ts` and @textlint/regexp-string-matcher.
+namespace slcore
+
+pub struct LintError { pub message: str }
+
+// ---- pattern strings ----
+
+pub struct RegexText { pub source: str, pub flags: str }
+
+/// Reads `/source/flags`, or a text that is matched as it is. The flags `u` and `g` are always on.
+pub fn read_pattern(text: [u8]) -> RegexText fails { LintError } {
+    if text.len() == 0 { fail LintError { message: "Empty string can not handled" } }
+    let slash: u64 = text.len()
+    while slash > 0 && text[slash - 1] != '/' && std.bytes.find_byte(b"guimysd", 0, 7, text[slash - 1]) < 7 { slash -= 1 }
+    // `slash` is after the last `/` if only flags follow it
+    if text[0] == '/' && slash >= 3 && text[slash - 1] == '/' && !has_line_break(text[1..(slash - 1)]) {
+        let flags: std.bytes.Bytes = std.bytes.Bytes.new()
+        for f in text[slash..] { if !has_flag(flags.view_of(), f) { flags.push_byte(f) } }
+        if !has_flag(flags.view_of(), 'u') { flags.push_byte('u') }
+        if !has_flag(flags.view_of(), 'g') { flags.push_byte('g') }
+        return RegexText { source: to_text(text[1..(slash - 1)]), flags: to_text(flags.view_of()) }
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for b in text {
+        if b == '-' { out.push_str("\\x2d"); continue }
+        if b == '$' || std.bytes.find_byte(b"|\\{}()[]^+*?.", 0, 13, b) < 13 { out.push_byte('\\') }
+        out.push_byte(b)
+    }
+    RegexText { source: to_text(out.view_of()), flags: "ug" }
+}
+
+pub fn has_line_break(s: [u8]) -> bool {
+    for i in 0..s.len() { if is_line_break(s, i) { return true } }
+    false
+}
+
+/// Whether a line of JavaScript's regular expressions ends at `i`.
+pub fn is_line_break(s: [u8], i: u64) -> bool {
+    s[i] == '\n' || s[i] == '\r' || (s[i] == 0xe2 && i + 2 < s.len() && s[i + 1] == 0x80 && (s[i + 2] == 0xa8 || s[i + 2] == 0xa9))
+}
+
+pub fn compile_pattern(p: RegexText) -> Regex fails { LintError } {
+    Regex.compile(p.source, p.flags) catch { RegexError { message } => fail LintError { message } }
+}
+
+// ---- keywords of a regular expression ----
+
+priv struct Unsupported {}
+
+priv struct SetParser { at: u64, ci: bool }
+
+pub const MIN_KEYWORD_LENGTH: u64 = 3
+
+priv fn score_of(set: Vec<str>) -> u64 {
+    let least: u64 = NONE
+    for k in set { if k.len() < least { least = k.len() } }
+    least
+}
+
+priv fn best_set(sets: Vec<Vec<str>>) -> u64 {
+    let best: u64 = NONE
+    for i in 0..sets.len() {
+        let score: u64 = score_of(sets[i])
+        if score < MIN_KEYWORD_LENGTH { continue }
+        if best == NONE || score > score_of(sets[best]) { best = i }
+    }
+    best
+}
+
+/// The union of the best set of each alternative, or an empty list if one of them has no keyword.
+priv fn union_of(alternatives: Vec<Vec<Vec<str>>>) -> Vec<str> {
+    let out: Vec<str> = []
+    let seen: std.Set<str> = std.Set.new<str>()
+    for sets in alternatives {
+        let best: u64 = best_set(sets)
+        if best == NONE { return [] }
+        for k in sets[best] { if !seen.contains(k) { seen.insert(k.clone()); out.push(k.clone()) } }
+    }
+    out
+}
+
+/// The keywords of which a match has at least one, or an empty list.
+pub fn extract_keywords(p: RegexText) -> Vec<str> {
+    let s: [u8] = p.source
+    if has_flag(p.flags, 'v') { return [] }
+    let parser: SetParser = SetParser { at: 0, ci: has_flag(p.flags, 'i') }
+    try {
+        let alternatives: Vec<Vec<Vec<str>>> = parse_alternatives(s, mut parser)?
+        if parser.at != s.len() { [] } else { union_of(alternatives) }
+    } catch { Unsupported {} => [] }
+}
+
+priv fn parse_alternatives(s: [u8], mut p: SetParser) -> Vec<Vec<Vec<str>>> fails { Unsupported } {
+    let out: Vec<Vec<Vec<str>>> = []
+    out.push(parse_set_sequence(s, mut p)?)
+    while p.at < s.len() && s[p.at] == '|' {
+        p.at += 1
+        out.push(parse_set_sequence(s, mut p)?)
+    }
+    out
+}
+
+priv fn index_after(s: [u8], b: u8, from: u64) -> u64 fails { Unsupported } {
+    if from > s.len() { fail Unsupported {} }
+    let i: u64 = std.bytes.find_byte(s, from, s.len(), b)
+    if i >= s.len() { fail Unsupported {} }
+    i + 1
+}
+
+/// The character as a part of a keyword, or an empty text.
+priv fn keyword_character(c: [u8], ci: bool) -> str {
+    let cp: u32 = decode_at(c, 0)
+    if cp == 0xfffd { return "" }
+    if ci && cp >= 128 {
+        let cased: Regex = Regex.compile("[\\p{Changes_When_Casemapped}\\p{Changes_When_Casefolded}]", "u") catch { RegexError { message } => return "" }
+        let m: Machine = Machine.new()
+        if cased.find(c, 0, mut m) { return "" }
+    }
+    if ci { lower_text(c) } else { to_text(c) }
+}
+
+/// Makes the ASCII letters small.
+pub fn lower_text(s: [u8]) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(s.len())
+    for b in s { out.push_byte(lower(b)) }
+    to_text(out.view_of())
+}
+
+priv fn parse_set_sequence(s: [u8], mut p: SetParser) -> Vec<Vec<str>> fails { Unsupported } {
+    let sets: Vec<Vec<str>> = []
+    let run: std.bytes.Bytes = std.bytes.Bytes.new()
+    while p.at < s.len() && s[p.at] != '|' && s[p.at] != ')' {
+        let c: u8 = s[p.at]
+        // 0: a character, 1: something else, 2: a group
+        let kind: u32 = 1
+        let literal: str = ""
+        let group: Vec<Vec<Vec<str>>> = []
+        if c == '\\' {
+            if p.at + 1 >= s.len() { fail Unsupported {} }
+            let e: u8 = s[p.at + 1]
+            if !is_alpha(e) && !is_digit(e) {
+                let n: u64 = seq_len(e)
+                literal = to_text(s[(p.at + 1)..(p.at + 1 + n)])
+                kind = 0
+                p.at += 1 + n
+            } else if e == 'x' { p.at += 4 }
+            else if e == 'u' { if p.at + 2 < s.len() && s[p.at + 2] == '{' { p.at = index_after(s, '}', p.at)? } else { p.at += 6 } }
+            else if e == 'c' { p.at += 3 }
+            else if e == 'p' || e == 'P' { p.at = index_after(s, '}', p.at)? }
+            else if e == 'k' { p.at = index_after(s, '>', p.at)? }
+            else {
+                p.at += 2
+                if is_digit(e) { while p.at < s.len() && is_digit(s[p.at]) { p.at += 1 } }
+            }
+        } else if c == '[' {
+            let i: u64 = p.at + 1
+            while i < s.len() && s[i] != ']' { i += if s[i] == '\\' { 2 } else { 1 } }
+            if i >= s.len() { fail Unsupported {} }
+            p.at = i + 1
+        } else if c == '(' {
+            let negative: bool = false
+            p.at += 1
+            if p.at < s.len() && s[p.at] == '?' {
+                if has_at(s, p.at, b"?:") || has_at(s, p.at, b"?=") { p.at += 2 }
+                else if has_at(s, p.at, b"?!") { p.at += 2; negative = true }
+                else if has_at(s, p.at, b"?<=") { p.at += 3 }
+                else if has_at(s, p.at, b"?<!") { p.at += 3; negative = true }
+                else if has_at(s, p.at, b"?<") { p.at = index_after(s, '>', p.at)? }
+                else { fail Unsupported {} }
+            }
+            group = parse_alternatives(s, mut p)?
+            if p.at >= s.len() || s[p.at] != ')' { fail Unsupported {} }
+            p.at += 1
+            if !negative { kind = 2 }
+        } else if c == '.' || c == '^' || c == '$' { p.at += 1 }
+        else if c == '?' || c == '*' || c == '+' || c == '{' || c == '}' || c == ']' { fail Unsupported {} }
+        else {
+            let n: u64 = seq_len(c)
+            // a line break is written as an escape in the source of a regular expression
+            if !is_line_break(s, p.at) { literal = to_text(s[p.at..(p.at + n)]); kind = 0 }
+            p.at += n
+        }
+        let least: u64 = parse_count(s, mut p)?
+        if kind == 0 {
+            let k: str = keyword_character(literal, p.ci)
+            if k.len() == 0 || least == 0 { end_run(mut sets, mut run) }
+            else { run.push_str(k); if least != NONE { end_run(mut sets, mut run) } }
+        } else {
+            end_run(mut sets, mut run)
+            if kind == 2 && least > 0 {
+                let union: Vec<str> = union_of(group)
+                if union.len() > 0 { sets.push(union) }
+            }
+        }
+    }
+    end_run(mut sets, mut run)
+    sets
+}
+
+priv fn end_run(mut sets: Vec<Vec<str>>, mut run: std.bytes.Bytes) {
+    if run.len() > 0 { sets.push([to_text(run.view_of())]) }
+    run.clear()
+}
+
+/// The least count of the repeat at the place, or `NONE` without a repeat.
+priv fn parse_count(s: [u8], mut p: SetParser) -> u64 fails { Unsupported } {
+    let least: u64 = NONE
+    if p.at < s.len() {
+        let c: u8 = s[p.at]
+        if c == '?' || c == '*' { least = 0; p.at += 1 }
+        else if c == '+' { least = 1; p.at += 1 }
+        else if c == '{' {
+            let i: u64 = p.at + 1
+            least = 0
+            while i < s.len() && is_digit(s[i]) { if least < 1000000 { least = least * 10 + (s[i] - '0').to_u64() }; i += 1 }
+            if i == p.at + 1 { fail Unsupported {} }
+            if i < s.len() && s[i] == ',' { i += 1; while i < s.len() && is_digit(s[i]) { i += 1 } }
+            if i >= s.len() || s[i] != '}' { fail Unsupported {} }
+            p.at = i + 1
+        }
+    }
+    if least != NONE && p.at < s.len() && s[p.at] == '?' { p.at += 1 }
+    least
+}
+
+// ---- a match that stays in a line ----
+
+/// Whether a match can not have a line break, and does not depend on other lines.
+pub fn matches_in_line(p: RegexText) -> bool {
+    let s: [u8] = p.source
+    if has_flag(p.flags, 's') || has_flag(p.flags, 'y') || has_flag(p.flags, 'v') { return false }
+    let i: u64 = 0
+    while i < s.len() {
+        let c: u8 = s[i]
+        if c == '\\' {
+            if i + 1 >= s.len() { return false }
+            let e: u8 = s[i + 1]
+            if std.bytes.find_byte(b"dwSbBtrfv", 0, 9, e) < 9 { i += 2; continue }
+            if !is_alpha(e) && !is_digit(e) && e != '\n' { i += 1 + seq_len(e); continue }
+            let digits: u64 = if e == 'x' { 2 } else if e == 'u' { 4 } else { 0 }
+            if digits == 0 || i + 2 + digits > s.len() { return false }
+            let code: u32 = 0
+            for k in 0..digits {
+                let v: u32 = hex_value(s[i + 2 + k])
+                if v > 15 { return false }
+                code = (code << 4) | v
+            }
+            if code == 10 { return false }
+            i += 2 + digits
+        } else if c == '[' {
+            let end: u64 = i + 1
+            while end < s.len() && s[end] != ']' { end += if s[end] == '\\' { 2 } else { 1 } }
+            if end >= s.len() { return false }
+            let set: Regex = Regex.compile(s[i..(end + 1)], "u") catch { RegexError { message } => return false }
+            let m: Machine = Machine.new()
+            if set.find(b"\n", 0, mut m) { return false }
+            i = end + 1
+        } else if (c == '^' || c == '$') && !has_flag(p.flags, 'm') { return false }
+        else if c == '(' && has_modifiers(s, i) { return false }
+        else if c == '\n' { return false }
+        else { i += 1 }
+    }
+    true
+}
+
+/// Whether a group such as `(?i:` starts at `i`.
+priv fn has_modifiers(s: [u8], i: u64) -> bool {
+    if !has_at(s, i, b"(?") { return false }
+    let k: u64 = i + 2
+    let letters: u64 = 0
+    while k < s.len() && k < i + 12 && ((s[k] >= 'a' && s[k] <= 'z') || s[k] == '-') { if s[k] != '-' { letters += 1 }; k += 1 }
+    letters > 0 && k < s.len() && k < i + 12 && s[k] == ':'
+}
+
+// ---- guards ----
+
+priv fn guard_error(move message: str) -> LintError { LintError { message } }
+
+/// Parses the characters after a keyword, such as `[A-Za-z0-9]{16,}`.
+pub fn parse_guard(after: [u8]) -> Guard fails { LintError } {
+    for b in after { if b >= 128 { fail guard_error("It should have only ASCII characters.") } }
+    if after.len() == 0 || after[0] != '[' { fail guard_error("It should start with a set of characters, such as `[A-Za-z0-9]`.") }
+    if after.len() > 1 && after[1] == '^' { fail guard_error("A set with `^` is not supported. Write the characters that follow the keyword.") }
+    // The characters, and whether each is written with `\`
+    let items: Vec<u8> = []
+    let escapes: Vec<bool> = []
+    let i: u64 = 1
+    loop {
+        if i >= after.len() { fail guard_error("The set has no `]`.") }
+        let c: u8 = after[i]
+        if c == ']' { break }
+        if c == '\\' {
+            let e: u8 = if i + 1 < after.len() { after[i + 1] } else { 0 }
+            if e == '\\' || e == ']' { items.push(e); escapes.push(true); i += 2; continue }
+            if e == 'd' { fail guard_error("`\\d` is not supported. Write `0-9`.") }
+            if e == 'w' { fail guard_error("`\\w` is not supported. Write `A-Za-z0-9_`.") }
+            if e == '-' { fail guard_error("`\\-` is not supported. Write `-` as the last item of the set.") }
+            let shown: str = if i + 1 < after.len() { to_text(after[(i + 1)..(i + 2)]) } else { "" }
+            fail guard_error("`\\${shown}` is not supported. In a set, `\\` is written only before `\\` and `]`.")
+        }
+        items.push(c)
+        escapes.push(false)
+        i += 1
+    }
+    let end: u64 = i + 1
+    let codes: Vec<u8> = []
+    let n: u64 = items.len()
+    let k: u64 = 0
+    while k < n {
+        let is_hyphen: bool = items[k] == '-' && !escapes[k]
+        if is_hyphen {
+            if k != n - 1 { fail guard_error("A `-` that is a character of the set should be the last item, such as `[A-Za-z0-9_-]`.") }
+            add_code(mut codes, items[k])?
+            k += 1
+            continue
+        }
+        if k + 2 < n && items[k + 1] == '-' && !escapes[k + 1] {
+            if items[k + 2] == '-' && !escapes[k + 2] { fail guard_error("A range can not end with `-`.") }
+            let from: u8 = items[k]
+            let to: u8 = items[k + 2]
+            if from >= to {
+                let a: str = shown_item(from, escapes[k])
+                let b: str = shown_item(to, escapes[k + 2])
+                fail guard_error("The range `${a}-${b}` is not in order.")
+            }
+            for code in from.to_u64()..(to.to_u64() + 1) { add_code(mut codes, code.to_u8())? }
+            k += 3
+            continue
+        }
+        add_code(mut codes, items[k])?
+        k += 1
+    }
+    if codes.len() == 0 { fail guard_error("The set is empty.") }
+    codes.sort()
+    let min: u64 = parse_guard_count(after[end..])?
+    Guard { chars: codes, min }
+}
+
+priv fn shown_item(b: u8, escaped: bool) -> str {
+    let c: str = to_text([b])
+    if escaped { "\\${c}" } else { c }
+}
+
+priv fn add_code(mut codes: Vec<u8>, code: u8) fails { LintError } {
+    if codes.contains(code) {
+        let out: std.bytes.Bytes = std.bytes.Bytes.new()
+        push_json_string(mut out, [code])
+        let shown: str = to_text(out.view_of())
+        fail guard_error("The set has ${shown} twice.")
+    }
+    codes.push(code)
+}
+
+priv fn parse_guard_count(count: [u8]) -> u64 fails { LintError } {
+    let c: str = to_text(count)
+    if c == "+" { fail guard_error("`+` is not supported. Write `[...]{1,}`.") }
+    let always: str = "`${c}` makes the guard always true. The count should be `{n,}`, and n is 1 or more."
+    if c == "*" || c == "?" { fail guard_error(always) }
+    let i: u64 = 1
+    let ok: bool = count.len() > 2 && count[0] == '{'
+    let value: u64 = 0
+    while ok && i < count.len() && is_digit(count[i]) { if value < 1000000 { value = value * 10 + (count[i] - '0').to_u64() }; i += 1 }
+    let digits: u64 = i
+    let comma: bool = false
+    if ok && i < count.len() && count[i] == ',' { comma = true; i += 1 }
+    let most: u64 = i
+    while ok && comma && i < count.len() && is_digit(count[i]) { i += 1 }
+    ok = ok && digits > 1 && i + 1 == count.len() && count[i] == '}'
+    if !ok {
+        if c == "" { fail guard_error("The set should be followed by a count, such as `{40,}`.") }
+        fail guard_error("`${c}` is not supported. After the set, only a count such as `{40,}` is supported.")
+    }
+    if value == 0 { fail guard_error(always) }
+    let least: str = to_text(count[1..digits])
+    if !comma { fail guard_error("`${c}` is not supported, because the guard does not check where the characters end. Write `{${least},}`.") }
+    if i > most { fail guard_error("`${c}` is not supported, because the guard does not check the most count. Write `{${least},}`.") }
+    if count[1] == '0' { fail guard_error("`${c}` is not supported. Write the count without `0` at its start.") }
+    if value > 255 { fail guard_error("The count should be 255 or less.") }
+    value
+}
+
+/// Parses a keyword with a guard, which is written as an object.
+pub fn parse_keyword_object(d: Doc, n: u32) -> Keyword fails { LintError } {
+    let shown: str = d.stringify(n)
+    let head: str = "The keyword ${shown} is not supported. "
+    let tail: str = "\nA keyword with a guard is written as { keyword: \"00\", after: \"[A-Za-z0-9_-]{40,}\" }."
+    let unknown: Vec<str> = []
+    // the members of a list are its indexes
+    if d.is_list(n) { for i in 0..d.len(n) { unknown.push("${i}") } }
+    else { for i in 0..d.len(n) { let k: str = d.key(n, i); if k != "keyword" && k != "after" { unknown.push(k) } } }
+    if unknown.len() > 0 {
+        let names: str = join_text(unknown, ", ")
+        fail LintError { message: "${head}It has unknown properties: ${names}. If they are properties of a newer secretlint, please update secretlint.${tail}" }
+    }
+    let keyword: u32 = d.get(n, "keyword")
+    let after: u32 = d.get(n, "after")
+    if !d.is_text(keyword) || !is_keyword_text(d.text(keyword)) {
+        fail LintError { message: "${head}`keyword` should be a non-empty string without U+FFFD and lone surrogates.${tail}" }
+    }
+    if d.is_undefined(after) {
+        let k: str = d.stringify(keyword)
+        fail LintError { message: "${head}`after` is required. A keyword without a guard is written as the string ${k}.${tail}" }
+    }
+    if !d.is_text(after) { fail LintError { message: "${head}`after` should be a string.${tail}" } }
+    let guard: Guard = parse_guard(d.text(after)) catch { LintError { message } => fail LintError { message: "${head}`after`: ${message}${tail}" } }
+    let word: str = lower_text(d.text(keyword))
+    if word.len() + guard.min < MIN_KEYWORD_LENGTH {
+        fail LintError { message: "${head}The keyword and the characters of its guard should be 3 or more characters together, counted as UTF-8 bytes.${tail}" }
+    }
+    Keyword { bytes: std.slice.to_vec<u8>(word), guard: .Some(guard) }
+}
+
+pub fn join_text(parts: Vec<str>, separator: str) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for i in 0..parts.len() { if i > 0 { out.push_str(separator) }; out.push_str(parts[i]) }
+    to_text(out.view_of())
+}
+
+pub fn is_keyword_text(s: str) -> bool { s.len() > 0 && !s.contains("\u{fffd}") }
+
+pub fn short_keyword_message(shown: str) -> str {
+    "The keyword ${shown} is too short: a keyword without a guard should have 3 or more characters (UTF-8 bytes), because a shorter one is found in almost every file.\nWrite the characters that follow it as a guard, such as { keyword: \"00\", after: \"[A-Za-z0-9_-]{40,}\" }."
+}

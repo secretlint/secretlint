@@ -1,0 +1,271 @@
+/// Text for the terminal: control characters, the width of characters, and tables.
+namespace slcore
+
+/// What the functions of this file reuse between the calls.
+pub struct Terminal { control: Option<Regex>, m: Machine, marks: Vec<(u32, u32)>, pub styles: bool }
+
+pub fn Terminal.new(styles: bool) -> Terminal { Terminal { control: .None, m: Machine.new(), marks: [], styles } }
+
+priv const CONTROL_SEQUENCE: str = "[\\u001B\\u009B][[\\]()#;?]*(?:(?:(?:(?:;[-a-zA-Z\\d\\/\\#&.:=?%@~_]+)*|[a-zA-Z\\d]+(?:;[-a-zA-Z\\d\\/\\#&.:=?%@~_]*)*)?(?:\\u0007|\\u001B\\u005C|\\u009C))|(?:(?:\\d{1,4}(?:;\\d{0,4})*)?[\\dA-PR-TZcf-nq-uy=><~]))"
+
+/// Removes the control sequences, as `stripVTControlCharacters()` of Node.js does.
+pub fn Terminal.strip(mut t: Terminal, text: str) -> str {
+    let h: [u8] = text
+    let found: bool = false
+    for i in 0..h.len() { if h[i] == 27 || (h[i] == 0xc2 && i + 1 < h.len() && h[i + 1] == 0x9b) { found = true; break } }
+    if !found { return text.clone() }
+    if t.control is .None { t.control = try { .Some(Regex.compile(CONTROL_SEQUENCE, b"")?) } catch { RegexError { .. } => .None } }
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let from: u64 = 0
+    if t.control is .Some(re) {
+        while from <= h.len() && re.find(h, from, mut t.m) {
+            out.push_bytes(h[from..t.m.caps[0]])
+            from = t.m.caps[1]
+        }
+    }
+    if from < h.len() { out.push_bytes(h[from..]) }
+    to_text(out.view_of())
+}
+
+/// Removes what may change the terminal, and keeps tabs and line feeds.
+pub fn Terminal.sanitize(mut t: Terminal, text: str) -> str {
+    let plain: str = t.strip(text)
+    let h: [u8] = plain
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(h.len())
+    let i: u64 = 0
+    while i < h.len() {
+        let b: u8 = h[i]
+        if (b < 32 && b != '\t' && b != '\n') || b == 127 { i += 1; continue }
+        if b == 0xc2 && i + 1 < h.len() && h[i + 1] < 0xa0 { i += 2; continue }
+        out.push_byte(b)
+        i += 1
+    }
+    to_text(out.view_of())
+}
+
+/// Adds the codes of a style around the text when the terminal has colors.
+pub fn Terminal.style(t: Terminal, open: str, close: str, text: str) -> str {
+    if !t.styles { return text.clone() }
+    let esc: str = "\u{1b}["
+    let codes: std.bytes.Bytes = std.bytes.Bytes.new()
+    for c in open.split(",") { codes.push_str(esc); codes.push_str(c); codes.push_byte('m') }
+    codes.push_str(text)
+    for c in close.split(",") { codes.push_str(esc); codes.push_str(c); codes.push_byte('m') }
+    to_text(codes.view_of())
+}
+
+/// The length of the longest emoji at `at`, or 0.
+priv fn emoji_at(h: [u8], at: u64) -> u64 {
+    let list: [u8] = EMOJI
+    let first: u64 = seq_len(h[at])
+    if at + first > h.len() { return 0 }
+    let key: [u8] = h[at..(at + first)]
+    let low: u64 = 0
+    let high: u64 = list.len()
+    // the start of the first line that is not less than the first character
+    while low < high {
+        let mid: u64 = (low + high) / 2
+        while mid > low && list[mid - 1] != '\n' { mid -= 1 }
+        let end: u64 = std.bytes.find_byte(list, mid, list.len(), '\n')
+        if is_less(list[mid..end], key) { low = end + 1 } else { high = mid }
+    }
+    let best: u64 = 0
+    while low < list.len() && has_at(list, low, key) {
+        let end: u64 = std.bytes.find_byte(list, low, list.len(), '\n')
+        if end - low > best && has_at(h, at, list[low..end]) { best = end - low }
+        low = end + 1
+    }
+    best
+}
+
+priv fn is_less(a: [u8], b: [u8]) -> bool {
+    let i: u64 = 0
+    while i < a.len() && i < b.len() { if a[i] != b[i] { return a[i] < b[i] }; i += 1 }
+    a.len() < b.len()
+}
+
+priv fn may_have_emoji(h: [u8]) -> bool {
+    let i: u64 = 0
+    while i < h.len() {
+        if h[i] >= 0xe2 {
+            let c: u32 = decode_at(h, i)
+            if (c >= 0x203c && c <= 0x2b55) || c == 0x3030 || c == 0x303d || c == 0x3297 || c == 0x3299 || c == 0xfe0f || (c >= 0x1f000 && c <= 0x1fbff) { return true }
+        }
+        i += seq_len(h[i])
+    }
+    false
+}
+
+priv fn is_full_width(c: u32) -> bool {
+    c >= 0x1100 && (c <= 0x115f || c == 0x2329 || c == 0x232a || (c >= 0x2e80 && c <= 0x3247 && c != 0x303f) || (c >= 0x3250 && c <= 0x4dbf)
+        || (c >= 0x4e00 && c <= 0xa4c6) || (c >= 0xa960 && c <= 0xa97c) || (c >= 0xac00 && c <= 0xd7a3) || (c >= 0xf900 && c <= 0xfaff)
+        || (c >= 0xfe10 && c <= 0xfe19) || (c >= 0xfe30 && c <= 0xfe6b) || (c >= 0xff01 && c <= 0xff60) || (c >= 0xffe0 && c <= 0xffe6)
+        || (c >= 0x1b000 && c <= 0x1b001) || (c >= 0x1f200 && c <= 0x1f251) || (c >= 0x20000 && c <= 0x3fffd))
+}
+
+/// The number of the columns of the text.
+pub fn Terminal.width(mut t: Terminal, text: str) -> u64 {
+    let plain: str = t.strip(text)
+    let h: [u8] = plain
+    let emoji: bool = may_have_emoji(h)
+    let width: u64 = 0
+    let i: u64 = 0
+    while i < h.len() {
+        if emoji { let n: u64 = emoji_at(h, i); if n > 0 { width += 2; i += n; continue } }
+        let c: u32 = decode_at(h, i)
+        i += seq_len(h[i])
+        if c <= 31 || (c >= 0x7f && c <= 0x9f) || (c >= 0x300 && c <= 0x36f) { continue }
+        width += if is_full_width(c) { 2 } else { 1 }
+    }
+    width
+}
+
+// ---- tables ----
+
+pub struct Cell { pub text: str, pub open: str, pub close: str }
+@derive(Copy)
+pub struct Column { pub width: u64, pub right: u64 }
+
+@derive(Copy)
+priv struct Grapheme { start: u64, end: u64, columns: u64 }
+
+priv fn Terminal.is_extend(t: Terminal, c: u32) -> bool {
+    if (c >= 0x1f3fb && c <= 0x1f3ff) || (c >= 0xe0020 && c <= 0xe007f) { return true }
+    if c < 0x300 { return false }
+    for x in t.marks { if c >= x.0 && c <= x.1 { return true } }
+    false
+}
+
+priv fn Terminal.graphemes(mut t: Terminal, h: [u8]) -> Vec<Grapheme> {
+    if t.marks.len() == 0 { t.marks = category_ranges("M") }
+    let out: Vec<Grapheme> = []
+    let i: u64 = 0
+    while i < h.len() {
+        let start: u64 = i
+        let c: u32 = decode_at(h, i)
+        i += seq_len(h[i])
+        if c >= 0x1f1e6 && c <= 0x1f1ff && i < h.len() {
+            let n: u32 = decode_at(h, i)
+            if n >= 0x1f1e6 && n <= 0x1f1ff { i += 4; out.push(t.grapheme(h, start, i)); continue }
+        }
+        loop {
+            while i < h.len() && t.is_extend(decode_at(h, i)) { i += seq_len(h[i]) }
+            if !has_at(h, i, b"\xe2\x80\x8d") || i + 3 >= h.len() { break }
+            i += 3
+            i += seq_len(h[i])
+        }
+        out.push(t.grapheme(h, start, i))
+    }
+    out
+}
+
+priv fn Terminal.grapheme(mut t: Terminal, h: [u8], start: u64, end: u64) -> Grapheme {
+    let columns: u64 = t.width(to_text(h[start..end]))
+    Grapheme { start, end, columns: if columns < 1 { 1 } else { columns } }
+}
+
+priv fn is_js_space(u: u32) -> bool { u == ' ' || (u >= 9 && u <= 13) || is_wide_space(u) || u == 0x2028 || u == 0x2029 }
+
+/// Splits a line to lines of at most `width` columns, at white space or after a separator if it can.
+pub fn Terminal.wrap(mut t: Terminal, line: str, width: u64) -> Vec<str> {
+    let h: [u8] = line
+    let g: Vec<Grapheme> = t.graphemes(h)
+    // one item for each column
+    let subject: Vec<u32> = []
+    for x in g {
+        let one: bool = x.end - x.start == seq_len(h[x.start]) && x.end - x.start < 4
+        for _i in 0..x.columns { subject.push(if one { decode_at(h, x.start) } else { 'x' }) }
+    }
+    let lines: Vec<str> = []
+    let from: u64 = 0
+    let index: u64 = 0
+    loop {
+        // the run without a line terminator
+        let run: u64 = 0
+        while from + run < subject.len() && run < width && !is_break_unit(subject[from + run]) { run += 1 }
+        let chunk: u64 = 0
+        let k: u64 = run
+        while k >= 1 {
+            if from + k == subject.len() { chunk = k; break }
+            if is_js_space(subject[from + k]) {
+                chunk = k
+                while from + chunk < subject.len() && is_js_space(subject[from + chunk]) { chunk += 1 }
+                break
+            }
+            k -= 1
+        }
+        if chunk == 0 {
+            k = if run > (if width > 1 { width - 1 } else { 1 }) { if width > 1 { width - 1 } else { 1 } } else { run }
+            while k >= 1 {
+                if from + k < subject.len() {
+                    let u: u32 = subject[from + k]
+                    if u == '\\' || u == '/' || u == '_' || u == '.' || u == ',' || u == ';' || u == '-' { chunk = k + 1; break }
+                }
+                k -= 1
+            }
+        }
+        let columns: u64 = chunk
+        if chunk > 0 { while columns > 0 && is_js_space(subject[from + columns - 1]) { columns -= 1 } }
+        else {
+            columns = if index < g.len() { g[index].columns } else { 0 }
+            let next: u64 = index + 1
+            while next < g.len() && columns + g[next].columns <= width { columns += g[next].columns; next += 1 }
+            chunk = columns
+        }
+        lines.push(consume(h, g, mut index, columns))
+        let _ = consume(h, g, mut index, chunk - columns)
+        from += chunk
+        if from >= subject.len() { break }
+    }
+    lines
+}
+
+priv fn is_break_unit(u: u32) -> bool { u == '\n' || u == '\r' || u == 0x2028 || u == 0x2029 }
+
+priv fn consume(h: [u8], g: Vec<Grapheme>, mut index: u64, columns: u64) -> str {
+    let rest: i64 = columns.to_i64()
+    if rest <= 0 || index >= g.len() { return "" }
+    let start: u64 = g[index].start
+    let end: u64 = start
+    while rest > 0 && index < g.len() { rest -= g[index].columns.to_i64(); end = g[index].end; index += 1 }
+    to_text(h[start..end])
+}
+
+priv fn draw_border(mut out: std.bytes.Bytes, columns: [Column], left: str, body: str, join: str, right: str) {
+    out.push_str(left)
+    for i in 0..columns.len() {
+        if i > 0 { out.push_str(join) }
+        for _k in 0..(1 + columns[i].width + columns[i].right) { out.push_str(body) }
+    }
+    out.push_str(right)
+    out.push_byte('\n')
+}
+
+/// Adds a table. The lines are drawn between all rows, or only after the first row.
+pub fn Terminal.draw_table(mut t: Terminal, rows: Vec<Vec<Cell>>, columns: [Column], all_lines: bool, mut out: std.bytes.Bytes) {
+    if all_lines { draw_border(mut out, columns, "╔", "═", "╤", "╗") }
+    for r in 0..rows.len() {
+        if r > 0 && (all_lines || r == 1) { draw_border(mut out, columns, "╟", "─", "┼", "╢") }
+        let cells: Vec<Vec<str>> = []
+        let height: u64 = 1
+        for i in 0..rows[r].len() {
+            let lines: Vec<str> = []
+            for part in rows[r][i].text.replace("\r\n", "\n").split("\n") { for x in t.wrap(part, columns[i].width) { lines.push(x.clone()) } }
+            if lines.len() > height { height = lines.len() }
+            cells.push(lines)
+        }
+        for n in 0..height {
+            out.push_str("║")
+            for i in 0..cells.len() {
+                if i > 0 { out.push_str("│") }
+                let line: str = if n < cells[i].len() { cells[i][n].clone() } else { "" }
+                out.push_byte(' ')
+                if line != "" && rows[r][i].open != "" { out.push_str(t.style(rows[r][i].open, rows[r][i].close, line)) } else { out.push_str(line) }
+                let used: u64 = t.width(line)
+                for _k in 0..((if used < columns[i].width { columns[i].width - used } else { 0 }) + columns[i].right) { out.push_byte(' ') }
+            }
+            out.push_str("║\n")
+        }
+    }
+    if all_lines || rows.len() == 1 { draw_border(mut out, columns, "╚", "═", "╧", "╝") }
+}

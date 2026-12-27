@@ -1,0 +1,94 @@
+/// Checks the MAC of a PKCS#12 file with the password of GCP service accounts, `notasecret`.
+namespace slcore
+
+priv struct BadDer {}
+
+@derive(Copy)
+priv struct Tlv { tag: u8, start: u64, end: u64 }
+
+priv fn read_tlv(h: [u8], at: u64, limit: u64) -> Tlv fails { BadDer } {
+    if at + 2 > limit { fail BadDer {} }
+    let first: u64 = h[at + 1].to_u64()
+    let len: u64 = first
+    let start: u64 = at + 2
+    if first >= 0x80 {
+        let n: u64 = first & 0x7f
+        if n == 0 || n > 4 || start + n > limit { fail BadDer {} }
+        len = 0
+        for i in 0..n { len = len * 256 + h[start + i].to_u64() }
+        start += n
+    }
+    if start + len > limit { fail BadDer {} }
+    Tlv { tag: h[at], start, end: start + len }
+}
+
+priv fn expect_tlv(h: [u8], at: u64, limit: u64, tag: u8) -> Tlv fails { BadDer } {
+    let t: Tlv = read_tlv(h, at, limit)?
+    if t.tag != tag { fail BadDer {} }
+    t
+}
+
+priv fn read_integer(h: [u8], t: Tlv) -> u64 fails { BadDer } {
+    if t.tag != 2 { fail BadDer {} }
+    let v: u64 = 0
+    for i in t.start..t.end { if v > 0xffff_ffff { fail BadDer {} }; v = v * 256 + h[i].to_u64() }
+    v
+}
+
+priv fn fill(mut out: std.bytes.Bytes, src: [u8], block: u64) {
+    if src.len() == 0 { return }
+    let n: u64 = (src.len() + block - 1) / block * block
+    for i in 0..n { out.push_byte(src[i % src.len()]) }
+}
+
+/// Whether the bytes are a PKCS#12 file with a MAC of the password `notasecret`.
+pub fn is_gcp_p12(h: [u8]) -> bool { try { verify(h)? } catch { BadDer {} => false } }
+
+priv fn verify(h: [u8]) -> bool fails { BadDer } {
+    let pfx: Tlv = expect_tlv(h, 0, h.len(), 0x30)?
+    let version: Tlv = read_tlv(h, pfx.start, pfx.end)?
+    if read_integer(h, version)? != 3 { return false }
+    let info: Tlv = expect_tlv(h, version.end, pfx.end, 0x30)?
+    let kind: Tlv = expect_tlv(h, info.start, info.end, 6)?
+    if !std.bytes.eq(h[kind.start..kind.end], b"\x2a\x86\x48\x86\xf7\x0d\x01\x07\x01") { return false }
+    let explicit: Tlv = expect_tlv(h, kind.end, info.end, 0xa0)?
+    let safe: Tlv = expect_tlv(h, explicit.start, explicit.end, 4)?
+    let mac: Tlv = expect_tlv(h, info.end, pfx.end, 0x30)?
+    let digest_info: Tlv = expect_tlv(h, mac.start, mac.end, 0x30)?
+    let alg: Tlv = expect_tlv(h, digest_info.start, digest_info.end, 0x30)?
+    let oid: Tlv = expect_tlv(h, alg.start, alg.end, 6)?
+    let id: [u8] = h[oid.start..oid.end]
+    let bits: u64 = if std.bytes.eq(id, b"\x2b\x0e\x03\x02\x1a") { 1 }
+        else if std.bytes.eq(id, b"\x60\x86\x48\x01\x65\x03\x04\x02\x01") { 256 }
+        else if std.bytes.eq(id, b"\x60\x86\x48\x01\x65\x03\x04\x02\x02") { 384 }
+        else if std.bytes.eq(id, b"\x60\x86\x48\x01\x65\x03\x04\x02\x03") { 512 } else { return false }
+    if oid.end < alg.end && read_tlv(h, oid.end, alg.end)?.tag != 5 { return false }
+    let digest: Tlv = expect_tlv(h, alg.end, digest_info.end, 4)?
+    let salt: Tlv = expect_tlv(h, digest_info.end, mac.end, 4)?
+    let rounds: u64 = if salt.end < mac.end { read_integer(h, read_tlv(h, salt.end, mac.end)?)? } else { 1 }
+    if rounds < 1 || rounds > 100_000 { return false }
+    let block: u64 = if bits > 256 { 128 } else { 64 }
+    let input: std.bytes.Bytes = std.bytes.Bytes.new()
+    for _i in 0..block { input.push_byte(3) }
+    fill(mut input, h[salt.start..salt.end], block)
+    fill(mut input, b"\x00n\x00o\x00t\x00a\x00s\x00e\x00c\x00r\x00e\x00t\x00\x00", block)
+    let data: [u8] = h[safe.start..safe.end]
+    let want: [u8] = h[digest.start..digest.end]
+    if bits == 1 {
+        let a: [u8; 20] = std.crypto.sha1(input.view_of())
+        for _i in 1..rounds { a = std.crypto.sha1(a) }
+        std.bytes.eq(std.crypto.hmac_sha1(a, data), want)
+    } else if bits == 256 {
+        let a: [u8; 32] = std.crypto.sha256(input.view_of())
+        for _i in 1..rounds { a = std.crypto.sha256(a) }
+        std.bytes.eq(std.crypto.hmac_sha256(a, data), want)
+    } else if bits == 384 {
+        let a: [u8; 48] = std.crypto.sha384(input.view_of())
+        for _i in 1..rounds { a = std.crypto.sha384(a) }
+        std.bytes.eq(std.crypto.hmac_sha384(a, data), want)
+    } else {
+        let a: [u8; 64] = std.crypto.sha512(input.view_of())
+        for _i in 1..rounds { a = std.crypto.sha512(a) }
+        std.bytes.eq(std.crypto.hmac_sha512(a, data), want)
+    }
+}

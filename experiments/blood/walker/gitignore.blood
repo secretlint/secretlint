@@ -1,0 +1,691 @@
+/// The rules of `.gitignore` files: a port of `gitignore-pattern.ts` and `gitignore.ts` of @secretlint/walker.
+///
+/// Text is compared as bytes of UTF-8, as Git does. Names and rules are folded (A-Z), because the command line always ignores the case.
+namespace slwalk
+
+// ---- a pattern with wildcards ----
+
+@derive(Copy)
+struct GitPart { kind: u8, code: u8, table: u32 }
+
+const G_CHAR: u8 = 0
+const G_ANY: u8 = 1
+const G_CLASS: u8 = 2
+const G_STAR: u8 = 3
+const G_GLOBSTAR: u8 = 4
+const G_DIRECTORIES: u8 = 5
+
+struct GitPattern { parts: Vec<GitPart>, tables: Vec<[bool; 256]>, pathname: bool }
+
+fn is_upper(c: u8) -> bool { c >= 'A' && c <= 'Z' }
+fn is_graph(c: u8) -> bool { c >= 33 && c <= 126 }
+
+/// Whether the byte is in `[[:name:]]`, or `.None` for an unknown name. Letters are folded.
+fn posix_class(name: [u8], c: u8) -> Option<bool> {
+    let alpha: bool = slcore.is_alpha(c)
+    let digit: bool = slcore.is_digit(c)
+    let lower: bool = c >= 'a' && c <= 'z'
+    if std.bytes.eq(name, b"alnum") { return .Some(alpha || digit) }
+    if std.bytes.eq(name, b"alpha") { return .Some(alpha) }
+    if std.bytes.eq(name, b"blank") { return .Some(c == 32 || c == 9) }
+    if std.bytes.eq(name, b"cntrl") { return .Some(c < 32 || c == 127) }
+    if std.bytes.eq(name, b"digit") { return .Some(digit) }
+    if std.bytes.eq(name, b"graph") { return .Some(is_graph(c)) }
+    if std.bytes.eq(name, b"lower") { return .Some(lower) }
+    if std.bytes.eq(name, b"print") { return .Some(c >= 32 && c <= 126) }
+    if std.bytes.eq(name, b"punct") { return .Some(is_graph(c) && !alpha && !digit) }
+    if std.bytes.eq(name, b"space") { return .Some(c == 32 || (c >= 9 && c <= 13)) }
+    if std.bytes.eq(name, b"upper") { return .Some(alpha) }
+    if std.bytes.eq(name, b"xdigit") { return .Some(digit || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f')) }
+    .None
+}
+
+/// Parses a class at `start`. Returns the bytes that it matches and the index after it, or 0 if it is not valid.
+fn git_class(p: [u8], start: u64, pathname: bool) -> ([bool; 256], u64) {
+    let members: [bool; 256] = [false; 256]
+    let i: u64 = start + 1
+    let negated: bool = i < p.len() && (p[i] == '!' || p[i] == '^')
+    if negated { i += 1 }
+    let previous: u32 = 256
+    let first: bool = true
+    loop {
+        if i >= p.len() { return (members, 0) }
+        let c: u8 = p[i]
+        if c == ']' && !first { break }
+        first = false
+        if c == '\\' {
+            i += 1
+            if i >= p.len() { return (members, 0) }
+            members[p[i].to_u64()] = true
+            previous = p[i].to_u32()
+            i += 1
+        } else if c == '-' && previous < 256 && i + 1 < p.len() && p[i + 1] != ']' {
+            i += 1
+            if p[i] == '\\' { i += 1; if i >= p.len() { return (members, 0) } }
+            let code: u32 = previous
+            while code <= p[i].to_u32() {
+                members[code.to_u64()] = true
+                if is_upper(code.to_u8()) { members[code.to_u64() + 32] = true }
+                code += 1
+            }
+            previous = 256
+            i += 1
+        } else if c == '[' && i + 1 < p.len() && p[i + 1] == ':' {
+            let from: u64 = i + 2
+            let close: u64 = if from < p.len() { std.bytes.find_byte(p, from, p.len(), ']') } else { p.len() }
+            if close >= p.len() { return (members, 0) }
+            if close == from || p[close - 1] != ':' { members[91] = true; previous = 91; i += 1; continue }
+            for code in 1..256 {
+                let .Some(on) = posix_class(p[from..(close - 1)], code.to_u8()) else { return (members, 0) }
+                if on { members[code] = true }
+            }
+            previous = 256
+            i = close + 1
+        } else {
+            members[c.to_u64()] = true
+            previous = c.to_u32()
+            i += 1
+        }
+    }
+    let table: [bool; 256] = [false; 256]
+    for code in 1..256 { table[code] = members[code] != negated && !(pathname && code == 47) }
+    (table, i + 1)
+}
+
+/// Compiles a pattern for the whole text. Returns `.None` if it matches nothing. `prefix` is compared as it is.
+fn GitPattern.new(p: [u8], pathname: bool, prefix: [u8]) -> Option<GitPattern> {
+    let g: GitPattern = GitPattern { parts: [], tables: [], pathname }
+    for b in prefix { g.parts.push(GitPart { kind: G_CHAR, code: b, table: 0 }) }
+    let i: u64 = 0
+    while i < p.len() {
+        let c: u8 = p[i]
+        if c == '\\' {
+            i += 1
+            if i >= p.len() { return .None }
+            // An escaped letter is not folded
+            g.parts.push(GitPart { kind: G_CHAR, code: p[i], table: 0 })
+            i += 1
+        } else if c == '?' { g.parts.push(GitPart { kind: G_ANY, code: 0, table: 0 }); i += 1 }
+        else if c == '*' {
+            let start: u64 = i
+            while i < p.len() && p[i] == '*' { i += 1 }
+            let kind: u8 = G_STAR
+            if pathname && i - start > 1 {
+                // `**` matches directories only if it is a whole segment of the path
+                let after_slash: bool = start == 0 || p[start - 1] == '/'
+                let slash: bool = i < p.len() && p[i] == '/'
+                let before_slash: bool = i >= p.len() || slash || (p[i] == '\\' && i + 1 < p.len() && p[i + 1] == '/')
+                if after_slash && before_slash { if slash { kind = G_DIRECTORIES; i += 1 } else { kind = G_GLOBSTAR } }
+            }
+            g.parts.push(GitPart { kind, code: 0, table: 0 })
+        } else if c == '[' {
+            let (table, end) = git_class(p, i, pathname)
+            if end == 0 { return .None }
+            g.parts.push(GitPart { kind: G_CLASS, code: 0, table: g.tables.len().to_u32() })
+            g.tables.push(table)
+            i = end
+        } else { g.parts.push(GitPart { kind: G_CHAR, code: if is_upper(c) { c + 32 } else { c }, table: 0 }); i += 1 }
+    }
+    .Some(g)
+}
+
+/// Tests the whole text. When a match fails, only the last `*` and the last `**` are moved forward.
+fn GitPattern.test(g: GitPattern, text: [u8]) -> bool {
+    let part: u64 = 0
+    let at: u64 = 0
+    let star_part: u64 = slcore.NONE
+    let star_at: u64 = 0
+    let deep_part: u64 = slcore.NONE
+    let deep_at: u64 = 0
+    let deep_directories: bool = false
+    loop {
+        if part < g.parts.len() {
+            let x: GitPart = g.parts[part]
+            if x.kind == G_STAR { part += 1; star_part = part; star_at = at; continue }
+            if x.kind == G_GLOBSTAR || x.kind == G_DIRECTORIES {
+                part += 1
+                deep_part = part
+                deep_at = at
+                deep_directories = x.kind == G_DIRECTORIES
+                star_part = slcore.NONE
+                continue
+            }
+            if at < text.len() {
+                let c: u8 = text[at]
+                let ok: bool = if x.kind == G_CHAR { c == x.code } else if x.kind == G_ANY { !g.pathname || c != '/' }
+                    else { g.tables[x.table.to_u64()][c.to_u64()] }
+                if ok { part += 1; at += 1; continue }
+            }
+        } else if at == text.len() { return true }
+        if star_part != slcore.NONE && star_at < text.len() && (!g.pathname || text[star_at] != '/') {
+            star_at += 1
+            part = star_part
+            at = star_at
+            continue
+        }
+        if deep_part != slcore.NONE {
+            let next: u64 = slcore.NONE
+            if deep_directories {
+                if deep_at < text.len() {
+                    let slash: u64 = std.bytes.find_byte(text, deep_at, text.len(), '/')
+                    if slash < text.len() { next = slash + 1 }
+                }
+            } else if deep_at < text.len() { next = deep_at + 1 }
+            if next != slcore.NONE { deep_at = next; part = deep_part; at = next; star_part = slcore.NONE; continue }
+        }
+        return false
+    }
+}
+
+// ---- rules ----
+
+enum Segment { Literal(str), Globstar, Star(Vec<str>), Pattern(GitPattern) }
+
+struct Rule {
+    negative: bool, dir_only: bool, name_only: bool,
+    /// The segments, if each can be matched alone. A rule without them is matched with the whole path by `path`.
+    has_segments: bool, segments: Vec<Segment>, prefix: str, path: Vec<GitPattern>,
+}
+
+@derive(Copy)
+struct RuleResult { order: u32, negative: bool, dir_only: bool }
+
+const NAME_NONE: u32 = 0xffff_ffff
+const NAME_ANY: u32 = 0xffff_fffe
+
+/// A rule that is tried in order. `name` is the segment that matches the name of the entry, `NAME_ANY`, or `NAME_NONE` if the rule matches the path.
+@derive(Copy)
+struct OrderedRule { order: u32, name: u32 }
+
+struct PathRule { order: u32, globstar: u32, prefix_len: u32, prefix_dir: str, name: u32 }
+
+/// The compiled rules of ignore files.
+struct Gitignore {
+    rules: Vec<Rule>, names: Map<str, Vec<RuleResult>>, extensions: Map<str, Vec<RuleResult>>, name_rules: Vec<OrderedRule>,
+    path_rules: Vec<PathRule>,
+}
+
+/// A-Z in lower case.
+pub fn fold_name(s: [u8]) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(s.len())
+    for b in s { out.push_byte(if is_upper(b) { b + 32 } else { b }) }
+    slcore.to_text(out.view_of())
+}
+
+fn is_special(b: u8) -> bool { b == '*' || b == '?' || b == '[' || b == '\\' }
+
+fn simple_length(s: [u8]) -> u64 {
+    for i in 0..s.len() { if is_special(s[i]) { return i } }
+    s.len()
+}
+
+fn only_star_special(s: [u8]) -> bool {
+    for b in s { if b == '?' || b == '[' || b == '\\' { return false } }
+    true
+}
+
+/// Splits at each run of `*`.
+fn split_stars(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let from: u64 = 0
+    let i: u64 = 0
+    while i < s.len() {
+        if s.byte(i) != '*' { i += 1; continue }
+        out.push(sub(s, from, i))
+        while i < s.len() && s.byte(i) == '*' { i += 1 }
+        from = i
+    }
+    out.push(sub(s, from, s.len()))
+    out
+}
+
+fn name_segment(p: str) -> Option<Segment> {
+    if simple_length(p) == p.len() { return .Some(Segment.Literal(fold_name(p))) }
+    if only_star_special(p) { return .Some(Segment.Star(split_stars(fold_name(p)))) }
+    if GitPattern.new(p, false, b"") is .Some(g) { return .Some(Segment.Pattern(copy_pattern(g))) }
+    .None
+}
+
+fn copy_pattern(g: GitPattern) -> GitPattern { GitPattern { parts: g.parts.clone(), tables: g.tables.clone(), pathname: g.pathname } }
+
+fn path_segment(p: str) -> Option<Segment> {
+    if p == "" { return .None }
+    if p == "**" { return .Some(Segment.Globstar) }
+    if p.contains("**") { return .None }
+    if simple_length(p) == p.len() { return .Some(Segment.Literal(fold_name(p))) }
+    if only_star_special(p) { return .Some(Segment.Star(split_stars(fold_name(p)))) }
+    if GitPattern.new(p, true, b"") is .Some(g) { return .Some(Segment.Pattern(copy_pattern(g))) }
+    .None
+}
+
+fn trim_trailing_spaces(line: str) -> str {
+    if !line.ends_with(" ") { return line.clone() }
+    let last: u64 = slcore.NONE
+    let i: u64 = 0
+    while i < line.len() {
+        let b: u8 = line.byte(i)
+        if b == ' ' { if last == slcore.NONE { last = i } } else {
+            if b == '\\' { i += 1; if i >= line.len() { return line.clone() } }
+            last = slcore.NONE
+        }
+        i += 1
+    }
+    if last == slcore.NONE { line.clone() } else { sub(line, 0, last) }
+}
+
+/// Parses a line of an ignore file. Returns `.None` for a line that has no effect.
+fn parse_line(raw: str) -> Option<Rule> {
+    if raw == "" || raw.starts_with("#") { return .None }
+    let p: str = trim_trailing_spaces(raw)
+    let negative: bool = p.starts_with("!")
+    if negative { p = sub(p, 1, p.len()) }
+    let prefix_len: u64 = simple_length(p)
+    let dir_only: bool = p.ends_with("/")
+    if dir_only { p = sub(p, 0, p.len() - 1) }
+    prefix_len = std.num.min(prefix_len, p.len())
+    if !p.contains("/") {
+        if p == "" { return .None }
+        let .Some(s) = name_segment(p) else { return .None }
+        return .Some(Rule { negative, dir_only, name_only: true, has_segments: true, segments: [s], prefix: "", path: [] })
+    }
+    if p.starts_with("/") { p = sub(p, 1, p.len()); prefix_len -= 1 }
+    if p == "" { return .None }
+    let segments: Vec<Segment> = []
+    let prefix: str = fold_name(p[0..prefix_len])
+    for raw_segment in p.split("/") {
+        if path_segment(raw_segment) is .Some(_s) { () } else {
+            let .Some(path) = GitPattern.new(p[prefix_len..], true, prefix) else { return .None }
+            return .Some(Rule { negative, dir_only, name_only: false, has_segments: false, segments: [], prefix, path: [path] })
+        }
+        let .Some(s) = path_segment(raw_segment) else { return .None }
+        segments.push(s)
+    }
+    .Some(Rule { negative, dir_only, name_only: false, has_segments: true, segments, prefix, path: [] })
+}
+
+fn find_text(s: [u8], part: [u8], from: u64) -> u64 {
+    if part.len() == 0 { return from }
+    let i: u64 = from
+    while i + part.len() <= s.len() { if slcore.has_at(s, i, part) { return i }; i += 1 }
+    slcore.NONE
+}
+
+fn match_star(parts: Vec<str>, value: [u8]) -> bool {
+    let first: [u8] = parts[0]
+    let last: [u8] = parts[parts.len() - 1]
+    if value.len() < first.len() + last.len() || !slcore.has_at(value, 0, first) || !slcore.has_at(value, value.len() - last.len(), last) { return false }
+    let position: u64 = first.len()
+    let end: u64 = value.len() - last.len()
+    for i in 1..(parts.len() - 1) {
+        let found: u64 = find_text(value, parts[i], position)
+        if found == slcore.NONE || found + parts[i].len() > end { return false }
+        position = found + parts[i].len()
+    }
+    true
+}
+
+fn Segment.matches(s: Segment, value: [u8]) -> bool {
+    match s {
+        .Literal(text) => std.bytes.eq(text, value),
+        .Star(parts) => match_star(parts, value),
+        .Pattern(p) => p.test(value),
+        .Globstar => true,
+    }
+}
+
+fn match_segments(segments: Vec<Segment>, values: Vec<str>) -> bool {
+    let s: u64 = 0
+    let v: u64 = 0
+    let next: u64 = slcore.NONE
+    let at: u64 = 0
+    loop {
+        if s < segments.len() {
+            if segments[s] is .Globstar {
+                if s == segments.len() - 1 { return v < values.len() }
+                s += 1
+                next = s
+                at = v
+                continue
+            }
+            if v < values.len() && segments[s].matches(values[v]) { s += 1; v += 1; continue }
+        } else if v == values.len() { return true }
+        if next == slcore.NONE || at >= values.len() { return false }
+        at += 1
+        s = next
+        v = at
+    }
+}
+
+fn add_result(mut table: Map<str, Vec<RuleResult>>, key: str, r: RuleResult) {
+    let list: Vec<RuleResult> = []
+    if table.get_view(key) is .Some(own) { for i in 0..own.len() { list.push(own[i]) } }
+    list.push(r)
+    table.insert(key.clone(), list)
+}
+
+/// Compiles the content of ignore files. The rules of a later content, and of a later line, are stronger.
+fn Gitignore.new(contents: Vec<str>) -> Gitignore {
+    let g: Gitignore = Gitignore {
+        rules: [], names: Map.new<str, Vec<RuleResult>>(), extensions: Map.new<str, Vec<RuleResult>>(), name_rules: [], path_rules: [],
+    }
+    for content in contents {
+        let text: [u8] = content
+        if slcore.has_bom(text) { text = text[3..] }
+        let from: u64 = 0
+        loop {
+            let end: u64 = if from < text.len() { std.bytes.find_byte(text, from, text.len(), '\n') } else { text.len() }
+            let line: [u8] = text[from..end]
+            if line.len() > 0 && line[line.len() - 1] == '\r' { line = line[0..(line.len() - 1)] }
+            if parse_line(slcore.to_text(line)) is .Some(_r) { let .Some(r) = parse_line(slcore.to_text(line)) else { break }; g.rules.push(r) }
+            if end >= text.len() { break }
+            from = end + 1
+        }
+    }
+    for k in 0..g.rules.len() {
+        let order: u64 = g.rules.len() - 1 - k
+        let r: view Rule = g.rules[order]
+        let result: RuleResult = RuleResult { order: order.to_u32(), negative: r.negative, dir_only: r.dir_only }
+        // The segment that matches the name of the entry at any depth: `name`, or `**/name`
+        let name: u32 = NAME_NONE
+        if r.name_only { name = 0 }
+        else if r.has_segments && r.segments.len() == 2 && r.segments[0] is .Globstar && !(r.segments[1] is .Globstar) { name = 1 }
+        if name != NAME_NONE {
+            if r.segments[name.to_u64()] is .Literal(text) { let key: str = text.clone(); add_result(mut g.names, key, result); continue }
+            if r.segments[name.to_u64()] is .Star(parts) {
+                // `*.ext` is found by the extension, if the extension has no other dot
+                if parts.len() == 2 && parts[0] == "" && parts[1].len() > 1 && last_dot(parts[1]) == 0 {
+                    let key: str = parts[1].clone()
+                    add_result(mut g.extensions, key, result)
+                    continue
+                }
+            }
+            g.name_rules.push(OrderedRule { order: order.to_u32(), name })
+            continue
+        }
+        let globstar: u32 = NAME_NONE
+        let globstars: u32 = 0
+        for i in 0..r.segments.len() { if r.segments[i] is .Globstar { if globstars == 0 { globstar = i.to_u32() }; globstars += 1 } }
+        let last: u32 = if r.has_segments { (r.segments.len() - 1).to_u32() } else { NAME_NONE }
+        let prefix_dir: str = sub(r.prefix, 0, last_index(r.prefix, '/'))
+        let own: u32 = NAME_NONE
+        if r.has_segments {
+            if globstar == NAME_NONE { own = last }
+            else if globstars == 1 && globstar == last { own = NAME_ANY }
+            else if globstars == 1 && globstar + 1 == last { own = last }
+        }
+        g.path_rules.push(PathRule { order: order.to_u32(), globstar, prefix_len: if globstar == NAME_NONE { last } else { globstar }, prefix_dir, name: own })
+    }
+    g
+}
+
+/// The index after the last `b`, or 0.
+fn last_index(s: [u8], b: u8) -> u64 {
+    let i: u64 = s.len()
+    while i > 0 { if s[i - 1] == b { return i }; i -= 1 }
+    0
+}
+fn last_dot(s: [u8]) -> u64 { let i: u64 = last_index(s, '.'); if i == 0 { slcore.NONE } else { i - 1 } }
+
+// ---- the levels of ignore files ----
+
+/// The rules for a path that are for the entries of a directory and of every directory below it, and the rules for the name merged with them.
+struct Settled { rules: Vec<OrderedRule>, merged: Vec<OrderedRule>, has_merged: bool }
+
+@derive(Copy)
+struct Candidate { index: u32, matched: u32 }
+
+/// The rules of a level for the entries of a directory. The lists are in `Ignores`.
+struct DirRules {
+    level: u32, dir: str,
+    /// The index of the list of the rules to try, or `NAME_NONE` for the merged list of `settled`.
+    list: u32, candidates: Vec<Candidate>, settled: u32,
+}
+
+/// The rules of an ignore file, or of a set of rules. The levels of each source decide by themselves.
+struct Level { dir: str, g: Gitignore, source: i32, depth: u32, parent: u32, own: u32 }
+
+/// The ignore state of a directory. `pending` has the levels whose directories are below it.
+struct DirState { ignored: bool, levels: Vec<DirRules>, pending: Vec<u32> }
+
+/// The levels and the lists of rules. What a directory adds is at the end, and is removed when the walk leaves the directory.
+struct Ignores { levels: Vec<Level>, lists: Vec<Vec<OrderedRule>>, settled: Vec<Settled> }
+
+@derive(Copy)
+struct IgnoreMark { levels: u64, lists: u64, settled: u64 }
+
+fn Ignores.mark(x: Ignores) -> IgnoreMark { IgnoreMark { levels: x.levels.len(), lists: x.lists.len(), settled: x.settled.len() } }
+fn Ignores.release(mut x: Ignores, m: IgnoreMark) { x.levels.truncate(m.levels); x.lists.truncate(m.lists); x.settled.truncate(m.settled) }
+
+/// Adds a level above `parent`, and returns its index.
+fn Ignores.add(mut x: Ignores, parent: u32, dir: str, contents: Vec<str>, source: i32) -> u32 {
+    let g: Gitignore = Gitignore.new(contents)
+    let own: u32 = x.settled.len().to_u32()
+    x.settled.push(Settled { rules: [], merged: g.name_rules.clone(), has_merged: true })
+    let depth: u32 = 0
+    if parent != NO { depth = x.levels[parent.to_u64()].depth + 1 }
+    x.levels.push(Level { dir: dir.clone(), g, source, depth, parent, own })
+    (x.levels.len() - 1).to_u32()
+}
+
+/// Rules for a path merged into the rules for the name, in descending order.
+fn merge_rules(names: Vec<OrderedRule>, paths: Vec<OrderedRule>) -> Vec<OrderedRule> {
+    let out: Vec<OrderedRule> = names.clone()
+    for r in paths { out.push(r) }
+    if paths.len() > 0 { out.sort_by { a, b => b.order.cmp(a.order) } }
+    out
+}
+
+/// Picks the rules for the entries of a directory from the candidates of its parent directory. `name` is the folded name of the directory,
+/// or `.None` for the directory of the ignore file. Without `collect`, only the directories below need the result.
+fn Ignores.pick(mut x: Ignores, level: u32, dir: str, name: Option<str>, candidates: Vec<Candidate>, settled: u32, collect: bool) -> DirRules {
+    let g: view Gitignore = x.levels[level.to_u64()].g
+    let here: Vec<OrderedRule> = []
+    let next: Vec<Candidate> = []
+    let added: Vec<OrderedRule> = []
+    for c in candidates {
+        let p: view PathRule = g.path_rules[c.index.to_u64()]
+        let r: view Rule = g.rules[p.order.to_u64()]
+        let matched: u32 = c.matched
+        if name is .Some(own) {
+            if r.has_segments {
+                if matched < p.prefix_len {
+                    if !r.segments[matched.to_u64()].matches(own) { continue }
+                    matched += 1
+                } else if p.globstar == NAME_NONE { continue }
+            }
+        }
+        let below: bool = dir.starts_with(p.prefix_dir)
+        if if r.has_segments { matched == p.prefix_len } else { below } {
+            let rule: OrderedRule = OrderedRule { order: p.order, name: p.name }
+            if !r.has_segments || p.globstar != NAME_NONE { added.push(rule); continue }
+            if collect { here.push(rule) }
+        }
+        if if r.has_segments { matched < p.prefix_len || p.globstar != NAME_NONE } else { below || p.prefix_dir.starts_with(dir) } {
+            next.push(Candidate { index: c.index, matched })
+        }
+    }
+    let own: u32 = settled
+    if added.len() > 0 {
+        let rules: Vec<OrderedRule> = x.settled[settled.to_u64()].rules.clone()
+        for r in added { rules.push(r) }
+        own = x.settled.len().to_u32()
+        x.settled.push(Settled { rules, merged: [], has_merged: false })
+    }
+    let list: u32 = NAME_NONE
+    if collect {
+        x.merge(level, own)
+        if here.len() > 0 {
+            for r in x.settled[own.to_u64()].rules { here.push(r) }
+            list = x.lists.len().to_u32()
+            let merged: Vec<OrderedRule> = merge_rules(x.levels[level.to_u64()].g.name_rules, here)
+            x.lists.push(merged)
+        }
+    }
+    DirRules { level, dir: dir.clone(), list, candidates: next, settled: own }
+}
+
+fn Ignores.merge(mut x: Ignores, level: u32, settled: u32) {
+    let s: u64 = settled.to_u64()
+    if x.settled[s].has_merged { return }
+    let merged: Vec<OrderedRule> = merge_rules(x.levels[level.to_u64()].g.name_rules, x.settled[s].rules)
+    x.settled[s].merged = merged
+    x.settled[s].has_merged = true
+}
+
+/// The rules for the entries of the directory `name` in the directory of `parent`.
+fn Ignores.step(mut x: Ignores, parent: DirRules, name: str, collect: bool) -> DirRules {
+    let folded: str = fold_name(name)
+    let dir: str = "${parent.dir}${folded}/"
+    if parent.candidates.len() == 0 {
+        x.merge(parent.level, parent.settled)
+        return DirRules { level: parent.level, dir, list: NAME_NONE, candidates: [], settled: parent.settled }
+    }
+    x.pick(parent.level, dir, .Some(folded), parent.candidates, parent.settled, collect)
+}
+
+/// The rules of a level for the entries of a directory, which is relative to the directory of the level with a `/` at the end, or empty.
+fn Ignores.rules_for(mut x: Ignores, level: u32, dir: str) -> DirRules {
+    let all: Vec<Candidate> = []
+    for i in 0..x.levels[level.to_u64()].g.path_rules.len() { all.push(Candidate { index: i.to_u32(), matched: 0 }) }
+    let own: u32 = x.levels[level.to_u64()].own
+    let r: DirRules = x.pick(level, "", .None, all, own, true)
+    if dir == "" { return r }
+    let names: Vec<str> = sub(dir, 0, dir.len() - 1).split("/")
+    for i in 0..names.len() { r = x.step(r, names[i], i + 1 == names.len()) }
+    r
+}
+
+fn find_result(list: Vec<RuleResult>, is_dir: bool) -> Option<RuleResult> {
+    for r in list { if !r.dir_only || is_dir { return .Some(r) } }
+    .None
+}
+
+/// 0 if no rule matches the entry, 1 if it is ignored, and 2 if it is included again.
+fn Ignores.test_entry(x: Ignores, d: DirRules, name: str, is_dir: bool) -> u32 {
+    let g: view Gitignore = x.levels[d.level.to_u64()].g
+    if g.rules.len() == 0 { return 0 }
+    let best: Option<RuleResult> = .None
+    if g.names.len() > 0 { if g.names.get_view(name) is .Some(list) { best = find_result(list, is_dir) } }
+    if g.extensions.len() > 0 {
+        let dot: u64 = last_dot(name)
+        if dot != slcore.NONE {
+            if g.extensions.get_view(name[dot..]) is .Some(list) {
+                if find_result(list, is_dir) is .Some(r) {
+                    let stronger: bool = if best is .Some(b) { r.order > b.order } else { true }
+                    if stronger { best = .Some(r) }
+                }
+            }
+        }
+    }
+    let count: u64 = if d.list == NAME_NONE { x.settled[d.settled.to_u64()].merged.len() } else { x.lists[d.list.to_u64()].len() }
+    for i in 0..count {
+        let o: OrderedRule = if d.list == NAME_NONE { x.settled[d.settled.to_u64()].merged[i] } else { x.lists[d.list.to_u64()][i] }
+        if best is .Some(b) { if o.order < b.order { break } }
+        let r: view Rule = g.rules[o.order.to_u64()]
+        if r.dir_only && !is_dir { continue }
+        let matched: bool = if o.name == NAME_ANY { true } else if o.name != NAME_NONE { r.segments[o.name.to_u64()].matches(name) } else {
+            let path: str = "${d.dir}${name}"
+            if r.has_segments { match_segments(r.segments, path.split("/")) } else { r.path[0].test(path) }
+        }
+        if matched { return if r.negative { 2 } else { 1 } }
+    }
+    if best is .Some(b) { return if b.negative { 2 } else { 1 } }
+    0
+}
+
+/// Sorts by source, and by depth in descending order within a source.
+fn Ignores.group(x: Ignores, mut list: Vec<DirRules>) {
+    // Insertion sort, because the list is short and its items are not copied
+    for i in 1..list.len() {
+        let k: u64 = i
+        while k > 0 {
+            let a: view Level = x.levels[list[k - 1].level.to_u64()]
+            let b: view Level = x.levels[list[k].level.to_u64()]
+            if a.source < b.source || (a.source == b.source && a.depth > b.depth) { break }
+            list.swap(k - 1, k)
+            k -= 1
+        }
+    }
+}
+
+/// Whether the entry of the directory is ignored. `name` is folded.
+fn Ignores.is_ignored_in(x: Ignores, s: DirState, name: str, is_dir: bool) -> bool {
+    if s.ignored { return true }
+    x.decide(s.levels, name, is_dir)
+}
+
+/// Within a source, the first level that has a matching rule decides. An entry is ignored if any source ignores it.
+fn Ignores.decide(x: Ignores, levels: Vec<DirRules>, name: str, is_dir: bool) -> bool {
+    let decided: i32 = -1000000
+    for d in levels {
+        let source: i32 = x.levels[d.level.to_u64()].source
+        if source == decided { continue }
+        let r: u32 = x.test_entry(d, name, is_dir)
+        if r == 1 { return true }
+        if r == 2 { decided = source }
+    }
+    false
+}
+
+/// The path of `path` in the directory `dir`, or `.None` if it is not inside the directory.
+fn inside(dir: str, path: str) -> Option<str> {
+    if dir == "/" { return if path == "/" { .None } else { .Some(sub(path, 1, path.len())) } }
+    if path.len() > dir.len() + 1 && path.starts_with(dir) && path.byte(dir.len()) == '/' { return .Some(sub(path, dir.len() + 1, path.len())) }
+    .None
+}
+
+fn Ignores.path_is_ignored(mut x: Ignores, chain: u32, path: str, is_dir: bool) -> bool {
+    let m: IgnoreMark = x.mark()
+    let list: Vec<DirRules> = []
+    let name: str = fold_name(path[last_index(path, '/')..])
+    let level: u32 = chain
+    while level != NO {
+        if inside(x.levels[level.to_u64()].dir, path) is .Some(rel) { list.push(x.rules_for(level, sub(rel, 0, last_index(rel, '/')))) }
+        level = x.levels[level.to_u64()].parent
+    }
+    x.group(mut list)
+    let r: bool = x.decide(list, name, is_dir)
+    x.release(m)
+    r
+}
+
+/// Whether the path is ignored, as Git decides it: one of its parent directories, or the path itself, is ignored.
+fn Ignores.is_ignored(mut x: Ignores, chain: u32, path: str, is_dir: bool) -> bool {
+    let root: str = x.levels[0].dir.clone()
+    if inside(root, path) is .Some(rel) {
+        for i in 0..rel.len() { if rel.byte(i) == '/' { if x.path_is_ignored(chain, sub(path, 0, path.len() - rel.len() + i), true) { return true } } }
+    }
+    x.path_is_ignored(chain, path, is_dir)
+}
+
+/// The ignore state of the directory where a walk starts.
+fn Ignores.start_state(mut x: Ignores, chain: u32, dir: str) -> DirState {
+    let levels: Vec<DirRules> = []
+    let pending: Vec<u32> = []
+    let level: u32 = chain
+    while level != NO {
+        let own: str = x.levels[level.to_u64()].dir.clone()
+        if own == dir { levels.push(x.rules_for(level, "")) }
+        else if inside(own, dir) is .Some(rel) { levels.push(x.rules_for(level, "${rel}/")) }
+        else if inside(dir, own) is .Some(_r) { pending.push(level) }
+        level = x.levels[level.to_u64()].parent
+    }
+    x.group(mut levels)
+    DirState { ignored: x.is_ignored(chain, dir, true), levels, pending }
+}
+
+/// The ignore state of the directory `name` in the directory of `parent`. `chain` is `parent_chain` with the ignore files of the directory.
+fn Ignores.child_state(mut x: Ignores, chain: u32, parent_chain: u32, parent: DirState, dir: str, name: str) -> DirState {
+    let levels: Vec<DirRules> = []
+    let level: u32 = chain
+    while level != parent_chain { levels.push(x.rules_for(level, "")); level = x.levels[level.to_u64()].parent }
+    let pending: Vec<u32> = []
+    for p in parent.pending {
+        let own: str = x.levels[p.to_u64()].dir.clone()
+        if own == dir { levels.push(x.rules_for(p, "")) } else if inside(dir, own) is .Some(_r) { pending.push(p) }
+    }
+    let regroup: bool = levels.len() > 0
+    for d in parent.levels { levels.push(x.step(d, name, true)) }
+    if regroup { x.group(mut levels) }
+    DirState { ignored: false, levels, pending }
+}

@@ -1,0 +1,406 @@
+/// The rules to run and the keywords that they need, as `LintPlan.ts` of @secretlint/core makes them from a config.
+namespace slcore
+
+/// A rule or a preset of a config. `options` and the other nodes are in the document of the config.
+pub struct ConfigRule {
+    pub id: str
+    /// The index of a built-in rule, or `PRESET_BASE` and the index of a preset.
+    pub builtin: u32
+    pub options: u32
+    pub disabled: bool
+    pub severity: str
+    pub allow_message_ids: Vec<str>
+    /// The descriptors of the rules of a preset.
+    pub rules: Vec<ConfigRule>
+}
+
+pub const PRESET_BASE: u32 = 1000000
+pub const NO_INDEX: u32 = 0xffff_ffff
+
+/// Finds a built-in rule or preset by its id or the short form (`@secretlint/aws`), or `NO_INDEX`.
+pub fn find_builtin(id: str) -> u32 {
+    let found: u32 = find_exact(id)
+    if found != NO_INDEX || !id.starts_with("@secretlint/") { return found }
+    find_exact("@secretlint/secretlint-rule-${to_text(id[12..])}")
+}
+
+/// Whether the preset has the rule.
+pub fn preset_has(preset: u32, id: str) -> bool {
+    if preset == PRESET_BASE { for r in PRESET_RECOMMEND { if RULE_IDS[r.to_u64()] == id { return true } } }
+    else { for r in PRESET_CANARY { if RULE_IDS[r.to_u64()] == id { return true } } }
+    false
+}
+
+pub fn rule_has_message(rule: u32, id: str) -> bool {
+    for m in rule_field(rule, 5)..rule_field(rule, 6) { if MSG_IDS[m.to_u64()] == id { return true } }
+    false
+}
+
+priv fn find_exact(id: str) -> u32 {
+    if id == PRESET_RECOMMEND_ID { return PRESET_BASE }
+    if id == PRESET_CANARY_ID { return PRESET_BASE + 1 }
+    for i in 0..RULE_IDS.len() { if RULE_IDS[i] == id { return i.to_u32() } }
+    NO_INDEX
+}
+
+pub fn ConfigRule.new(move id: str, builtin: u32) -> ConfigRule {
+    ConfigRule { id, builtin, options: UNDEFINED, disabled: false, severity: "", allow_message_ids: [], rules: [] }
+}
+
+pub const KIND_PATTERNS: u32 = 0
+pub const KIND_GCP: u32 = 1
+pub const KIND_FILTER: u32 = 2
+pub const KIND_AZURE: u32 = 3
+pub const KIND_USER: u32 = 4
+
+pub fn rule_field(rule: u32, field: u64) -> u32 { RULES[rule.to_u64() * RULE_FIELDS + field] }
+pub fn pattern_field(pattern: u32, field: u64) -> u32 { PATTERNS[pattern.to_u64() * PATTERN_FIELDS + field] }
+
+/// A rule with the options that it uses.
+pub struct PlanRule {
+    pub id: str
+    pub builtin: u32
+    pub kind: u32
+    pub parent: str
+    pub severity: str
+    pub allow_message_ids: Vec<str>
+    pub check_checksum: bool
+    /// The first pattern id, and the one after the last. A rule without patterns has one that holds its options.
+    pub from: u32
+    pub to: u32
+}
+
+pub struct PlanPattern {
+    /// The index of a built-in pattern, or `NO_INDEX` for a pattern of the user.
+    pub builtin: u32
+    pub regex: RegexText
+    pub line: bool
+    pub has_keywords: bool
+    pub keywords: Vec<Keyword>
+    pub path_only: bool
+    pub name: str
+    pub globs: Vec<Glob>
+    /// The index of the list of allowed texts.
+    pub allows: u32
+    /// The index among all patterns of the plan, for the compiled expressions of a thread.
+    pub id: u32
+}
+
+/// What to run for text or for binary files. The indexes of patterns are `PlanPattern.id`.
+pub struct View {
+    pub rules: Vec<u32>
+    pub has_matcher: bool
+    pub matcher: Matcher
+    /// The keyword indexes of a pattern, by the id of the pattern.
+    pub keywords_of: Vec<Vec<u32>>
+    /// The line patterns of a keyword.
+    pub line_patterns: Vec<Vec<u32>>
+    /// The keyword indexes of a rule without patterns, by the index in `rules`.
+    pub rule_keywords: Vec<Vec<u32>>
+    /// The keywords of rules without patterns.
+    pub content_keywords: Vec<u32>
+    /// The patterns that are tested on the whole content.
+    pub content_patterns: Vec<u32>
+    pub has_always_pattern: bool
+    pub has_always_rule: bool
+    pub has_file_pattern: bool
+    pub path_patterns: Vec<u32>
+    /// Whether a file can be scanned in parts that end at a line end.
+    pub scans_in_parts: bool
+}
+
+pub struct Plan {
+    pub japanese: bool
+    pub rules: Vec<PlanRule>
+    /// The lists of allowed texts of the rules and of the patterns of the user.
+    pub allows: Vec<Vec<str>>
+    pub patterns: Vec<PlanPattern>
+    pub text: View
+    pub binary: View
+}
+
+pub fn Plan.pattern(p: Plan, id: u32) -> view PlanPattern from { p } {
+    p.patterns[id.to_u64()]
+}
+
+// ---- rules ----
+
+priv struct Builder { rules: Vec<PlanRule>, allows: Vec<Vec<str>>, patterns: Vec<PlanPattern> }
+
+pub fn Plan.new(d: Doc, config: Vec<ConfigRule>, locale: str) -> Plan fails { LintError } {
+    let b: Builder = Builder { rules: [], allows: [], patterns: [] }
+    for rule in config {
+        if rule.disabled { continue }
+        if rule.builtin < PRESET_BASE { register(mut b, d, rule, "")?; continue }
+        let count: u64 = if rule.builtin == PRESET_BASE { PRESET_RECOMMEND.len() } else { PRESET_CANARY.len() }
+        for i in 0..count {
+            let builtin: u32 = if rule.builtin == PRESET_BASE { PRESET_RECOMMEND[i] } else { PRESET_CANARY[i] }
+            let id: str = RULE_IDS[builtin.to_u64()]
+            let own: ConfigRule = ConfigRule.new(id.clone(), builtin)
+            let found: bool = false
+            for r in rule.rules {
+                if found || r.id != id { continue }
+                found = true
+                own.options = r.options
+                own.disabled = r.disabled
+                own.severity = r.severity.clone()
+                own.allow_message_ids = r.allow_message_ids.clone()
+            }
+            if !own.disabled { register(mut b, d, own, rule.id)? }
+        }
+    }
+    let text: View = View.new(b, 0)
+    let binary: View = View.new(b, 1)
+    let japanese: bool = locale == "ja" || locale.starts_with("ja-")
+    let Builder { rules, allows, patterns } = b
+    Plan { japanese, rules, allows, patterns, text, binary }
+}
+
+priv fn register(mut b: Builder, d: Doc, rule: ConfigRule, parent: str) fails { LintError } {
+    for r in b.rules {
+        if r.id == rule.id {
+            fail LintError { message: "rule.id:${rule.id} is already registered.\n\nDuplicated rule.id is something wrong in .secretlintrc.\n" }
+        }
+    }
+    let kind: u32 = rule_field(rule.builtin, 2)
+    let patterns: Vec<PlanPattern> = []
+    let checksum: u32 = d.get(rule.options, "checkChecksum")
+    if kind == KIND_USER { patterns = user_patterns(mut b, d, rule.options)? }
+    else {
+        let allows: u32 = b.allows.len().to_u32()
+        b.allows.push(d.texts(d.get(rule.options, "allows")))
+        for p in rule_field(rule.builtin, 7)..rule_field(rule.builtin, 8) {
+            if !is_enabled(d, rule, PATTERN_WHENS[p.to_u64()])? { continue }
+            patterns.push(builtin_pattern(p, allows)?)
+        }
+        // a rule without patterns has its options here
+        if kind != KIND_PATTERNS { patterns.push(handler_pattern(allows)) }
+    }
+    let from: u32 = b.patterns.len().to_u32()
+    for x in move patterns {
+        x.id = b.patterns.len().to_u32()
+        b.patterns.push(x)
+    }
+    let to: u32 = b.patterns.len().to_u32()
+    b.rules.push(PlanRule {
+        id: rule.id.clone(), builtin: rule.builtin, kind, parent: parent.clone(),
+        severity: if rule.severity == "" { "error" } else { rule.severity.clone() },
+        allow_message_ids: rule.allow_message_ids.clone(), check_checksum: !(d.is_bool(checksum) && !d.on(checksum)), from, to,
+    })
+}
+
+priv fn handler_pattern(allows: u32) -> PlanPattern {
+    PlanPattern { builtin: NO_INDEX, regex: RegexText { source: "", flags: "" }, line: false, has_keywords: false, keywords: [], path_only: false, name: "", globs: [], allows, id: 0 }
+}
+
+priv fn builtin_pattern(p: u32, allows: u32) -> PlanPattern fails { LintError } {
+    let keywords: Vec<Keyword> = []
+    let line: bool = pattern_field(p, 0) == 1
+    for k in pattern_field(p, 1)..pattern_field(p, 2) {
+        let word: str = lower_text(KEYWORDS[k.to_u64()])
+        if word.contains("\n") { line = false }
+        let after: str = KEYWORD_GUARDS[k.to_u64()]
+        let guard: Option<Guard> = if after == "" { .None } else { .Some(parse_guard(after)?) }
+        keywords.push(Keyword { bytes: std.slice.to_vec<u8>(word), guard })
+    }
+    let regex: RegexText = RegexText { source: PATTERN_SOURCES[p.to_u64()], flags: PATTERN_FLAGS[p.to_u64()] }
+    PlanPattern { builtin: p, regex, line, has_keywords: true, keywords, path_only: false, name: "", globs: [], allows, id: 0 }
+}
+
+priv fn is_enabled(d: Doc, rule: ConfigRule, when: str) -> bool fails { LintError } {
+    if when == "" { return true }
+    let negated: bool = when.starts_with("!")
+    let skip: u64 = if negated { 9 } else { 8 }
+    let name: str = to_text(when[skip..])
+    let value: u32 = d.get(rule.options, name)
+    if !d.is_undefined(value) && !d.is_bool(value) {
+        let shown: str = if d.is_null(value) { "null" } else { d.type_of(value) }
+        let id: str = RULE_IDS[rule.builtin.to_u64()]
+        fail LintError { message: "The option \"${name}\" of the rule \"${id}\" should be a boolean, but it is ${shown}." }
+    }
+    d.on(value) != negated
+}
+
+/// The patterns of rule-pattern, as `compileUserPatterns()` makes them from the options.
+priv fn user_patterns(mut b: Builder, d: Doc, options: u32) -> Vec<PlanPattern> fails { LintError } {
+    let out: Vec<PlanPattern> = []
+    let global: Vec<str> = d.texts(d.get(options, "allows"))
+    let entries: u32 = d.get(options, "patterns")
+    for i in 0..d.len(entries) {
+        let entry: u32 = d.kid(entries, i)
+        let name_node: u32 = d.get(entry, "name")
+        let name: str = if d.is_undefined(name_node) { "undefined" } else { d.text(name_node) }
+        let texts: Vec<str> = d.texts(d.get(entry, "patterns"))
+        let own: u32 = d.get(entry, "pattern")
+        if texts.len() > 0 && d.truthy(own) {
+            fail LintError { message: "Pattern \"${name}\" cannot have both \"patterns\" and \"pattern\" specified. Use \"patterns\" array instead." }
+        }
+        if texts.len() == 0 && d.truthy(own) { texts.push(d.text(own)) }
+        let globs: Vec<Glob> = []
+        for g in d.texts(d.get(entry, "filePathGlobs")) { globs.push(Glob.new(g)?) }
+        if texts.len() == 0 && globs.len() == 0 {
+            fail LintError { message: "Pattern \"${name}\" must have either \"patterns\", \"pattern\" (deprecated), or \"filePathGlobs\" specified" }
+        }
+        let keywords_node: u32 = d.get(entry, "keywords")
+        let own_keywords: Vec<Keyword> = keywords_of_entry(d, keywords_node, name)?
+        let allows: u32 = b.allows.len().to_u32()
+        let list: Vec<str> = global.clone()
+        for a in d.texts(d.get(entry, "allows")) { list.push(a.clone()) }
+        b.allows.push(list)
+        if texts.len() == 0 {
+            let p: PlanPattern = handler_pattern(allows)
+            p.path_only = true
+            p.name = name
+            p.globs = globs
+            out.push(p)
+            continue
+        }
+        for text in texts {
+            let regex: RegexText = read_pattern(text)?
+            // an error of the syntax is an error of the config
+            let _compiled: Regex = compile_pattern(regex)?
+            let keywords: Vec<Keyword> = []
+            let line: bool = false
+            if d.is_undefined(keywords_node) {
+                for k in extract_keywords(regex) {
+                    let word: str = lower_text(k)
+                    keywords.push(Keyword { bytes: std.slice.to_vec<u8>(word), guard: .None })
+                }
+                line = keywords.len() > 0 && matches_in_line(regex)
+            } else { for k in own_keywords { keywords.push(Keyword.clone_of(k)) } }
+            for k in keywords { if k.bytes.contains('\n') { line = false } }
+            let p: PlanPattern = handler_pattern(allows)
+            p.regex = regex
+            p.line = line
+            p.has_keywords = keywords.len() > 0
+            p.keywords = keywords
+            p.name = name.clone()
+            let own_globs: Vec<Glob> = []
+            for g in d.texts(d.get(entry, "filePathGlobs")) { own_globs.push(Glob.new(g)?) }
+            p.globs = own_globs
+            out.push(p)
+        }
+    }
+    out
+}
+
+priv fn keywords_of_entry(d: Doc, n: u32, name: str) -> Vec<Keyword> fails { LintError } {
+    let out: Vec<Keyword> = []
+    if d.is_undefined(n) { return out }
+    if !d.is_list(n) { fail LintError { message: "Pattern \"${name}\" has \"keywords\" that is not an array." } }
+    for i in 0..d.len(n) {
+        let k: u32 = d.kid(n, i)
+        if d.is_object(k) || d.is_list(k) {
+            out.push(parse_keyword_object(d, k) catch { LintError { message } => fail LintError { message: "Pattern \"${name}\" has a keyword that is not supported.\n${message}" } })
+            continue
+        }
+        let shown: str = d.stringify(k)
+        if !d.is_text(k) || !is_keyword_text(d.text(k)) {
+            fail LintError { message: "Pattern \"${name}\" has a keyword that is not supported: ${shown}\nA keyword is a non-empty string without U+FFFD and lone surrogates, or a keyword with a guard." }
+        }
+        let word: str = lower_text(d.text(k))
+        if word.len() < MIN_KEYWORD_LENGTH {
+            let message: str = short_keyword_message(shown)
+            fail LintError { message: "Pattern \"${name}\" has a keyword that is not supported.\n${message}" }
+        }
+        out.push(Keyword { bytes: std.slice.to_vec<u8>(word), guard: .None })
+    }
+    out
+}
+
+// ---- views ----
+
+/// The key of a keyword with its guard. Keywords with the same key are found once.
+priv fn keyword_key(k: Keyword) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(k.bytes.len() + 8)
+    push_json_string(mut out, k.bytes)
+    if k.guard is .Some(g) { out.push_byte(','); out.push_u64(g.min); out.push_byte(':'); out.push_bytes(g.chars) }
+    to_text(out.view_of())
+}
+
+priv fn rule_keyword(k: u32) -> Keyword {
+    let word: str = lower_text(KEYWORDS[k.to_u64()])
+    Keyword { bytes: std.slice.to_vec<u8>(word), guard: .None }
+}
+
+/// `content` is 0 for text and 1 for binary files.
+priv fn View.new(b: Builder, content: u64) -> View {
+    let rules: Vec<u32> = []
+    let map: std.Map<str, u32> = std.Map.new<str, u32>()
+    let keywords: Vec<Keyword> = []
+    let keywords_of: Vec<Vec<u32>> = []
+    for _i in 0..b.patterns.len() { keywords_of.push([]) }
+    let rule_keywords: Vec<Vec<u32>> = []
+    let content_keywords: Vec<u32> = []
+    let content_patterns: Vec<u32> = []
+    let path_patterns: Vec<u32> = []
+    let has_always_pattern: bool = false
+    let has_always_rule: bool = false
+    let has_file_pattern: bool = false
+    let scans_in_parts: bool = true
+    // the keywords in the order of their keys, as the matcher of secretlint has them
+    let sorted: Vec<(str, Keyword)> = []
+    for i in 0..b.rules.len() {
+        let r: view PlanRule = b.rules[i]
+        if rule_field(r.builtin, content) == 0 { continue }
+        if r.kind == KIND_PATTERNS || r.kind == KIND_USER {
+            for x in r.from..r.to { let p: view PlanPattern = b.patterns[x.to_u64()]; for k in p.keywords { add_sorted(mut sorted, mut map, k) } }
+        } else if content == 0 {
+            for k in rule_field(r.builtin, 3)..rule_field(r.builtin, 4) { add_sorted(mut sorted, mut map, rule_keyword(k)) }
+        }
+    }
+    sorted.sort_by { x, y => x.0.cmp(y.0) }
+    for i in 0..sorted.len() {
+        map.insert(sorted[i].0.clone(), i.to_u32())
+        keywords.push(Keyword.clone_of(sorted[i].1))
+        if sorted[i].1.bytes.contains('\n') { scans_in_parts = false }
+        if sorted[i].1.guard is .Some(g) { if g.chars.contains('\n') { scans_in_parts = false } }
+    }
+    let line_patterns: Vec<Vec<u32>> = []
+    for _i in 0..keywords.len() { line_patterns.push([]) }
+    for i in 0..b.rules.len() {
+        let r: view PlanRule = b.rules[i]
+        if rule_field(r.builtin, content) == 0 { continue }
+        rules.push(i.to_u32())
+        let own: Vec<u32> = []
+        if r.kind != KIND_PATTERNS && r.kind != KIND_USER {
+            if content == 0 {
+                for k in rule_field(r.builtin, 3)..rule_field(r.builtin, 4) {
+                    let index: u32 = map.get(keyword_key(rule_keyword(k))) ?? 0
+                    own.push(index)
+                    content_keywords.push(index)
+                }
+            }
+            if own.len() == 0 { has_always_rule = true }
+            rule_keywords.push(own)
+            continue
+        }
+        rule_keywords.push(own)
+        for x in r.from..r.to {
+            let p: view PlanPattern = b.patterns[x.to_u64()]
+            if p.path_only { path_patterns.push(p.id); continue }
+            if !p.has_keywords { has_always_pattern = true; scans_in_parts = false; content_patterns.push(p.id); continue }
+            let indexes: Vec<u32> = []
+            for k in p.keywords {
+                let index: u32 = map.get(keyword_key(k)) ?? 0
+                if p.line && !indexes.contains(index) { line_patterns[index.to_u64()].push(p.id) }
+                indexes.push(index)
+            }
+            keywords_of[p.id.to_u64()] = indexes
+            if !p.line { has_file_pattern = true; content_patterns.push(p.id) }
+        }
+    }
+    View {
+        rules, has_matcher: keywords.len() > 0, matcher: Matcher.new(keywords), keywords_of, line_patterns, rule_keywords,
+        content_keywords, content_patterns, has_always_pattern, has_always_rule, has_file_pattern, path_patterns, scans_in_parts,
+    }
+}
+
+priv fn add_sorted(mut sorted: Vec<(str, Keyword)>, mut map: std.Map<str, u32>, k: Keyword) {
+    let key: str = keyword_key(k)
+    if map.contains(key) { return }
+    map.insert(key.clone(), 0)
+    sorted.push((key, Keyword.clone_of(k)))
+}
+
+pub fn View.always_runs_rules(v: View) -> bool { v.has_always_rule || v.path_patterns.len() > 0 }

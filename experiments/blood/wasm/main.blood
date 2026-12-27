@@ -1,0 +1,76 @@
+/// `lintSource()` and `applyMask()` of @secretlint/core for browsers.
+namespace slwasm
+
+/// A config whose rules are prepared, and the memory of the lint, which are used again for the next source.
+priv struct Session { plan: slcore.Plan, linter: slcore.Linter }
+
+priv const BINARY: u32 = 1
+priv const MASK_SECRETS: u32 = 2
+
+/// Writes as much of the bytes as fits. Returns the whole length.
+priv fn put(bytes: [u8], mut out: [u8]) -> u32 {
+    if bytes.len() <= out.len() { let _ = std.slice.copy_bytes(mut out, bytes) }
+    bytes.len().to_u32()
+}
+
+priv fn open_session(config: [u8], locale: str) -> Session fails { slcore.LintError, slcore.DocError } {
+    let d: slcore.Doc = slcore.Doc.new()
+    let root: u32 = d.parse_json(config)?
+    let rules: Vec<slcore.ConfigRule> = slcore.config_rules(d, d.get(root, "rules"))
+    for r in rules { if r.builtin == slcore.NO_INDEX { fail slcore.LintError { message: "\"${r.id}\" is not a built-in rule" } } }
+    let plan: slcore.Plan = slcore.Plan.new(d, rules, locale)?
+    let linter: slcore.Linter = slcore.Linter.new(plan)
+    Session { plan, linter }
+}
+
+/// Prepares the rules of a config, which is JSON as in `.secretlintrc.json`. Returns a handle.
+/// It returns 0 for an error, and `out` has the length of its message in 4 bytes and the message.
+@export("sl_open")
+pub fn sl_open(config: [u8], locale: [u8], mut out: [u8]) -> u64 {
+    let failed: str = ""
+    try { return std.hot.box_new<Vec<Session>>([open_session(config, slcore.to_text(locale))?]) } catch {
+        slcore.LintError { message } => { failed = message },
+        slcore.DocError { message, .. } => { failed = message },
+    }
+    let n: u32 = failed.len().to_u32()
+    let text: std.bytes.Bytes = std.bytes.Bytes.new()
+    for i in 0..4 { text.push_byte(((n >> (i.to_u32() * 8)) & 255).to_u8()) }
+    text.push_str(failed)
+    let _ = put(text.view_of(), mut out)
+    0
+}
+
+@export("sl_close")
+pub fn sl_close(handle: u64) { let _ = std.hot.box_take<Vec<Session>>(handle) }
+
+/// Lints a source and writes the result as JSON. `options` is `BINARY` and `MASK_SECRETS`.
+/// It returns the length of the JSON, and writes nothing if `out` can not hold it.
+@export("sl_lint")
+pub fn sl_lint(handle: u64, content: [u8], path: [u8], options: u32, mut out: [u8]) -> u32 {
+    let s: Vec<Session> = std.hot.box_take<Vec<Session>>(handle)
+    let json: std.bytes.Bytes = std.bytes.Bytes.with_capacity(256)
+    let name: str = slcore.to_text(path)
+    let binary: bool = options & BINARY != 0
+    try {
+        lint(mut s[0], content, name, binary, options & MASK_SECRETS != 0, mut json)?
+    } catch {
+        slcore.LintError { message } => { json.clear(); json.push_str("{\"error\":"); slcore.push_json_string(mut json, message); json.push_str("}") },
+    }
+    std.hot.box_put<Vec<Session>>(handle, move s)
+    put(json.view_of(), mut out)
+}
+
+priv fn lint(mut s: Session, content: [u8], path: str, binary: bool, mask: bool, mut json: std.bytes.Bytes) fails { slcore.LintError } {
+    s.linter.lint(s.plan, content, path, binary, .None)?
+    if mask { slcore.mask_messages(mut s.linter.messages) }
+    slcore.push_result(mut json, s.plan, path, binary, s.linter.messages)
+}
+
+/// Replaces the ranges of the text with `*`. `ranges` has the start and the end of each range.
+@export("sl_mask")
+pub fn sl_mask(content: [u8], ranges: [u32], mut out: [u8]) -> u32 {
+    let list: Vec<(u64, u64)> = []
+    for i in 0..(ranges.len() / 2) { list.push((ranges[i * 2].to_u64(), ranges[i * 2 + 1].to_u64())) }
+    let masked: std.bytes.Bytes = slcore.apply_mask(content, list)
+    put(masked.view_of(), mut out)
+}

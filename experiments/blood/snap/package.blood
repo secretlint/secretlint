@@ -1,0 +1,11 @@
+/// The command line tool.
+Package {
+    name: "slsnap"
+    entry: "slsnap.main"
+    deps: [
+        Dep { name: "slcore", source: .Path { path: "../core" }, caps: [] }
+        Dep { name: "slwalk", source: .Path { path: "../walker" }, caps: [.Env, .Fs], allow_ffi: true }
+        Dep { name: "walk", source: .Blood, caps: [.Env, .Fs], allow_ffi: true }
+    ]
+    ffi: Ffi {}
+}

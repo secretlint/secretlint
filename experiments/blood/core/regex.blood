@@ -1,0 +1,1150 @@
+/// The regular expressions of JavaScript: a parser, a compiler to a small program, and a backtracking matcher.
+/// It works on valid UTF-8. Without the `u` flag, the counts of repeats are UTF-16 units as in JavaScript.
+namespace slcore
+
+pub struct RegexError { pub message: str }
+
+pub struct Regex {
+    prog: Vec<u32>
+    /// Four words for ASCII, and the place in `ranges` for the other characters.
+    sets: Vec<u32>
+    ranges: Vec<u32>
+    lits: std.bytes.Bytes
+    pub groups: u64
+    pub names: Vec<str>
+    pub name_groups: Vec<u64>
+    uni: bool
+    ci: bool
+    regs: u64
+    /// The bytes that a match can start with. Empty if a match can start anywhere.
+    first: Vec<u8>
+    /// The only byte that a match can start with, or 256.
+    first_byte: u32
+}
+
+/// The memory of the matcher, used again for each match.
+pub struct Machine { pub caps: Vec<u64>, stack: Vec<u64>, regs: Vec<u64> }
+
+pub fn Machine.new() -> Machine { Machine { caps: [], stack: [], regs: [] } }
+
+priv const MANY: u32 = 0xffff_ffff
+
+// Kinds of nodes
+priv const N_EMPTY: u32 = 0
+priv const N_SET: u32 = 1
+priv const N_CHAR: u32 = 2
+priv const N_SEQ: u32 = 3
+priv const N_ALT: u32 = 4
+priv const N_CAP: u32 = 5
+priv const N_REP: u32 = 6
+priv const N_LOOK: u32 = 7
+priv const N_BOL: u32 = 8
+priv const N_EOL: u32 = 9
+priv const N_WORD: u32 = 10
+priv const N_REF: u32 = 11
+
+/// `a`, `b`, `c` by kind. SET: set. CHAR: character. CAP: group. REP: least, most, lazy. LOOK: behind, negative.
+/// WORD: negative. REF: group. REP, LOOK and CAP have the groups in `g0..g1`.
+priv struct Node { kind: u32, a: u32 = 0, b: u32 = 0, c: u32 = 0, g0: u32 = 0, g1: u32 = 0, kids: Vec<u32> = [] }
+
+priv struct Parser {
+    at: u64, uni: bool, ci: bool, multi: bool, dotall: bool, has_names: bool, total: u32, groups: u32,
+    names: Vec<str>, name_groups: Vec<u64>, nodes: Vec<Node>, sets: Vec<u32>, ranges: Vec<u32>,
+    ref_nodes: Vec<u32>, ref_names: Vec<str>,
+}
+
+priv fn bad<T>(message: str) -> T fails { RegexError } { fail RegexError { message: message.clone() } }
+
+// ---- sets ----
+
+priv struct SetBuilder { a: [u32; 4], r: Vec<(u32, u32)> }
+
+priv fn SetBuilder.new() -> SetBuilder { SetBuilder { a: [0; 4], r: [] } }
+
+priv fn SetBuilder.add(mut s: SetBuilder, lo: u32, hi: u32) {
+    let c: u32 = lo
+    while c <= hi && c < 128 { s.a[(c >> 5).to_u64()] = s.a[(c >> 5).to_u64()] | (1u32 << (c & 31)); c += 1 }
+    if hi >= 128 { s.r.push((if lo < 128 { 128 } else { lo }, hi)) }
+}
+
+priv fn SetBuilder.normalize(mut s: SetBuilder) {
+    if s.r.len() < 2 { return }
+    s.r.sort_by { a, b => a.0.cmp(b.0) }
+    let out: Vec<(u32, u32)> = []
+    for x in s.r {
+        let n: u64 = out.len()
+        if n > 0 && x.0 <= out[n - 1].1 + 1 {
+            if x.1 > out[n - 1].1 { out[n - 1] = (out[n - 1].0, x.1) }
+        } else { out.push(x) }
+    }
+    s.r = move out
+}
+
+priv fn SetBuilder.has(s: SetBuilder, cp: u32) -> bool {
+    if cp < 128 { return ((s.a[(cp >> 5).to_u64()] >> (cp & 31)) & 1) != 0 }
+    let lo: u64 = 0
+    let hi: u64 = s.r.len()
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if cp < s.r[mid].0 { hi = mid } else if cp > s.r[mid].1 { lo = mid + 1 } else { return true }
+    }
+    false
+}
+
+/// Adds the characters that match a character of the set in another case.
+@overflow(wrap)
+priv fn SetBuilder.close_cases(mut s: SetBuilder, uni: bool) {
+    s.normalize()
+    if s.r.len() == 0 {
+        for c in 0..26 {
+            let lower: u32 = 97 + c.to_u32()
+            if s.has(lower) { s.add(lower - 32, lower - 32) } else if s.has(lower - 32) { s.add(lower, lower) }
+        }
+        if uni && s.has('k') { s.add(0x212a, 0x212a) }
+        if uni && s.has('s') { s.add(0x17f, 0x17f) }
+        s.normalize()
+        return
+    }
+    for pass in 0..2 {
+        let rows: u64 = if uni { CASE_FOLD.len() } else { CASE_SIMPLE.len() }
+        let more: Vec<u32> = []
+        let i: u64 = 0
+        while i < rows {
+            let (a, b, step, d) = if uni { (CASE_FOLD[i], CASE_FOLD[i + 1], CASE_FOLD[i + 2], CASE_FOLD[i + 3]) }
+                else { (CASE_SIMPLE[i], CASE_SIMPLE[i + 1], CASE_SIMPLE[i + 2], CASE_SIMPLE[i + 3]) }
+            let c: u32 = a
+            while c <= b {
+                if pass == 0 { if s.has(c) { more.push(c + d) } } else if s.has(c + d) { more.push(c) }
+                c += step
+            }
+            i += 4
+        }
+        for c in more { s.add(c, c) }
+        s.normalize()
+    }
+}
+
+priv fn SetBuilder.negate(mut s: SetBuilder) {
+    s.normalize()
+    for i in 0..4 { s.a[i] = s.a[i] ^ 0xffff_ffff }
+    let out: Vec<(u32, u32)> = []
+    let next: u32 = 128
+    for x in s.r {
+        if x.0 > next { out.push((next, x.0 - 1)) }
+        next = x.1 + 1
+    }
+    if next <= 0x10ffff { out.push((next, 0x10ffff)) }
+    s.r = move out
+}
+
+priv fn SetBuilder.add_all(mut s: SetBuilder, o: SetBuilder) {
+    for i in 0..4 { s.a[i] = s.a[i] | o.a[i] }
+    for x in o.r { s.r.push(x) }
+}
+
+priv fn Parser.finish_set(mut p: Parser, mut s: SetBuilder, negative: bool) -> u32 {
+    if p.ci { s.close_cases(p.uni) }
+    if negative { s.negate() }
+    s.normalize()
+    let id: u32 = (p.sets.len() / 6).to_u32()
+    for i in 0..4 { p.sets.push(s.a[i]) }
+    p.sets.push((p.ranges.len() / 2).to_u32())
+    for x in s.r { p.ranges.push(x.0); p.ranges.push(x.1) }
+    p.sets.push((p.ranges.len() / 2).to_u32())
+    id
+}
+
+/// Adds the characters of `\d`, `\w`, `\s` and their negations.
+priv fn class_escape(b: u8, uni: bool, ci: bool, mut s: SetBuilder) -> bool {
+    let c: SetBuilder = SetBuilder.new()
+    let kind: u8 = b | 0x20
+    if kind == 'd' { c.add('0', '9') }
+    else if kind == 'w' {
+        c.add('0', '9'); c.add('A', 'Z'); c.add('_', '_'); c.add('a', 'z')
+        if uni && ci { c.add(0x17f, 0x17f); c.add(0x212a, 0x212a) }
+    } else if kind == 's' {
+        c.add(9, 13); c.add(' ', ' '); c.add(0xa0, 0xa0); c.add(0x1680, 0x1680); c.add(0x2000, 0x200a)
+        c.add(0x2028, 0x2029); c.add(0x202f, 0x202f); c.add(0x205f, 0x205f); c.add(0x3000, 0x3000); c.add(0xfeff, 0xfeff)
+    } else { return false }
+    if b < 'a' { c.negate() }
+    s.add_all(c)
+    true
+}
+
+/// Adds the characters of a property of Unicode. It returns false for an unknown name.
+priv fn add_property(name: [u8], mut s: SetBuilder) -> bool {
+    let key: std.bytes.Bytes = std.bytes.Bytes.new()
+    let eq: u64 = std.bytes.find_byte(name, 0, name.len(), '=')
+    if eq < name.len() {
+        let left: [u8] = name[0..eq]
+        if std.bytes.eq(left, b"Script") || std.bytes.eq(left, b"sc") { key.push_str("sc=") }
+        else if std.bytes.eq(left, b"Script_Extensions") || std.bytes.eq(left, b"scx") { key.push_str("scx=") }
+        else if std.bytes.eq(left, b"General_Category") || std.bytes.eq(left, b"gc") { key.push_str("gc=") }
+        else { return false }
+        key.push_bytes(name[(eq + 1)..])
+    } else { key.push_str("gc="); key.push_bytes(name) }
+    for i in 0..UNICODE_NAMES.len() {
+        let n: [u8] = UNICODE_NAMES[i]
+        if !std.bytes.eq(n, key.view_of()) && !(eq >= name.len() && std.bytes.eq(n, name)) { continue }
+        let at: u64 = UNICODE_PLACES[i * 2].to_u64()
+        let end: u64 = at + UNICODE_PLACES[i * 2 + 1].to_u64()
+        let last: u32 = 0
+        while at < end {
+            let (lo, next) = varint(at)
+            let (size, after) = varint(next)
+            s.add(last + lo, last + lo + size)
+            last = last + lo + size
+            at = after
+        }
+        return true
+    }
+    false
+}
+
+priv fn varint(from: u64) -> (u32, u64) {
+    let n: u32 = 0
+    let shift: u32 = 0
+    let at: u64 = from
+    loop {
+        let b: u32 = UNICODE_RANGES[at].to_u32()
+        at += 1
+        n |= (b & 127) << shift
+        shift += 7
+        if b < 128 { break }
+    }
+    (n, at)
+}
+
+// ---- parser ----
+
+priv fn Parser.push(mut p: Parser, move n: Node) -> u32 {
+    p.nodes.push(move n)
+    (p.nodes.len() - 1).to_u32()
+}
+
+priv fn peek(s: [u8], at: u64) -> u8 { if at < s.len() { s[at] } else { 0 } }
+
+priv fn is_syntax(b: u8) -> bool {
+    b == '^' || b == '$' || b == '\\' || b == '.' || b == '*' || b == '+' || b == '?' || b == '(' || b == ')' || b == '['
+        || b == ']' || b == '{' || b == '}' || b == '|' || b == '/'
+}
+
+/// Counts the groups, and finds if a group has a name, because `\1` and `\k` depend on them.
+priv fn Parser.count_groups(mut p: Parser, s: [u8]) {
+    let i: u64 = 0
+    let class: bool = false
+    while i < s.len() {
+        let b: u8 = s[i]
+        if b == '\\' { i += 2; continue }
+        if b == '[' { class = true } else if b == ']' { class = false }
+        else if b == '(' && !class {
+            if peek(s, i + 1) != '?' { p.total += 1 }
+            else if peek(s, i + 2) == '<' && peek(s, i + 3) != '=' && peek(s, i + 3) != '!' { p.total += 1; p.has_names = true }
+        }
+        i += 1
+    }
+}
+
+priv fn Parser.alternatives(mut p: Parser, s: [u8], depth: u64) -> u32 fails { RegexError } {
+    let kids: Vec<u32> = [p.sequence(s, depth)?]
+    while p.at < s.len() && s[p.at] == '|' {
+        p.at += 1
+        kids.push(p.sequence(s, depth)?)
+    }
+    if kids.len() == 1 { kids[0] } else { p.push(Node { kind: N_ALT, kids: move kids }) }
+}
+
+priv fn Parser.sequence(mut p: Parser, s: [u8], depth: u64) -> u32 fails { RegexError } {
+    let kids: Vec<u32> = []
+    while p.at < s.len() && s[p.at] != '|' {
+        let b: u8 = s[p.at]
+        if b == ')' { if depth > 0 { break }; return bad("Unmatched ')'")? }
+        let g0: u32 = p.groups
+        let (node, can_repeat) = p.atom(s, depth)?
+        // a count after a place such as `^` is read as an item, and it has nothing to repeat
+        let kind: u32 = p.nodes[node.to_u64()].kind
+        if kind == N_BOL || kind == N_EOL || kind == N_WORD { kids.push(node); continue }
+        let (least, most, found) = p.quantifier(s)?
+        if !found { kids.push(node); continue }
+        if !can_repeat { return bad("Invalid quantifier")? }
+        let lazy: bool = p.at < s.len() && s[p.at] == '?'
+        if lazy { p.at += 1 }
+        let g1: u32 = p.groups
+        let rep: u32 = p.push(Node { kind: N_REP, a: least, b: most, c: if lazy { 1 } else { 0 }, g0, g1, kids: [node] })
+        kids.push(rep)
+    }
+    if kids.len() == 1 { kids[0] } else { p.push(Node { kind: N_SEQ, kids: move kids }) }
+}
+
+/// Reads digits. It returns the number, at most `MANY - 1`, and the place after them.
+priv fn digits(s: [u8], from: u64) -> (u32, u64) {
+    let n: u64 = 0
+    let at: u64 = from
+    while at < s.len() && is_digit(s[at]) {
+        n = n * 10 + (s[at] - '0').to_u64()
+        if n > 0x7fff_ffff { n = 0x7fff_ffff }
+        at += 1
+    }
+    (n.to_u32(), at)
+}
+
+/// Reads `{n}`, `{n,}` or `{n,m}` at `at`. The end is `NONE` if it is not a count.
+priv fn read_count(s: [u8], at: u64) -> (u32, u32, u64) {
+    let (least, next) = digits(s, at + 1)
+    if next == at + 1 { return (0, 0, NONE) }
+    if peek(s, next) == '}' { return (least, least, next + 1) }
+    if peek(s, next) != ',' { return (0, 0, NONE) }
+    if peek(s, next + 1) == '}' { return (least, MANY, next + 2) }
+    let (most, end) = digits(s, next + 1)
+    if end == next + 1 || peek(s, end) != '}' { return (0, 0, NONE) }
+    (least, most, end + 1)
+}
+
+priv fn Parser.quantifier(mut p: Parser, s: [u8]) -> (u32, u32, bool) fails { RegexError } {
+    if p.at >= s.len() { return (0, 0, false) }
+    let b: u8 = s[p.at]
+    if b == '*' { p.at += 1; return (0, MANY, true) }
+    if b == '+' { p.at += 1; return (1, MANY, true) }
+    if b == '?' { p.at += 1; return (0, 1, true) }
+    if b != '{' { return (0, 0, false) }
+    let (least, most, end) = read_count(s, p.at)
+    if end == NONE { if p.uni { return bad("Incomplete quantifier")? }; return (0, 0, false) }
+    if most < least { return bad("numbers out of order in {} quantifier")? }
+    p.at = end
+    (least, most, true)
+}
+
+/// Reads one item. The second value tells if a count can follow it.
+priv fn Parser.atom(mut p: Parser, s: [u8], depth: u64) -> (u32, bool) fails { RegexError } {
+    let b: u8 = s[p.at]
+    if b == '^' { p.at += 1; return (p.push(Node { kind: N_BOL }), false) }
+    if b == '$' { p.at += 1; return (p.push(Node { kind: N_EOL }), false) }
+    if b == '(' { return p.group(s, depth)? }
+    if b == '[' { return (p.class(s)?, true) }
+    if b == '\\' { return p.escape(s)? }
+    if b == '*' || b == '+' || b == '?' { return bad("Nothing to repeat")? }
+    if b == '{' {
+        let (_a, _b, end) = read_count(s, p.at)
+        if end != NONE { return bad("Nothing to repeat")? }
+        if p.uni { return bad("Lone quantifier brackets")? }
+    }
+    if p.uni && (b == '}' || b == ']') { return bad("Lone quantifier brackets")? }
+    if b == '.' {
+        p.at += 1
+        let set: SetBuilder = SetBuilder.new()
+        if !p.dotall { set.add('\n', '\n'); set.add('\r', '\r'); set.add(0x2028, 0x2029) }
+        set.negate()
+        let ci: bool = p.ci
+        p.ci = false
+        let id: u32 = p.finish_set(mut set, false)
+        p.ci = ci
+        return (p.push(Node { kind: N_SET, a: id }), true)
+    }
+    let cp: u32 = decode_at(s, p.at)
+    p.at += seq_len(b)
+    (p.char_node(cp), true)
+}
+
+/// A character, or the set of its cases.
+priv fn Parser.char_node(mut p: Parser, cp: u32) -> u32 {
+    if p.ci {
+        let set: SetBuilder = SetBuilder.new()
+        set.add(cp, cp)
+        set.close_cases(p.uni)
+        let count: u64 = 0
+        for i in 0..4 { count += set.a[i].popcount().to_u64() }
+        for x in set.r { count += (x.1 - x.0 + 1).to_u64() }
+        if count > 1 {
+            let id: u32 = p.finish_set(mut set, false)
+            return p.push(Node { kind: N_SET, a: id })
+        }
+    }
+    p.push(Node { kind: N_CHAR, a: cp })
+}
+
+priv fn is_name_char(s: [u8], at: u64, start: bool) -> bool {
+    let b: u8 = s[at]
+    if b < 128 { return is_alpha(b) || b == '_' || b == '$' || (!start && is_digit(b)) }
+    let cp: u32 = decode_at(s, at)
+    if !start && (cp == 0x200c || cp == 0x200d) { return true }
+    let set: SetBuilder = SetBuilder.new()
+    if start { let _ = add_property(b"ID_Start", mut set) } else { let _ = add_property(b"ID_Continue", mut set) }
+    set.normalize()
+    set.has(cp)
+}
+
+/// Reads `name>`.
+priv fn Parser.group_name(mut p: Parser, s: [u8]) -> str fails { RegexError } {
+    let from: u64 = p.at
+    while p.at < s.len() && s[p.at] != '>' {
+        if !is_name_char(s, p.at, p.at == from) { return bad("Invalid capture group name")? }
+        p.at += seq_len(s[p.at])
+    }
+    if p.at >= s.len() || p.at == from { return bad("Invalid capture group name")? }
+    p.at += 1
+    to_text(s[from..(p.at - 1)])
+}
+
+priv fn Parser.group(mut p: Parser, s: [u8], depth: u64) -> (u32, bool) fails { RegexError } {
+    p.at += 1
+    if peek(s, p.at) != '?' || p.at >= s.len() { return (p.capture(s, depth)?, true) }
+    let c: u8 = peek(s, p.at + 1)
+    let d: u8 = peek(s, p.at + 2)
+    let g0: u32 = p.groups
+    if c == ':' {
+        p.at += 2
+        let x: u32 = p.alternatives(s, depth + 1)?
+        p.close(s)?
+        // a node of its own, so a count after it is for all of it
+        return (p.push(Node { kind: N_SEQ, kids: [x] }), true)
+    }
+    let behind: bool = c == '<' && (d == '=' || d == '!')
+    if c == '=' || c == '!' || behind {
+        let negative: bool = c == '!' || (behind && d == '!')
+        p.at += if behind { 3 } else { 2 }
+        let x: u32 = p.alternatives(s, depth + 1)?
+        p.close(s)?
+        let g1: u32 = p.groups
+        let node: u32 = p.push(Node { kind: N_LOOK, a: if behind { 1 } else { 0 }, b: if negative { 1 } else { 0 }, g0, g1, kids: [x] })
+        return (node, !behind && !p.uni)
+    }
+    if c == '<' {
+        p.at += 2
+        let name: str = p.group_name(s)?
+        for n in p.names { if n == name { return bad("Duplicate capture group name")? } }
+        p.name_groups.push(p.groups.to_u64() + 1)
+        p.names.push(move name)
+        return (p.capture(s, depth)?, true)
+    }
+    bad("Invalid group")?
+}
+
+priv fn Parser.capture(mut p: Parser, s: [u8], depth: u64) -> u32 fails { RegexError } {
+    p.groups += 1
+    let g: u32 = p.groups
+    let x: u32 = p.alternatives(s, depth + 1)?
+    p.close(s)?
+    p.push(Node { kind: N_CAP, a: g, kids: [x] })
+}
+
+priv fn Parser.close(mut p: Parser, s: [u8]) fails { RegexError } {
+    if p.at >= s.len() || s[p.at] != ')' { return bad("Unterminated group")? }
+    p.at += 1
+}
+
+pub fn hex_value(b: u8) -> u32 {
+    if is_digit(b) { (b - '0').to_u32() } else if (b | 32) >= 'a' && (b | 32) <= 'f' { ((b | 32) - 'a').to_u32() + 10 } else { 99 }
+}
+
+/// Reads `count` hexadecimal digits, or returns `MANY`.
+priv fn read_hex(s: [u8], at: u64, count: u64) -> u32 {
+    let n: u32 = 0
+    for i in 0..count {
+        let v: u32 = if at + i < s.len() { hex_value(s[at + i]) } else { 99 }
+        if v > 15 { return MANY }
+        n = n * 16 + v
+    }
+    n
+}
+
+/// Reads an escape of one character after the backslash at `p.at`, for both classes and the rest.
+priv fn Parser.char_escape(mut p: Parser, s: [u8], in_class: bool) -> u32 fails { RegexError } {
+    if p.at + 1 >= s.len() { return bad("\\ at end of pattern")? }
+    let b: u8 = s[p.at + 1]
+    let from: u64 = p.at
+    p.at += 2
+    if b == 'n' { return '\n' }
+    if b == 'r' { return '\r' }
+    if b == 't' { return '\t' }
+    if b == 'f' { return 12 }
+    if b == 'v' { return 11 }
+    if b == '0' && !is_digit(peek(s, p.at)) { return 0 }
+    if b == 'c' {
+        let c: u8 = peek(s, p.at)
+        if is_alpha(c) { p.at += 1; return (c & 31).to_u32() }
+        if p.uni { return bad("Invalid unicode escape")? }
+        if in_class && (is_digit(c) || c == '_') { p.at += 1; return (c & 31).to_u32() }
+        p.at = from + 1
+        return '\\'
+    }
+    if b == 'x' {
+        let n: u32 = read_hex(s, p.at, 2)
+        if n != MANY { p.at += 2; return n }
+        if p.uni { return bad("Invalid escape")? }
+        return 'x'
+    }
+    if b == 'u' {
+        if p.uni && peek(s, p.at) == '{' {
+            let at: u64 = p.at + 1
+            let n: u32 = 0
+            while at < s.len() && hex_value(s[at]) < 16 && n <= 0x10ffff { n = n * 16 + hex_value(s[at]); at += 1 }
+            if at == p.at + 1 || peek(s, at) != '}' || n > 0x10ffff { return bad("Invalid Unicode escape")? }
+            p.at = at + 1
+            return n
+        }
+        let n: u32 = read_hex(s, p.at, 4)
+        if n == MANY { if p.uni { return bad("Invalid Unicode escape")? }; return 'u' }
+        p.at += 4
+        if (n & 0xfc00) == 0xd800 && peek(s, p.at) == '\\' && peek(s, p.at + 1) == 'u' {
+            let low: u32 = read_hex(s, p.at + 2, 4)
+            if low != MANY && (low & 0xfc00) == 0xdc00 { p.at += 6; return 0x10000 + ((n & 0x3ff) << 10) + (low & 0x3ff) }
+        }
+        return n
+    }
+    if p.uni {
+        if is_syntax(b) || (in_class && b == '-') { return b.to_u32() }
+        if in_class && is_digit(b) { return bad("Invalid class escape")? }
+        if is_digit(b) { return bad(if b == '0' { "Invalid decimal escape" } else { "Invalid escape" })? }
+        return bad("Invalid escape")?
+    }
+    if b >= '0' && b <= '7' {
+        // an octal escape
+        let n: u32 = (b - '0').to_u32()
+        let i: u64 = 0
+        while i < 2 && peek(s, p.at) >= '0' && peek(s, p.at) <= '7' && n * 8 + (s[p.at] - '0').to_u32() <= 255 {
+            n = n * 8 + (s[p.at] - '0').to_u32()
+            p.at += 1
+            i += 1
+        }
+        return n
+    }
+    p.at -= 1
+    let cp: u32 = decode_at(s, p.at)
+    p.at += seq_len(s[p.at])
+    cp
+}
+
+/// Reads `\p{...}` at `p.at`.
+priv fn Parser.property(mut p: Parser, s: [u8], mut set: SetBuilder) fails { RegexError } {
+    let negative: bool = s[p.at + 1] == 'P'
+    let from: u64 = p.at + 3
+    let end: u64 = from
+    if peek(s, p.at + 2) != '{' { return bad("Invalid property name")? }
+    while end < s.len() && s[end] != '}' { end += 1 }
+    let c: SetBuilder = SetBuilder.new()
+    if end >= s.len() || !add_property(s[from..end], mut c) { return bad("Invalid property name")? }
+    if negative { c.negate() }
+    set.add_all(c)
+    p.at = end + 1
+}
+
+priv fn Parser.escape(mut p: Parser, s: [u8]) -> (u32, bool) fails { RegexError } {
+    let b: u8 = peek(s, p.at + 1)
+    if b == 'b' || b == 'B' {
+        p.at += 2
+        return (p.push(Node { kind: N_WORD, a: if b == 'B' { 1 } else { 0 } }), false)
+    }
+    let set: SetBuilder = SetBuilder.new()
+    if (b == 'p' || b == 'P') && p.uni {
+        p.property(s, mut set)?
+        let id: u32 = p.finish_set(mut set, false)
+        return (p.push(Node { kind: N_SET, a: id }), true)
+    }
+    if class_escape(b, p.uni, p.ci, mut set) && b != 0 {
+        p.at += 2
+        let ci: bool = p.ci
+        p.ci = false
+        let id: u32 = p.finish_set(mut set, false)
+        p.ci = ci
+        return (p.push(Node { kind: N_SET, a: id }), true)
+    }
+    if b >= '1' && b <= '9' {
+        let (n, end) = digits(s, p.at + 1)
+        if n <= p.total {
+            p.at = end
+            return (p.push(Node { kind: N_REF, a: n }), true)
+        }
+        if p.uni { return bad("Invalid escape")? }
+        if b >= '8' { p.at += 2; return (p.char_node(b.to_u32()), true) }
+    }
+    if b == 'k' && (p.uni || p.has_names) {
+        if peek(s, p.at + 2) != '<' { return bad("Invalid named reference")? }
+        p.at += 3
+        let name: str = p.group_name(s) catch { RegexError { .. } => { bad("Invalid named reference")? } }
+        let node: u32 = p.push(Node { kind: N_REF })
+        p.ref_nodes.push(node)
+        p.ref_names.push(move name)
+        return (node, true)
+    }
+    let cp: u32 = p.char_escape(s, false)?
+    (p.char_node(cp), true)
+}
+
+/// Reads one item of a class. `MANY` means that it was a class such as `\d`, which is added to `set`.
+priv fn Parser.class_atom(mut p: Parser, s: [u8], mut set: SetBuilder) -> u32 fails { RegexError } {
+    let b: u8 = s[p.at]
+    if b != '\\' {
+        let cp: u32 = decode_at(s, p.at)
+        p.at += seq_len(b)
+        return cp
+    }
+    let c: u8 = peek(s, p.at + 1)
+    if p.at + 1 < s.len() && class_escape(c, p.uni, p.ci, mut set) { p.at += 2; return MANY }
+    if (c == 'p' || c == 'P') && p.uni {
+        p.property(s, mut set) catch { RegexError { .. } => fail RegexError { message: "Invalid property name in character class" } }
+        return MANY
+    }
+    if c == 'b' { p.at += 2; return 8 }
+    p.char_escape(s, true)?
+}
+
+priv fn Parser.class(mut p: Parser, s: [u8]) -> u32 fails { RegexError } {
+    p.at += 1
+    let negative: bool = peek(s, p.at) == '^'
+    if negative { p.at += 1 }
+    let set: SetBuilder = SetBuilder.new()
+    loop {
+        if p.at >= s.len() { return bad("Unterminated character class")? }
+        if s[p.at] == ']' { break }
+        let lo: u32 = p.class_atom(s, mut set)?
+        if peek(s, p.at) == '-' && p.at + 1 < s.len() && s[p.at + 1] != ']' {
+            p.at += 1
+            let hi: u32 = p.class_atom(s, mut set)?
+            if lo == MANY || hi == MANY {
+                if p.uni { return bad("Invalid character class")? }
+                set.add('-', '-')
+                if lo != MANY { set.add(lo, lo) }
+                if hi != MANY { set.add(hi, hi) }
+                continue
+            }
+            if lo > hi { return bad("Range out of order in character class")? }
+            set.add(lo, hi)
+        } else if lo != MANY { set.add(lo, lo) }
+    }
+    p.at += 1
+    let id: u32 = p.finish_set(mut set, negative)
+    p.push(Node { kind: N_SET, a: id })
+}
+
+// ---- compiler ----
+
+priv const OP_MATCH: u32 = 0
+priv const OP_SET: u32 = 1
+priv const OP_REP: u32 = 2
+priv const OP_SPLIT: u32 = 3
+priv const OP_JMP: u32 = 4
+priv const OP_SAVE: u32 = 5
+priv const OP_WORD: u32 = 6
+priv const OP_BOL: u32 = 7
+priv const OP_EOL: u32 = 8
+priv const OP_LIT: u32 = 9
+priv const OP_LOOK: u32 = 10
+priv const OP_REF: u32 = 11
+priv const OP_INIT: u32 = 12
+priv const OP_LOOP: u32 = 13
+priv const OP_ENTER: u32 = 14
+priv const OP_CHECK: u32 = 15
+priv const OP_FAIL: u32 = 16
+/// Added to an instruction of a lookbehind, which reads backward.
+priv const BACK: u32 = 32
+
+priv struct Compiler { prog: Vec<u32>, lits: std.bytes.Bytes, regs: u32, multi: bool }
+
+priv fn Compiler.emit(mut c: Compiler, op: u32, a: u32, b: u32, d: u32) -> u32 {
+    c.prog.push(op); c.prog.push(a); c.prog.push(b); c.prog.push(d)
+    (c.prog.len() / 4 - 1).to_u32()
+}
+
+priv fn Compiler.here(c: Compiler) -> u32 { (c.prog.len() / 4).to_u32() }
+
+priv fn Compiler.patch(mut c: Compiler, at: u32, field: u64, value: u32) { c.prog[at.to_u64() * 4 + field] = value }
+
+priv fn Compiler.node(mut c: Compiler, mut p: Parser, id: u32, back: u32) {
+    let i: u64 = id.to_u64()
+    let kind: u32 = p.nodes[i].kind
+    let a: u32 = p.nodes[i].a
+    let b: u32 = p.nodes[i].b
+    if kind == N_SET { c.emit(OP_SET + back, a, 0, 0); return }
+    if kind == N_CHAR { c.literal(p, [id], back); return }
+    if kind == N_BOL { c.emit(OP_BOL, if c.multi { 1 } else { 0 }, 0, 0); return }
+    if kind == N_EOL { c.emit(OP_EOL, if c.multi { 1 } else { 0 }, 0, 0); return }
+    if kind == N_WORD { c.emit(OP_WORD, a, if p.uni && p.ci { 1 } else { 0 }, 0); return }
+    if kind == N_REF { c.emit(OP_REF + back, a, 0, 0); return }
+    let kids: Vec<u32> = p.nodes[i].kids.clone()
+    if kind == N_SEQ {
+        let at: u64 = 0
+        while at < kids.len() {
+            let end: u64 = at
+            let run: Vec<u32> = []
+            while end < kids.len() && p.nodes[order(kids, end, back)].kind == N_CHAR { run.push(order(kids, end, back).to_u32()); end += 1 }
+            if end > at {
+                if back != 0 { run.reverse() }
+                c.literal(p, run, back)
+                at = end
+                continue
+            }
+            c.node(mut p, order(kids, at, back).to_u32(), back)
+            at += 1
+        }
+        return
+    }
+    if kind == N_ALT {
+        let ends: Vec<u32> = []
+        for k in 0..kids.len() {
+            if k + 1 == kids.len() { c.node(mut p, kids[k], back); break }
+            let split: u32 = c.emit(OP_SPLIT, 0, 0, 0)
+            c.patch(split, 1, split + 1)
+            c.node(mut p, kids[k], back)
+            ends.push(c.emit(OP_JMP, 0, 0, 0))
+            c.patch(split, 2, c.here())
+        }
+        for e in ends { c.patch(e, 1, c.here()) }
+        return
+    }
+    if kind == N_CAP {
+        c.emit(OP_SAVE, a * 2 + (if back != 0 { 1 } else { 0 }), 0, 0)
+        c.node(mut p, kids[0], back)
+        c.emit(OP_SAVE, a * 2 + (if back != 0 { 0 } else { 1 }), 0, 0)
+        return
+    }
+    let g0: u32 = p.nodes[i].g0
+    let g1: u32 = p.nodes[i].g1
+    if kind == N_LOOK {
+        let look: u32 = c.emit(OP_LOOK, b, 0, g0 | (g1 << 16))
+        c.node(mut p, kids[0], if a != 0 { BACK } else { 0 })
+        c.emit(OP_MATCH, 0, 0, 0)
+        c.patch(look, 2, c.here())
+        return
+    }
+    if kind != N_REP { return }
+    let lazy: bool = p.nodes[i].c != 0
+    let set: u32 = as_set(mut p, kids[0])
+    if b == 0 { return }
+    if set != MANY { c.emit(OP_REP + back + (if lazy { 64 } else { 0 }), set, a, b); return }
+    let bytes: Vec<u8> = Vec.filled<u8>(256, 0)
+    // an empty repeat fails, so an item that can be empty needs the check of a loop
+    if a == 0 && b == 1 && !first_bytes(p, kids[0], mut bytes) {
+        let split: u32 = c.emit(OP_SPLIT, 0, 0, 0)
+        c.node(mut p, kids[0], back)
+        let end: u32 = c.here()
+        c.patch(split, if lazy { 2 } else { 1 }, split + 1)
+        c.patch(split, if lazy { 1 } else { 2 }, end)
+        return
+    }
+    if a == 1 && b == 1 { c.node(mut p, kids[0], back); return }
+    let reg: u32 = c.regs
+    c.regs += 2
+    c.emit(OP_INIT, reg, 0, 0)
+    let top: u32 = c.emit(OP_LOOP + (if lazy { 64 } else { 0 }), reg, a, b)
+    let enter: u32 = c.emit(OP_ENTER, reg, 0, g0 | (g1 << 16))
+    c.node(mut p, kids[0], back)
+    c.emit(OP_CHECK, reg, top, a)
+    c.patch(enter, 2, c.here())
+}
+
+/// The item at `at` in the direction of the reading.
+priv fn order(kids: [u32], at: u64, back: u32) -> u64 { (if back != 0 { kids[kids.len() - 1 - at] } else { kids[at] }).to_u64() }
+
+/// The set of a node that always reads one character, or `MANY`.
+priv fn as_set(mut p: Parser, id: u32) -> u32 {
+    let i: u64 = id.to_u64()
+    let kind: u32 = p.nodes[i].kind
+    if kind == N_SET { return p.nodes[i].a }
+    if kind == N_SEQ && p.nodes[i].kids.len() == 1 { let kid: u32 = p.nodes[i].kids[0]; return as_set(mut p, kid) }
+    if kind != N_CHAR { return MANY }
+    let cp: u32 = p.nodes[i].a
+    let set: SetBuilder = SetBuilder.new()
+    set.add(cp, cp)
+    let ci: bool = p.ci
+    p.ci = false
+    let id2: u32 = p.finish_set(mut set, false)
+    p.ci = ci
+    id2
+}
+
+priv fn Compiler.literal(mut c: Compiler, p: Parser, chars: [u32], back: u32) {
+    let from: u64 = c.lits.len()
+    for n in chars { push_cp(mut c.lits, p.nodes[n.to_u64()].a) }
+    c.emit(OP_LIT + back, from.to_u32(), (c.lits.len() - from).to_u32(), 0)
+    ()
+}
+
+/// Adds the bytes that a match of the node can start with, and returns if the node can match without reading.
+priv fn first_bytes(p: Parser, id: u32, mut out: Vec<u8>) -> bool {
+    let n: view Node = p.nodes[id.to_u64()]
+    if n.kind == N_CHAR {
+        let b: std.bytes.Bytes = std.bytes.Bytes.new()
+        push_cp(mut b, n.a)
+        out[b.byte(0).to_u64()] = 1
+        return false
+    }
+    if n.kind == N_SET {
+        let at: u64 = n.a.to_u64() * 6
+        for b in 0..128 { if ((p.sets[at + b / 32] >> (b % 32).to_u32()) & 1) != 0 { out[b] = 1 } }
+        for r in p.sets[at + 4].to_u64()..p.sets[at + 5].to_u64() {
+            for b in lead_of(p.ranges[r * 2])..(lead_of(p.ranges[r * 2 + 1]) + 1) { out[b] = 1 }
+        }
+        return false
+    }
+    if n.kind == N_SEQ {
+        for k in n.kids { if !first_bytes(p, k, mut out) { return false } }
+        return true
+    }
+    if n.kind == N_ALT {
+        let empty: bool = false
+        for k in n.kids { if first_bytes(p, k, mut out) { empty = true } }
+        return empty
+    }
+    if n.kind == N_CAP { return first_bytes(p, n.kids[0], mut out) }
+    if n.kind == N_REP { let empty: bool = first_bytes(p, n.kids[0], mut out); return empty || n.a == 0 }
+    // a look or a place reads nothing, and a reference can be empty
+    if n.kind == N_REF { for b in 0..256 { out[b] = 1 } }
+    true
+}
+
+priv fn lead_of(cp: u32) -> u64 {
+    (if cp < 0x80 { cp } else if cp < 0x800 { 0xc0 | (cp >> 6) } else if cp < 0x10000 { 0xe0 | (cp >> 12) } else { 0xf0 | (cp >> 18) }).to_u64()
+}
+
+pub fn has_flag(flags: [u8], f: u8) -> bool { std.bytes.find_byte(flags, 0, flags.len(), f) < flags.len() }
+
+/// Compiles a regular expression of JavaScript.
+pub fn Regex.compile(source: [u8], flags: [u8]) -> Regex fails { RegexError } {
+    let p: Parser = Parser {
+        at: 0, uni: has_flag(flags, 'u'), ci: has_flag(flags, 'i'), multi: has_flag(flags, 'm'), dotall: has_flag(flags, 's'), has_names: false, total: 0, groups: 0,
+        names: [], name_groups: [], nodes: [], sets: [], ranges: [], ref_nodes: [], ref_names: [],
+    }
+    p.count_groups(source)
+    let root: u32 = p.alternatives(source, 0) catch {
+        RegexError { message } => fail RegexError { message: "Invalid regular expression: /${to_text(source)}/${sorted_flags(flags)}: $message" },
+    }
+    for i in 0..p.ref_nodes.len() {
+        let g: u64 = NONE
+        for k in 0..p.names.len() { if p.names[k] == p.ref_names[i] { g = p.name_groups[k] } }
+        if g == NONE {
+            fail RegexError { message: "Invalid regular expression: /${to_text(source)}/${sorted_flags(flags)}: Invalid named capture referenced" }
+        }
+        let node: u64 = p.ref_nodes[i].to_u64()
+        p.nodes[node].a = g.to_u32()
+    }
+    let c: Compiler = Compiler { prog: [], lits: std.bytes.Bytes.new(), regs: 0, multi: p.multi }
+    c.node(mut p, root, 0)
+    c.emit(OP_MATCH, 0, 0, 0)
+    let first: Vec<u8> = Vec.filled<u8>(256, 0)
+    if first_bytes(p, root, mut first) { first = [] }
+    let first_byte: u32 = 256
+    let count: u64 = 0
+    for b in 0..first.len() { if first[b] != 0 { count += 1; first_byte = b.to_u32() } }
+    if count != 1 { first_byte = 256 }
+    let Compiler { prog, lits, regs, .. } = move c
+    let Parser { sets, ranges, groups, names, name_groups, uni, ci, .. } = move p
+    Regex {
+        prog: move prog, sets: move sets, ranges: move ranges, lits: move lits, groups: groups.to_u64(), names: move names,
+        name_groups: move name_groups, uni, ci, regs: regs.to_u64(), first: move first, first_byte,
+    }
+}
+
+/// The flags in the order of `RegExp.prototype.flags`.
+priv fn sorted_flags(flags: [u8]) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for f in b"dgimsuy" { if has_flag(flags, f) { out.push_byte(f) } }
+    to_text(out.view_of())
+}
+
+/// The number of the group with the name, or `NONE`.
+pub fn Regex.group_of(re: Regex, name: [u8]) -> u64 {
+    for i in 0..re.names.len() { if std.bytes.eq(re.names[i], name) { return re.name_groups[i] } }
+    NONE
+}
+
+// ---- matcher ----
+
+@inline(always)
+priv fn char_in_set(re: Regex, h: [u8], at: u64, set: u64) -> bool {
+    let b: u8 = h[at]
+    if b < 128 { return ((re.sets[set * 6 + (b >> 5).to_u64()] >> (b & 31).to_u32()) & 1) != 0 }
+    wide_in_set(re, decode_at(h, at), set)
+}
+
+priv fn wide_in_set(re: Regex, cp: u32, set: u64) -> bool {
+    let lo: u64 = re.sets[set * 6 + 4].to_u64()
+    let hi: u64 = re.sets[set * 6 + 5].to_u64()
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if cp < re.ranges[mid * 2] { hi = mid } else if cp > re.ranges[mid * 2 + 1] { lo = mid + 1 } else { return true }
+    }
+    false
+}
+
+@inline(always)
+priv fn is_word(h: [u8], at: u64) -> bool {
+    let b: u8 = h[at]
+    is_alpha(b) || is_digit(b) || b == '_'
+}
+
+priv fn is_folded_word(h: [u8], at: u64) -> bool {
+    if h[at] < 128 { return is_word(h, at) }
+    let cp: u32 = decode_at(h, at)
+    cp == 0x17f || cp == 0x212a
+}
+
+priv fn is_line_end(h: [u8], at: u64) -> bool {
+    let b: u8 = h[at]
+    b == '\n' || b == '\r' || (b == 0xe2 && h[at + 1] == 0x80 && (h[at + 2] & 0xfe) == 0xa8)
+}
+
+/// The character that stands for the cases of `cp`.
+@overflow(wrap)
+priv fn canonical(cp: u32, uni: bool) -> u32 {
+    let rows: u64 = if uni { CASE_FOLD.len() } else { CASE_SIMPLE.len() }
+    let i: u64 = 0
+    while i < rows {
+        let (a, b, step, d) = if uni { (CASE_FOLD[i], CASE_FOLD[i + 1], CASE_FOLD[i + 2], CASE_FOLD[i + 3]) }
+            else { (CASE_SIMPLE[i], CASE_SIMPLE[i + 1], CASE_SIMPLE[i + 2], CASE_SIMPLE[i + 3]) }
+        if cp >= a && cp <= b && (cp - a) % step == 0 { return cp + d }
+        i += 4
+    }
+    cp
+}
+
+// Kinds of frames on the stack: three numbers each. The kind is in the low bits of the first one.
+priv const F_ALT: u64 = 0
+priv const F_CAP: u64 = 1
+priv const F_REG: u64 = 2
+priv const F_GREEDY: u64 = 3
+priv const F_LAZY: u64 = 4
+
+@inline(always)
+priv fn Machine.frame(mut m: Machine, kind: u64, a: u64, b: u64, c: u64) {
+    m.stack.push(kind | (a << 3)); m.stack.push(b); m.stack.push(c)
+}
+
+/// Runs the program from `start` at `from`, and returns the end of the match or `NONE`.
+priv fn run_program(re: Regex, h: [u8], start: u64, from: u64, mut m: Machine) -> u64 {
+    let base: u64 = m.stack.len()
+    let pc: u64 = start
+    let pos: u64 = from
+    loop {
+        let at: u64 = pc * 4
+        let code: u32 = re.prog[at]
+        let op: u32 = code & 31
+        let back: bool = (code & BACK) != 0
+        let a: u64 = re.prog[at + 1].to_u64()
+        let ok: bool = true
+        if op == OP_SET {
+            if back {
+                if pos == 0 { ok = false } else {
+                    pos = step_back(h, pos)
+                    ok = char_in_set(re, h, pos, a)
+                }
+            } else if pos >= h.len() || !char_in_set(re, h, pos, a) { ok = false } else { pos += seq_len(h[pos]) }
+            pc += 1
+        } else if op == OP_LIT {
+            let n: u64 = re.prog[at + 2].to_u64()
+            if back { if pos < n { ok = false } else { pos -= n } } else if h.len() - pos < n { ok = false }
+            if ok {
+                for i in 0..n { if h[pos + i] != re.lits.byte(a + i) { ok = false; break } }
+                if !back { pos += n }
+            }
+            pc += 1
+        } else if op == OP_REP {
+            let min: u64 = re.prog[at + 2].to_u64()
+            let max: u64 = re.prog[at + 3].to_u64()
+            let lazy: bool = (code & 64) != 0
+            let count: u64 = 0
+            let least: u64 = if min == 0 { pos } else { NONE }
+            let p: u64 = pos
+            let want: u64 = if lazy { min } else { max }
+            if back {
+                while count < want && p > 0 {
+                    let q: u64 = step_back(h, p)
+                    if !char_in_set(re, h, q, a) { break }
+                    count += if p - q == 4 && !re.uni { 2 } else { 1 }
+                    p = q
+                    if least == NONE && count >= min { least = p }
+                }
+            } else {
+                while count < want && p < h.len() && char_in_set(re, h, p, a) {
+                    let n: u64 = seq_len(h[p])
+                    p += n
+                    count += if n == 4 && !re.uni { 2 } else { 1 }
+                    if least == NONE && count >= min { least = p }
+                }
+            }
+            if least == NONE { ok = false }
+            else if lazy { if count < max { m.frame(F_LAZY + (if back { 8 } else { 0 }), pc << 1, p, count) } }
+            else if p != least { m.frame(F_GREEDY + (if back { 8 } else { 0 }), pc << 1, p, least) }
+            pos = p
+            pc += 1
+        } else if op == OP_SPLIT {
+            m.frame(F_ALT, re.prog[at + 2].to_u64(), pos, 0)
+            pc = a
+        } else if op == OP_JMP {
+            pc = a
+        } else if op == OP_SAVE {
+            m.frame(F_CAP, a, m.caps[a], 0)
+            m.caps[a] = pos
+            pc += 1
+        } else if op == OP_WORD {
+            let folded: bool = re.prog[at + 2] != 0
+            let before: bool = pos > 0 && (if folded { is_folded_word(h, step_back(h, pos)) } else { is_word(h, pos - 1) })
+            let after: bool = pos < h.len() && (if folded { is_folded_word(h, pos) } else { is_word(h, pos) })
+            ok = (before != after) != (a != 0)
+            pc += 1
+        } else if op == OP_BOL {
+            ok = pos == 0 || (a != 0 && is_line_end(h, step_back(h, pos)))
+            pc += 1
+        } else if op == OP_EOL {
+            ok = pos == h.len() || (a != 0 && is_line_end(h, pos))
+            pc += 1
+        } else if op == OP_LOOK {
+            let g: u64 = re.prog[at + 3].to_u64()
+            let g0: u64 = (g & 0xffff) + 1
+            let g1: u64 = g >> 16
+            for i in (g0 * 2)..(g1 * 2 + 2) { m.frame(F_CAP, i, m.caps[i], 0) }
+            let kept: u64 = m.stack.len()
+            let found: bool = run_program(re, h, pc + 1, pos, mut m) != NONE
+            m.stack.truncate(kept)
+            if found && a != 0 { ok = false }
+            if !found { ok = a != 0 }
+            pc = re.prog[at + 2].to_u64()
+        } else if op == OP_REF {
+            let s: u64 = m.caps[a * 2]
+            let e: u64 = m.caps[a * 2 + 1]
+            if s != NONE && e != NONE {
+                let end: u64 = match_reference(re, h, s, e, pos, back)
+                if end == NONE { ok = false } else { pos = end }
+            }
+            pc += 1
+        } else if op == OP_INIT {
+            m.frame(F_REG, a, m.regs[a], m.regs[a + 1])
+            m.regs[a] = 0
+            pc += 1
+        } else if op == OP_LOOP {
+            let count: u64 = m.regs[a]
+            let exit: u64 = re.prog[at + 6].to_u64()
+            if count < re.prog[at + 2].to_u64() { pc += 1 }
+            else if count >= re.prog[at + 3].to_u64() { pc = exit }
+            else if (code & 64) != 0 { m.frame(F_ALT, pc + 1, pos, 0); pc = exit }
+            else { m.frame(F_ALT, exit, pos, 0); pc += 1 }
+        } else if op == OP_ENTER {
+            m.frame(F_REG, a, m.regs[a], m.regs[a + 1])
+            m.regs[a] = m.regs[a] + 1
+            m.regs[a + 1] = pos
+            let g: u64 = re.prog[at + 3].to_u64()
+            for i in ((g & 0xffff) * 2 + 2)..((g >> 16) * 2 + 2) { m.frame(F_CAP, i, m.caps[i], 0); m.caps[i] = NONE }
+            pc += 1
+        } else if op == OP_CHECK {
+            if pos == m.regs[a + 1] && m.regs[a] > re.prog[at + 3].to_u64() { ok = false }
+            pc = re.prog[at + 2].to_u64()
+        } else {
+            return pos
+        }
+        if ok { continue }
+        loop {
+            let n: u64 = m.stack.len()
+            if n == base { return NONE }
+            let head: u64 = m.stack[n - 3]
+            let x: u64 = m.stack[n - 2]
+            let y: u64 = m.stack[n - 1]
+            m.stack.truncate(n - 3)
+            let kind: u64 = head & 7
+            if kind == F_CAP { m.caps[head >> 3] = x; continue }
+            if kind == F_REG { m.regs[head >> 3] = x; m.regs[(head >> 3) + 1] = y; continue }
+            if kind == F_ALT { pc = head >> 3; pos = x; break }
+            let is_back: bool = (head & 8) != 0
+            let rep: u64 = head >> 4
+            if kind == F_GREEDY {
+                let p: u64 = if is_back { x + seq_len(h[x]) } else { step_back(h, x) }
+                let next: u64 = rep * 4 + 4
+                if !is_back && re.prog[next] == OP_LIT {
+                    let want: u8 = re.lits.byte(re.prog[next + 1].to_u64())
+                    while p != y && (p >= h.len() || h[p] != want) { p = step_back(h, p) }
+                }
+                if p != y { m.frame(kind + (head & 8), rep << 1, p, y) }
+                pos = p
+                pc = rep + 1
+                break
+            }
+            // one more character for a lazy repeat
+            let set: u64 = re.prog[rep * 4 + 1].to_u64()
+            let max: u64 = re.prog[rep * 4 + 3].to_u64()
+            let p: u64 = x
+            if is_back { if x == 0 { continue }; p = step_back(h, x) } else if x >= h.len() { continue }
+            if !char_in_set(re, h, p, set) { continue }
+            let size: u64 = seq_len(h[p])
+            if !is_back { p += size }
+            let count: u64 = y + (if size == 4 && !re.uni { 2 } else { 1 })
+            if count < max { m.frame(kind + (head & 8), rep << 1, p, count) }
+            pos = p
+            pc = rep + 1
+            break
+        }
+    }
+}
+
+/// The place after the same text as `h[s..e]` at `pos`, or `NONE`.
+priv fn match_reference(re: Regex, h: [u8], s: u64, e: u64, pos: u64, back: bool) -> u64 {
+    if !re.ci {
+        let n: u64 = e - s
+        if back {
+            if pos < n || !std.bytes.eq(h[(pos - n)..pos], h[s..e]) { return NONE }
+            return pos - n
+        }
+        if h.len() - pos < n || !std.bytes.eq(h[pos..(pos + n)], h[s..e]) { return NONE }
+        return pos + n
+    }
+    let p: u64 = pos
+    let i: u64 = if back { e } else { s }
+    while if back { i > s } else { i < e } {
+        if back {
+            if p == 0 { return NONE }
+            p = step_back(h, p)
+            i = step_back(h, i)
+        } else if p >= h.len() { return NONE }
+        if canonical(decode_at(h, p), re.uni) != canonical(decode_at(h, i), re.uni) { return NONE }
+        if !back { p += seq_len(h[p]); i += seq_len(h[i]) }
+    }
+    p
+}
+
+/// Finds the first match at or after `from`. The match is `m.caps[0]..m.caps[1]`.
+pub fn Regex.find(re: Regex, h: [u8], from: u64, mut m: Machine) -> bool {
+    let at: u64 = from
+    let slots: u64 = re.groups * 2 + 2
+    if m.regs.len() < re.regs { m.regs = Vec.filled<u64>(re.regs, 0) }
+    loop {
+        if re.first_byte < 256 {
+            at = std.bytes.find_byte(h, at, h.len(), re.first_byte.to_u8())
+            if at >= h.len() { return false }
+        } else if re.first.len() > 0 {
+            while at < h.len() && re.first[h[at].to_u64()] == 0 { at += 1 }
+            if at >= h.len() { return false }
+        }
+        if at > h.len() { return false }
+        m.caps.clear()
+        for _i in 0..slots { m.caps.push(NONE) }
+        m.stack.clear()
+        let end: u64 = run_program(re, h, 0, at, mut m)
+        if end != NONE {
+            m.caps[0] = at
+            m.caps[1] = end
+            return true
+        }
+        if at >= h.len() { return false }
+        at += seq_len(h[at])
+    }
+}
+
+/// The place where the search for the next match starts.
+pub fn next_from(h: [u8], m: Machine) -> u64 {
+    let end: u64 = m.caps[1]
+    if end > m.caps[0] { end } else if end < h.len() { end + seq_len(h[end]) } else { h.len() + 1 }
+}
+
+/// The text of a group, or an empty text.
+pub fn group_text(h: [u8], caps: [u64], g: u64) -> [u8] from { h } {
+    if g == NONE || g * 2 + 1 >= caps.len() || caps[g * 2] == NONE || caps[g * 2 + 1] == NONE { return h[0..0] }
+    h[caps[g * 2]..caps[g * 2 + 1]]
+}
+
+/// The characters of categories of Unicode, whose names have spaces between them.
+pub fn category_ranges(names: str) -> Vec<(u32, u32)> {
+    let s: SetBuilder = SetBuilder.new()
+    for n in names.split(" ") { let _known: bool = add_property(n, mut s) }
+    s.normalize()
+    let out: Vec<(u32, u32)> = []
+    for c in 0..128 { if s.has(c.to_u32()) { out.push((c.to_u32(), c.to_u32())) } }
+    for x in s.r { out.push(x) }
+    out
+}

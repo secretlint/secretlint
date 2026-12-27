@@ -1,0 +1,43 @@
+/// Paths, as `node:path` handles them on POSIX.
+namespace slwalk
+
+/// `path.posix.normalize`, without a `/` at the end.
+pub fn normalize(p: str) -> str {
+    let absolute: bool = p.starts_with("/")
+    let out: Vec<str> = []
+    for s in p.split("/") {
+        if s == "" || s == "." { continue }
+        if s == ".." && out.len() > 0 && out[out.len() - 1] != ".." { out.truncate(out.len() - 1); continue }
+        if s == ".." && absolute { continue }
+        out.push(s.clone())
+    }
+    let rest: str = slcore.join_text(out, "/")
+    if absolute { "/${rest}" } else if rest == "" { "." } else { rest }
+}
+
+/// `path.resolve(base, p)` for an absolute `base`.
+pub fn resolve(base: str, p: str) -> str { if p.starts_with("/") { normalize(p) } else { normalize("${base}/${p}") } }
+
+pub fn join(dir: str, name: str) -> str { normalize("${dir}/${name}") }
+
+/// `path.relative(from, to)` for absolute paths in the normalized form.
+pub fn relative(from: str, to: str) -> str {
+    let a: Vec<str> = if from == "/" { [] } else { sub(from, 1, from.len()).split("/") }
+    let b: Vec<str> = if to == "/" { [] } else { sub(to, 1, to.len()).split("/") }
+    let same: u64 = 0
+    while same < a.len() && same < b.len() && a[same] == b[same] { same += 1 }
+    let out: Vec<str> = []
+    for _i in same..a.len() { out.push("..") }
+    for i in same..b.len() { out.push(b[i].clone()) }
+    slcore.join_text(out, "/")
+}
+
+/// Whether a result of `relative` goes out of its base.
+pub fn is_outside(p: str) -> bool { p == ".." || p.starts_with("../") }
+
+pub fn dirname(p: str) -> str {
+    let at: u64 = last_index(p, '/')
+    if at <= 1 { if at == 1 { "/" } else { "." } } else { sub(p, 0, at - 1) }
+}
+
+pub fn basename(p: str) -> str { sub(p, last_index(p, '/'), p.len()) }

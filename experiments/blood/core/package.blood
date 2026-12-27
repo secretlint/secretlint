@@ -1,0 +1,5 @@
+/// The lint engine: no host access, shared by the command line tool and the WebAssembly module.
+Package {
+    name: "slcore"
+    caps: []
+}

@@ -1,0 +1,139 @@
+/// The options of the command line, as `parseArgs()` of Node.js reads them.
+namespace slcli
+
+struct Flags { names: Vec<str>, values: Vec<str>, positionals: Vec<str> }
+
+/// The value of an option: a text, "true", "false", or `.None` when it is not given and has no default.
+fn Flags.get(f: Flags, name: str) -> Option<str> {
+    let i: u64 = f.names.len()
+    while i > 0 { i -= 1; if f.names[i] == name { return .Some(f.values[i].clone()) } }
+    .None
+}
+
+fn Flags.on(f: Flags, name: str, default_value: bool) -> bool { if f.get(name) is .Some(v) { v == "true" } else { default_value } }
+fn Flags.text(f: Flags, name: str) -> str { if f.get(name) is .Some(v) { v.clone() } else { "" } }
+
+priv const TEXTS: [str; 13] = [
+    "format", "output", "secretlintrc", "secretlintignore", "stdinFileName", "secretlintrcJSON", "locale", "cwd", "extension", "reporter", "slow", "timeout", "ui",
+]
+priv const SWITCHES: [str; 14] = [
+    "init", "color", "terminalLink", "maskSecrets", "glob", "gitignore", "profile", "debug", "help", "version", "no-config", "no-package", "$$schema", "diff",
+]
+
+priv fn is_text_option(name: str) -> bool { if name == "watch-ignore" { return true }; for x in TEXTS { if x == name { return true } }; false }
+priv fn is_switch(name: str) -> bool { for x in SWITCHES { if x == name { return true } }; false }
+
+priv fn unknown(raw: str) -> CliError {
+    error("Unknown option '$raw'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- \"$raw\"")
+}
+
+fn parse_args(args: Vec<str>) -> Flags fails { CliError } {
+    let f: Flags = Flags { names: [], values: [], positionals: [] }
+    let i: u64 = 0
+    while i < args.len() {
+        let a: str = args[i].clone()
+        i += 1
+        if a == "--" { while i < args.len() { f.positionals.push(args[i].clone()); i += 1 }; break }
+        if !a.starts_with("-") || a == "-" { f.positionals.push(a); continue }
+        if !a.starts_with("--") { fail unknown(slcore.to_text(a[0..(1 + slcore.seq_len(a.byte(1)))])) }
+        let equal: u64 = std.bytes.find_byte(a, 3, a.len(), '=')
+        let has_value: bool = equal < a.len()
+        let name: str = slcore.to_text(a[2..(if has_value { equal } else { a.len() })])
+        let value: str = if has_value { slcore.to_text(a[(equal + 1)..]) } else { "" }
+        if is_text_option(name) {
+            if !has_value {
+                if i >= args.len() { fail error("Option '--$name <value>' argument missing") }
+                value = args[i].clone()
+                i += 1
+                if value.len() > 1 && value.starts_with("-") {
+                    fail error("Option '--$name' argument is ambiguous.\nDid you forget to specify the option argument for '--$name'?\nTo specify an option argument starting with a dash use '--$name=-XYZ'.")
+                }
+            }
+            f.names.push(name)
+            f.values.push(value)
+            continue
+        }
+        let own: bool = is_switch(name)
+        let negated: bool = name.starts_with("no-")
+        let base: str = if negated { slcore.to_text(name[3..]) } else { name.clone() }
+        if !own && !(negated && is_switch(base)) { fail unknown("--$name") }
+        if has_value { fail error("Option '--${if own { name.clone() } else { base.clone() }}' does not take an argument") }
+        f.names.push(base)
+        f.values.push(if negated { "false" } else { "true" })
+    }
+    f
+}
+
+// ---- terminal ----
+
+fn env(name: str) -> str needs { std.sys.Env } { std.sys.Env.var(name) ?? "" }
+fn has_env(name: str) -> bool needs { std.sys.Env } { std.sys.Env.var(name) is .Some(_) }
+
+priv fn is_known_term(term: str) -> bool {
+    for x in ["eterm", "cons25", "console", "cygwin", "dtterm", "gnome", "hurd", "jfbterm", "konsole", "kterm", "mlterm", "mosh", "putty", "st", "terminator"] { if term == x { return true } }
+    for x in ["ansi", "color", "linux", "direct"] { if term.contains(x) { return true } }
+    for x in ["rxvt", "screen", "xterm", "vt100", "vt220"] { if term.starts_with(x) { return true } }
+    let h: [u8] = term
+    if !term.starts_with("con") { return false }
+    let i: u64 = 3
+    while i < h.len() && slcore.is_digit(h[i]) { i += 1 }
+    i + 1 < h.len() && h[i] == 'x' && slcore.is_digit(h[i + 1])
+}
+
+/// Whether standard output has colors, as `styleText()` of Node.js decides it.
+fn has_colors() -> bool needs { std.sys.Env, std.sys.Stdio } {
+    if has_env("FORCE_COLOR") { let v: str = env("FORCE_COLOR"); return v == "" || v == "1" || v == "true" || v == "2" || v == "3" }
+    if !std.sys.Stdio.is_tty(1) || has_env("NODE_DISABLE_COLORS") || has_env("NO_COLOR") || env("TERM") == "dumb" { return false }
+    if env("TMUX") != "" || (has_env("TF_BUILD") && has_env("AGENT_NAME")) { return true }
+    if has_env("CI") {
+        for x in ["APPVEYOR", "BUILDKITE", "CIRCLECI", "DRONE", "GITEA_ACTIONS", "GITHUB_ACTIONS", "GITLAB_CI", "TRAVIS"] { if has_env(x) { return true } }
+        return env("CI_NAME") == "codeship"
+    }
+    if has_env("TEAMCITY_VERSION") { let v: str = env("TEAMCITY_VERSION"); return number_before(v, '.') >= 10 || (v.starts_with("9.") && number_before(slcore.to_text(v[2..]), '.') >= 1) }
+    let program: str = env("TERM_PROGRAM")
+    if program == "iTerm.app" || program == "HyperTerm" || program == "MacTerm" || program == "Apple_Terminal" { return true }
+    env("COLORTERM") != "" || is_known_term(env("TERM").lower())
+}
+
+/// The digits at the start of the text as a number, if the byte follows them.
+priv fn number_before(s: [u8], end: u8) -> u64 {
+    let i: u64 = 0
+    let v: u64 = 0
+    while i < s.len() && i < 12 && slcore.is_digit(s[i]) { v = v * 10 + (s[i] - '0').to_u64(); i += 1 }
+    if i > 0 && i < s.len() && s[i] == end { v } else { 0 }
+}
+
+/// The three numbers of a version.
+priv fn version_of(text: str) -> (u64, u64) {
+    let digits: bool = text.len() >= 3 && text.len() <= 4
+    let h: [u8] = text
+    for b in h { if !slcore.is_digit(b) { digits = false } }
+    if digits { return (0, std.num.parse_u64(slcore.to_text(h[0..(h.len() - 2)])) ?? 0) }
+    let parts: Vec<str> = text.split(".")
+    let major: u64 = number_before("${slcore.to_text(digits_of(parts[0]))}.", '.')
+    (major, if parts.len() > 1 { number_before("${slcore.to_text(digits_of(parts[1]))}.", '.') } else { 0 })
+}
+
+priv fn digits_of(s: [u8]) -> [u8] from { s } { let i: u64 = 0; while i < s.len() && slcore.is_digit(s[i]) { i += 1 }; s[0..i] }
+
+/// Whether the terminal of standard output opens links.
+fn has_links(args: Vec<str>) -> bool needs { std.sys.Env, std.sys.Stdio } {
+    let force: str = env("FORCE_HYPERLINK")
+    if force != "" { let v: i64 = std.num.parse_i64(force) ?? 1i64; return v != 0 }
+    if env("NETLIFY") != "" { return true }
+    if args.contains("--no-color") { return false }
+    if has_env("FORCE_COLOR") { if env("FORCE_COLOR") == "0" || env("FORCE_COLOR") == "false" { return false } } else if env("TERM") == "dumb" { return false }
+    if !std.sys.Stdio.is_tty(1) { return false }
+    if has_env("WT_SESSION") { return true }
+    if env("CI") != "" || env("TEAMCITY_VERSION") != "" { return false }
+    let program: str = env("TERM_PROGRAM")
+    let raw: str = env("TERM_PROGRAM_VERSION")
+    let version: (u64, u64) = version_of(raw)
+    if program == "iTerm.app" { return version.0 > 3 || (version.0 == 3 && version.1 >= 1) }
+    if program == "WezTerm" { return if raw.starts_with("0-unstable-") { raw >= "0-unstable-2020-06-20" } else { version.0 >= 20200620 } }
+    if program == "vscode" { return env("CURSOR_TRACE_ID") != "" || version.0 > 1 || (version.0 == 1 && version.1 >= 72) }
+    if program == "ghostty" || program == "zed" { return true }
+    let vte: str = env("VTE_VERSION")
+    if vte != "" { let v: (u64, u64) = version_of(vte); return vte != "0.50.0" && (v.0 > 0 || v.1 >= 50) }
+    env("TERM") == "alacritty" || env("TERM") == "xterm-kitty"
+}

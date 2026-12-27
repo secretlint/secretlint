@@ -1,0 +1,249 @@
+/// JSON5, as the package json5 reads it for the config files.
+namespace slcore
+
+priv struct Reader5 { at: u64, line: u64, column: u64, start_ranges: Vec<(u32, u32)>, part_ranges: Vec<(u32, u32)> }
+
+priv const END: u32 = 0xffff_ffff
+
+/// Parses JSON5, and returns the root.
+pub fn Doc.parse_json5(mut d: Doc, src: str) -> u32 fails { DocError } {
+    let r: Reader5 = Reader5 { at: 0, line: 1, column: 0, start_ranges: [], part_ranges: [] }
+    let h: [u8] = src
+    let root: u32 = value5(mut d, h, mut r, 0)?
+    skip5(h, mut r)?
+    if r.at < h.len() { fail bad_char(h, mut r) }
+    root
+}
+
+priv fn peek5(h: [u8], r: Reader5) -> u32 { if r.at < h.len() { decode_at(h, r.at) } else { END } }
+
+priv fn read5(h: [u8], mut r: Reader5) -> u32 {
+    let c: u32 = peek5(h, r)
+    if c == '\n' { r.line += 1; r.column = 0 } else { r.column += if c != END && c > 0xffff { 2 } else { 1 } }
+    if c != END { r.at += seq_len(h[r.at]) }
+    c
+}
+
+/// Reads the character, and makes the error for it.
+priv fn bad_char(h: [u8], mut r: Reader5) -> DocError {
+    let c: u32 = read5(h, mut r)
+    let at: u64 = r.at
+    let place: str = "${r.line}:${r.column}"
+    if c == END { return DocError { message: "JSON5: invalid end of input at $place", at } }
+    let shown: std.bytes.Bytes = std.bytes.Bytes.new()
+    if c == '\'' { shown.push_str("\\'") } else if c == '"' { shown.push_str("\\\"") } else if c == '\\' { shown.push_str("\\\\") }
+    else if c == 8 { shown.push_str("\\b") } else if c == 12 { shown.push_str("\\f") } else if c == '\n' { shown.push_str("\\n") }
+    else if c == '\r' { shown.push_str("\\r") } else if c == '\t' { shown.push_str("\\t") } else if c == 11 { shown.push_str("\\v") }
+    else if c == 0 { shown.push_str("\\0") } else if c == 0x2028 { shown.push_str("\\u2028") } else if c == 0x2029 { shown.push_str("\\u2029") }
+    else if c < 32 { shown.push_str("\\x"); shown.push_byte(if c > 15 { '1' } else { '0' }); shown.push_byte("0123456789abcdef".byte((c & 15).to_u64())) }
+    else { push_cp(mut shown, c) }
+    let text: str = to_text(shown.view_of())
+    DocError { message: "JSON5: invalid character '$text' at $place", at }
+}
+
+priv fn is_break5(c: u32) -> bool { c == '\n' || c == '\r' || c == 0x2028 || c == 0x2029 }
+
+/// Skips white space and comments.
+priv fn skip5(h: [u8], mut r: Reader5) fails { DocError } {
+    loop {
+        let c: u32 = peek5(h, r)
+        if c == '\t' || c == 11 || c == 12 || c == ' ' || is_break5(c) || (c != END && is_wide_space(c)) { let _ = read5(h, mut r); continue }
+        if c != '/' { return }
+        let _ = read5(h, mut r)
+        let kind: u32 = peek5(h, r)
+        if kind == '/' {
+            loop { let x: u32 = peek5(h, r); if x == END { break }; let _ = read5(h, mut r); if is_break5(x) { break } }
+            continue
+        }
+        if kind != '*' { fail bad_char(h, mut r) }
+        let _ = read5(h, mut r)
+        let star: bool = false
+        loop {
+            let x: u32 = peek5(h, r)
+            if x == END { fail bad_char(h, mut r) }
+            let _ = read5(h, mut r)
+            if star && x == '/' { break }
+            star = x == '*'
+        }
+    }
+}
+
+priv fn literal5(h: [u8], mut r: Reader5, rest: [u8]) fails { DocError } {
+    let _ = read5(h, mut r)
+    for b in rest {
+        if peek5(h, r) != b.to_u32() { fail bad_char(h, mut r) }
+        let _ = read5(h, mut r)
+    }
+}
+
+priv fn value5(mut d: Doc, h: [u8], mut r: Reader5, depth: u64) -> u32 fails { DocError } {
+    skip5(h, mut r)?
+    let c: u32 = peek5(h, r)
+    if depth > 2000 { fail DocError { message: "Maximum call stack size exceeded", at: r.at } }
+    if c == '{' { let _ = read5(h, mut r); return object5(mut d, h, mut r, depth)? }
+    if c == '[' {
+        let _ = read5(h, mut r)
+        let n: u32 = d.add(NodeKind.List, "")
+        loop {
+            skip5(h, mut r)?
+            if peek5(h, r) == ']' { let _ = read5(h, mut r); return n }
+            let value: u32 = value5(mut d, h, mut r, depth + 1)?
+            d.push(n, value)
+            skip5(h, mut r)?
+            let e: u32 = peek5(h, r)
+            if e != ',' && e != ']' { fail bad_char(h, mut r) }
+            let _ = read5(h, mut r)
+            if e == ']' { return n }
+        }
+    }
+    if c == 'n' { literal5(h, mut r, b"ull")?; return d.add(NodeKind.Null, "null") }
+    if c == 't' { literal5(h, mut r, b"rue")?; return d.add_bool(true) }
+    if c == 'f' { literal5(h, mut r, b"alse")?; return d.add_bool(false) }
+    if c == '"' || c == '\'' { let _ = read5(h, mut r); let t: str = string5(h, mut r, c)?; return d.add(NodeKind.Text, t) }
+    let x: f64 = number5(h, mut r)?
+    d.add(NodeKind.Number, js_number(x))
+}
+
+priv fn digit5(h: [u8], r: Reader5) -> bool { r.at < h.len() && is_digit(h[r.at]) }
+
+priv fn number5(h: [u8], mut r: Reader5) -> f64 fails { DocError } {
+    let c: u32 = peek5(h, r)
+    let negative: bool = c == '-'
+    if c == '-' || c == '+' { let _ = read5(h, mut r); c = peek5(h, r) }
+    if c == 'I' { literal5(h, mut r, b"nfinity")?; return if negative { 0.0 - INFINITY } else { INFINITY } }
+    if c == 'N' { literal5(h, mut r, b"aN")?; return INFINITY - INFINITY }
+    let from: u64 = r.at
+    if c == '0' {
+        let _ = read5(h, mut r)
+        let x: u32 = peek5(h, r)
+        if x == 'x' || x == 'X' {
+            let _ = read5(h, mut r)
+            if r.at >= h.len() || hex_value(h[r.at]) > 15 { fail bad_char(h, mut r) }
+            while r.at < h.len() && hex_value(h[r.at]) <= 15 { let _ = read5(h, mut r) }
+            let v: f64 = parse_digits(h[(from + 2)..r.at], 16.0)
+            return if negative { 0.0 - v } else { v }
+        }
+        if x != '.' && x != 'e' && x != 'E' { return 0.0 }
+    } else if c == '.' {
+        let _ = read5(h, mut r)
+        if !digit5(h, r) { fail bad_char(h, mut r) }
+    } else if digit5(h, r) { while digit5(h, r) { let _ = read5(h, mut r) } }
+    else { fail bad_char(h, mut r) }
+    if c != '.' && peek5(h, r) == '.' { let _ = read5(h, mut r) }
+    while digit5(h, r) { let _ = read5(h, mut r) }
+    let e: u32 = peek5(h, r)
+    if e == 'e' || e == 'E' {
+        let _ = read5(h, mut r)
+        let s: u32 = peek5(h, r)
+        if s == '+' || s == '-' { let _ = read5(h, mut r) }
+        if !digit5(h, r) { fail bad_char(h, mut r) }
+        while digit5(h, r) { let _ = read5(h, mut r) }
+    }
+    let v: f64 = parse_decimal(h[from..r.at])
+    if negative { 0.0 - v } else { v }
+}
+
+priv fn hex5(h: [u8], mut r: Reader5, count: u64) -> u32 fails { DocError } {
+    let v: u32 = 0
+    for _i in 0..count {
+        if r.at >= h.len() || hex_value(h[r.at]) > 15 { fail bad_char(h, mut r) }
+        v = (v << 4) | hex_value(h[r.at])
+        let _ = read5(h, mut r)
+    }
+    v
+}
+
+/// Adds a UTF-16 unit. `high` keeps the first half of a pair, and 0 for none.
+priv fn push_unit(mut out: std.bytes.Bytes, unit: u32, mut high: u32) {
+    if unit >= 0xdc00 && unit < 0xe000 && high != 0 {
+        push_cp(mut out, 0x10000 + ((high - 0xd800) << 10) + (unit - 0xdc00))
+        high = 0
+        return
+    }
+    if high != 0 { push_cp(mut out, 0xfffd); high = 0 }
+    if unit >= 0xd800 && unit < 0xdc00 { high = unit } else { push_cp(mut out, if unit >= 0xdc00 && unit < 0xe000 { 0xfffd } else { unit }) }
+}
+
+priv fn string5(h: [u8], mut r: Reader5, quote: u32) -> str fails { DocError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let high: u32 = 0
+    loop {
+        let c: u32 = peek5(h, r)
+        if c == END || c == '\n' || c == '\r' { fail bad_char(h, mut r) }
+        let _ = read5(h, mut r)
+        if c == quote { break }
+        if c != '\\' { push_unit(mut out, c, mut high); continue }
+        let e: u32 = peek5(h, r)
+        if e == END || (e >= '1' && e <= '9') { fail bad_char(h, mut r) }
+        let _ = read5(h, mut r)
+        if e == 'b' { push_unit(mut out, 8, mut high) } else if e == 'f' { push_unit(mut out, 12, mut high) }
+        else if e == 'n' { push_unit(mut out, 10, mut high) } else if e == 'r' { push_unit(mut out, 13, mut high) }
+        else if e == 't' { push_unit(mut out, 9, mut high) } else if e == 'v' { push_unit(mut out, 11, mut high) }
+        else if e == '0' { if digit5(h, r) { fail bad_char(h, mut r) }; push_unit(mut out, 0, mut high) }
+        else if e == 'x' { let v: u32 = hex5(h, mut r, 2)?; push_unit(mut out, v, mut high) }
+        else if e == 'u' { let v: u32 = hex5(h, mut r, 4)?; push_unit(mut out, v, mut high) }
+        else if e == '\r' { if peek5(h, r) == '\n' { let _ = read5(h, mut r) } }
+        else if e != '\n' && e != 0x2028 && e != 0x2029 { push_unit(mut out, e, mut high) }
+    }
+    if high != 0 { push_cp(mut out, 0xfffd) }
+    to_text(out.view_of())
+}
+
+priv fn is_name5(mut r: Reader5, c: u32, start: bool) -> bool {
+    if c == END { return false }
+    if c < 0x80 { return c == '$' || c == '_' || is_alpha(c.to_u8()) || (!start && is_digit(c.to_u8())) }
+    if !start && (c == 0x200c || c == 0x200d) { return true }
+    if r.start_ranges.len() == 0 {
+        r.start_ranges = category_ranges("L Nl")
+        r.part_ranges = category_ranges("L Nl Mn Mc Nd Pc")
+    }
+    if start { is_in(r.start_ranges, c) } else { is_in(r.part_ranges, c) }
+}
+
+priv fn name5(h: [u8], mut r: Reader5) -> str fails { DocError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let start: bool = true
+    loop {
+        let c: u32 = peek5(h, r)
+        if c == '\\' {
+            let _ = read5(h, mut r)
+            if peek5(h, r) != 'u' { fail bad_char(h, mut r) }
+            let _ = read5(h, mut r)
+            let v: u32 = hex5(h, mut r, 4)?
+            if !is_name5(mut r, v, start) {
+                let column: i64 = r.column.to_i64() - 5
+                fail DocError { message: "JSON5: invalid identifier character at ${r.line}:$column", at: r.at }
+            }
+            push_cp(mut out, v)
+        } else if is_name5(mut r, c, start) { let _ = read5(h, mut r); push_cp(mut out, c) }
+        else if start { fail bad_char(h, mut r) }
+        else { return to_text(out.view_of()) }
+        start = false
+    }
+}
+
+priv fn object5(mut d: Doc, h: [u8], mut r: Reader5, depth: u64) -> u32 fails { DocError } {
+    let n: u32 = d.add(NodeKind.Object, "")
+    loop {
+        skip5(h, mut r)?
+        let c: u32 = peek5(h, r)
+        if c == '}' { let _ = read5(h, mut r); return n }
+        let key: str = ""
+        if c == '"' || c == '\'' { let _ = read5(h, mut r); key = string5(h, mut r, c)? } else { key = name5(h, mut r)? }
+        skip5(h, mut r)?
+        if peek5(h, r) != ':' { fail bad_char(h, mut r) }
+        let _ = read5(h, mut r)
+        let value: u32 = value5(mut d, h, mut r, depth + 1)?
+        d.set(n, key, value)
+        skip5(h, mut r)?
+        let e: u32 = peek5(h, r)
+        if e != ',' && e != '}' { fail bad_char(h, mut r) }
+        let _ = read5(h, mut r)
+        if e == '}' { return n }
+    }
+}
+
+priv fn is_in(ranges: Vec<(u32, u32)>, c: u32) -> bool {
+    for x in ranges { if c >= x.0 && c <= x.1 { return true } }
+    false
+}

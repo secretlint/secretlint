@@ -1,0 +1,74 @@
+/// Configs from a document, and results as JSON.
+namespace slcore
+
+/// The rules of a config. `builtin` is `NO_INDEX` for a rule that is not built in.
+pub fn config_rules(d: Doc, rules: u32) -> Vec<ConfigRule> {
+    let out: Vec<ConfigRule> = []
+    for i in 0..d.len(rules) {
+        let n: u32 = d.kid(rules, i)
+        let id: str = d.text(d.get(n, "id"))
+        let rule: ConfigRule = ConfigRule.new(id.clone(), find_builtin(id))
+        rule.options = d.get(n, "options")
+        rule.disabled = d.truthy(d.get(n, "disabled"))
+        rule.severity = d.text(d.get(n, "severity"))
+        rule.allow_message_ids = d.texts(d.get(n, "allowMessageIds"))
+        rule.rules = config_rules(d, d.get(n, "rules"))
+        out.push(rule)
+    }
+    out
+}
+
+pub fn push_place(mut out: std.bytes.Bytes, line: u64, column: u64) {
+    out.push_str("{\"line\":")
+    out.push_u64(line)
+    out.push_str(",\"column\":")
+    out.push_u64(column)
+    out.push_byte('}')
+}
+
+/// Adds a message in the order of the members that secretlint has.
+pub fn push_message(mut out: std.bytes.Bytes, p: Plan, m: Message) {
+    let rule: view PlanRule = p.rules[m.rule.to_u64()]
+    let id: str = MSG_IDS[m.id.to_u64()]
+    let url: str = RULE_URLS[rule.builtin.to_u64()]
+    out.push_str("{\"message\":")
+    push_json_string(mut out, m.text)
+    out.push_str(",\"range\":[")
+    out.push_u64(m.from.index)
+    out.push_byte(',')
+    out.push_u64(m.to.index)
+    out.push_str("],\"type\":\"message\",\"ruleId\":")
+    push_json_string(mut out, rule.id)
+    if rule.parent != "" { out.push_str(",\"ruleParentId\":"); push_json_string(mut out, rule.parent) }
+    out.push_str(",\"loc\":{\"start\":")
+    push_place(mut out, m.from.line, m.from.column)
+    out.push_str(",\"end\":")
+    push_place(mut out, m.to.line, m.to.column)
+    out.push_str("},\"severity\":")
+    push_json_string(mut out, rule.severity)
+    out.push_str(",\"messageId\":")
+    push_json_string(mut out, id)
+    if url != "" { out.push_str(",\"docsUrl\":"); push_json_string(mut out, "${url}#${id}") }
+    let i: u64 = 0
+    out.push_str(",\"data\":{")
+    for key in MSG_KEYS[m.id.to_u64()].split(",") {
+        if i > 0 { out.push_byte(',') }
+        push_json_string(mut out, key)
+        out.push_byte(':')
+        push_json_string(mut out, m.data[i])
+        i += 1
+    }
+    out.push_str("}}")
+}
+
+/// Adds the result of a source.
+pub fn push_result(mut out: std.bytes.Bytes, p: Plan, path: str, binary: bool, messages: Vec<Message>) {
+    out.push_str("{\"filePath\":")
+    push_json_string(mut out, path)
+    out.push_str(if binary { ",\"sourceContentType\":\"binary\",\"messages\":[" } else { ",\"sourceContentType\":\"text\",\"messages\":[" })
+    for i in 0..messages.len() {
+        if i > 0 { out.push_byte(',') }
+        push_message(mut out, p, messages[i])
+    }
+    out.push_str("]}")
+}

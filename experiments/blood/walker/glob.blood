@@ -1,0 +1,1432 @@
+/// Glob patterns that select the files to walk: a port of `glob-pattern.ts` of @secretlint/walker.
+///
+/// The command line always uses the option `dot`, so the check of a name that starts with `.` is not here.
+/// Characters are UTF-16 units, as in JavaScript.
+namespace slwalk
+
+/// A pattern over a limit. `pattern` is the whole pattern, as it was given.
+pub struct GlobError { pub code: str, pub reason: str, pub pattern: str }
+
+pub fn GlobError.message(e: GlobError) -> str {
+    let units: Vec<u32> = to_units(e.pattern)
+    let shown: str = e.pattern.clone()
+    if units.len() > 80 { let head: str = units_text(units[0..80]); shown = "${head}..." }
+    "Invalid glob pattern \"${shown}\": ${e.reason}"
+}
+
+const MAX_PATTERN_LENGTH: u64 = 4096
+const MAX_BRACE_EXPANSIONS: u64 = 1024
+const MAX_EXPANDED_LENGTH: u64 = 262144
+const MAX_BRACE_DEPTH: u64 = 32
+const EXTGLOB_DEPTH: u64 = 2
+const MAX_GROUP_DEPTH: u64 = 16
+const MAX_NEGATIONS: u64 = 32
+const MAX_STATES: u64 = 50000
+const MAX_STATES_WITH_NEGATION: u64 = 5000
+
+const SLASH: u32 = 47
+
+fn glob_error<T>(code: str, reason: str, pattern: str) -> T fails { GlobError } {
+    fail GlobError { code: code.clone(), reason: reason.clone(), pattern: pattern.clone() }
+}
+
+/// The UTF-16 units of a text.
+pub fn to_units(s: [u8]) -> Vec<u32> {
+    let out: Vec<u32> = Vec.with_capacity<u32>(s.len())
+    let i: u64 = 0
+    while i < s.len() {
+        let cp: u32 = slcore.decode_at(s, i)
+        i += slcore.seq_len(s[i])
+        if cp >= 0x10000 { out.push(0xd800 + ((cp - 0x10000) >> 10)); out.push(0xdc00 + ((cp - 0x10000) & 0x3ff)) } else { out.push(cp) }
+    }
+    out
+}
+
+/// The text of UTF-16 units. A half of a pair is written as U+FFFD, as Node.js prints it.
+pub fn units_text(u: [u32]) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < u.len() {
+        let c: u32 = u[i]
+        i += 1
+        if (c & 0xfc00) == 0xd800 && i < u.len() && (u[i] & 0xfc00) == 0xdc00 {
+            slcore.push_cp(mut out, 0x10000 + ((c & 0x3ff) << 10) + (u[i] & 0x3ff))
+            i += 1
+        } else { slcore.push_cp(mut out, if (c & 0xf800) == 0xd800 { 0xfffd } else { c }) }
+    }
+    slcore.to_text(out.view_of())
+}
+
+fn sub(s: str, from: u64, to: u64) -> str { slcore.to_text(s[from..to]) }
+
+fn index_of(s: [u8], b: u8, from: i64) -> i64 {
+    let at: u64 = if from < 0 { 0 } else { from.to_u64() }
+    if at >= s.len() { return -1 }
+    let found: u64 = std.bytes.find_byte(s, at, s.len(), b)
+    if found >= s.len() { -1 } else { found.to_i64() }
+}
+
+// ---- brace expansion ----
+
+struct Braces { pre: str, body: str, post: str }
+
+/// The first `{` with its `}`, as the `balanced-match` package finds it.
+fn find_braces(text: str) -> Option<Braces> {
+    let open: i64 = index_of(text, '{', 0)
+    let close: i64 = index_of(text, '}', open + 1)
+    if open < 0 || close <= 0 { return .None }
+    let opens: Vec<i64> = []
+    let left: i64 = text.len().to_i64()
+    let right: i64 = -1
+    let from: i64 = -1
+    let to: i64 = -1
+    let index: i64 = open
+    while index >= 0 && from < 0 {
+        if index == open {
+            opens.push(index)
+            open = index_of(text, '{', index + 1)
+        } else if opens.len() == 1 {
+            from = opens[0]
+            to = close
+            opens.clear()
+        } else {
+            if opens.len() > 0 {
+                let last: i64 = opens[opens.len() - 1]
+                opens.truncate(opens.len() - 1)
+                if last < left { left = last; right = close }
+            }
+            close = index_of(text, '}', index + 1)
+        }
+        index = if open < close && open >= 0 { open } else { close }
+    }
+    if from < 0 && opens.len() > 0 && right >= 0 { from = left; to = right }
+    if from < 0 { return .None }
+    let a: u64 = from.to_u64()
+    let b: u64 = to.to_u64()
+    .Some(Braces { pre: sub(text, 0, a), body: sub(text, a + 1, b), post: sub(text, b + 1, text.len()) })
+}
+
+/// Splits at the `,` that are not in braces.
+fn split_comma_parts(text: str) -> Vec<str> {
+    let parts: Vec<str> = []
+    let rest: str = text.clone()
+    let carry: str = ""
+    let carries: bool = false
+    loop {
+        if rest == "" { parts.push(carry); return parts }
+        let found: Option<Braces> = find_braces(rest)
+        let pieces: Vec<str> = if found is .Some(f) { f.pre.split(",") } else { rest.split(",") }
+        if carries { pieces[0] = "${carry}${pieces[0]}" }
+        if found is .Some(f) {
+            let n: u64 = pieces.len()
+            let last: str = "${pieces[n - 1]}{${f.body}}"
+            for i in 0..(n - 1) { parts.push(pieces[i].clone()) }
+            if f.post == "" { parts.push(last); return parts }
+            carry = last
+            carries = true
+            rest = f.post.clone()
+        } else {
+            for p in pieces { parts.push(p.clone()) }
+            return parts
+        }
+    }
+}
+
+fn skip_number(s: [u8], at: u64) -> u64 {
+    let i: u64 = at
+    if i < s.len() && s[i] == '-' { i += 1 }
+    let from: u64 = i
+    while i < s.len() && slcore.is_digit(s[i]) { i += 1 }
+    if i == from { slcore.NONE } else { i }
+}
+
+/// The kind of a sequence: 1 for `1..3`, 2 for `a..c`, and 0 for others.
+fn sequence_kind(s: [u8]) -> u32 {
+    let at: u64 = 0
+    let kind: u32 = 1
+    if s.len() >= 4 && slcore.is_alpha(s[0]) {
+        if s[1] != '.' || s[2] != '.' || !slcore.is_alpha(s[3]) { return 0 }
+        at = 4
+        kind = 2
+    } else {
+        at = skip_number(s, 0)
+        if at == slcore.NONE || !slcore.has_at(s, at, b"..") { return 0 }
+        at = skip_number(s, at + 2)
+        if at == slcore.NONE { return 0 }
+    }
+    if at == s.len() { return kind }
+    if !slcore.has_at(s, at, b"..") { return 0 }
+    if skip_number(s, at + 2) == s.len() { kind } else { 0 }
+}
+
+/// A number of a sequence, or the code of its letter.
+fn sequence_number(s: str) -> i64 {
+    if slcore.is_alpha(s.byte(0)) { return s.byte(0).to_i64() }
+    let negative: bool = s.byte(0) == '-'
+    let n: i64 = 0
+    for i in (if negative { 1u64 } else { 0u64 })..s.len() { if n < 1000000000000000 { n = n * 10 + (s.byte(i) - '0').to_i64() } }
+    if negative { 0 - n } else { n }
+}
+
+fn is_padded(s: str) -> bool {
+    let at: u64 = if s.starts_with("-") { 1 } else { 0 }
+    at + 1 < s.len() && s.byte(at) == '0' && slcore.is_digit(s.byte(at + 1))
+}
+
+struct Expansion { pattern: str, count: u64, length: u64 }
+
+fn too_many<T>(x: Expansion) -> T fails { GlobError } {
+    glob_error("TOO_MANY_BRACE_EXPANSIONS", "braces expand to more than ${MAX_BRACE_EXPANSIONS} patterns", x.pattern)?
+}
+
+fn abs(n: i64) -> i64 { if n < 0 { 0 - n } else { n } }
+
+fn expand_sequence(body: str, alpha: bool, x: Expansion) -> Vec<str> fails { GlobError } {
+    let parts: Vec<str> = body.split("..")
+    let from: i64 = sequence_number(parts[0])
+    let to: i64 = sequence_number(parts[1])
+    let width: u64 = std.num.max(parts[0].len(), parts[1].len())
+    let step: i64 = 1
+    if parts.len() > 2 { step = std.num.max(abs(sequence_number(parts[2])), 1) }
+    let reverse: bool = to < from
+    let padded: bool = false
+    for p in parts { if is_padded(p) { padded = true } }
+    if abs(to - from) / step + 1 > MAX_BRACE_EXPANSIONS.to_i64() { return too_many(x)? }
+    let values: Vec<str> = []
+    let v: i64 = from
+    while if reverse { v >= to } else { v <= to } {
+        if alpha {
+            let c: std.bytes.Bytes = std.bytes.Bytes.new()
+            if v != 92 { slcore.push_cp(mut c, v.to_u32()) }
+            values.push(slcore.to_text(c.view_of()))
+        } else {
+            let digits: u64 = abs(v).to_u64()
+            let text: str = "${digits}"
+            let size: u64 = text.len() + if v < 0 { 1 } else { 0 }
+            if padded && width > size { let zeros: str = "0".repeat(width - size); text = "${zeros}${text}" }
+            values.push(if v < 0 { "-${text}" } else { text })
+        }
+        if reverse { v -= step } else { v += step }
+    }
+    values
+}
+
+fn combine(prefixes: Vec<str>, middle: str, values: Vec<str>, drop_empties: bool, mut x: Expansion) -> Vec<str> fails { GlobError } {
+    let out: Vec<str> = []
+    for prefix in prefixes {
+        for value in values {
+            let text: str = "${prefix}${middle}${value}"
+            if drop_empties && text == "" { continue }
+            x.count += 1
+            x.length += slcore.utf16_len(text)
+            if x.count > MAX_BRACE_EXPANSIONS * 8 || x.length > MAX_EXPANDED_LENGTH * 8 { return too_many(x)? }
+            out.push(text)
+        }
+    }
+    out
+}
+
+/// Searches `/,(?!,).*\}/`.
+fn has_comma_before_brace(s: str) -> bool {
+    let i: u64 = 0
+    while i < s.len() {
+        if s.byte(i) != ',' || (i + 1 < s.len() && s.byte(i + 1) == ',') { i += 1; continue }
+        let k: u64 = i + 1
+        while k < s.len() && !slcore.is_line_break(s, k) { if s.byte(k) == '}' { return true }; k += 1 }
+        i += 1
+    }
+    false
+}
+
+fn expand_text(input: str, top_level: bool, depth: u64, mut x: Expansion) -> Vec<str> fails { GlobError } {
+    if depth > MAX_BRACE_DEPTH { return glob_error("BRACES_TOO_DEEP", "braces are nested deeper than ${MAX_BRACE_DEPTH}", x.pattern)? }
+    let text: str = input.clone()
+    let top: bool = top_level
+    let prefixes: Vec<str> = [""]
+    let none: Vec<str> = [""]
+    let drop_empties: bool = false
+    let first: bool = true
+    loop {
+        let found: Option<Braces> = find_braces(text)
+        let .Some(b) = found else { return combine(prefixes, text, none, drop_empties, mut x)? }
+        let last: bool = b.post == ""
+        if b.pre.ends_with("$$") {
+            // `$${...}` is not expanded
+            prefixes = combine(prefixes, "${b.pre}{${b.body}}", none, drop_empties && last, mut x)?
+            first = false
+            if last { break }
+            text = b.post.clone()
+            continue
+        }
+        let kind: u32 = sequence_kind(b.body)
+        if kind == 0 && !b.body.contains(",") {
+            if has_comma_before_brace(b.post) {
+                text = "${b.pre}{${b.body}\0${b.post}"
+                top = true
+                continue
+            }
+            return combine(prefixes, "${b.pre}{${b.body}}${b.post}", none, drop_empties, mut x)?
+        }
+        if first {
+            drop_empties = top && kind == 0
+            first = false
+        }
+        let values: Vec<str> = []
+        if kind != 0 { values = expand_sequence(b.body, kind == 2, x)? }
+        else {
+            let members: Vec<str> = split_comma_parts(b.body)
+            if members.len() == 1 {
+                // `x{{a,b}}y` is `x{a}y` and `x{b}y`
+                let inner: Vec<str> = expand_text(members[0], false, depth + 1, mut x)?
+                members = []
+                for m in inner { members.push("{${m}}") }
+                if members.len() == 1 {
+                    prefixes = combine(prefixes, "${b.pre}${members[0]}", none, drop_empties && last, mut x)?
+                    if last { break }
+                    text = b.post.clone()
+                    continue
+                }
+            }
+            for m in members { for v in expand_text(m, false, depth + 1, mut x)? { values.push(v.clone()) } }
+        }
+        prefixes = combine(prefixes, b.pre, values, drop_empties && last, mut x)?
+        if last { break }
+        text = b.post.clone()
+    }
+    prefixes
+}
+
+/// Searches `/\{[^{\n\r\u2028\u2029]*\}/`.
+fn has_braces(s: str) -> bool {
+    let open: bool = false
+    for i in 0..s.len() {
+        let b: u8 = s.byte(i)
+        if b == '{' { open = true } else if slcore.is_line_break(s, i) { open = false } else if b == '}' && open { return true }
+    }
+    false
+}
+
+/// The patterns that the braces of `pattern` expand to, without duplicates.
+pub fn expand_braces(pattern: str) -> Vec<str> fails { GlobError } {
+    if !has_braces(pattern) { return [pattern.clone()] }
+    let x: Expansion = Expansion { pattern: pattern.clone(), count: 0, length: 0 }
+    let text: str = pattern.clone()
+    if pattern.starts_with("{}") { let rest: str = sub(pattern, 2, pattern.len()); text = "\u{1}\0${rest}" }
+    let seen: Set<str> = Set.new<str>()
+    let out: Vec<str> = []
+    let length: u64 = 0
+    for item in expand_text(text, true, 0, mut x)? {
+        let own: str = item.replace("\u{1}", "{").replace("\0", "}")
+        if !seen.insert(own.clone()) { continue }
+        length += slcore.utf16_len(own)
+        out.push(own)
+    }
+    if out.len() > MAX_BRACE_EXPANSIONS || length > MAX_EXPANDED_LENGTH { return too_many(x)? }
+    out
+}
+
+// ---- the segments of a pattern ----
+
+fn remove_at(mut v: Vec<str>, at: u64) {
+    for i in at..(v.len() - 1) { v[i] = v[i + 1].clone() }
+    v.truncate(v.len() - 1)
+}
+
+fn index_of_dots(parts: Vec<str>, from: i64) -> i64 {
+    let i: i64 = from
+    while i < parts.len().to_i64() { if parts[i.to_u64()] == ".." { return i }; i += 1 }
+    -1
+}
+
+/// Splits a pattern at `/` and makes it simpler, as minimatch does with `optimizationLevel: 2`.
+fn split_pattern(pattern: str) -> Vec<str> {
+    let parts: Vec<str> = []
+    let from: u64 = 0
+    let i: u64 = 0
+    while i < pattern.len() {
+        if pattern.byte(i) != '/' { i += 1; continue }
+        parts.push(sub(pattern, from, i))
+        while i < pattern.len() && pattern.byte(i) == '/' { i += 1 }
+        from = i
+    }
+    parts.push(sub(pattern, from, pattern.len()))
+    let changed: bool = true
+    while changed {
+        changed = false
+        let at: u64 = 0
+        while at + 1 < parts.len() {
+            if parts[at] == "**" && parts[at + 1] == "**" { remove_at(mut parts, at + 1); changed = true } else { at += 1 }
+        }
+        at = 1
+        while at + 1 < parts.len() {
+            if at == 1 && parts[1] == "" && parts[0] == "" { at += 1; continue }
+            if parts[at] == "." || parts[at] == "" { remove_at(mut parts, at); changed = true } else { at += 1 }
+        }
+        if parts.len() == 2 && parts[0] == "." && (parts[1] == "." || parts[1] == "") { parts.truncate(1); changed = true }
+        let dots: i64 = 0
+        loop {
+            dots = index_of_dots(parts, dots + 1)
+            if dots == -1 { break }
+            if dots == 0 { continue }
+            let d: u64 = dots.to_u64()
+            let before: str = parts[d - 1].clone()
+            if before == "" || before == "." || before == ".." || before == "**" { continue }
+            changed = true
+            let need_dot: bool = d == 1 && parts.len() > 2 && parts[2] == "**"
+            remove_at(mut parts, d)
+            if need_dot { parts[d - 1] = "." } else { remove_at(mut parts, d - 1) }
+            if parts.len() == 0 { parts.push("") }
+            dots -= 2
+        }
+    }
+    parts
+}
+
+pub fn simplify_glob(pattern: str) -> str { slcore.join_text(split_pattern(pattern), "/") }
+
+// ---- a segment as a tree, built in the same way as the `AST` of minimatch ----
+
+const NO: u32 = 0xffff_ffff
+
+/// Text, or a tree if `node` is not `NO`.
+struct Part { text: str, node: u32 }
+
+struct Tree { kind: u8, parts: Vec<Part>, parent: u32, parent_index: u64, is_empty_group: bool }
+
+struct Trees { pattern: str, nodes: Vec<Tree>, negations: Vec<u32>, filled: bool }
+
+fn is_group_type(b: u8) -> bool { b == '!' || b == '?' || b == '+' || b == '*' || b == '@' }
+
+fn Trees.create(mut t: Trees, kind: u8, parent: u32) -> u32 fails { GlobError } {
+    if t.nodes.len() >= MAX_STATES { return glob_error("PATTERN_TOO_COMPLEX", "the pattern is too complex", t.pattern)? }
+    let parent_index: u64 = 0
+    if parent != NO { parent_index = t.nodes[parent.to_u64()].parts.len() }
+    t.nodes.push(Tree { kind, parts: [], parent, parent_index, is_empty_group: false })
+    let id: u32 = (t.nodes.len() - 1).to_u32()
+    if kind == '!' && !t.filled { t.negations.push(id) }
+    id
+}
+
+fn Trees.push_text(mut t: Trees, tree: u32, text: str) {
+    if text != "" { t.nodes[tree.to_u64()].parts.push(Part { text: text.clone(), node: NO }) }
+}
+fn Trees.push_node(mut t: Trees, tree: u32, node: u32) { t.nodes[tree.to_u64()].parts.push(Part { text: "", node }) }
+
+fn has_type(list: str, b: u8) -> bool { std.bytes.find_byte(list, 0, list.len(), b) < list.len() }
+
+fn adoption(kind: u8) -> str { match kind { '!' => "@", '?' => "?@", '@' => "@", '*' => "*+?@", _ => "+@" } }
+fn adoption_with_empty(kind: u8) -> str { match kind { '!' => "?", '@' => "?", '+' => "?*", _ => "" } }
+fn adoption_any(kind: u8) -> str { match kind { '*' => "*+?@", '+' => "+@?*", _ => "?@" } }
+/// The kind that a group gets from the only group in it, or 0.
+fn usurp(kind: u8, inner: u8) -> u8 {
+    if kind == '!' { return if inner == '!' { '@' } else { 0 } }
+    if kind == '?' { return if inner == '*' || inner == '+' { '*' } else { 0 } }
+    if kind == '@' { return inner }
+    if kind == '+' { return if inner == '?' || inner == '*' { '*' } else { 0 } }
+    0
+}
+
+/// Reads the characters of a `[...]`.
+struct ClassReader { inside: bool, start: u64, negated: bool }
+
+fn ClassReader.read(mut c: ClassReader, b: u8, next: u64) -> bool {
+    if c.inside {
+        if next == c.start + 1 { if b == '^' || b == '!' { c.negated = true } }
+        else if b == ']' && !(next == c.start + 2 && c.negated) { c.inside = false }
+        return true
+    }
+    if b == '[' { c.inside = true; c.start = next; c.negated = false; return true }
+    false
+}
+
+/// Reads `text` from `position` into `tree`. Returns the position after what was read.
+fn Trees.parse(mut t: Trees, text: str, tree: u32, position: u64, group_depth: u64, real_depth: u64) -> u64 fails { GlobError } {
+    if real_depth > MAX_GROUP_DEPTH { return glob_error("GROUPS_TOO_DEEP", "(...) is nested deeper than ${MAX_GROUP_DEPTH}", t.pattern)? }
+    let c: ClassReader = ClassReader { inside: false, start: 0, negated: false }
+    let kind: u8 = t.nodes[tree.to_u64()].kind
+    let i: u64 = position
+    if kind == 0 {
+        let from: u64 = i
+        while i < text.len() {
+            let b: u8 = text.byte(i)
+            i += 1
+            if c.read(b, i) { continue }
+            if is_group_type(b) && i < text.len() && text.byte(i) == '(' && group_depth <= EXTGLOB_DEPTH {
+                t.push_text(tree, sub(text, from, i - 1))
+                let group: u32 = t.create(b, tree)?
+                i = t.parse(text, group, i, group_depth + 1, real_depth + 1)?
+                t.push_node(tree, group)
+                from = i
+            }
+        }
+        t.push_text(tree, sub(text, from, text.len()))
+        return i
+    }
+    i += 1
+    let from: u64 = i
+    let alternative: u32 = t.create(0, tree)?
+    let alternatives: Vec<u32> = []
+    while i < text.len() {
+        let b: u8 = text.byte(i)
+        i += 1
+        if c.read(b, i) { continue }
+        if is_group_type(b) && i < text.len() && text.byte(i) == '(' {
+            let can_adopt: bool = has_type(adoption_any(kind), b)
+            if group_depth <= EXTGLOB_DEPTH || can_adopt {
+                t.push_text(alternative, sub(text, from, i - 1))
+                let group: u32 = t.create(b, alternative)?
+                t.push_node(alternative, group)
+                i = t.parse(text, group, i, group_depth + if can_adopt { 0 } else { 1 }, real_depth + 1)?
+                from = i
+                continue
+            }
+        }
+        if b == '|' {
+            t.push_text(alternative, sub(text, from, i - 1))
+            from = i
+            alternatives.push(alternative)
+            alternative = t.create(0, tree)?
+            continue
+        }
+        if b == ')' {
+            // The alternatives are added to the group here, so an empty text means that there was one alternative or the last is empty
+            if from == i - 1 && t.nodes[tree.to_u64()].parts.len() == 0 { t.nodes[tree.to_u64()].is_empty_group = true }
+            t.push_text(alternative, sub(text, from, i - 1))
+            for a in alternatives { t.push_node(tree, a) }
+            t.push_node(tree, alternative)
+            return i
+        }
+    }
+    // Not closed: the rest of the segment is text
+    t.nodes[tree.to_u64()].kind = 0
+    t.nodes[tree.to_u64()].parts = [Part { text: sub(text, position - 1, text.len()), node: NO }]
+    i
+}
+
+fn Trees.copy_parts(t: Trees, tree: u32) -> Vec<Part> {
+    let out: Vec<Part> = []
+    for p in t.nodes[tree.to_u64()].parts { out.push(Part { text: p.text.clone(), node: p.node }) }
+    out
+}
+
+fn Trees.grandchild(t: Trees, child: u32) -> u32 {
+    let c: u64 = child.to_u64()
+    if t.nodes[c].kind != 0 || t.nodes[c].parts.len() != 1 { return NO }
+    let g: u32 = t.nodes[c].parts[0].node
+    if g == NO || t.nodes[g.to_u64()].kind == 0 { NO } else { g }
+}
+
+fn Trees.adopt(mut t: Trees, tree: u32, grandchild: u32, index: u64) {
+    let parts: Vec<Part> = []
+    let own: Vec<Part> = t.copy_parts(tree)
+    for i in 0..own.len() {
+        if i != index { parts.push(Part { text: own[i].text.clone(), node: own[i].node }); continue }
+        for p in t.copy_parts(grandchild) {
+            parts.push(Part { text: p.text.clone(), node: p.node })
+            if p.node != NO { t.nodes[p.node.to_u64()].parent = tree }
+        }
+    }
+    t.nodes[tree.to_u64()].parts = parts
+}
+
+/// Merges a group that is the only content of an alternative into the group around it, as minimatch does.
+fn Trees.flatten(mut t: Trees, tree: u32) fails { GlobError } {
+    let n: u64 = tree.to_u64()
+    if t.nodes[n].kind == 0 {
+        for i in 0..t.nodes[n].parts.len() { let k: u32 = t.nodes[n].parts[i].node; if k != NO { t.flatten(k)? } }
+        return
+    }
+    let iterations: u64 = 0
+    loop {
+        let done: bool = true
+        let i: u64 = 0
+        while i < t.nodes[n].parts.len() {
+            let at: u64 = i
+            i += 1
+            let child: u32 = t.nodes[n].parts[at].node
+            if child == NO { continue }
+            t.flatten(child)?
+            let g: u32 = t.grandchild(child)
+            if g == NO { continue }
+            let kind: u8 = t.nodes[n].kind
+            let inner: u8 = t.nodes[g.to_u64()].kind
+            if has_type(adoption(kind), inner) { done = false; t.adopt(tree, g, at) }
+            else if has_type(adoption_with_empty(kind), inner) {
+                done = false
+                let blank: u32 = t.create(0, g)?
+                t.nodes[blank.to_u64()].parts.push(Part { text: "", node: NO })
+                t.push_node(g, blank)
+                t.adopt(tree, g, at)
+            } else if t.nodes[n].parts.len() == 1 && usurp(kind, inner) != 0 {
+                let parts: Vec<Part> = t.copy_parts(g)
+                for p in parts { if p.node != NO { t.nodes[p.node.to_u64()].parent = tree } }
+                t.nodes[n].parts = parts
+                t.nodes[n].kind = usurp(kind, inner)
+                t.nodes[n].is_empty_group = false
+            }
+        }
+        if done { break }
+        iterations += 1
+        if iterations >= 10 { break }
+    }
+}
+
+fn Trees.copy_into(mut t: Trees, tree: u32, from: u32, index: u64) fails { GlobError } {
+    let node: u32 = t.nodes[from.to_u64()].parts[index].node
+    if node == NO { let text: str = t.nodes[from.to_u64()].parts[index].text.clone(); t.push_text(tree, text); return }
+    let copy: u32 = t.create(t.nodes[node.to_u64()].kind, tree)?
+    for i in 0..t.nodes[node.to_u64()].parts.len() { t.copy_into(copy, node, i)? }
+    t.push_node(tree, copy)
+}
+
+/// Copies what follows each `!(...)` in the segment into its alternatives.
+fn Trees.fill_negations(mut t: Trees) fails { GlobError } {
+    t.filled = true
+    while t.negations.len() > 0 {
+        let negation: u32 = t.negations[t.negations.len() - 1]
+        t.negations.truncate(t.negations.len() - 1)
+        if t.nodes[negation.to_u64()].kind != '!' { continue }
+        let current: u32 = negation
+        let parent: u32 = t.nodes[current.to_u64()].parent
+        while parent != NO {
+            let i: u64 = t.nodes[current.to_u64()].parent_index + 1
+            while t.nodes[parent.to_u64()].kind == 0 && i < t.nodes[parent.to_u64()].parts.len() {
+                for a in 0..t.nodes[negation.to_u64()].parts.len() {
+                    let alternative: u32 = t.nodes[negation.to_u64()].parts[a].node
+                    if alternative != NO { t.copy_into(alternative, parent, i)? }
+                }
+                i += 1
+            }
+            current = parent
+            parent = t.nodes[current.to_u64()].parent
+        }
+    }
+}
+
+fn Trees.is_start(t: Trees, tree: u32) -> bool {
+    let parent: u32 = t.nodes[tree.to_u64()].parent
+    if parent == NO { return true }
+    if !t.is_start(parent) { return false }
+    let own: view Tree = t.nodes[parent.to_u64()]
+    for i in 0..t.nodes[tree.to_u64()].parent_index {
+        if i >= own.parts.len() || own.parts[i].node == NO || t.nodes[own.parts[i].node.to_u64()].kind != '!' { return false }
+    }
+    true
+}
+
+fn Trees.is_end(t: Trees, tree: u32) -> bool {
+    let parent: u32 = t.nodes[tree.to_u64()].parent
+    if parent == NO || t.nodes[parent.to_u64()].kind == '!' { return true }
+    if !t.is_end(parent) { return false }
+    if t.nodes[tree.to_u64()].kind == 0 { return true }
+    t.nodes[tree.to_u64()].parent_index + 1 == t.nodes[parent.to_u64()].parts.len()
+}
+
+// ---- a segment as an expression ----
+
+enum Kind { Char, Any, Class, Never, Sequence, Alternatives, Repeat, SegmentEnd, Not }
+
+struct Expr { kind: Kind, code: u32 = 0, items: Vec<u32> = [], min: u32 = 0, many: bool = false }
+
+/// The characters of a class. `mode`: 0 for ranges only, 1 for negatives only, 2 for both.
+struct CharClass { ranges: Vec<(u32, u32)>, negatives: Vec<(u32, u32)>, mode: u32, negated: bool, never: bool }
+
+fn in_ranges(r: Vec<(u32, u32)>, c: u32) -> bool {
+    for x in r { if c >= x.0 && c <= x.1 { return true } }
+    false
+}
+
+fn CharClass.accepts(k: CharClass, c: u32) -> bool {
+    if k.never || c == SLASH { return false }
+    if k.mode == 0 { return in_ranges(k.ranges, c) != k.negated }
+    if k.mode == 1 { return in_ranges(k.negatives, c) == k.negated }
+    if k.negated { !in_ranges(k.ranges, c) || in_ranges(k.negatives, c) } else { in_ranges(k.ranges, c) || !in_ranges(k.negatives, c) }
+}
+
+struct Exprs { pattern: str, items: Vec<Expr>, classes: Vec<CharClass>, negations: u64 }
+
+fn Exprs.add(mut e: Exprs, move x: Expr) -> u32 { e.items.push(x); (e.items.len() - 1).to_u32() }
+fn Exprs.any(mut e: Exprs) -> u32 { e.add(Expr { kind: Kind.Any }) }
+fn Exprs.repeat(mut e: Exprs, item: u32, min: u32, many: bool) -> u32 { e.add(Expr { kind: Kind.Repeat, items: [item], min, many }) }
+fn Exprs.sequence(mut e: Exprs, move items: Vec<u32>) -> u32 { e.add(Expr { kind: Kind.Sequence, items }) }
+fn Exprs.is_empty_at(e: Exprs, id: u32) -> bool { e.items[id.to_u64()].kind is .Sequence && e.items[id.to_u64()].items.len() == 0 }
+
+const CLASS_NAMES: [str; 14] = [
+    "[:alnum:]", "[:alpha:]", "[:ascii:]", "[:blank:]", "[:cntrl:]", "[:digit:]", "[:graph:]", "[:lower:]", "[:print:]", "[:punct:]",
+    "[:space:]", "[:upper:]", "[:word:]", "[:xdigit:]",
+]
+/// The categories of Unicode of the named classes of minimatch.
+const CLASS_CATEGORIES: [str; 14] = ["L Nl Nd", "L Nl", "", "Zs", "Cc", "Nd", "Z C", "Ll", "C", "P", "Z", "Lu", "L Nl Nd Pc", ""]
+
+fn named_class(i: u64) -> Vec<(u32, u32)> {
+    if i == 2 { return [(0, 0x7f)] }
+    if i == 13 { return [(48, 57), (65, 70), (97, 102)] }
+    let out: Vec<(u32, u32)> = slcore.category_ranges(CLASS_CATEGORIES[i])
+    if i == 3 { out.push((9, 9)) }
+    if i == 10 { out.push((9, 13)) }
+    out
+}
+
+fn units_at(text: [u32], at: u64, s: str) -> bool {
+    if text.len() < at || text.len() - at < s.len() { return false }
+    for i in 0..s.len() { if text[at + i] != s.byte(i).to_u32() { return false } }
+    true
+}
+
+/// Reads `[...]` at `position`, as `parseClass` of minimatch does. Returns the expression, the number of characters read, which is 0
+/// if the `[` is not the start of a class, and marks in `unclosed` the places from where no `]` closes a class.
+fn Exprs.class(mut e: Exprs, text: [u32], position: u64, mut unclosed: Vec<u8>) -> (u32, u64) {
+    let closes: bool = false
+    for i in (position + 2)..text.len() { if text[i] == ']' { closes = true; break } }
+    if !closes { return (0, 0) }
+    let k: CharClass = CharClass { ranges: [], negatives: [], mode: 0, negated: false, never: false }
+    let ranges: u64 = 0
+    let has_named: bool = false
+    let has_negative: bool = false
+    let i: u64 = position + 1
+    let started: bool = false
+    let end: u64 = 0
+    let range: u32 = NO
+    let members: u64 = 0
+    let single: u32 = NO
+    let visited: Vec<u64> = []
+    let rest: u64 = text.len() - position
+    while i < text.len() {
+        if started {
+            let place: u64 = i * 2 + if range == NO { 0 } else { 1 }
+            if unclosed.len() > 0 && unclosed[place] == 1 { break }
+            visited.push(place)
+        }
+        let c: u32 = text[i]
+        if (c == '!' || c == '^') && i == position + 1 { k.negated = true; i += 1; continue }
+        if c == ']' && started { end = i + 1; break }
+        started = true
+        if c == '[' && i + 1 < text.len() && text[i + 1] == ':' {
+            let found: u64 = 14
+            for n in 0..14 { if found == 14 && units_at(text, i, CLASS_NAMES[n]) { found = n } }
+            if found < 14 {
+                if range != NO { return (e.never(), rest) }
+                i += CLASS_NAMES[found].len()
+                if found == 6 { has_negative = true; for x in named_class(found) { k.negatives.push(x) } }
+                else { has_named = true; for x in named_class(found) { k.ranges.push(x) } }
+                continue
+            }
+        }
+        if range != NO {
+            if c >= range { k.ranges.push((range, c)); ranges += 1; members += if c == range { 1 } else { 2 }; single = c }
+            range = NO
+            i += 1
+            continue
+        }
+        if units_at(text, i + 1, "-]") { k.ranges.push((c, c)); k.ranges.push((45, 45)); ranges += 2; members += 2; i += 2; continue }
+        if units_at(text, i + 1, "-") { range = c; i += 2; continue }
+        k.ranges.push((c, c))
+        ranges += 1
+        members += 1
+        single = c
+        i += 1
+    }
+    if end < i {
+        if unclosed.len() == 0 { unclosed = Vec.filled<u8>(text.len() * 2 + 2, 0) }
+        for place in visited { unclosed[place] = 1 }
+        return (0, 0)
+    }
+    let has_ranges: bool = ranges > 0 || has_named
+    if !has_ranges && !has_negative { return (e.never(), rest) }
+    // `[a]` is the character `a`. Line ends are not, because `.` of a regular expression does not match them.
+    if !has_negative && !has_named && ranges == 1 && members == 1 && !k.negated && single != 10 && single != 13 && single != 0x2028 && single != 0x2029 {
+        return (e.add(Expr { kind: Kind.Char, code: single }), end - position)
+    }
+    k.mode = if has_ranges && has_negative { 2 } else if has_ranges { 0 } else { 1 }
+    e.classes.push(k)
+    let id: u32 = (e.classes.len() - 1).to_u32()
+    (e.add(Expr { kind: Kind.Class, code: id }), end - position)
+}
+
+fn Exprs.never(mut e: Exprs) -> u32 {
+    e.classes.push(CharClass { ranges: [], negatives: [], mode: 0, negated: false, never: true })
+    let id: u32 = (e.classes.len() - 1).to_u32()
+    e.add(Expr { kind: Kind.Class, code: id })
+}
+
+/// Adds the expressions of text without groups: `*`, `?`, `[...]` and other characters.
+fn Exprs.text(mut e: Exprs, s: str, not_empty: bool, mut out: Vec<u32>) {
+    let text: Vec<u32> = to_units(s)
+    let only_stars: bool = true
+    for c in text { if c != '*' { only_stars = false } }
+    let in_stars: bool = false
+    let unclosed: Vec<u8> = []
+    let i: u64 = 0
+    while i < text.len() {
+        let c: u32 = text[i]
+        if c == '*' {
+            i += 1
+            if in_stars { continue }
+            in_stars = true
+            let any: u32 = e.any()
+            out.push(e.repeat(any, if not_empty && only_stars { 1 } else { 0 }, true))
+            continue
+        }
+        in_stars = false
+        if c == '[' {
+            let (id, consumed) = e.class(text, i, mut unclosed)
+            if consumed > 0 { out.push(id); i += consumed; continue }
+        }
+        out.push(if c == '?' { e.any() } else { e.add(Expr { kind: Kind.Char, code: c }) })
+        i += 1
+    }
+}
+
+fn Trees.text_of(t: Trees, tree: u32) -> str {
+    let parts: Vec<str> = []
+    for p in t.nodes[tree.to_u64()].parts { parts.push(if p.node == NO { p.text.clone() } else { t.text_of(p.node) }) }
+    let kind: u8 = t.nodes[tree.to_u64()].kind
+    if kind == 0 { return slcore.join_text(parts, "") }
+    let inner: str = slcore.join_text(parts, "|")
+    let name: str = slcore.to_text([kind])
+    "${name}(${inner})"
+}
+
+/// The expression of a tree, as `toRegExpSource` of minimatch makes its regular expression.
+fn Exprs.tree(mut e: Exprs, t: Trees, tree: u32) -> u32 fails { GlobError } {
+    let node: view Tree = t.nodes[tree.to_u64()]
+    if node.kind == 0 {
+        let not_empty: bool = t.is_start(tree) && t.is_end(tree)
+        for p in node.parts { if p.node != NO { not_empty = false } }
+        let items: Vec<u32> = []
+        for p in node.parts {
+            if p.node == NO { e.text(p.text, not_empty, mut items) } else { let id: u32 = e.tree(t, p.node)?; items.push(id) }
+        }
+        if node.parent != NO && t.nodes[node.parent.to_u64()].kind == '!' { items.push(e.add(Expr { kind: Kind.SegmentEnd })) }
+        return e.sequence(items)
+    }
+    let whole: bool = t.is_start(tree) && t.is_end(tree)
+    let alternatives: Vec<u32> = []
+    for p in node.parts { let id: u32 = e.tree(t, p.node)?; if !whole || !e.is_empty_at(id) { alternatives.push(id) } }
+    let count: u64 = alternatives.len()
+    let body: u32 = if count == 0 { e.sequence([]) } else if count == 1 { alternatives[0] }
+        else { e.add(Expr { kind: Kind.Alternatives, items: alternatives }) }
+    if whole && node.kind != '!' && (count == 0 || (count == 1 && e.is_empty_at(body))) {
+        // A group without content that is the whole segment is its text, such as `@()`
+        let items: Vec<u32> = []
+        for c in to_units(t.text_of(tree)) { items.push(e.add(Expr { kind: Kind.Char, code: c })) }
+        return e.sequence(items)
+    }
+    if node.kind == '!' {
+        let any: u32 = e.any()
+        if node.is_empty_group { return e.repeat(any, 1, true) }
+        e.negations += 1
+        if e.negations > MAX_NEGATIONS { return glob_error("TOO_MANY_NEGATIONS", "a segment has too many !(...)", e.pattern)? }
+        let not: u32 = e.add(Expr { kind: Kind.Not, items: [body] })
+        let rest: u32 = e.repeat(any, 0, true)
+        return e.sequence([not, rest])
+    }
+    if node.kind == '@' { return body }
+    if node.kind == '?' { return e.repeat(body, 0, false) }
+    e.repeat(body, if node.kind == '+' { 1 } else { 0 }, true)
+}
+
+// ---- the automaton ----
+
+const S_CHAR: u8 = 0
+const S_ANY: u8 = 1
+const S_CLASS: u8 = 2
+const S_SPLIT: u8 = 3
+const S_SEGMENT_END: u8 = 5
+const S_NOT: u8 = 6
+const S_MATCH: u8 = 7
+
+/// The end of the path, in place of a character.
+const END: u32 = 0xffff_fffe
+
+struct Automaton { pattern: str, kinds: Vec<u8>, args: Vec<u32>, next: Vec<u32>, next2: Vec<u32>, classes: Vec<CharClass>, has_not: bool }
+
+fn Automaton.add(mut a: Automaton, kind: u8, arg: u32, next: u32, next2: u32) -> u32 fails { GlobError } {
+    if a.kinds.len() >= MAX_STATES { return glob_error("PATTERN_TOO_COMPLEX", "the pattern is too complex", a.pattern)? }
+    a.kinds.push(kind)
+    a.args.push(arg)
+    a.next.push(next)
+    a.next2.push(next2)
+    (a.kinds.len() - 1).to_u32()
+}
+
+fn Automaton.accepts(a: Automaton, s: u32, c: u32) -> bool {
+    let i: u64 = s.to_u64()
+    if a.kinds[i] == S_CHAR { return c == a.args[i] }
+    if a.kinds[i] == S_ANY { return c != SLASH }
+    a.classes[a.args[i].to_u64()].accepts(c)
+}
+
+/// Adds the states of an expression, which go to `next` after it. Returns the first state.
+fn Automaton.compile(mut a: Automaton, e: Exprs, id: u32, next: u32) -> u32 fails { GlobError } {
+    let x: view Expr = e.items[id.to_u64()]
+    match x.kind {
+        .Char => a.add(S_CHAR, x.code, next, NO)?,
+        .Any => a.add(S_ANY, 0, next, NO)?,
+        .Class => a.add(S_CLASS, x.code, next, NO)?,
+        .Never => a.add(S_CLASS, x.code, next, NO)?,
+        .Sequence => {
+            let current: u32 = next
+            for i in 0..x.items.len() { current = a.compile(e, x.items[x.items.len() - 1 - i], current)? }
+            current
+        },
+        .Alternatives => {
+            let current: u32 = NO
+            for i in 0..x.items.len() {
+                let start: u32 = a.compile(e, x.items[x.items.len() - 1 - i], next)?
+                current = if current == NO { start } else { a.add(S_SPLIT, 0, start, current)? }
+            }
+            current
+        },
+        .Repeat => {
+            if !x.many {
+                let start: u32 = a.compile(e, x.items[0], next)?
+                return a.add(S_SPLIT, 0, start, next)?
+            }
+            let again: u32 = a.add(S_SPLIT, 0, NO, next)?
+            let start: u32 = a.compile(e, x.items[0], again)?
+            a.next[again.to_u64()] = start
+            if x.min == 1 { start } else { again }
+        },
+        .SegmentEnd => a.add(S_SEGMENT_END, 0, next, NO)?,
+        .Not => {
+            a.has_not = true
+            let done: u32 = a.add(S_MATCH, 0, NO, NO)?
+            let start: u32 = a.compile(e, x.items[0], done)?
+            a.add(S_NOT, start, next, done)?
+        },
+    }
+}
+
+/// A whole segment that `**` can pass.
+fn Automaton.any_segment(mut a: Automaton, next: u32) -> u32 fails { GlobError } {
+    let again: u32 = a.add(S_SPLIT, 0, NO, next)?
+    let more: u32 = a.add(S_ANY, 0, again, NO)?
+    a.next[again.to_u64()] = more
+    a.add(S_ANY, 0, again, NO)?
+}
+
+/// Adds the states of the segments of a pattern, which go to `done` after them. Returns the first state.
+fn Automaton.compile_parts(mut a: Automaton, parts: Vec<str>, done: u32) -> u32 fails { GlobError } {
+    let current: u32 = done
+    for k in 0..parts.len() {
+        let i: u64 = parts.len() - 1 - k
+        let last: bool = k == 0
+        if parts[i] == "**" {
+            let again: u32 = a.add(S_SPLIT, 0, NO, current)?
+            if last {
+                // One or more segments
+                let segment: u32 = a.any_segment(again)?
+                a.next[again.to_u64()] = a.add(S_CHAR, SLASH, segment, NO)?
+                current = segment
+            } else {
+                // Zero or more segments
+                let slash: u32 = a.add(S_CHAR, SLASH, again, NO)?
+                a.next[again.to_u64()] = a.any_segment(slash)?
+                current = again
+            }
+            continue
+        }
+        let next: u32 = if last { current } else { a.add(S_CHAR, SLASH, current, NO)? }
+        let t: Trees = Trees { pattern: a.pattern.clone(), nodes: [], negations: [], filled: false }
+        let root: u32 = t.create(0, NO)?
+        let _end: u64 = t.parse(parts[i], root, 0, 0, 0)?
+        t.flatten(root)?
+        t.fill_negations()?
+        let e: Exprs = Exprs { pattern: a.pattern.clone(), items: [], classes: std.mem.take(mut a.classes), negations: 0 }
+        let top: u32 = e.tree(t, root)?
+        a.classes = std.mem.take(mut e.classes)
+        current = a.compile(e, top, next)?
+    }
+    current
+}
+
+// ---- the run with all active states ----
+
+/// What is needed to test the content of one `!(...)`, an S_NOT state, from the end of a segment to its start.
+struct NotProgram {
+    state: u32, states: Vec<u32>, next_index: Vec<u32>, previous: Vec<Vec<u32>>, readers: Vec<u32>, inner_nots: Vec<u32>, match_index: u32,
+    table: Vec<u8>, table_for: u64,
+}
+
+fn NotProgram.new(a: Automaton, not_state: u32) -> NotProgram {
+    let states: Vec<u32> = []
+    let index_of_state: Vec<u32> = Vec.filled<u32>(a.kinds.len(), NO)
+    let stack: Vec<u32> = [a.args[not_state.to_u64()]]
+    while stack.len() > 0 {
+        let s: u32 = stack[stack.len() - 1]
+        stack.truncate(stack.len() - 1)
+        if s == NO || index_of_state[s.to_u64()] != NO { continue }
+        index_of_state[s.to_u64()] = states.len().to_u32()
+        states.push(s)
+        if a.kinds[s.to_u64()] == S_MATCH { continue }
+        stack.push(a.next[s.to_u64()])
+        if a.kinds[s.to_u64()] == S_SPLIT { stack.push(a.next2[s.to_u64()]) }
+    }
+    let next_index: Vec<u32> = Vec.filled<u32>(states.len(), NO)
+    let previous: Vec<Vec<u32>> = []
+    for _s in states { previous.push([]) }
+    let readers: Vec<u32> = []
+    let inner_nots: Vec<u32> = []
+    for i in 0..states.len() {
+        let s: u64 = states[i].to_u64()
+        let kind: u8 = a.kinds[s]
+        if kind == S_MATCH { continue }
+        let target: u32 = if a.next[s] == NO { NO } else { index_of_state[a.next[s].to_u64()] }
+        next_index[i] = target
+        if kind <= S_CLASS { if target != NO { readers.push(i.to_u32()) }; continue }
+        if kind == S_NOT { inner_nots.push(states[i]) }
+        if target != NO { previous[target.to_u64()].push(i.to_u32()) }
+        if kind == S_SPLIT {
+            let target2: u32 = if a.next2[s] == NO { NO } else { index_of_state[a.next2[s].to_u64()] }
+            if target2 != NO { previous[target2.to_u64()].push(i.to_u32()) }
+        }
+    }
+    let match_index: u32 = index_of_state[a.next2[not_state.to_u64()].to_u64()]
+    NotProgram { state: not_state, states, next_index, previous, readers, inner_nots, match_index, table: [], table_for: slcore.NONE }
+}
+
+struct Runner {
+    programs: Vec<NotProgram>, added_at: Vec<u32>, mark: u32, current: Vec<u32>, following: Vec<u32>, matched: bool,
+    segment_start: u64, segment_end: u64, has_segment: bool,
+}
+
+fn Runner.new(a: Automaton) -> Runner {
+    Runner {
+        programs: [], added_at: Vec.filled<u32>(a.kinds.len(), 0), mark: 0, current: [], following: [], matched: false, segment_start: 0,
+        segment_end: 0, has_segment: false,
+    }
+}
+
+/// Fills the table of the `!(...)`: whether its content matches from each position of the current segment. Returns its program.
+fn Runner.not_table(mut r: Runner, a: Automaton, state: u32, text: [u32]) -> u64 {
+    let id: u64 = r.programs.len()
+    for i in 0..r.programs.len() { if r.programs[i].state == state { id = i } }
+    if id == r.programs.len() { r.programs.push(NotProgram.new(a, state)) }
+    let from: u64 = r.segment_start
+    let to: u64 = r.segment_end
+    if r.programs[id].table_for == from { return id }
+    let inner: Vec<u32> = r.programs[id].inner_nots.clone()
+    let inner_ids: Vec<u64> = []
+    for s in inner { inner_ids.push(r.not_table(a, s, text)) }
+    let n: u64 = r.programs[id].states.len()
+    let reaches: Vec<u8> = Vec.filled<u8>(n, 0)
+    let after: Vec<u8> = Vec.filled<u8>(n, 0)
+    let table: Vec<u8> = Vec.filled<u8>(to - from + 1, 0)
+    let work: Vec<u32> = []
+    for k in 0..(to - from + 1) {
+        let position: u64 = to - k
+        for i in 0..n { reaches[i] = 0 }
+        let p: view NotProgram = r.programs[id]
+        if p.match_index != NO { reaches[p.match_index.to_u64()] = 1; work.push(p.match_index) }
+        if position < to {
+            for i in p.readers {
+                if after[p.next_index[i.to_u64()].to_u64()] == 0 { continue }
+                if a.accepts(p.states[i.to_u64()], text[position]) { reaches[i.to_u64()] = 1; work.push(i) }
+            }
+        }
+        while work.len() > 0 {
+            let target: u64 = work[work.len() - 1].to_u64()
+            work.truncate(work.len() - 1)
+            for i in p.previous[target] {
+                if reaches[i.to_u64()] == 1 { continue }
+                let s: u32 = p.states[i.to_u64()]
+                let kind: u8 = a.kinds[s.to_u64()]
+                let passed: bool = kind == S_SPLIT || (kind == S_SEGMENT_END && position == to)
+                if kind == S_NOT { for m in 0..inner.len() { if inner[m] == s { passed = r.programs[inner_ids[m]].table[position - from] == 0 } } }
+                if passed { reaches[i.to_u64()] = 1; work.push(i) }
+            }
+        }
+        table[position - from] = reaches[0]
+        std.mem.swap(mut after, mut reaches)
+    }
+    r.programs[id].table = table
+    r.programs[id].table_for = from
+    id
+}
+
+fn Runner.add_closure(mut r: Runner, a: Automaton, first: u32, position: u64, text: [u32], done: u32) {
+    let c: u32 = if position < text.len() { text[position] } else { END }
+    let stack: Vec<u32> = [first]
+    while stack.len() > 0 {
+        let s: u32 = stack[stack.len() - 1]
+        stack.truncate(stack.len() - 1)
+        if s == NO || r.added_at[s.to_u64()] == r.mark { continue }
+        r.added_at[s.to_u64()] = r.mark
+        let kind: u8 = a.kinds[s.to_u64()]
+        if kind == S_SPLIT { stack.push(a.next2[s.to_u64()]); stack.push(a.next[s.to_u64()]) }
+        else if kind == S_SEGMENT_END { if c == END || c == SLASH { stack.push(a.next[s.to_u64()]) } }
+        else if kind == S_NOT {
+            if !r.has_segment || r.segment_end < position {
+                let from: u64 = position
+                while from > 0 && text[from - 1] != SLASH { from -= 1 }
+                let to: u64 = position
+                while to < text.len() && text[to] != SLASH { to += 1 }
+                r.segment_start = from
+                r.segment_end = to
+                r.has_segment = true
+            }
+            let id: u64 = r.not_table(a, s, text)
+            if r.programs[id].table[position - r.segment_start] == 0 { stack.push(a.next[s.to_u64()]) }
+        } else if kind == S_MATCH { if s == done && position == text.len() { r.matched = true } }
+        else { r.following.push(s) }
+    }
+}
+
+fn Runner.run(mut r: Runner, a: Automaton, start: u32, done: u32, text: [u32]) -> bool {
+    r.matched = false
+    r.has_segment = false
+    for i in 0..r.programs.len() { r.programs[i].table_for = slcore.NONE }
+    if r.mark > 2000000000 { for i in 0..r.added_at.len() { r.added_at[i] = 0 }; r.mark = 0 }
+    r.mark += 1
+    r.following.clear()
+    r.add_closure(a, start, 0, text, done)
+    for position in 0..text.len() {
+        if r.following.len() == 0 { return false }
+        std.mem.swap(mut r.current, mut r.following)
+        r.following.clear()
+        r.mark += 1
+        for i in 0..r.current.len() {
+            let s: u32 = r.current[i]
+            if a.accepts(s, text[position]) { r.add_closure(a, a.next[s.to_u64()], position + 1, text, done) }
+        }
+    }
+    r.matched
+}
+
+// ---- the deterministic automaton that is built while paths are tested ----
+
+const MAX_DFA_STATES: u64 = 2000
+const MAX_DFA_WAYS: u64 = 1000
+const MAX_DFA_WORK: u64 = 1000000
+
+/// States of the pattern that are active together, and the states of the contents of the `!(...)` that they passed in the segment.
+struct DfaGroup { states: Vec<u32>, pending: Vec<u32> }
+
+struct Start { state: u32, pending: Vec<u32> }
+
+struct Dfa {
+    readers: Vec<u32>, reader_index: Vec<u32>, class_ids: Map<str, u32>, signatures: Vec<Vec<u8>>, class_codes: Vec<u32>,
+    ascii: Vec<u32>, others: Map<u32, u32>, states: Vec<Vec<DfaGroup>>, ids: Map<str, u32>,
+    /// 0 if the pattern is not matched when the path ends in the state, 1 if it is, and 2 if that is not computed yet.
+    is_match: Vec<u8>,
+    /// The next state by state and class, `width` items for each state.
+    table: Vec<u32>, width: u64, added_at: Vec<u32>, closure: u32, work: u64, unsupported: bool,
+}
+
+/// `GlobStepper.advance`: no path that starts with the text that was read matches.
+pub const STEP_DEAD: i32 = -1
+/// `GlobStepper.advance`: the pattern can not be matched step by step.
+pub const STEP_UNSUPPORTED: i32 = -2
+
+const MODE_NEVER: u32 = 0
+const MODE_EMPTY: u32 = 1
+const MODE_DFA: u32 = 2
+const MODE_RUN: u32 = 3
+
+/// A compiled pattern that reads a path in parts. A state is a number that stands for the text that was read.
+pub struct GlobStepper { mode: u32, a: Automaton, first: u32, done: u32, pub start: i32, d: Dfa, r: Runner }
+
+fn Dfa.new(a: Automaton) -> Dfa {
+    let d: Dfa = Dfa {
+        readers: [], reader_index: Vec.filled<u32>(a.kinds.len(), NO), class_ids: Map.new<str, u32>(), signatures: [], class_codes: [],
+        ascii: [], others: Map.new<u32, u32>(), states: [], ids: Map.new<str, u32>(), is_match: [], table: [], width: 0,
+        added_at: Vec.filled<u32>(a.kinds.len(), 0), closure: 0, work: 0, unsupported: false,
+    }
+    for s in 0..a.kinds.len() { if a.kinds[s] <= S_CLASS { d.reader_index[s] = d.readers.len().to_u32(); d.readers.push(s.to_u32()) } }
+    for c in 0..128 { d.ascii.push(d.class_of(a, c.to_u32())) }
+    d
+}
+
+/// The class of a character: the readers that accept it, and whether it is `/`.
+fn Dfa.class_of(mut d: Dfa, a: Automaton, c: u32) -> u32 {
+    let signature: Vec<u8> = Vec.with_capacity<u8>(d.readers.len())
+    let key: std.bytes.Bytes = std.bytes.Bytes.new()
+    if c == SLASH { key.push_byte('/') }
+    for s in d.readers {
+        let on: bool = a.accepts(s, c)
+        signature.push(if on { 1 } else { 0 })
+        key.push_byte(if on { '1' } else { '0' })
+    }
+    let text: str = slcore.to_text(key.view_of())
+    if d.class_ids.lookup(text) is .Some(id) { return id }
+    let id: u32 = d.signatures.len().to_u32()
+    d.class_ids.insert(text, id)
+    d.signatures.push(signature)
+    d.class_codes.push(c)
+    id
+}
+
+fn Dfa.resize(mut d: Dfa) {
+    let states: u64 = d.states.len()
+    let classes: u64 = d.signatures.len()
+    if states * d.width <= d.table.len() && classes <= d.width { return }
+    let width: u64 = std.num.max(d.width, classes + 4)
+    let table: Vec<u32> = Vec.filled<u32>(std.num.max(states * 2, 8) * width, NO)
+    let old: u64 = if d.width == 0 { 0 } else { d.table.len() / d.width }
+    for s in 0..old { for k in 0..d.width { table[s * width + k] = d.table[s * d.width + k] } }
+    d.width = width
+    d.table = table
+}
+
+/// The states after `starts` without a character and without a check of the next character, in order.
+fn Dfa.closure_of(mut d: Dfa, a: Automaton, starts: Vec<u32>) -> Vec<u32> {
+    d.closure += 1
+    let found: Vec<u32> = []
+    let stack: Vec<u32> = []
+    for first in starts {
+        stack.push(first)
+        while stack.len() > 0 {
+            let s: u32 = stack[stack.len() - 1]
+            stack.truncate(stack.len() - 1)
+            if s == NO || d.added_at[s.to_u64()] == d.closure { continue }
+            d.added_at[s.to_u64()] = d.closure
+            if a.kinds[s.to_u64()] == S_SPLIT { stack.push(a.next2[s.to_u64()]); stack.push(a.next[s.to_u64()]) } else { found.push(s) }
+        }
+    }
+    found.sort()
+    found
+}
+
+fn number_key(v: Vec<u32>) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for n in v { out.push_u64(n.to_u64()); out.push_byte(',') }
+    slcore.to_text(out.view_of())
+}
+
+/// The state for the states `starts`, each with the states of the contents of `!(...)`.
+fn Dfa.state_of(mut d: Dfa, a: Automaton, starts: Vec<Start>) -> u32 {
+    let places: Map<str, u64> = Map.new<str, u64>()
+    let groups: Vec<DfaGroup> = []
+    let keys: Vec<str> = []
+    for s in starts {
+        let closed: Vec<u32> = d.closure_of(a, s.pending)
+        let key: str = number_key(closed)
+        if places.lookup(key) is .Some(g) { groups[g].states.push(s.state); continue }
+        places.insert(key.clone(), groups.len())
+        keys.push(key)
+        groups.push(DfaGroup { states: [s.state], pending: closed })
+    }
+    keys.sort()
+    let own: Vec<DfaGroup> = []
+    let key: std.bytes.Bytes = std.bytes.Bytes.new()
+    for k in keys {
+        let g: u64 = places.lookup(k) ?? 0
+        let states: Vec<u32> = d.closure_of(a, groups[g].states)
+        if states.len() == 0 { continue }
+        key.push_str(number_key(states))
+        key.push_byte(':')
+        key.push_str(k)
+        key.push_byte(';')
+        own.push(DfaGroup { states, pending: groups[g].pending.clone() })
+    }
+    let text: str = slcore.to_text(key.view_of())
+    if d.ids.lookup(text) is .Some(id) { return id }
+    let id: u32 = d.states.len().to_u32()
+    d.ids.insert(text, id)
+    d.states.push(own)
+    d.is_match.push(2)
+    d.resize()
+    id
+}
+
+/// The states of contents of `!(...)` that read a character when the next character is `c`, or `.None` if a content is matched.
+fn Dfa.resolve_pending(mut d: Dfa, a: Automaton, pending: Vec<u32>, added: Vec<u32>, c: u32) -> Option<Vec<u32>> {
+    d.closure += 1
+    let found: Vec<u32> = []
+    let stack: Vec<u32> = []
+    for i in 0..(pending.len() + added.len()) {
+        stack.push(if i < pending.len() { pending[i] } else { added[i - pending.len()] })
+        while stack.len() > 0 {
+            let s: u32 = stack[stack.len() - 1]
+            stack.truncate(stack.len() - 1)
+            if s == NO || d.added_at[s.to_u64()] == d.closure { continue }
+            d.added_at[s.to_u64()] = d.closure
+            let kind: u8 = a.kinds[s.to_u64()]
+            if kind == S_SPLIT { stack.push(a.next2[s.to_u64()]); stack.push(a.next[s.to_u64()]) }
+            else if kind == S_SEGMENT_END { if c == END || c == SLASH { stack.push(a.next[s.to_u64()]) } }
+            else if kind == S_MATCH { return .None }
+            else { found.push(s) }
+        }
+    }
+    .Some(found)
+}
+
+/// The states that read a character, and whether the pattern is matched, when the next character is `c`.
+/// Returns `.None` if there are too many ways to pass the `!(...)` of the pattern, or the table took too much work.
+fn Dfa.resolve(mut d: Dfa, a: Automaton, state: u32, c: u32, done: u32) -> Option<(Vec<Start>, bool)> {
+    let readers: Vec<Start> = []
+    let matched: bool = false
+    for g in 0..d.states[state.to_u64()].len() {
+        let group_pending: Vec<u32> = d.states[state.to_u64()][g].pending.clone()
+        let seen: Set<str> = Set.new<str>()
+        let reached: Vec<Start> = []
+        let work: Vec<Start> = []
+        for s in d.states[state.to_u64()][g].states { work.push(Start { state: s, pending: [] }) }
+        while work.len() > 0 {
+            let n: u64 = work.len() - 1
+            let s: u32 = work[n].state
+            let added: Vec<u32> = work[n].pending.clone()
+            work.truncate(n)
+            if s == NO { continue }
+            let ways: str = number_key(added)
+            let key: str = "${s}|${ways}"
+            if seen.contains(key) { continue }
+            d.work += 1
+            if reached.len() >= MAX_DFA_WAYS || d.work > MAX_DFA_WORK { return .None }
+            seen.insert(key)
+            reached.push(Start { state: s, pending: added.clone() })
+            let kind: u8 = a.kinds[s.to_u64()]
+            if kind == S_SPLIT {
+                work.push(Start { state: a.next2[s.to_u64()], pending: added.clone() })
+                work.push(Start { state: a.next[s.to_u64()], pending: added })
+            } else if kind == S_SEGMENT_END { if c == END || c == SLASH { work.push(Start { state: a.next[s.to_u64()], pending: added }) } }
+            else if kind == S_NOT {
+                let content: u32 = a.args[s.to_u64()]
+                if !added.contains(content) { added.push(content); added.sort() }
+                work.push(Start { state: a.next[s.to_u64()], pending: added })
+            }
+        }
+        let known: Map<str, u64> = Map.new<str, u64>()
+        let results: Vec<Option<Vec<u32>>> = []
+        for item in reached {
+            let kind: u8 = a.kinds[item.state.to_u64()]
+            if kind == S_SPLIT || kind == S_SEGMENT_END || kind == S_NOT || (kind == S_MATCH && item.state != done) { continue }
+            let key: str = number_key(item.pending)
+            let at: u64 = results.len()
+            if known.lookup(key) is .Some(k) { at = k } else {
+                d.work += group_pending.len() + item.pending.len()
+                known.insert(key, at)
+                results.push(d.resolve_pending(a, group_pending, item.pending, c))
+            }
+            if results[at] is .Some(pending) {
+                if kind == S_MATCH { matched = true } else { readers.push(Start { state: item.state, pending: pending.clone() }) }
+            }
+        }
+    }
+    .Some((readers, matched))
+}
+
+fn Dfa.transition(mut d: Dfa, a: Automaton, state: u32, class_id: u32, done: u32) -> u32 {
+    let c: u32 = d.class_codes[class_id.to_u64()]
+    let .Some(resolved) = d.resolve(a, state, c, done) else { return NO }
+    let targets: Vec<Start> = []
+    for x in resolved.0 {
+        let k: u64 = class_id.to_u64()
+        if d.signatures[k][d.reader_index[x.state.to_u64()].to_u64()] != 1 { continue }
+        let pending: Vec<u32> = []
+        // The content of a `!(...)` is tested in one segment
+        if c != SLASH {
+            for s in x.pending {
+                let i: u32 = d.reader_index[s.to_u64()]
+                if i != NO && d.signatures[k][i.to_u64()] == 1 { pending.push(a.next[s.to_u64()]) }
+            }
+        }
+        targets.push(Start { state: a.next[x.state.to_u64()], pending })
+    }
+    d.state_of(a, targets)
+}
+
+/// Reads one character from `state`.
+@inline
+fn GlobStepper.step(mut g: GlobStepper, state: i32, c: u32) -> i32 {
+    let class_id: u32 = NO
+    if c < 128 { class_id = g.d.ascii[c.to_u64()] }
+    else if g.d.others.lookup(c) is .Some(id) { class_id = id }
+    else { class_id = g.d.class_of(g.a, c); g.d.others.insert(c, class_id) }
+    let next: u32 = NO
+    let at: u64 = state.to_u64() * g.d.width + class_id.to_u64()
+    if class_id.to_u64() < g.d.width { next = g.d.table[at] }
+    if next == NO {
+        if g.d.states.len() >= MAX_DFA_STATES { g.d.unsupported = true; return STEP_UNSUPPORTED }
+        g.d.resize()
+        next = g.d.transition(g.a, state.to_u32(), class_id, g.done)
+        if next == NO { g.d.unsupported = true; return STEP_UNSUPPORTED }
+        g.d.table[state.to_u64() * g.d.width + class_id.to_u64()] = next
+    }
+    // No state is active: no more characters can be read
+    if g.d.states[next.to_u64()].len() == 0 { return STEP_DEAD }
+    next.to_i32()
+}
+
+/// Reads `text` from `state` and returns the new state, or `STEP_DEAD` or `STEP_UNSUPPORTED`.
+pub fn GlobStepper.advance(mut g: GlobStepper, from: i32, text: [u8]) -> i32 {
+    if g.mode != MODE_DFA || g.d.unsupported { return STEP_UNSUPPORTED }
+    let state: i32 = from
+    let i: u64 = 0
+    while i < text.len() {
+        let c: u32 = text[i].to_u32()
+        if c < 0x80 { i += 1; state = g.step(state, c) } else {
+            c = slcore.decode_at(text, i)
+            i += slcore.seq_len(text[i])
+            if c >= 0x10000 {
+                state = g.step(state, 0xd800 + ((c - 0x10000) >> 10))
+                if state < 0 { return state }
+                state = g.step(state, 0xdc00 + ((c - 0x10000) & 0x3ff))
+            } else { state = g.step(state, c) }
+        }
+        if state < 0 { return state }
+    }
+    state
+}
+
+/// Whether the path that was read up to `state` matches. `.None` if the pattern can not be read in parts.
+pub fn GlobStepper.is_match(mut g: GlobStepper, state: i32) -> Option<bool> {
+    if g.mode != MODE_DFA || g.d.unsupported { return .None }
+    let s: u64 = state.to_u64()
+    if g.d.is_match[s] == 2 {
+        let .Some(resolved) = g.d.resolve(g.a, state.to_u32(), END, g.done) else { g.d.unsupported = true; return .None }
+        g.d.is_match[s] = if resolved.1 { 1 } else { 0 }
+    }
+    .Some(g.d.is_match[s] == 1)
+}
+
+/// Tests a whole path.
+pub fn GlobStepper.test(mut g: GlobStepper, path: [u8]) -> bool {
+    if g.mode == MODE_NEVER { return false }
+    if g.mode == MODE_EMPTY { return path.len() == 0 }
+    if g.mode == MODE_DFA {
+        let state: i32 = g.advance(g.start, path)
+        if state == STEP_DEAD { return false }
+        if state != STEP_UNSUPPORTED { if g.is_match(state) is .Some(yes) { return yes } }
+        g.mode = MODE_RUN
+    }
+    let units: Vec<u32> = to_units(path)
+    g.r.run(g.a, g.first, g.done, units)
+}
+
+/// Compiles a glob pattern.
+pub fn GlobStepper.new(raw: str) -> GlobStepper fails { GlobError } {
+    if slcore.utf16_len(raw) > MAX_PATTERN_LENGTH {
+        return glob_error("PATTERN_TOO_LONG", "the pattern is longer than ${MAX_PATTERN_LENGTH} characters", raw)?
+    }
+    if raw.contains("\u{1}") || raw.contains("\0") { return glob_error("CONTROL_CHARACTER", "the pattern has a control character", raw)? }
+    let pattern: str = raw.replace("\\", "/")
+    let a: Automaton = Automaton { pattern: raw.clone(), kinds: [], args: [], next: [], next2: [], classes: [], has_not: false }
+    let done: u32 = a.add(S_MATCH, 0, NO, NO)?
+    let first: u32 = NO
+    let mode: u32 = if pattern == "" { MODE_EMPTY } else { MODE_NEVER }
+    if pattern != "" {
+        let seen: Set<str> = Set.new<str>()
+        for expanded in expand_braces(pattern)? {
+            let parts: Vec<str> = split_pattern(expanded)
+            // An empty segment, `.` and `..` are never in a path that is tested
+            if parts.contains("") || parts.contains(".") || parts.contains("..") { continue }
+            if !seen.insert(slcore.join_text(parts, "/")) { continue }
+            let start: u32 = a.compile_parts(parts, done)?
+            first = if first == NO { start } else { a.add(S_SPLIT, 0, start, first)? }
+        }
+    }
+    if first != NO {
+        mode = MODE_DFA
+        if a.has_not {
+            if a.kinds.len() > MAX_STATES_WITH_NEGATION { return glob_error("PATTERN_TOO_COMPLEX", "the pattern is too complex", raw)? }
+            for s in 0..a.kinds.len() { if mode == MODE_DFA && a.kinds[s] == S_NOT && NotProgram.new(a, s.to_u32()).inner_nots.len() > 0 { mode = MODE_RUN } }
+        }
+    }
+    let d: Dfa = Dfa.new(a)
+    let start: i32 = 0
+    if mode == MODE_DFA { start = d.state_of(a, [Start { state: first, pending: [] }]).to_i32() }
+    let r: Runner = Runner.new(a)
+    GlobStepper { mode, a, first, done, start, d, r }
+}

@@ -1,0 +1,511 @@
+/// Finds all keywords in one pass over the bytes, as `helper/keyword-matcher.ts` and `helper/keyword-prefilter.ts` of
+/// @secretlint/core do: an automaton (Aho-Corasick) over UTF-8 bytes, and a filter that finds the words of four bytes
+/// where a keyword may start. The filter is written after some megabytes, and all threads share it.
+namespace slcore
+
+/// The characters that must follow a keyword.
+pub struct Guard { pub chars: Vec<u8>, pub min: u64 }
+
+pub struct Keyword { pub bytes: Vec<u8>, pub guard: Option<Guard> }
+
+pub fn Keyword.clone_of(k: Keyword) -> Keyword {
+    let guard: Option<Guard> = if k.guard is .Some(g) { .Some(Guard { chars: g.chars.clone(), min: g.min }) } else { .None }
+    Keyword { bytes: k.bytes.clone(), guard: move guard }
+}
+
+priv struct Automaton {
+    char_class: Vec<u8>, transitions: Vec<u32>, class_count: u32, first_output: u32,
+    output_ends: Vec<u32>, output_indexes: Vec<u32>, depths: Vec<u32>, depth_shift: u32,
+}
+
+pub struct Matcher {
+    pub keywords: Vec<Keyword>
+    automaton: Automaton
+    guard_tables: Vec<Vec<u8>>
+    needs_check: Vec<bool>
+    prefilter: Prefilter
+}
+
+priv const BYTE_SIZE: u64 = 256
+
+priv fn create_automaton(keywords: Vec<Keyword>) -> Automaton {
+    let char_class: Vec<u8> = Vec.filled<u8>(BYTE_SIZE, 0)
+    let class_count: u32 = 1
+    let max_states: u64 = 1
+    for k in keywords {
+        max_states += k.bytes.len()
+        for raw in k.bytes {
+            let b: u64 = lower(raw).to_u64()
+            if char_class[b] == 0 { char_class[b] = class_count.to_u8(); class_count += 1 }
+        }
+    }
+    for b in 65..91 { char_class[b] = char_class[b + 32] }
+    let cc: u64 = class_count.to_u64()
+    let trie: Vec<u32> = Vec.filled<u32>(max_states * cc, 0)
+    let trie_depths: Vec<u32> = Vec.filled<u32>(max_states, 0)
+    let outputs: Vec<Vec<u32>> = [[]]
+    for ki in 0..keywords.len() {
+        let state: u64 = 0
+        for i in 0..keywords[ki].bytes.len() {
+            let index: u64 = state * cc + char_class[keywords[ki].bytes[i].to_u64()].to_u64()
+            let next: u32 = trie[index]
+            if next == 0 {
+                next = outputs.len().to_u32()
+                trie[index] = next
+                trie_depths[next.to_u64()] = (i + 1).to_u32()
+                outputs.push([])
+            }
+            state = next.to_u64()
+        }
+        outputs[state].push(ki.to_u32())
+    }
+    let count: u64 = outputs.len()
+    let failure: Vec<u32> = Vec.filled<u32>(count, 0)
+    let queue: Vec<u32> = [0]
+    let head: u64 = 0
+    while head < queue.len() {
+        let state: u64 = queue[head].to_u64()
+        let fail_state: u64 = failure[state].to_u64()
+        head += 1
+        if state != 0 && outputs[fail_state].len() > 0 {
+            let more: Vec<u32> = outputs[fail_state].clone()
+            for x in more { outputs[state].push(x) }
+        }
+        for cls in 0..cc {
+            let index: u64 = state * cc + cls
+            let next: u32 = trie[index]
+            let fail_next: u32 = if state == 0 { 0 } else { trie[fail_state * cc + cls] }
+            if next == 0 { trie[index] = fail_next } else { failure[next.to_u64()] = fail_next; queue.push(next) }
+        }
+    }
+    // The states with an output get the last numbers, so one comparison finds them
+    let numbers: Vec<u32> = Vec.filled<u32>(count, 0)
+    let numbered: u32 = 0
+    for s in 0..count { if outputs[s].len() == 0 { numbers[s] = numbered; numbered += 1 } }
+    let first_output: u32 = numbered * class_count
+    let output_ends: Vec<u32> = []
+    let output_indexes: Vec<u32> = []
+    for s in 0..count {
+        if outputs[s].len() == 0 { continue }
+        numbers[s] = numbered
+        numbered += 1
+        for x in outputs[s] { output_indexes.push(x) }
+        output_ends.push(output_indexes.len().to_u32())
+    }
+    let transitions: Vec<u32> = Vec.filled<u32>(count * cc, 0)
+    let depth_shift: u32 = 31 - class_count.leading_zeros()
+    let depths: Vec<u32> = Vec.filled<u32>((transitions.len() >> depth_shift.to_u64()) + 1, 0)
+    for s in 0..count {
+        let offset: u64 = numbers[s].to_u64() * cc
+        for cls in 0..cc { transitions[offset + cls] = numbers[trie[s * cc + cls].to_u64()] * class_count }
+        depths[offset >> depth_shift.to_u64()] = trie_depths[s]
+    }
+    Automaton {
+        char_class: move char_class, transitions: move transitions, class_count, first_output, output_ends: move output_ends,
+        output_indexes: move output_indexes, depths: move depths, depth_shift,
+    }
+}
+
+pub fn Matcher.new(move keywords: Vec<Keyword>) -> Matcher {
+    let automaton: Automaton = create_automaton(keywords)
+    let tables: Vec<Vec<u8>> = []
+    for k in keywords {
+        let table: Vec<u8> = []
+        if k.guard is .Some(g) {
+            table = Vec.filled<u8>(BYTE_SIZE, 0)
+            for c in g.chars { table[c.to_u64()] = 1 }
+        }
+        tables.push(move table)
+    }
+    let needs_check: Vec<bool> = []
+    let from: u64 = 0
+    for end in automaton.output_ends {
+        let needs: bool = false
+        for i in from..end.to_u64() { if tables[automaton.output_indexes[i].to_u64()].len() > 0 { needs = true } }
+        needs_check.push(needs)
+        from = end.to_u64()
+    }
+    Matcher { keywords: move keywords, automaton: move automaton, guard_tables: move tables, needs_check: move needs_check, prefilter: Prefilter.new() }
+}
+
+// ---- filter ----
+
+priv const GROUP_COUNT: u64 = 16
+priv const FOLD_BYTE: u8 = 0xdf
+priv const FOLD_WORD: u32 = 0xdfdf_dfdf
+priv const HASH_BITS: u32 = 17
+priv const HASH_SHIFT: u32 = 15
+priv const HASH_MULTIPLIER: u32 = 0x9e37_79b1
+priv const MAX_START_COUNT: u64 = 1048576
+priv const STATE_EMPTY: u32 = 0
+priv const STATE_WRITING: u32 = 1
+priv const STATE_READY: u32 = 2
+
+/// The tables of the filter. One of the threads writes them, and the others read them when `state` is ready.
+/// The entries are atomic only because the threads share them: a read is a plain load of the processor.
+priv struct Prefilter {
+    state: std.sync.Atomic<u32>
+    first_halves: Vec<std.sync.Atomic<u32>>
+    last_halves: Vec<std.sync.Atomic<u32>>
+    /// One byte for each hash, four in an entry.
+    starts: Vec<std.sync.Atomic<u32>>
+}
+
+priv fn Prefilter.new() -> Prefilter {
+    Prefilter {
+        state: std.sync.Atomic.new<u32>(STATE_EMPTY), first_halves: Vec.zeroed_atomic_u32(65536), last_halves: Vec.zeroed_atomic_u32(65536),
+        starts: Vec.zeroed_atomic_u32(32768),
+    }
+}
+
+@overflow(wrap)
+@inline(always)
+priv fn hash_of(word: u32) -> u64 { ((word * HASH_MULTIPLIER) >> HASH_SHIFT).to_u64() }
+
+/// Two bytes of an entry. Any byte can be at a place with an empty set.
+priv struct Half { low: Vec<u8>, high: Vec<u8>, share: f64 }
+
+priv fn folded_bytes() -> Vec<u8> {
+    let out: Vec<u8> = []
+    for b in 0..256 { if (b & 0xdf) == b { out.push(b.to_u8()) } }
+    out
+}
+
+/// The bytes that can be at `place` from the start of the keyword. An empty list is for any byte.
+priv fn bytes_at(k: Keyword, place: i64) -> Vec<u8> {
+    if place < 0 { return [] }
+    let at: u64 = place.to_u64()
+    if at < k.bytes.len() { return [lower(k.bytes[at]) & FOLD_BYTE] }
+    if k.guard is .Some(g) {
+        if at < k.bytes.len() + g.min {
+            let out: Vec<u8> = []
+            for c in g.chars { if !out.contains(c & FOLD_BYTE) { out.push(c & FOLD_BYTE) } }
+            return out
+        }
+    }
+    []
+}
+
+priv fn share_of(xs: Vec<u8>) -> f64 { if xs.len() == 0 { 1.0 } else { xs.len().to_f64() / 128.0 } }
+
+priv fn half_id(mut halves: Vec<Half>, move low: Vec<u8>, move high: Vec<u8>) -> u32 {
+    for i in 0..halves.len() { if halves[i].low == low && halves[i].high == high { return i.to_u32() } }
+    let share: f64 = share_of(low) * share_of(high)
+    halves.push(Half { low: move low, high: move high, share })
+    (halves.len() - 1).to_u32()
+}
+
+priv fn at_most_one(x: f64) -> f64 { if x < 1.0 { x } else { 1.0 } }
+
+/// Puts the entries in groups. An entry goes to the group where the product of the shares grows least.
+priv fn assign_groups(entries: Vec<[u32; 4]>, halves: Vec<Half>) -> Vec<u64> {
+    let n: u64 = halves.len()
+    let has_id: Vec<bool> = Vec.filled<bool>(GROUP_COUNT * 4 * n, false)
+    let shares: [f64; 64] = [0.0; 64]
+    let products: [f64; 16] = [0.0; 16]
+    let sorted: Vec<(f64, u64)> = []
+    for i in 0..entries.len() {
+        let p: f64 = 1.0
+        for k in 0..4 { p *= at_most_one(halves[entries[i][k].to_u64()].share) }
+        sorted.push((p, i))
+    }
+    sorted.sort_by { a, b => if a.0 > b.0 { Ordering.Less } else if a.0 < b.0 { Ordering.Greater } else { a.1.cmp(b.1) } }
+    let group_of: Vec<u64> = Vec.filled<u64>(entries.len(), 0)
+    for item in sorted {
+        let e: [u32; 4] = entries[item.1]
+        let best: u64 = 0
+        let best_growth: f64 = 1.0e300
+        let best_product: f64 = 0.0
+        for g in 0..GROUP_COUNT {
+            let grown: f64 = 1.0
+            for k in 0..4 {
+                let id: u64 = e[k].to_u64()
+                let share: f64 = shares[g * 4 + k]
+                grown *= at_most_one(if has_id[(g * 4 + k) * n + id] { share } else { share + halves[id].share })
+            }
+            if grown - products[g] < best_growth { best_growth = grown - products[g]; best = g; best_product = grown }
+        }
+        products[best] = best_product
+        for k in 0..4 {
+            let id: u64 = e[k].to_u64()
+            let at: u64 = (best * 4 + k) * n + id
+            if !has_id[at] { has_id[at] = true; shares[best * 4 + k] = shares[best * 4 + k] + halves[id].share }
+        }
+        group_of[item.1] = best
+    }
+    group_of
+}
+
+priv fn Prefilter.write(p: Prefilter, keywords: Vec<Keyword>) {
+    let starts_view: [std.sync.Atomic<u32>] = p.starts.view_of()
+    let first_view: [std.sync.Atomic<u32>] = p.first_halves.view_of()
+    let last_view: [std.sync.Atomic<u32>] = p.last_halves.view_of()
+    let folded: Vec<u8> = folded_bytes()
+    let starts: Vec<u32> = Vec.filled<u32>(32768, 0)
+    let start_count: u64 = 0
+    let entries: Vec<[u32; 4]> = []
+    let halves: Vec<Half> = []
+    for k in keywords {
+        let s0: Vec<u8> = bytes_at(k, 0)
+        let s1: Vec<u8> = bytes_at(k, 1)
+        let s2: Vec<u8> = bytes_at(k, 2)
+        let s3: Vec<u8> = bytes_at(k, 3)
+        if s1.len() == 0 { s1 = folded.clone() }
+        if s2.len() == 0 { s2 = folded.clone() }
+        if s3.len() == 0 { s3 = folded.clone() }
+        start_count += s0.len() * s1.len() * s2.len() * s3.len()
+        if start_count <= MAX_START_COUNT {
+            for b0 in s0 { for b1 in s1 { for b2 in s2 { for b3 in s3 {
+                let h: u64 = hash_of(b0.to_u32() | (b1.to_u32() << 8) | (b2.to_u32() << 16) | (b3.to_u32() << 24))
+                starts[h >> 2] = starts[h >> 2] | (1u32 << ((h & 3) * 8).to_u32())
+            } } } }
+        }
+        // The keyword can start at each byte of a word
+        for start in 0..4 {
+            let e: [u32; 4] = [0; 4]
+            for i in 0..4 {
+                let place: i64 = (i * 2).to_i64() - start.to_i64()
+                e[i] = half_id(mut halves, bytes_at(k, place), bytes_at(k, place + 1))
+            }
+            entries.push(e)
+        }
+    }
+    for i in 0..32768 {
+        starts_view[i].store(if start_count > MAX_START_COUNT { 0x0101_0101 } else { starts[i] }, std.sync.Ordering.Relaxed)
+    }
+    let groups: Vec<u64> = assign_groups(entries, halves)
+    // Collect the bits of the same half, because writing them to the table can take many entries
+    let bits: Vec<u32> = Vec.filled<u32>(halves.len() * 2, 0)
+    for i in 0..entries.len() {
+        for k in 0..4 {
+            let at: u64 = entries[i][k].to_u64() * 2 + (k & 1)
+            bits[at] = bits[at] | (1u32 << (if k < 2 { groups[i] } else { groups[i] + GROUP_COUNT }).to_u32())
+        }
+    }
+    for table in 0..2 {
+        let words: Vec<u32> = Vec.filled<u32>(65536, 0)
+        for id in 0..halves.len() {
+            let b: u32 = bits[id * 2 + table]
+            if b == 0 { continue }
+            let high: Vec<u8> = if halves[id].high.len() == 0 { folded.clone() } else { halves[id].high.clone() }
+            let low: Vec<u8> = if halves[id].low.len() == 0 { folded.clone() } else { halves[id].low.clone() }
+            for h in high { for l in low {
+                let at: u64 = (h.to_u64() << 8) | l.to_u64()
+                words[at] = words[at] | b
+            } }
+        }
+        for i in 0..65536 {
+            if table == 0 { first_view[i].store(words[i], std.sync.Ordering.Relaxed) }
+            else { last_view[i].store(words[i], std.sync.Ordering.Relaxed) }
+        }
+    }
+}
+
+@inline(always)
+priv fn lookup(first: [std.sync.Atomic<u32>], last: [std.sync.Atomic<u32>], word: u32) -> u32 {
+    let w: u32 = word & FOLD_WORD
+    first[(w & 0xffff).to_u64()].load(std.sync.Ordering.Relaxed) & last[(w >> 16).to_u64()].load(std.sync.Ordering.Relaxed)
+}
+
+@inline(always)
+priv fn is_start(starts: [std.sync.Atomic<u32>], word: u32) -> u32 {
+    let h: u64 = hash_of(word)
+    (starts[h >> 2].load(std.sync.Ordering.Relaxed) >> ((h & 3) * 8).to_u32()) & 1
+}
+
+/// Writes the indexes of the words of [from, to) where a keyword may start, and returns the number of them.
+/// It also reads the word at `to`.
+priv fn Prefilter.find_words(p: Prefilter, h: [u8], from: u64, to: u64, mut out: [u32]) -> u64 {
+    let first: [std.sync.Atomic<u32>] = p.first_halves.view_of()
+    let last: [std.sync.Atomic<u32>] = p.last_halves.view_of()
+    let starts: [std.sync.Atomic<u32>] = p.starts.view_of()
+    let count: u64 = 0
+    let bits: u32 = lookup(first, last, std.bytes.load_u32_le(h, from * 4))
+    for index in from..to {
+        out[count] = index.to_u32()
+        let next: u32 = lookup(first, last, std.bytes.load_u32_le(h, index * 4 + 4))
+        // no branch depends on the content
+        count += if (bits & (next >> 16)) != 0 { 1 } else { 0 }
+        bits = next
+    }
+    if count == 0 { return 0 }
+    let kept: u64 = 0
+    for i in 0..count {
+        let index: u32 = out[i]
+        out[kept] = index
+        let at: u64 = index.to_u64() * 4
+        let eight: u64 = std.bytes.load_u64_le(h, at) & 0xdfdf_dfdf_dfdf_dfdf
+        let started: u32 = is_start(starts, (eight & 0xffff_ffff).to_u32()) | is_start(starts, ((eight >> 8) & 0xffff_ffff).to_u32())
+            | is_start(starts, ((eight >> 16) & 0xffff_ffff).to_u32()) | is_start(starts, ((eight >> 24) & 0xffff_ffff).to_u32())
+        kept += started.to_u64()
+    }
+    kept
+}
+
+// ---- scan ----
+
+pub const PREFILTER_MIN_BYTES: u64 = 8388608
+priv const PREFILTER_CHUNK_WORDS: u64 = 4096
+priv const MIN_CHUNK_WORDS_PER_CANDIDATE: u64 = 4
+priv const MIN_WINDOW_WORDS_PER_CANDIDATE: u64 = 8
+priv const PREFILTER_WINDOW_WORDS: u64 = 262144
+priv const PREFILTER_PAUSE_BYTES: i64 = 33554432
+
+/// A place where keywords end: the output, and the index of the last byte.
+@derive(Copy)
+pub struct Hit { pub id: u32, pub index: u64 }
+
+/// The state of one thread. The matcher itself does not change.
+pub struct Scan {
+    pub hits: Vec<Hit>
+    /// 1 for each keyword that was found.
+    pub found: Vec<u8>
+    /// Outputs with only the keywords whose guard is met, with numbers after the ones of the automaton.
+    subsets: Vec<Vec<u32>>
+    subset_of: Vec<u32>
+    candidates: Vec<u32>
+    has_filter: bool
+    scanned: u64
+    window_words: u64
+    window_candidates: u64
+    pause: i64
+    last: u64
+    pub filter_min: u64
+}
+
+pub fn Scan.new() -> Scan {
+    Scan {
+        hits: [], found: [], subsets: [], subset_of: [], candidates: [], has_filter: false, scanned: 0, window_words: 0,
+        window_candidates: 0, pause: 0, last: NONE, filter_min: PREFILTER_MIN_BYTES,
+    }
+}
+
+priv fn guard_met(h: [u8], start: u64, table: [u8], min: u64) -> bool {
+    if start + min > h.len() { return false }
+    for i in start..(start + min) { if table[h[i].to_u64()] != 1 { return false } }
+    true
+}
+
+/// The keywords of an output.
+pub fn Matcher.keywords_of(m: Matcher, s: Scan, id: u32) -> [u32] from { m, s } {
+    let k: u64 = id.to_u64()
+    let count: u64 = m.automaton.output_ends.len()
+    if k >= count { return s.subsets[k - count].view_of() }
+    let from: u64 = if k == 0 { 0 } else { m.automaton.output_ends[k - 1].to_u64() }
+    m.automaton.output_indexes.view_of()[from..m.automaton.output_ends[k].to_u64()]
+}
+
+/// Checks the guards of an output. It returns the output with the keywords that are met, or `0xffff_ffff`.
+priv fn Matcher.check_guards(m: Matcher, h: [u8], id: u32, last: u64, mut s: Scan) -> u32 {
+    let k: u64 = id.to_u64()
+    let from: u64 = if k == 0 { 0 } else { m.automaton.output_ends[k - 1].to_u64() }
+    let end: u64 = m.automaton.output_ends[k].to_u64()
+    let met: u64 = 0
+    for i in from..end { if m.is_met(h, i, last) { met += 1 } }
+    if met == end - from { return id }
+    if met == 0 { return 0xffff_ffff }
+    let list: Vec<u32> = []
+    for i in from..end { if m.is_met(h, i, last) { list.push(m.automaton.output_indexes[i]) } }
+    let count: u32 = m.automaton.output_ends.len().to_u32()
+    for i in 0..s.subsets.len() { if s.subset_of[i] == id && s.subsets[i] == list { return count + i.to_u32() } }
+    s.subsets.push(move list)
+    s.subset_of.push(id)
+    count + (s.subsets.len() - 1).to_u32()
+}
+
+priv fn Matcher.is_met(m: Matcher, h: [u8], output_index: u64, last: u64) -> bool {
+    let keyword: u64 = m.automaton.output_indexes[output_index].to_u64()
+    let table: [u8] = m.guard_tables[keyword].view_of()
+    if table.len() == 0 { return true }
+    if m.keywords[keyword].guard is .Some(g) { guard_met(h, last + 1, table, g.min) } else { true }
+}
+
+priv fn Matcher.record(m: Matcher, h: [u8], offset: u32, index: u64, mut s: Scan) {
+    let id: u32 = (offset - m.automaton.first_output) / m.automaton.class_count
+    if m.needs_check[id.to_u64()] {
+        id = m.check_guards(h, id, index, mut s)
+        if id == 0xffff_ffff { return }
+    }
+    s.hits.push(Hit { id, index })
+}
+
+/// Whether the filter is used for these bytes. It writes the shared tables if this thread has scanned enough.
+priv fn Matcher.choose_filter(m: Matcher, length: u64, mut s: Scan) -> bool {
+    s.scanned += length
+    if s.pause > 0 { s.pause -= length.to_i64(); return false }
+    if s.has_filter { return true }
+    if m.prefilter.state.load(std.sync.Ordering.Acquire) != STATE_READY {
+        if s.scanned < s.filter_min { return false }
+        let (_old, won) = m.prefilter.state.compare_exchange(STATE_EMPTY, STATE_WRITING, std.sync.Ordering.AcqRel, std.sync.Ordering.Acquire)
+        if !won { return false }
+        m.prefilter.write(m.keywords)
+        m.prefilter.state.store(STATE_READY, std.sync.Ordering.Release)
+    }
+    s.has_filter = true
+    s.candidates = Vec.filled<u32>(PREFILTER_CHUNK_WORDS + 1, 0)
+    true
+}
+
+/// Scans the places that the filter finds, and returns where the rest starts, which the automaton reads in order.
+priv fn Matcher.scan_candidates(m: Matcher, h: [u8], mut s: Scan) -> u64 {
+    if !m.choose_filter(h.len(), mut s) || h.len() < 8 { return 0 }
+    let a: view Automaton = m.automaton
+    let words: u64 = h.len() / 4 - 1
+    let rest: u64 = 0
+    let from: u64 = 0
+    while from < words {
+        let to: u64 = if from + PREFILTER_CHUNK_WORDS < words { from + PREFILTER_CHUNK_WORDS } else { words }
+        let count: u64 = m.prefilter.find_words(h, from, to, mut s.candidates)
+        s.window_words += to - from
+        s.window_candidates += count
+        if s.window_words >= PREFILTER_WINDOW_WORDS {
+            if s.window_candidates * MIN_WINDOW_WORDS_PER_CANDIDATE > s.window_words { s.pause = PREFILTER_PAUSE_BYTES }
+            s.window_words = 0
+            s.window_candidates = 0
+        }
+        if s.pause > 0 || count * MIN_CHUNK_WORDS_PER_CANDIDATE > PREFILTER_CHUNK_WORDS { break }
+        for i in 0..count {
+            let start: u64 = s.candidates[i].to_u64() * 4
+            let limit: u64 = start + 4
+            let offset: u32 = 0
+            let index: u64 = start
+            while index < h.len() {
+                // stop when the text that the automaton has read starts after the word
+                if index - a.depths[(offset >> a.depth_shift).to_u64()].to_u64() >= limit { break }
+                offset = a.transitions[(offset + a.char_class[h[index].to_u64()].to_u32()).to_u64()]
+                if offset >= a.first_output && (s.last == NONE || index > s.last) {
+                    m.record(h, offset, index, mut s)
+                    s.last = index
+                }
+                index += 1
+            }
+        }
+        rest = to * 4
+        from += PREFILTER_CHUNK_WORDS
+    }
+    rest
+}
+
+/// Finds the keywords in `h` from `start`, and leaves them in `s.hits` and `s.found`.
+pub fn Matcher.scan(m: Matcher, h: [u8], start: u64, mut s: Scan) {
+    s.hits.clear()
+    s.last = NONE
+    if m.keywords.len() == 0 { return }
+    let a: view Automaton = m.automaton
+    let i: u64 = if start == 0 { m.scan_candidates(h, mut s) } else { start }
+    let offset: u32 = 0
+    while i < h.len() {
+        offset = a.transitions[(offset + a.char_class[h[i].to_u64()].to_u32()).to_u64()]
+        if offset >= a.first_output && (s.last == NONE || i > s.last) { m.record(h, offset, i, mut s) }
+        i += 1
+    }
+    if s.hits.len() == 0 { return }
+    s.found.clear()
+    for _i in 0..m.keywords.len() { s.found.push(0) }
+    for k in 0..s.hits.len() {
+        let id: u32 = s.hits[k].id
+        let list: Vec<u32> = []
+        for x in m.keywords_of(s, id) { list.push(x) }
+        for x in list { s.found[x.to_u64()] = 1 }
+    }
+}

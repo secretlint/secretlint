@@ -1,0 +1,3 @@
+cd /tmp/br2; for f in js-r js-c; do NODE_PATH=/tmp/ref/packages/@secretlint/node/node_modules ./node_modules/.bin/esbuild $f.mjs --bundle --minify --format=esm --external:node:* --outfile=dist/$f.js --log-level=error; done
+./node_modules/.bin/esbuild blood.mjs --bundle --minify --format=esm --outfile=dist/blood.js --log-level=error; cp /tmp/w/sl2.wasm dist/sl.wasm
+for f in dist/js-r.js dist/js-c.js dist/blood.js dist/sl.wasm; do echo $f $(wc -c < $f) $(gzip -9 -c $f | wc -c) $(brotli -c -q 11 $f 2>/dev/null | wc -c); done; grep -o 'from"node:[a-z]*"\|import("node:[a-z]*")' dist/*.js | sort | uniq -c

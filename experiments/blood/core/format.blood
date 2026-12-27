@@ -1,0 +1,660 @@
+/// The output formats.
+namespace slcore
+
+pub struct OutMessage {
+    pub rule: str, pub parent: str, pub id: str, pub text: str, pub url: str, pub severity: str,
+    pub start: u64, pub end: u64, pub line: u64, pub column: u64, pub end_line: u64, pub end_column: u64,
+    /// The message as JSON, for the format "json".
+    pub json: str,
+}
+
+pub struct FileResult {
+    pub path: str,
+    /// "text", "binary", or "unknown".
+    pub kind: str,
+    pub messages: Vec<OutMessage>,
+    /// The content for the formats "mask-result" and "pretty-error".
+    pub source: Option<Vec<u8>>,
+}
+
+pub struct FormatOptions {
+    pub name: str, pub color: bool,
+    /// Whether the messages have links that the terminal opens.
+    pub links: bool,
+    /// Whether standard output has colors.
+    pub styles: bool,
+}
+
+/// A message of the formats for lint results. The severity is 2 for an error, 3 for an info, and else a warning.
+pub struct LintMessage {
+    pub rule: str, pub text: str, pub severity: u8, pub line: u64, pub column: u64,
+    pub start_line: u64, pub start_column: u64, pub end_line: u64, pub end_column: u64,
+}
+pub struct LintFile { pub path: str, pub messages: Vec<LintMessage>, pub source: Option<Vec<u8>> }
+
+pub const FORMATS: [str; 12] = ["checkstyle", "compact", "github", "jslint-xml", "junit", "pretty-error", "stylish", "tap", "unix", "json", "mask-result", "table"]
+
+pub fn is_format(name: str) -> bool { for f in FORMATS { if f == name { return true } }; false }
+
+pub fn format_results(results: Vec<FileResult>, o: FormatOptions) -> std.bytes.Bytes fails { LintError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    if o.name == "json" { format_json(results, mut out); return out }
+    if o.name == "mask-result" { format_mask(results, mut out)?; return out }
+    if !is_format(o.name) { fail LintError { message: "Could not find formatter ${o.name}" } }
+    let t: Terminal = Terminal.new(o.styles)
+    if o.name == "table" { format_table(results, mut t, mut out) }
+    else {
+        let files: Vec<LintFile> = []
+        for r in results {
+            let messages: Vec<LintMessage> = []
+            for m in r.messages { messages.push(lint_message(m, o.links && (o.name == "stylish" || o.name == "pretty-error"), mut t)) }
+            files.push(LintFile { path: if o.name == "pretty-error" { r.path.clone() } else { t.sanitize(r.path) }, messages, source: r.source.clone() })
+        }
+        format_lint(files, o.name, mut t, mut out)
+    }
+    if !o.color && is_colored(o.name) {
+        let plain: std.bytes.Bytes = std.bytes.Bytes.new()
+        plain.push_str(t.strip(to_text(out.view_of())))
+        return plain
+    }
+    out
+}
+
+priv fn is_colored(name: str) -> bool { name == "stylish" || name == "pretty-error" || name == "table" }
+
+priv fn lint_message(m: OutMessage, links: bool, mut t: Terminal) -> LintMessage {
+    let id: str = t.sanitize(m.id)
+    if links && m.url != "" {
+        let url: str = t.sanitize(m.url)
+        id = "\u{1b}]8;;$url\u{7}$id\u{1b}]8;;\u{7}"
+    }
+    let text: str = t.sanitize(m.text)
+    LintMessage {
+        rule: t.sanitize(if m.parent != "" { "${m.parent} > ${m.rule}" } else { m.rule.clone() }), text: "[$id] $text",
+        severity: if m.severity == "error" { 2 } else if m.severity == "warning" { 1 } else { 0 },
+        line: m.line, column: m.column, start_line: m.line, start_column: m.column, end_line: m.end_line, end_column: m.end_column,
+    }
+}
+
+pub fn format_lint(files: Vec<LintFile>, name: str, mut t: Terminal, mut out: std.bytes.Bytes) {
+    if name == "checkstyle" { format_checkstyle(files, mut out) }
+    else if name == "compact" { format_compact(files, mut out) }
+    else if name == "github" { format_github(files, mut out) }
+    else if name == "jslint-xml" { format_jslint(files, mut out) }
+    else if name == "junit" { format_junit(files, mut out) }
+    else if name == "pretty-error" { format_pretty(files, mut t, mut out) }
+    else if name == "stylish" { format_stylish(files, mut t, mut out) }
+    else if name == "tap" { format_tap(files, mut out) }
+    else { format_unix(files, mut out) }
+}
+
+priv fn format_json(results: Vec<FileResult>, mut out: std.bytes.Bytes) {
+    out.push_byte('[')
+    let first: bool = true
+    for r in results {
+        if !first { out.push_byte(',') }
+        first = false
+        out.push_str("{\"filePath\":")
+        push_json_string(mut out, r.path)
+        out.push_str(",\"sourceContentType\":\"")
+        out.push_str(r.kind)
+        out.push_str("\",\"messages\":[")
+        for i in 0..r.messages.len() { if i > 0 { out.push_byte(',') }; out.push_str(r.messages[i].json) }
+        out.push_str("]}")
+    }
+    out.push_byte(']')
+}
+
+priv fn format_mask(results: Vec<FileResult>, mut out: std.bytes.Bytes) fails { LintError } {
+    for r in results {
+        if r.kind == "binary" { fail LintError { message: "--format=mask-result: Binary file is not supported" } }
+        let .Some(source) = r.source else { fail LintError { message: "--format=mask-result: the content of the source is not found" } }
+        // the output is text, so invalid bytes are replaced before the mask
+        out.push_bytes(apply_mask(to_text(source), ranges_of(r.messages)).view_of())
+    }
+}
+
+pub fn ranges_of(messages: Vec<OutMessage>) -> Vec<(u64, u64)> {
+    let ranges: Vec<(u64, u64)> = []
+    for m in messages { ranges.push((m.start, m.end)) }
+    ranges
+}
+
+priv fn plural(word: str, count: u64) -> str { if count == 1 { word.clone() } else { "${word}s" } }
+
+priv const PLAIN_MESSAGE: [Column; 5] = [
+    Column { width: 8, right: 1 }, Column { width: 8, right: 1 }, Column { width: 8, right: 1 }, Column { width: 50, right: 5 }, Column { width: 20, right: 1 },
+]
+priv const SUMMARY: [Column; 1] = [Column { width: 110, right: 1 }]
+
+priv fn cell(text: str) -> Cell { Cell { text: text.clone(), open: "", close: "" } }
+
+priv fn format_table(results: Vec<FileResult>, mut t: Terminal, mut out: std.bytes.Bytes) {
+    let errors: u64 = 0
+    let warnings: u64 = 0
+    for r in results { for m in r.messages { if m.severity == "error" { errors += 1 } else if m.severity == "warning" { warnings += 1 } } }
+    if errors + warnings > 0 {
+        for r in results {
+            if r.messages.len() == 0 { continue }
+            out.push_byte('\n')
+            out.push_str(t.sanitize(r.path))
+            out.push_str("\n\n")
+            let rows: Vec<Vec<Cell>> = [[]]
+            for title in ["Line", "Column", "Type", "Message", "Rule ID"] { rows[0].push(Cell { text: title.clone(), open: "1", close: "22" }) }
+            for m in r.messages {
+                rows.push([
+                    cell("${m.line}"), cell("${m.column}"),
+                    if m.severity == "error" { Cell { text: "error", open: "31", close: "39" } } else { Cell { text: "warning", open: "33", close: "39" } },
+                    cell(t.sanitize(m.text)), cell(t.sanitize(m.rule)),
+                ])
+            }
+            t.draw_table(rows, PLAIN_MESSAGE, false, mut out)
+        }
+    }
+    out.push_byte('\n')
+    let summary: Vec<Vec<Cell>> = [
+        [Cell { text: "$errors ${plural("Error", errors)}", open: "31", close: "39" }],
+        [Cell { text: "$warnings ${plural("Warning", warnings)}", open: "33", close: "39" }],
+    ]
+    t.draw_table(summary, SUMMARY, true, mut out)
+}
+
+priv fn push_escaped(mut out: std.bytes.Bytes, s: str, apostrophe: str) {
+    let h: [u8] = s
+    for b in h {
+        if b == '&' { out.push_str("&amp;") } else if b == '<' { out.push_str("&lt;") } else if b == '>' { out.push_str("&gt;") }
+        else if b == '"' { out.push_str("&quot;") } else if b == '\'' { out.push_str(apostrophe) } else { out.push_byte(b) }
+    }
+}
+priv fn push_xml(mut out: std.bytes.Bytes, s: str) { push_escaped(mut out, s, "&apos;") }
+priv fn push_html(mut out: std.bytes.Bytes, s: str) { push_escaped(mut out, s, "&#39;") }
+
+priv fn type_name(severity: u8, error: str, warning: str, info: str) -> str { if severity == 2 { error.clone() } else if severity == 3 { info.clone() } else { warning.clone() } }
+
+priv fn format_checkstyle(files: Vec<LintFile>, mut out: std.bytes.Bytes) {
+    out.push_str("<?xml version=\"1.0\" encoding=\"utf-8\"?><checkstyle version=\"4.3\">")
+    for f in files {
+        out.push_str("<file name=\"")
+        push_xml(mut out, f.path)
+        out.push_str("\">")
+        for m in f.messages {
+            out.push_str("<error line=\"${m.line}\" column=\"${m.column}\" severity=\"${type_name(m.severity, "error", "warning", "info")}\" message=\"")
+            push_xml(mut out, m.text)
+            if m.rule != "" { out.push_str(" ("); push_xml(mut out, m.rule); out.push_byte(')') }
+            out.push_str("\" source=\"")
+            if m.rule != "" { out.push_str("eslint.rules."); push_xml(mut out, m.rule) }
+            out.push_str("\" />")
+        }
+        out.push_str("</file>")
+    }
+    out.push_str("</checkstyle>\n")
+}
+
+priv fn push_total(mut out: std.bytes.Bytes, total: u64) { if total > 0 { out.push_str("\n$total ${plural("problem", total)}\n") } }
+
+priv fn format_compact(files: Vec<LintFile>, mut out: std.bytes.Bytes) {
+    let total: u64 = 0
+    for f in files {
+        total += f.messages.len()
+        for m in f.messages {
+            out.push_str(f.path)
+            out.push_str(": line ${m.line}, col ${m.column}, ${type_name(m.severity, "Error", "Warning", "Info")} - ")
+            out.push_str(m.text)
+            if m.rule != "" { out.push_str(" ("); out.push_str(m.rule); out.push_byte(')') }
+            out.push_byte('\n')
+        }
+    }
+    push_total(mut out, total)
+}
+
+priv fn format_unix(files: Vec<LintFile>, mut out: std.bytes.Bytes) {
+    let total: u64 = 0
+    for f in files {
+        total += f.messages.len()
+        for m in f.messages {
+            out.push_str(f.path)
+            out.push_str(":${m.line}:${m.column}: ")
+            out.push_str(m.text)
+            out.push_str(" [")
+            out.push_str(type_name(m.severity, "Error", "Warning", "Info"))
+            if m.rule != "" { out.push_byte('/'); out.push_str(m.rule) }
+            out.push_str("]\n")
+        }
+    }
+    push_total(mut out, total)
+}
+
+priv fn push_command(mut out: std.bytes.Bytes, s: [u8], property: bool) {
+    for b in s {
+        if b == '%' || b == '\r' || b == '\n' || (property && (b == ':' || b == ',')) {
+            out.push_byte('%')
+            out.push_byte("0123456789ABCDEF".byte((b >> 4).to_u64()))
+            out.push_byte("0123456789ABCDEF".byte((b & 15).to_u64()))
+        } else { out.push_byte(b) }
+    }
+}
+
+priv fn or(a: u64, b: u64) -> u64 { if a != 0 { a } else { b } }
+
+priv fn format_github(files: Vec<LintFile>, mut out: std.bytes.Bytes) {
+    for f in files {
+        if f.messages.len() == 0 { continue }
+        out.push_str("::group::")
+        push_command(mut out, f.path, false)
+        out.push_byte('\n')
+        for m in f.messages {
+            let line: u64 = or(m.start_line, 1)
+            let column: u64 = or(m.start_column, 1)
+            out.push_str("::${type_name(m.severity, "error", "warning", "notice")} file=")
+            push_command(mut out, f.path, true)
+            out.push_str(",line=$line,endLine=${or(m.end_line, line)},col=$column,endColumn=${or(m.end_column, column)},title=")
+            push_command(mut out, if m.rule != "" { "TextLint [${m.rule}]" } else { "TextLint" }, true)
+            out.push_str("::")
+            push_command(mut out, trim_js(m.text), false)
+            out.push_str(" | $line:$column\n")
+        }
+        out.push_str("::endgroup::\n")
+    }
+}
+
+priv fn format_jslint(files: Vec<LintFile>, mut out: std.bytes.Bytes) {
+    out.push_str("<?xml version=\"1.0\" encoding=\"utf-8\"?><jslint>")
+    for f in files {
+        out.push_str("<file name=\"")
+        out.push_str(f.path)
+        out.push_str("\">")
+        for m in f.messages {
+            out.push_str("<issue line=\"${m.line}\" char=\"${m.column}\" evidence=\"\" reason=\"")
+            push_html(mut out, m.text)
+            if m.rule != "" { out.push_str(" ("); out.push_str(m.rule); out.push_byte(')') }
+            out.push_str("\" />")
+        }
+        out.push_str("</file>")
+    }
+    out.push_str("</jslint>\n")
+}
+
+priv fn format_junit(files: Vec<LintFile>, mut out: std.bytes.Bytes) {
+    out.push_str("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<testsuites>\n")
+    for f in files {
+        let n: u64 = f.messages.len()
+        if n == 0 { continue }
+        out.push_str("<testsuite package=\"org.eslint\" time=\"0\" tests=\"$n\" errors=\"$n\" name=\"")
+        out.push_str(f.path)
+        out.push_str("\">\n")
+        for m in f.messages {
+            out.push_str("<testcase time=\"0\" name=\"org.eslint.")
+            out.push_str(if m.rule != "" { m.rule.clone() } else { "unknown" })
+            out.push_str("\"><failure message=\"")
+            push_html(mut out, m.text)
+            out.push_str("\"><![CDATA[line ${m.line}, col ${m.column}, ${type_name(m.severity, "Error", "Warning", "Info")} - ")
+            push_html(mut out, m.text)
+            if m.rule != "" { out.push_str(" ("); out.push_str(m.rule); out.push_byte(')') }
+            out.push_str("]]></failure></testcase>\n")
+        }
+        out.push_str("</testsuite>\n")
+    }
+    out.push_str("</testsuites>\n")
+}
+
+priv fn push_problems(mut out: std.bytes.Bytes, t: Terminal, total: u64, parts: Vec<str>, open: str) {
+    let list: str = join_text(parts, ", ")
+    out.push_str(t.style("$open,1", "22,39", "✖ $total ${plural("problem", total)} ($list)\n"))
+}
+
+priv const GREY: str = "\u{1b}[90m"
+priv const RED: str = "\u{1b}[31m"
+priv const RESET: str = "\u{1b}[0m"
+
+priv fn pad_start(s: str, width: u64) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for _i in s.len()..width { out.push_byte(' ') }
+    out.push_str(s)
+    to_text(out.view_of())
+}
+
+/// The mark under or over the column of the message.
+priv fn column_mark(mut t: Terminal, line: str, column: u64, mark: str) -> str {
+    let text: str = t.sanitize(to_text(head_of(line, bytes_of_units(line, 0, column))))
+    let width: u64 = t.width(text)
+    if width == 0 { return "" }
+    pad_start(mark, width)
+}
+
+priv fn format_pretty(files: Vec<LintFile>, mut t: Terminal, mut out: std.bytes.Bytes) {
+    let errors: u64 = 0
+    let warnings: u64 = 0
+    let infos: u64 = 0
+    for f in files {
+        if f.messages.len() == 0 { continue }
+        let path: str = t.sanitize(f.path)
+        let has_source: bool = f.source is .Some(_)
+        let code: str = if f.source is .Some(s) { to_text(s) } else { "" }
+        let lines: Vec<str> = []
+        for x in code.split("\n") { lines.push(x.clone()) }
+        for m in f.messages {
+            if m.severity == 2 { errors += 1 } else if m.severity == 3 { infos += 1 } else { warnings += 1 }
+            if has_source && code == "" { continue }
+            out.push_str("$GREY${m.rule}: $RED${m.text}$RESET\n$GREY$path:${m.line}:${m.column}$RESET\n")
+            if has_source {
+                let text_of: str = if m.line - 1 < lines.len() { lines[m.line - 1].clone() } else { "" }
+                let before: str = if m.line >= 2 { t.sanitize(lines[m.line - 2]) } else { "" }
+                let after: str = if m.line < lines.len() { t.sanitize(lines[m.line]) } else { "" }
+                let width: u64 = "${m.line + 1}".len()
+                let blank: str = pad_start("", width)
+                let over: str = column_mark(mut t, text_of, m.column, "v")
+                let under: str = column_mark(mut t, text_of, m.column, "^")
+                let shown: str = t.sanitize(text_of)
+                out.push_str("    $RED$blank  $over$RESET\n")
+                out.push_str("    $GREY${pad_start("${m.line - 1}", width)}. $before$RESET\n")
+                out.push_str("    $RESET${pad_start("${m.line}", width)}. $shown$RESET\n")
+                out.push_str("    $GREY${pad_start("${m.line + 1}", width)}. $after$RESET\n")
+                out.push_str("    $RED$blank  $under$RESET\n")
+            }
+            out.push_byte('\n')
+        }
+    }
+    let total: u64 = errors + warnings + infos
+    if total == 0 { return }
+    let parts: Vec<str> = []
+    if errors > 0 { parts.push("$errors ${plural("error", errors)}") }
+    if warnings > 0 { parts.push("$warnings ${plural("warning", warnings)}") }
+    if infos > 0 { parts.push("$infos ${plural("info", infos)}") }
+    push_problems(mut out, t, total, parts, "33")
+}
+
+/// The width of the widest line.
+priv fn max_width(mut t: Terminal, text: str) -> u64 {
+    let plain: str = t.strip(text)
+    let max: u64 = 0
+    for line in plain.split("\n") { let w: u64 = t.width(line); if w > max { max = w } }
+    max
+}
+
+priv fn trim_end_js(s: str) -> str {
+    let h: [u8] = s
+    let end: u64 = h.len()
+    while end > 0 {
+        let at: u64 = step_back(h, end)
+        if !is_js_space(decode_at(h, at)) { break }
+        end = at
+    }
+    to_text(h[0..end])
+}
+
+/// Styles the first two numbers with white space between them as `line:column`.
+priv fn style_place(t: Terminal, line: str, mut out: std.bytes.Bytes) {
+    let h: [u8] = line
+    let i: u64 = 0
+    while i < h.len() {
+        if !is_digit(h[i]) { i += 1; continue }
+        let end: u64 = i
+        while end < h.len() && is_digit(h[end]) { end += 1 }
+        let next: u64 = end
+        while next < h.len() && is_js_space(decode_at(h, next)) { next += seq_len(h[next]) }
+        if next > end && next < h.len() && is_digit(h[next]) {
+            let last: u64 = next
+            while last < h.len() && is_digit(h[last]) { last += 1 }
+            out.push_bytes(h[0..i])
+            out.push_str(t.style("90", "39", "${to_text(h[i..end])}:${to_text(h[next..last])}"))
+            out.push_bytes(h[last..])
+            return
+        }
+        i = end
+    }
+    out.push_bytes(h)
+}
+
+priv fn format_stylish(files: Vec<LintFile>, mut t: Terminal, mut out: std.bytes.Bytes) {
+    let errors: u64 = 0
+    let warnings: u64 = 0
+    let infos: u64 = 0
+    for f in files {
+        if f.messages.len() == 0 { continue }
+        if errors + warnings + infos == 0 { out.push_byte('\n') }
+        out.push_str(t.style("4", "24", f.path))
+        out.push_byte('\n')
+        let widths: Vec<u64> = [0, 0, 0, 0, 0]
+        let rows: Vec<Vec<str>> = []
+        let sizes: Vec<Vec<u64>> = []
+        for m in f.messages {
+            if m.severity == 2 { errors += 1 } else if m.severity == 3 { infos += 1 } else { warnings += 1 }
+            let row: Vec<str> = [
+                "${m.line}", "${m.column}",
+                if m.severity == 2 { t.style("31", "39", "error") } else if m.severity == 3 { t.style("32", "39", "info") } else { t.style("33", "39", "warning") },
+                if m.text.ends_with(".") { to_text(head_of(m.text, m.text.len() - 1)) } else { m.text.clone() },
+                t.style("90", "39", m.rule),
+            ]
+            let size: Vec<u64> = []
+            for i in 0..5 { size.push(max_width(mut t, row[i])); if size[i] > widths[i] { widths[i] = size[i] } }
+            rows.push(row)
+            sizes.push(size)
+        }
+        for r in 0..rows.len() {
+            let line: std.bytes.Bytes = std.bytes.Bytes.new()
+            for i in 0..5 {
+                line.push_str("  ")
+                if i != 0 { line.push_str(rows[r][i]) }
+                for _k in sizes[r][i]..widths[i] { line.push_byte(' ') }
+                if i == 0 { line.push_str(rows[r][i]) }
+            }
+            let text: str = trim_end_js(to_text(line.view_of()))
+            for part in text.split("\n") { style_place(t, part, mut out); out.push_byte('\n') }
+        }
+        out.push_byte('\n')
+    }
+    let total: u64 = errors + warnings + infos
+    if total == 0 { return }
+    push_problems(mut out, t, total, ["$errors ${plural("error", errors)}", "$warnings ${plural("warning", warnings)}", "$infos ${plural("info", infos)}"], if errors > 0 { "31" } else { "33" })
+}
+
+// ---- TAP, with the messages as YAML ----
+
+priv fn format_tap(files: Vec<LintFile>, mut out: std.bytes.Bytes) {
+    out.push_str("TAP version 13\n1..${files.len()}\n")
+    let id: u64 = 0
+    for f in files {
+        id += 1
+        out.push_str(if f.messages.len() > 0 { "not ok" } else { "ok" })
+        out.push_str(" $id - ")
+        out.push_str(f.path)
+        out.push_byte('\n')
+        if f.messages.len() == 0 { continue }
+        let yaml: std.bytes.Bytes = std.bytes.Bytes.new()
+        push_diagnostic(mut yaml, f.messages[0], 0)
+        if f.messages.len() > 1 {
+            yaml.push_str("\nmessages:")
+            for i in 1..f.messages.len() { yaml.push_str("\n  - "); push_diagnostic(mut yaml, f.messages[i], 2) }
+        }
+        yaml.push_byte('\n')
+        out.push_str("  ---\n  ")
+        out.push_str(to_text(yaml.view_of()).replace("\n", "\n  "))
+        out.push_str("...\n")
+    }
+}
+
+priv fn push_spaces(mut out: std.bytes.Bytes, count: u64) { for _i in 0..count { out.push_byte(' ') } }
+
+/// Adds a mapping of a message. The first line has no indent.
+priv fn push_diagnostic(mut out: std.bytes.Bytes, m: LintMessage, level: u64) {
+    out.push_str("message: ")
+    push_yaml_text(mut out, m.text, level + 1)
+    out.push_byte('\n')
+    push_spaces(mut out, level * 2)
+    out.push_str("severity: ${type_name(m.severity, "error", "warning", "info")}\n")
+    push_spaces(mut out, level * 2)
+    out.push_str("data:")
+    for x in [("line", "${m.line}"), ("column", "${m.column}")] { out.push_byte('\n'); push_spaces(mut out, level * 2 + 2); out.push_str("${x.0}: ${x.1}") }
+    out.push_byte('\n')
+    push_spaces(mut out, level * 2 + 2)
+    out.push_str("ruleId: ")
+    push_yaml_text(mut out, m.rule, level + 2)
+}
+
+/// Whether the text can be without quotes. It is stricter than YAML, so it is only for the ids of rules.
+priv fn is_plain_yaml(s: [u8]) -> bool {
+    if s.len() == 0 || !is_alpha(s[0]) { return false }
+    for i in 0..s.len() {
+        let b: u8 = s[i]
+        if !is_alpha(b) && !is_digit(b) && b != '-' && b != '_' && b != '/' && b != '@' && b != '.' && b != '>' && !(b == ' ' && i + 1 < s.len() && s[i + 1] != '#') { return false }
+    }
+    !is_one_of(to_text(s), NULLS) && !is_one_of(to_text(s), TRUES) && !is_one_of(to_text(s), FALSES)
+}
+
+/// Adds a text as the value of a mapping whose values have `level` indents.
+priv fn push_yaml_text(mut out: std.bytes.Bytes, s: str, level: u64) {
+    let h: [u8] = s
+    let multiline: bool = has_byte(h, '\n')
+    let single: bool = true
+    let block: bool = true
+    let invisible: bool = false
+    let i: u64 = 0
+    while i < h.len() {
+        let cp: u32 = decode_at(h, i)
+        i += seq_len(h[i])
+        if cp < 32 && cp != 9 && cp != 10 { single = false; block = false }
+        if (cp >= 0x7f && cp < 0xa0 && cp != 0x85) || cp == 0xfeff || cp == 0xfffe || cp == 0xffff { block = false }
+        if cp == 9 || (cp >= 0x7f && cp <= 0xa0) || cp == 0x2028 || cp == 0x2029 || cp == 0xfeff || cp == 0xfffe || cp == 0xffff { invisible = true }
+    }
+    for k in 1..h.len() { if (h[k] == '\n' && is_white(h[k - 1])) || (h[k - 1] == '\n' && is_white(h[k])) { single = false } }
+    let limit: u64 = if 80 > level * 2 + 40 { 80 - level * 2 } else { 40 }
+    if invisible || trim_js(h).len() == 0 { if h.len() > 0 { push_double(mut out, h); return } }
+    let folded: bool = false
+    if block { for line in s.split("\n") { if utf16_len(line) > limit && !line.starts_with(" ") && can_fold(line) { folded = true } } }
+    if folded || (block && multiline) { push_block(mut out, h, level, if folded { limit } else { 0 }); return }
+    if multiline { push_double(mut out, h); return }
+    if is_plain_yaml(h) { out.push_bytes(h) } else if single { out.push_byte('\''); out.push_str(s.replace("'", "''")); out.push_byte('\'') } else { push_double(mut out, h) }
+}
+
+priv fn has_byte(h: [u8], b: u8) -> bool { for x in h { if x == b { return true } }; false }
+/// Whether the line has a space to fold it at.
+priv fn can_fold(h: [u8]) -> bool {
+    for i in 1..h.len() { if h[i - 1] == ' ' && !is_white(h[i]) { return true } }
+    false
+}
+
+priv fn push_double(mut out: std.bytes.Bytes, h: [u8]) {
+    out.push_byte('"')
+    let i: u64 = 0
+    while i < h.len() {
+        let cp: u32 = decode_at(h, i)
+        i += seq_len(h[i])
+        let short: str = if cp == 0 { "0" } else if cp == 7 { "a" } else if cp == 8 { "b" } else if cp == 9 { "t" } else if cp == 10 { "n" } else if cp == 11 { "v" }
+            else if cp == 12 { "f" } else if cp == 13 { "r" } else if cp == 27 { "e" } else if cp == '"' { "\"" } else if cp == '\\' { "\\" } else if cp == 0x85 { "N" }
+            else if cp == 0xa0 { "_" } else if cp == 0x2028 { "L" } else if cp == 0x2029 { "P" } else { "" }
+        if short != "" { out.push_byte('\\'); out.push_str(short); continue }
+        if cp < 32 || (cp >= 0x7f && cp < 0xa0) { out.push_str("\\x"); push_hex(mut out, cp, 2) }
+        else if cp == 0xfeff || cp == 0xfffe || cp == 0xffff { out.push_str("\\u"); push_hex(mut out, cp, 4) }
+        else { push_cp(mut out, cp) }
+    }
+    out.push_byte('"')
+}
+
+priv fn push_hex(mut out: std.bytes.Bytes, v: u32, digits: u32) {
+    let k: u32 = digits
+    while k > 0 { k -= 1; out.push_byte("0123456789ABCDEF".byte(((v >> (k * 4)) & 15).to_u64())) }
+}
+
+/// Adds a block: `|`, or `>` with lines of `fold` UTF-16 units when it is not 0.
+priv fn push_block(mut out: std.bytes.Bytes, h: [u8], level: u64, fold: u64) {
+    out.push_byte(if fold > 0 { '>' } else { '|' })
+    let first: u64 = 0
+    while first < h.len() && h[first] == '\n' { first += 1 }
+    if first < h.len() && h[first] == ' ' { out.push_byte('2') }
+    let clip: bool = h.len() > 0 && h[h.len() - 1] == '\n'
+    if !clip { out.push_byte('-') } else if h.len() == 1 || h[h.len() - 2] == '\n' { out.push_byte('+') }
+    out.push_byte('\n')
+    let text: std.bytes.Bytes = std.bytes.Bytes.new()
+    if fold > 0 { fold_text(mut text, h, fold) } else { text.push_bytes(h) }
+    let all: [u8] = text.view_of()
+    let end: u64 = if all.len() > 0 && all[all.len() - 1] == '\n' { all.len() - 1 } else { all.len() }
+    let at: u64 = 0
+    while at < all.len() {
+        let next: u64 = std.bytes.find_byte(all, at, all.len(), '\n')
+        if next > at { push_spaces(mut out, level * 2) }
+        let stop: u64 = if next < all.len() { next + 1 } else { next }
+        out.push_bytes(all[at..(if stop > end { end } else { stop })])
+        at = stop
+    }
+}
+
+priv fn fold_text(mut out: std.bytes.Bytes, h: [u8], width: u64) {
+    let at: u64 = std.bytes.find_byte(h, 0, h.len(), '\n')
+    fold_line(mut out, h[0..at], width)
+    let more: bool = h.len() > 0 && (h[0] == '\n' || is_white(h[0]))
+    while at < h.len() {
+        let from: u64 = at
+        while at < h.len() && h[at] == '\n' { at += 1 }
+        out.push_bytes(h[from..at])
+        let end: u64 = std.bytes.find_byte(h, at, h.len(), '\n')
+        let line: [u8] = h[at..end]
+        let is_more: bool = line.len() > 0 && is_white(line[0])
+        if !more && !is_more && line.len() > 0 { out.push_byte('\n') }
+        fold_line(mut out, line, width)
+        more = is_more
+        at = end
+    }
+}
+
+priv fn fold_line(mut out: std.bytes.Bytes, line: [u8], width: u64) {
+    if line.len() == 0 || is_white(line[0]) { out.push_bytes(line); return }
+    let start: u64 = 0
+    let curr: u64 = 0
+    let first: bool = true
+    let i: u64 = 0
+    while i + 1 < line.len() {
+        if line[i] != ' ' || is_white(line[i + 1]) { i += 1; continue }
+        if utf16_len(line[start..i]) > width {
+            let end: u64 = if curr > start { curr } else { i }
+            if !first { out.push_byte('\n') }
+            first = false
+            out.push_bytes(line[start..end])
+            start = end + 1
+        }
+        curr = i
+        i += 2
+    }
+    if !first { out.push_byte('\n') }
+    if utf16_len(line[start..]) > width && curr > start { out.push_bytes(line[start..curr]); out.push_byte('\n'); out.push_bytes(line[(curr + 1)..]) }
+    else { out.push_bytes(line[start..]) }
+}
+
+// ---- results of the engine ----
+
+/// The result of a file whose lint did not run. `code` is such as "ENOENT".
+pub fn unreadable_message(path: str, code: str) -> OutMessage {
+    let hint: str = if code == "ENOENT" && path.contains("\u{fffd}") { " The file name may have bytes that are not valid UTF-8." } else { "" }
+    engine_message("UNREADABLE_FILE", "Can not read the file ($code). The file is not checked.$hint",
+        "https://github.com/secretlint/secretlint/blob/HEAD/packages/secretlint/README.md#UNREADABLE_FILE", "error")
+}
+
+/// A message of secretlint itself, which is not from a rule.
+pub fn engine_message(id: str, text: str, url: str, severity: str) -> OutMessage {
+    let j: std.bytes.Bytes = std.bytes.Bytes.new()
+    j.push_str("{\"type\":\"message\",\"ruleId\":\"secretlint\",\"messageId\":\"$id\",\"message\":")
+    push_json_string(mut j, text)
+    j.push_str(",\"docsUrl\":\"$url\",\"range\":[0,0],\"loc\":{\"start\":{\"line\":1,\"column\":0},\"end\":{\"line\":1,\"column\":0}},\"severity\":\"$severity\"}")
+    OutMessage {
+        rule: "secretlint", parent: "", id: id.clone(), text: text.clone(), url: url.clone(), severity: severity.clone(),
+        start: 0, end: 0, line: 1, column: 0, end_line: 1, end_column: 0, json: to_text(j.view_of()),
+    }
+}
+
+/// The messages of a lint for the formats.
+pub fn out_messages(p: Plan, messages: Vec<Message>, with_json: bool) -> Vec<OutMessage> {
+    let out: Vec<OutMessage> = []
+    for m in messages {
+        let rule: view PlanRule = p.rules[m.rule.to_u64()]
+        let id: str = MSG_IDS[m.id.to_u64()].clone()
+        let url: str = RULE_URLS[rule.builtin.to_u64()].clone()
+        let json: std.bytes.Bytes = std.bytes.Bytes.new()
+        if with_json { push_message(mut json, p, m) }
+        out.push(OutMessage {
+            rule: rule.id.clone(), parent: rule.parent.clone(), url: if url != "" { "$url#$id" } else { "" }, id, text: m.text.clone(), severity: rule.severity.clone(),
+            start: m.from.index, end: m.to.index, line: m.from.line, column: m.from.column, end_line: m.to.line, end_column: m.to.column, json: to_text(json.view_of()),
+        })
+    }
+    out
+}
+
+priv fn head_of(s: [u8], end: u64) -> [u8] from { s } { s[0..end] }

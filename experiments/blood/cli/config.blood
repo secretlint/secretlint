@@ -1,0 +1,294 @@
+/// Finds, reads, and validates the config, as @secretlint/config-loader does.
+namespace slcli
+
+pub struct CliError { pub message: str }
+
+fn error(message: str) -> CliError { CliError { message: message.clone() } }
+
+struct Config {
+    doc: slcore.Doc, rules: Vec<slcore.ConfigRule>,
+    /// The path of the config file, or an empty text for the default config and `--secretlintrcJSON`.
+    path: str,
+    is_empty: bool,
+}
+
+// ---- files ----
+
+fn read_text(path: str) -> str needs { std.sys.Fs } fails { CliError } {
+    let bytes: Vec<u8> = read_file(path, "open")?
+    slcore.to_text(bytes)
+}
+
+fn read_file(path: str, call: str) -> Vec<u8> needs { std.sys.Fs } fails { CliError } {
+    std.sys.Fs.read(path) catch {
+        std.sys.IoError { kind, .. } => {
+            let code: i32 = slwalk.io_code(kind)
+            fail error(if code == 21 { slwalk.errno_text(code, "read", "") } else { slwalk.errno_text(code, call, path) })
+        },
+    }
+}
+
+fn exists(path: str) -> bool needs { std.sys.Fs } { stat_kind(path) is .Some(_) }
+
+fn stat_kind(path: str) -> Option<std.sys.FileKind> needs { std.sys.Fs } {
+    try { .Some(std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))?.kind) } catch { std.sys.IoError { .. } => .None }
+}
+
+fn is_file(path: str) -> bool needs { std.sys.Fs } { if stat_kind(path) is .Some(k) { k is .File } else { false } }
+
+priv const NO_SCRIPT: str = "JavaScript and TypeScript config files are not supported"
+
+/// The root of a JSON or YAML file in the document.
+priv fn load_as(mut d: slcore.Doc, path: str, yaml: bool) -> u32 needs { std.sys.Fs } fails { CliError } {
+    let failed: str = ""
+    try {
+        let text: str = read_text(path)?
+        if !yaml { return d.parse_json5(text)? }
+        let roots: Vec<u32> = d.parse_yaml(text)?
+        if roots.len() > 1 { fail error("expected a single document in the stream, but found more") }
+        return if roots.len() == 0 || !d.truthy(roots[0]) { d.add(slcore.NodeKind.Object, "") } else { roots[0] }
+    } catch {
+        CliError { message } => { failed = message },
+        slcore.DocError { message, .. } => { failed = message },
+    }
+    fail error("Cannot read config file: $path\nError: $failed")
+}
+
+/// Loads exactly one config file. The format is from the extension; without a known one JSON and YAML are tried.
+priv fn load_file(mut d: slcore.Doc, path: str) -> u32 needs { std.sys.Fs } fails { CliError } {
+    let ext: str = slcore.to_text(slcore.ext_name(path))
+    if ext == ".json" { return load_as(mut d, path, false)? }
+    if ext == ".yaml" || ext == ".yml" { return load_as(mut d, path, true)? }
+    for x in [".js", ".cjs", ".mjs", ".ts", ".cts", ".mts"] { if ext == x { fail error("Cannot read config file: $path\nError: $NO_SCRIPT") } }
+    try { return load_as(mut d, path, false)? } catch { CliError { .. } => () }
+    try { return load_as(mut d, path, true)? } catch { CliError { .. } => () }
+    fail error("Cannot read config file: $path\nError: it is not JSON or YAML, and $NO_SCRIPT")
+}
+
+/// Searches the config from `cwd` up to the root. Returns the root of the config and its path, or `UNDEFINED` for none.
+priv fn search(mut d: slcore.Doc, cwd: str) -> (u32, str) needs { std.sys.Fs } fails { CliError } {
+    let dir: str = cwd.clone()
+    loop {
+        for ext in [".json", ".yaml", ".yml", ".js", ".cjs", ".ts"] {
+            let path: str = slwalk.join(dir, ".secretlintrc$ext")
+            if !exists(path) { continue }
+            let n: u32 = load_file(mut d, path)?
+            if d.truthy(n) { return (n, path) }
+        }
+        let plain: str = slwalk.join(dir, ".secretlintrc")
+        if exists(plain) {
+            for yaml in [false, true] {
+                try { let n: u32 = load_as(mut d, plain, yaml)?; if d.truthy(n) { return (n, plain) } } catch { CliError { .. } => () }
+            }
+        }
+        let package: str = slwalk.join(dir, "package.json")
+        if exists(package) {
+            let text: str = read_text(package)?
+            let n: u32 = d.parse_json5(text) catch { slcore.DocError { message, .. } => fail error(message) }
+            if d.is_null(n) { fail error("Cannot read properties of null (reading 'secretlint')") }
+            let field: u32 = d.get(n, "secretlint")
+            if d.truthy(field) { return (field, package) }
+        }
+        if dir == "/" { break }
+        dir = slwalk.dirname(dir)
+    }
+    dir = cwd.clone()
+    // a `.secretlintrc` that can not be read is an error, and not a reason to use the default config
+    loop {
+        let plain: str = slwalk.join(dir, ".secretlintrc")
+        if is_file(plain) { let _ = load_file(mut d, plain)?; break }
+        if dir == "/" { break }
+        dir = slwalk.dirname(dir)
+    }
+    (slcore.UNDEFINED, "")
+}
+
+/// Loads the config from the text of `--secretlintrcJSON`, the file of `--secretlintrc`, or the first config file.
+fn load_config(json: str, file: Option<str>, cwd: str, base: str) -> Config needs { std.sys.Fs } fails { CliError } {
+    let d: slcore.Doc = slcore.Doc.new()
+    let root: u32 = slcore.UNDEFINED
+    let path: str = ""
+    if json != "" { root = d.parse_json(json) catch { slcore.DocError { message, .. } => fail error(message) } }
+    else if file is .Some(name) {
+        path = slwalk.resolve(cwd, name)
+        if !exists(path) { fail error("secretlint config file is not found: $path") }
+        root = load_file(mut d, path)?
+    } else {
+        let (found, found_path) = search(mut d, cwd)?
+        root = found
+        path = found_path
+        if found == slcore.UNDEFINED {
+            root = d.parse_json("{\"rules\":[{\"id\":\"@secretlint/secretlint-rule-preset-recommend\"}]}") catch { slcore.DocError { message, .. } => fail error(message) }
+        }
+    }
+    if d.is_null(root) || root == slcore.UNDEFINED { fail error("Cannot read properties of null (reading 'rules')") }
+    validate(d, root)?
+    let list: u32 = d.get(root, "rules")
+    let rules: Vec<slcore.ConfigRule> = slcore.config_rules(d, list)
+    check_rules(mut d, list, rules, base)?
+    Config { doc: d, rules, path, is_empty: d.len(list) == 0 }
+}
+
+// ---- validation ----
+
+/// The first error of a value: its path and message. `.None` is for a valid value.
+priv fn type_error(ok: bool, path: str, kind: str) -> Option<str> { if ok { .None } else { .Some("$path must be $kind") } }
+
+/// Checks a rule, or a preset when `preset` is true.
+priv fn rule_error(d: slcore.Doc, n: u32, path: str, preset: bool) -> Option<str> {
+    if !d.is_object(n) { return .Some("$path must be object") }
+    let id: u32 = d.get(n, "id")
+    if d.is_undefined(id) { return .Some("$path must have required property 'id'") }
+    if !d.is_text(id) { return .Some("$path/id must be string") }
+    let options: u32 = d.get(n, "options")
+    if !d.is_undefined(options) && !d.is_object(options) { return .Some("$path/options must be object") }
+    let disabled: u32 = d.get(n, "disabled")
+    if !d.is_undefined(disabled) && !d.is_bool(disabled) { return .Some("$path/disabled must be boolean") }
+    if preset {
+        let rules: u32 = d.get(n, "rules")
+        if d.is_undefined(rules) { return .None }
+        if !d.is_list(rules) { return .Some("$path/rules must be array") }
+        for i in 0..d.len(rules) { let e: Option<str> = rule_error(d, d.kid(rules, i), "$path/rules/$i", false); if e is .Some(_) { return e } }
+        return .None
+    }
+    let allowed: u32 = d.get(n, "allowMessageIds")
+    if !d.is_undefined(allowed) {
+        if !d.is_list(allowed) { return .Some("$path/allowMessageIds must be array") }
+        for i in 0..d.len(allowed) { if !d.is_text(d.kid(allowed, i)) { return .Some("$path/allowMessageIds/$i must be string") } }
+    }
+    let severity: u32 = d.get(n, "severity")
+    if d.is_undefined(severity) { return .None }
+    if !d.is_text(severity) { return .Some("$path/severity must be string") }
+    let level: str = d.text(severity)
+    if level == "info" || level == "warning" || level == "error" { .None } else { .Some("$path/severity must be equal to one of the allowed values") }
+}
+
+/// `String(value)` for the messages.
+priv fn shown(d: slcore.Doc, n: u32) -> str {
+    if d.is_undefined(n) { return "undefined" }
+    if d.is_bool(n) { return if d.on(n) { "true" } else { "false" } }
+    if d.is_null(n) { return "null" }
+    if d.is_object(n) { return "[object Object]" }
+    if d.is_list(n) {
+        let parts: Vec<str> = []
+        for i in 0..d.len(n) { parts.push(if d.is_null(d.kid(n, i)) { "" } else { shown(d, d.kid(n, i)) }) }
+        return slcore.join_text(parts, ",")
+    }
+    d.text(n)
+}
+
+priv fn joined(title: str, errors: Vec<str>) -> CliError { error("$title\n\n----\n\n${slcore.join_text(errors, "\n\n----\n\n")}") }
+
+priv const NO_RULES: str = "secretlintrc should have required 'rules' property.\n            \n{\n    \"rules\": [\n        {\n            \"id\": \"secretlint-rule-example\"\n        }\n    ]\n}\n"
+
+priv fn validate(d: slcore.Doc, root: u32) fails { CliError } {
+    let rules: u32 = d.get(root, "rules")
+    if !d.is_list(rules) { fail error(NO_RULES) }
+    let errors: Vec<str> = []
+    let first: Vec<str> = []
+    if !d.is_object(root) { first.push(" must be object") }
+    else if !d.is_undefined(d.get(root, "sharedOptions")) && !d.is_object(d.get(root, "sharedOptions")) { first.push("/sharedOptions must be object") }
+    else {
+        for i in 0..d.len(rules) {
+            let path: str = "/rules/$i"
+            let a: Option<str> = rule_error(d, d.kid(rules, i), path, false)
+            let b: Option<str> = rule_error(d, d.kid(rules, i), path, true)
+            if a is .Some(x) { if b is .Some(y) { first.push(x.clone()); first.push(y.clone()); first.push("$path must match a schema in anyOf"); break } }
+        }
+    }
+    if first.len() > 0 {
+        let parts: Vec<str> = []
+        for x in first { parts.push("secretlintrc$x") }
+        errors.push("Invalid secretlintrc: ${slcore.join_text(parts, ", ")}")
+    }
+    for i in 0..d.len(rules) {
+        let n: u32 = d.kid(rules, i)
+        if !d.is_object(n) && !d.is_list(n) { fail error("Cannot use 'in' operator to search for 'rules' in ${shown(d, n)}") }
+        let id: str = shown(d, d.get(n, "id"))
+        let preset: bool = d.has(n, "rules")
+        if rule_error(d, n, "", preset) is .Some(e) { errors.push("Invalid $id: $id$e") }
+        if preset && d.has(n, "allowMessageIds") { errors.push("Can not set \"allowMessageIds\" option to preset($id) ") }
+        if preset && d.has(n, "severity") { errors.push("Can not set \"severity\" option to preset($id)") }
+    }
+    if errors.len() > 0 { fail joined("Secretlint Configuration Error", errors) }
+}
+
+/// Checks that the rules exist, and the ids that the config names in them.
+priv fn check_rules(mut d: slcore.Doc, list: u32, rules: Vec<slcore.ConfigRule>, base: str) fails { CliError } {
+    let missing: Vec<str> = []
+    for r in rules {
+        if r.builtin != slcore.NO_INDEX { continue }
+        missing.push("Failed to load rule module: ${r.id}\n\nError: Failed to load secretlint's rule module: \"${r.id}\" is not found.\n\ncwd: $base\nbaseDir: \n")
+    }
+    if missing.len() > 0 { fail joined("secretlint loading errors", missing) }
+    let errors: Vec<str> = []
+    for i in 0..rules.len() {
+        let id: str = rules[i].id.clone()
+        if rules[i].builtin >= slcore.PRESET_BASE {
+            for k in 0..rules[i].rules.len() {
+                let rule: str = rules[i].rules[k].id.clone()
+                if slcore.preset_has(rules[i].builtin, rule) { continue }
+                let from: u32 = d.kid(d.get(d.kid(list, i), "rules"), k)
+                let copy: u32 = d.add(slcore.NodeKind.Object, "")
+                for x in 0..d.len(from) { d.set(copy, d.key(from, x), d.kid(from, x)) }
+                let kind: u32 = d.add(slcore.NodeKind.Text, "rule")
+                d.set(copy, "type", kind)
+                errors.push("Does not exist id: \"$rule\" in the preset($id).\n\nFollowing config is invalid because the preset($id) does not have id: \"$rule\".\n\n${d.stringify(copy)}\n")
+            }
+            continue
+        }
+        for m in rules[i].allow_message_ids {
+            if slcore.rule_has_message(rules[i].builtin, m) { continue }
+            let copy: u32 = d.add(slcore.NodeKind.Object, "")
+            d.set(copy, "allowMessageIds", d.get(d.kid(list, i), "allowMessageIds"))
+            errors.push("Doe not found allowMessageIds: $m in the rule($id)\n\nFollowing config is invalid because the rule($id) does not have messageId: \"$m\".\n\n${d.stringify(copy)}\n")
+        }
+    }
+    if errors.len() > 0 { fail joined("Secretlint Configuration Error", errors) }
+}
+
+// ---- --init ----
+
+/// Writes `.secretlintrc.json` with a preset and the rule packages of `package.json`. Returns the path, or `.None` if a config exists.
+fn init_config(cwd: str) -> Option<str> needs { std.sys.Fs, std.os.Libc } fails { CliError } {
+    let entries: Vec<std.sys.DirEntry> = std.sys.Fs.list(cwd) catch { std.sys.IoError { kind, .. } => fail error(slwalk.errno_text(slwalk.io_code(kind), "scandir", cwd)) }
+    for e in entries { if e.name.starts_with(".secretlintrc") { return .None } }
+    let d: slcore.Doc = slcore.Doc.new()
+    let text: str = read_text(slwalk.join(cwd, "package.json"))?
+    let root: u32 = d.parse_json(text) catch { slcore.DocError { message, .. } => fail error(message) }
+    if d.is_null(root) { fail error("Cannot read properties of null (reading 'dependencies')") }
+    let names: Vec<str> = []
+    for field in ["dependencies", "devDependencies"] {
+        let n: u32 = d.get(root, field)
+        if !d.is_object(n) { continue }
+        for i in 0..d.len(n) {
+            let name: str = d.key(n, i)
+            if (name.starts_with("secretlint-rule-") || name.contains("/secretlint-rule-")) && !names.contains(name) { names.push(name) }
+        }
+    }
+    let canary: bool = names.contains(slcore.PRESET_CANARY_ID)
+    let preset: str = if canary { slcore.PRESET_CANARY_ID.clone() } else { slcore.PRESET_RECOMMEND_ID.clone() }
+    let ids: Vec<str> = [preset.clone()]
+    for name in names { if name != slcore.PRESET_CANARY_ID && name != slcore.PRESET_RECOMMEND_ID && !slcore.preset_has(slcore.find_builtin(preset), name) { ids.push(name.clone()) } }
+    let config: u32 = d.add(slcore.NodeKind.Object, "")
+    let list: u32 = d.add(slcore.NodeKind.List, "")
+    for id in ids {
+        let rule: u32 = d.add(slcore.NodeKind.Object, "")
+        let value: u32 = d.add(slcore.NodeKind.Text, id.clone())
+        d.set(rule, "id", value)
+        d.push(list, rule)
+    }
+    d.set(config, "rules", list)
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    d.write(config, 2, 0, mut out)
+    out.push_byte('\n')
+    let path: str = slwalk.join(cwd, ".secretlintrc.json")
+    // the open fails if the file is created between the check above and this write
+    try {
+        let fd: std.os.Fd = std.os.open(path, std.os.O_WRONLY | std.os.O_CREAT | std.os.O_EXCL, 0o666)?
+        defer std.os.close_quiet(move fd)
+        let at: u64 = 0
+        while at < out.len() { at += fd.pwrite(out.view_of()[at..], at)? }
+    } catch { std.os.Errno { code } => { if code == 17 { return .None }; fail error(slwalk.errno_text(code, "open", path)) } }
+    .Some(path)
+}

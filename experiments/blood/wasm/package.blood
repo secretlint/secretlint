@@ -1,0 +1,8 @@
+/// The WebAssembly module for browsers: the same engine as the command line tool, with no imports.
+Package {
+    name: "slwasm"
+    entry: "slwasm.sl_lint"
+    deps: [Dep { name: "slcore", source: .Path { path: "../core" }, caps: [] }]
+    caps: []
+    ffi: Ffi { symbols: ["sl_lint", "sl_open", "sl_close", "sl_mask"] }
+}

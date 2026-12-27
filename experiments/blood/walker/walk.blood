@@ -1,0 +1,528 @@
+/// The walk that finds the files: a port of `walk.ts`, `glob-root.ts` and `file-matcher.ts` of @secretlint/walker,
+/// with the options that the command line gives: `dot`, `ignoreCase`, and no `followSymlinks`.
+namespace slwalk
+
+pub struct WalkError { pub message: str }
+
+pub struct WalkOptions {
+    /// An absolute path in the normalized form.
+    pub cwd: str
+    pub patterns: Vec<str>
+    pub ignore_names: Vec<str>
+    /// Lines that are matched from `cwd`.
+    pub ignore_rules: Vec<str>
+    pub no_glob: bool
+    pub list_symlinks: bool
+}
+
+/// Directories that are never searched, at any depth.
+pub const SKIP_DIRECTORY_NAMES: [str; 2] = [".git", "node_modules"]
+/// The config files and the ignore files of secretlint, which are never linted.
+pub const SKIP_FILE_NAMES: [str; 8] = [
+    ".secretlintrc", ".secretlintrc.json", ".secretlintrc.yaml", ".secretlintrc.yml", ".secretlintrc.js", ".secretlintrc.cjs",
+    ".secretlintrc.ts", ".secretlintignore",
+]
+
+pub fn is_skipped_directory(folded: str) -> bool { folded == ".git" || folded == "node_modules" }
+
+priv fn is_skipped_file(folded: str) -> bool {
+    if !folded.starts_with(".secretlint") { return false }
+    for n in SKIP_FILE_NAMES { if n == folded { return true } }
+    false
+}
+
+/// Whether a directory from `cwd` to `path` has a name that is skipped.
+priv fn is_below_skipped(cwd: str, path: str, include_self: bool) -> bool {
+    let names: Vec<str> = relative(cwd, path).split("/")
+    let end: u64 = if include_self { names.len() } else { names.len() - 1 }
+    for i in 0..end { if is_skipped_directory(fold_name(names[i])) { return true } }
+    false
+}
+
+// ---- the start of a pattern ----
+
+/// Whether a text has `*`, `?`, `[`, `]`, `{`, `}`, or the start of `@(...)`, `+(...)` or `!(...)`.
+priv fn is_dynamic(p: [u8]) -> bool {
+    for i in 0..p.len() {
+        let b: u8 = p[i]
+        if b == '*' || b == '?' || b == '[' || b == ']' || b == '{' || b == '}' { return true }
+        if (b == '@' || b == '+' || b == '!') && i + 1 < p.len() && p[i + 1] == '(' { return true }
+    }
+    false
+}
+
+priv fn root_dir(segments: Vec<str>) -> str {
+    if segments.len() == 1 {
+        if segments[0] == "" { return "/" }
+        if segments[0].len() == 2 && slcore.is_alpha(segments[0].byte(0)) && segments[0].byte(1) == ':' { return "${segments[0]}/" }
+    }
+    slcore.join_text(segments, "/")
+}
+
+/// Splits a pattern into the directory to walk and the pattern for the files in it.
+priv fn split_root(pattern: str) -> (str, str) {
+    let segments: Vec<str> = pattern.split("/")
+    let fixed: u64 = 0
+    while fixed < segments.len() && !is_dynamic(segments[fixed]) { fixed += 1 }
+    if fixed == segments.len() { fixed -= 1 }
+    (root_dir(segments.slice(0, fixed)), slcore.join_text(segments.slice(fixed, segments.len()), "/"))
+}
+
+/// Makes a pattern simpler without touching the root of an absolute pattern.
+priv fn simplify_below_root(p: str) -> str {
+    let end: u64 = 0
+    if p.starts_with("//") && p.len() > 2 && p.byte(2) != '/' {
+        // A share: exactly two slashes and two names without a glob character
+        let first: i64 = index_of(p, '/', 2)
+        if first > 2 && first.to_u64() + 1 < p.len() && p.byte(first.to_u64() + 1) != '/' {
+            let second: i64 = index_of(p, '/', first + 1)
+            end = if second < 0 { p.len() } else { second.to_u64() + 1 }
+            if is_dynamic(p[0..end]) { end = 2 }
+        }
+    }
+    if end == 0 {
+        if p.len() >= 3 && slcore.is_alpha(p.byte(0)) && p.byte(1) == ':' && p.byte(2) == '/' { end = 3 }
+        else { while end < p.len() && p.byte(end) == '/' { end += 1 } }
+    }
+    if end == p.len() { return p.clone() }
+    let root: str = sub(p, 0, end)
+    if end > 0 && root == "/".repeat(end) { root = "/" }
+    let rest: str = simplify_glob(sub(p, end, p.len()))
+    "${root}${rest}"
+}
+
+/// Searches `/(?:^|[/{,])\.\.(?:[/},]|$)/`.
+priv fn has_dot_dot(p: [u8]) -> bool {
+    for i in 0..p.len() {
+        if !slcore.has_at(p, i, b"..") { continue }
+        let before: bool = i == 0 || p[i - 1] == '/' || p[i - 1] == '{' || p[i - 1] == ','
+        let after: bool = i + 2 == p.len() || p[i + 2] == '/' || p[i + 2] == '}' || p[i + 2] == ','
+        if before && after { return true }
+    }
+    false
+}
+
+/// Patterns that share a directory to walk. An empty pattern is a path. `sources` has the pattern that the user gave for each pattern.
+priv struct Group { root: str, patterns: Vec<str>, sources: Vec<str> }
+
+priv struct Groups { list: Vec<Group>, exclusions: Vec<str>, exclusion_sources: Vec<str> }
+
+priv fn Groups.add(mut g: Groups, cwd: str, root: str, pattern: str, source: str) {
+    let absolute: str = if root == "" { cwd.clone() } else { resolve(cwd, root) }
+    let at: u64 = g.list.len()
+    for i in 0..g.list.len() { if g.list[i].root == absolute { at = i } }
+    if at == g.list.len() { g.list.push(Group { root: absolute, patterns: [], sources: [] }) }
+    if !g.list[at].patterns.contains(pattern) { g.list[at].patterns.push(pattern.clone()); g.list[at].sources.push(source.clone()) }
+}
+
+/// The error of a part of a pattern is an error of the whole pattern that the user gave.
+priv fn named_error<T>(e: GlobError, source: str) -> T fails { WalkError } {
+    let own: GlobError = GlobError { code: e.code.clone(), reason: e.reason.clone(), pattern: source.clone() }
+    fail WalkError { message: own.message() }
+}
+
+priv fn compile_for(source: str, pattern: str) -> GlobStepper fails { WalkError } {
+    try { GlobStepper.new(pattern)? } catch { GlobError { code, reason, pattern: p } => named_error(GlobError { code, reason, pattern: p }, source)? }
+}
+
+priv fn expand_for(source: str, pattern: str) -> Vec<str> fails { WalkError } {
+    try { expand_braces(pattern)? } catch { GlobError { code, reason, pattern: p } => named_error(GlobError { code, reason, pattern: p }, source)? }
+}
+
+priv fn stat_kind(path: str) -> Option<std.sys.FileKind> needs { std.sys.Fs } {
+    try { .Some(std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))?.kind) } catch { std.sys.IoError { .. } => .None }
+}
+
+/// The kind of a path that the user gave. A path that does not exist or can not be read has none.
+fn stat_path(path: str) -> Option<std.sys.FileKind> needs { std.sys.Fs } fails { WalkError } {
+    try { .Some(std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))?.kind) } catch {
+        std.sys.IoError { kind, .. } => {
+            let code: i32 = io_code(kind)
+            if code != std.os.ENOENT && code != std.os.EACCES { fail WalkError { message: errno_text(code, "stat", path) } }
+            .None
+        },
+    }
+}
+
+/// The number of an error of the system.
+pub fn io_code(kind: std.sys.IoKind) -> i32 {
+    match kind {
+        .NotFound => 2, .Denied => 13, .Exists => 17, .NotDir => 20, .IsDir => 21, .Invalid => 22, .NotEmpty => 39, .TimedOut => 110,
+        .BrokenPipe => 32, .UnexpectedEof => 5, .WouldBlock => 11, .Other { code } => code,
+    }
+}
+
+pub fn is_symlink(path: str) -> bool needs { std.sys.Fs } {
+    try { std.sys.Fs.lstat(path)?.kind is .Symlink } catch { std.sys.IoError { .. } => false }
+}
+
+priv fn group_patterns(o: WalkOptions) -> Groups needs { std.sys.Fs } fails { WalkError } {
+    let g: Groups = Groups { list: [], exclusions: [], exclusion_sources: [] }
+    let has_inclusion: bool = false
+    for raw in o.patterns {
+        let p: str = raw.replace("\\", "/")
+        let exclusion: bool = p.starts_with("!")
+        let dynamic: bool = is_dynamic(p)
+        if o.no_glob || (!dynamic && !exclusion) || stat_kind(resolve(o.cwd, p)).is_some() { g.add(o.cwd, p, "", raw); continue }
+        if exclusion { g.exclusions.push(sub(p, 1, p.len())); g.exclusion_sources.push(raw.clone()); continue }
+        has_inclusion = true
+        let (whole_root, whole_pattern) = split_root(p)
+        let expanded: Vec<str> = expand_for(raw, p)?
+        let roots: Vec<(str, str)> = []
+        let same: bool = !has_dot_dot(p)
+        for e in expanded {
+            let item: (str, str) = split_root(simplify_below_root(e))
+            if item.0 != whole_root { same = false }
+            roots.push(item)
+        }
+        if same { g.add(o.cwd, whole_root, whole_pattern, raw); continue }
+        for i in 0..roots.len() {
+            // A pattern that ends with `/` matches no file, and `{src,}/a` matches no path from `cwd` with the empty member
+            if roots[i].1 == "" { continue }
+            if !p.starts_with("/") && roots[i].0 == "/" && expanded[i].len() > 1 && expanded[i].byte(0) == '/' && expanded[i].byte(1) != '/' { continue }
+            g.add(o.cwd, roots[i].0, roots[i].1, raw)
+        }
+    }
+    // Only exclusions select all other files. Patterns that can match nothing select nothing.
+    if g.list.len() == 0 && !has_inclusion { g.list.push(Group { root: o.cwd.clone(), patterns: [], sources: [] }) }
+    g
+}
+
+// ---- which files are selected ----
+
+/// How a pattern of the walk is read from the directory where the walk starts.
+priv enum From { Here, Prefix(str), Above(Vec<str>) }
+
+/// The state of a pattern in a directory on the way down to `cwd` that has read `n` names is `ON_THE_WAY - n`.
+priv const ON_THE_WAY: i32 = -10
+
+priv struct PatternMatcher { g: GlobStepper, from: From }
+
+priv fn PatternMatcher.start(mut p: PatternMatcher) -> i32 {
+    match p.from {
+        .Here => p.g.start,
+        .Prefix(prefix) => p.g.advance(p.g.start, prefix),
+        .Above(_down) => ON_THE_WAY,
+    }
+}
+
+priv fn PatternMatcher.leave(mut p: PatternMatcher, state: i32, down: u64, name: str) -> i32 {
+    let ups: str = "../".repeat(down - (ON_THE_WAY - state).to_u64())
+    p.g.advance(p.g.start, "${ups}${name}")
+}
+
+/// The state in the directory `name`, or `STEP_DEAD` if no file below it can match.
+priv fn PatternMatcher.enter(mut p: PatternMatcher, state: i32, name: str) -> i32 {
+    if state == STEP_UNSUPPORTED || state == STEP_DEAD { return state }
+    let next: i32 = STEP_DEAD
+    if state <= ON_THE_WAY {
+        let read: u64 = (ON_THE_WAY - state).to_u64()
+        let count: u64 = 0
+        if p.from is .Above(down) {
+            count = down.len()
+            if down[read] == name { return if read + 1 == count { p.g.start } else { state - 1 } }
+        }
+        next = p.leave(state, count, name)
+    } else { next = p.g.advance(state, name) }
+    if next >= 0 { next = p.g.advance(next, "/") }
+    next
+}
+
+/// Whether the file `name` is selected. `path` is the path of the file from the directory where the walk starts.
+priv fn PatternMatcher.matches(mut p: PatternMatcher, state: i32, name: str, path: str) -> bool {
+    if state == STEP_DEAD { return false }
+    if state != STEP_UNSUPPORTED {
+        let next: i32 = STEP_DEAD
+        if state <= ON_THE_WAY {
+            let count: u64 = if p.from is .Above(down) { down.len() } else { 0 }
+            next = p.leave(state, count, name)
+        } else { next = p.g.advance(state, name) }
+        if next == STEP_DEAD { return false }
+        if next != STEP_UNSUPPORTED { if p.g.is_match(next) is .Some(yes) { return yes } }
+    }
+    let whole: str = match p.from {
+        .Here => path.clone(),
+        .Prefix(prefix) => "${prefix}${path}",
+        .Above(down) => { let base: str = slcore.join_text(down, "/"); relative("/${base}", "/${path}") },
+    }
+    p.g.test(whole)
+}
+
+/// The files that one of the first `includes` patterns matches, or all if there is none, without the files that another matches.
+priv struct FileMatcher { all: bool, includes: u64, patterns: Vec<PatternMatcher> }
+
+priv fn FileMatcher.start(mut f: FileMatcher) -> Vec<i32> {
+    let out: Vec<i32> = []
+    for i in 0..f.patterns.len() { out.push(f.patterns[i].start()) }
+    out
+}
+
+/// Whether a file below the directory of `states` can match.
+priv fn FileMatcher.is_alive(f: FileMatcher, states: Vec<i32>) -> bool {
+    if f.all { return true }
+    for i in 0..f.includes { if states[i] != STEP_DEAD { return true } }
+    false
+}
+
+priv fn FileMatcher.enter(mut f: FileMatcher, states: Vec<i32>, name: str) -> Vec<i32> {
+    let out: Vec<i32> = Vec.with_capacity<i32>(states.len())
+    for i in 0..states.len() { out.push(f.patterns[i].enter(states[i], name)) }
+    out
+}
+
+priv fn FileMatcher.matches(mut f: FileMatcher, states: Vec<i32>, name: str, path: str) -> bool {
+    let included: bool = f.all
+    for i in 0..f.includes { if !included && f.patterns[i].matches(states[i], name, path) { included = true } }
+    if !included { return false }
+    for i in f.includes..states.len() { if f.patterns[i].matches(states[i], name, path) { return false } }
+    true
+}
+
+// ---- the walk ----
+
+/// The names of a directory are in one text, and `items` has their places.
+priv struct Frame {
+    prefix: str, names: std.bytes.Bytes, items: Vec<walk.RawDirItem>, index: u64, chain: u32, state: DirState, match_states: Vec<i32>,
+    mark: IgnoreMark,
+}
+
+pub struct Walker {
+    o: WalkOptions, ignores: Ignores, root_chain: u32, groups: Vec<Group>, group: u64, matcher: FileMatcher, frames: Vec<Frame>,
+    /// The start of a walk with a `/` at the end, and the start as a prefix of `cwd`.
+    pattern_root: str, single: str, exclusions: Vec<str>, exclusion_sources: Vec<str>, found: Set<str>, dents: std.bytes.Bytes,
+}
+
+pub fn Walker.new(move o: WalkOptions) -> Walker needs { std.sys.Fs } fails { WalkError } {
+    let x: Ignores = Ignores { levels: [], lists: [], settled: [] }
+    let root_chain: u32 = x.add(NO, o.cwd, o.ignore_rules, 0)
+    let Groups { list, exclusions, exclusion_sources } = group_patterns(o)?
+    for i in 0..exclusions.len() { let _g: GlobStepper = compile_for(exclusion_sources[i], exclusions[i])? }
+    Walker {
+        o, ignores: x, root_chain, groups: list, group: 0, matcher: FileMatcher { all: true, includes: 0, patterns: [] }, frames: [],
+        pattern_root: "", single: "", exclusions, exclusion_sources, found: Set.new<str>(), dents: std.bytes.Bytes.new(),
+    }
+}
+
+priv fn read_ignore_file(path: str) -> str needs { std.sys.Fs } fails { WalkError } {
+    try { slcore.to_text(std.sys.Fs.read(path)?) } catch {
+        std.sys.IoError { path: _p, kind } => {
+            if !(kind is .NotFound) && !(kind is .Denied) { fail WalkError { message: "Failed to read ignore file: ${path}" } }
+            ""
+        },
+    }
+}
+
+/// Extends the chain with the ignore files of `dir`. The file of a name in `present` exists, and other names are looked up if it is `.None`.
+priv fn Walker.extend(mut w: Walker, parent: u32, dir: str, present: Option<Vec<str>>) -> u32 needs { std.sys.Fs } fails { WalkError } {
+    let chain: u32 = parent
+    for i in 0..w.o.ignore_names.len() {
+        let name: str = w.o.ignore_names[i].clone()
+        let path: str = join(dir, name)
+        let exists: bool = if present is .Some(names) { names.contains(name) } else {
+            try { std.sys.Fs.lstat(path)?.kind is .File } catch { std.sys.IoError { .. } => false }
+        }
+        if !exists { continue }
+        let content: str = read_ignore_file(path)?
+        if slcore.trim_js(content).len() == 0 { continue }
+        chain = w.ignores.add(chain, dir, [content], -1 - i.to_i32())
+    }
+    chain
+}
+
+/// The chain of the ignore files from `cwd` down to `target`.
+priv fn Walker.seed(mut w: Walker, target: str) -> u32 needs { std.sys.Fs } fails { WalkError } {
+    let cwd: str = w.o.cwd.clone()
+    let chain: u32 = w.extend(w.root_chain, cwd, .None)?
+    let rel: str = relative(cwd, target)
+    if rel == "" || is_outside(rel) { return chain }
+    let current: str = cwd
+    for s in rel.split("/") { current = join(current, s); chain = w.extend(chain, current, .None)? }
+    chain
+}
+
+/// Makes the matcher of a walk from `root`. Without `patterns`, every file is included.
+priv fn Walker.set_matcher(mut w: Walker, patterns: Vec<str>, sources: Vec<str>, all: bool, root: str) fails { WalkError } {
+    let list: Vec<PatternMatcher> = []
+    let includes_all: bool = true
+    for i in 0..patterns.len() {
+        // The patterns are compiled also when they are not needed, so a pattern over a limit is always an error
+        let g: GlobStepper = compile_for(sources[i], patterns[i])?
+        if patterns[i] != "**" && patterns[i] != "**/*" { includes_all = false }
+        list.push(PatternMatcher { g, from: From.Here })
+    }
+    if all || includes_all { list.clear() }
+    let includes: u64 = list.len()
+    let down: str = relative(root, w.o.cwd)
+    let up: str = relative(w.o.cwd, root)
+    for i in 0..w.exclusions.len() {
+        let g: GlobStepper = compile_for(w.exclusion_sources[i], w.exclusions[i])?
+        let from: From = if down != "" && !is_outside(down) { From.Above(down.split("/")) } else if up == "" { From.Here } else { From.Prefix("${up}/") }
+        list.push(PatternMatcher { g, from })
+    }
+    w.matcher = FileMatcher { all: includes == 0, includes, patterns: list }
+}
+
+priv fn Walker.is_excluded(w: Walker, path: str) -> bool fails { WalkError } {
+    for i in 0..w.exclusions.len() {
+        let g: GlobStepper = compile_for(w.exclusion_sources[i], w.exclusions[i])?
+        if g.test(path) { return true }
+    }
+    false
+}
+
+/// Lists a directory in the order of the names. Returns false if it can not be read.
+priv fn Walker.list(mut w: Walker, dir: str, mut names: std.bytes.Bytes, mut items: Vec<walk.RawDirItem>) -> bool needs { std.os.Libc, walk.DarwinBulkSys } fails { WalkError } {
+    try {
+        let fd: std.os.DirFd = std.os.DirFd.open_path_bytes(dir, true)?
+        defer std.os.DirFd.close_quiet(move fd)
+        let _m: walk.DirMeta = walk.list_dir_raw(fd, walk.RawListConfig {}, |_n: [u8]| -> bool { true }, mut w.dents, mut names, mut items)?
+        true
+    } catch {
+        std.os.Errno { code } => {
+            if code != std.os.ENOENT && code != std.os.EACCES { let text: str = errno_text(code, "scandir", dir); fail WalkError { message: text } }
+            false
+        },
+    }
+}
+
+/// The message of an error of Node.js.
+pub fn errno_text(code: i32, call: str, path: str) -> str {
+    let what: str = match code {
+        1 => "EPERM: operation not permitted", 2 => "ENOENT: no such file or directory", 13 => "EACCES: permission denied",
+        20 => "ENOTDIR: not a directory", 21 => "EISDIR: illegal operation on a directory", 23 => "ENFILE: file table overflow",
+        24 => "EMFILE: too many open files", 36 => "ENAMETOOLONG: name too long", 40 => "ELOOP: too many symbolic links encountered",
+        5 => "EIO: i/o error", 12 => "ENOMEM: not enough memory", _ => "UNKNOWN: unknown error",
+    }
+    if path == "" { "${what}, ${call}" } else { "${what}, ${call} '${path}'" }
+}
+
+/// Whether a link is on the way from `cwd` to `path`: 0 for none, 1 if `path` itself is a link, and 2 for a directory above it.
+priv fn link_on_path(cwd: str, path: str) -> u32 needs { std.sys.Fs } {
+    let rel: str = relative(cwd, path)
+    if rel == "" { return 0 }
+    if is_outside(rel) { return if is_symlink(path) { 1 } else { 0 } }
+    let names: Vec<str> = rel.split("/")
+    let current: str = cwd.clone()
+    for i in 0..names.len() { current = join(current, names[i]); if is_symlink(current) { return if i == names.len() - 1 { 1 } else { 2 } } }
+    0
+}
+
+priv fn with_slash(dir: str) -> str { if dir == "/" { "/" } else { "${dir}/" } }
+
+/// Starts the walk of the next group of patterns.
+priv fn Walker.open_group(mut w: Walker) needs { std.sys.Fs, std.os.Libc, walk.DarwinBulkSys } fails { WalkError } {
+    let root: str = w.groups[w.group].root.clone()
+    let cwd: str = w.o.cwd.clone()
+    let patterns: Vec<str> = []
+    let sources: Vec<str> = []
+    let literal: bool = false
+    for i in 0..w.groups[w.group].patterns.len() {
+        if w.groups[w.group].patterns[i] == "" { literal = true; continue }
+        patterns.push(w.groups[w.group].patterns[i].clone())
+        sources.push(w.groups[w.group].sources[i].clone())
+    }
+    w.group += 1
+    w.pattern_root = with_slash(root)
+    w.ignores.release(IgnoreMark { levels: 1, lists: 0, settled: 1 })
+    w.set_matcher(patterns, sources, literal, root)?
+    let linked: u32 = link_on_path(cwd, root)
+    if linked != 0 {
+        if linked == 1 && w.o.list_symlinks && literal {
+            let chain: u32 = w.seed(dirname(root))?
+            if !w.ignores.is_ignored(chain, root, false) && !w.is_excluded(relative(cwd, root))? && !is_skipped_file(fold_name(basename(root)))
+                && !is_below_skipped(cwd, root, false) { w.single = root }
+        }
+        return
+    }
+    if literal && patterns.len() == 0 {
+        let chain: u32 = w.seed(dirname(root))?
+        let .Some(kind) = stat_path(root)? else { return }
+        if kind is .Dir {
+            if w.ignores.is_ignored(chain, root, true) || is_below_skipped(cwd, root, true) { return }
+            let state: Vec<i32> = w.matcher.start()
+            w.open_dir(root, chain, .None, state, "")?
+        } else if kind is .File {
+            if w.ignores.is_ignored(chain, root, false) || w.is_excluded(relative(cwd, root))? || is_skipped_file(fold_name(basename(root)))
+                || is_below_skipped(cwd, root, false) { return }
+            w.single = root
+        }
+        return
+    }
+    // The directory of a glob pattern can be a file, as `README.md` of `{src,README.md}/**`
+    if patterns.len() > 0 && !literal { let is_dir: bool = if stat_kind(root) is .Some(kind) { kind is .Dir } else { false }; if !is_dir { return } }
+    if is_below_skipped(cwd, root, true) { return }
+    let chain: u32 = w.seed(root)?
+    let states: Vec<i32> = w.matcher.start()
+    if !w.matcher.is_alive(states) { return }
+    let names: std.bytes.Bytes = std.bytes.Bytes.new()
+    let items: Vec<walk.RawDirItem> = []
+    if !w.list(root, mut names, mut items)? { return }
+    let mark: IgnoreMark = w.ignores.mark()
+    let state: DirState = w.ignores.start_state(chain, root)
+    w.frames.push(Frame { prefix: with_slash(root), names, items, index: 0, chain, state, match_states: states, mark })
+}
+
+/// Opens a directory: reads it once, and adds its ignore files. `parent` is the index of the frame of its parent directory.
+priv fn Walker.open_dir(mut w: Walker, dir: str, parent_chain: u32, parent: Option<u64>, move states: Vec<i32>, name: str)
+    needs { std.sys.Fs, std.os.Libc, walk.DarwinBulkSys } fails { WalkError } {
+    if !w.matcher.is_alive(states) { return }
+    let names: std.bytes.Bytes = std.bytes.Bytes.new()
+    let items: Vec<walk.RawDirItem> = []
+    if !w.list(dir, mut names, mut items)? { return }
+    let present: Vec<str> = []
+    for it in items {
+        if !(it.kind is .File) { continue }
+        for n in w.o.ignore_names { if std.bytes.eq(names.view_range(it.off.to_u64(), it.off.to_u64() + it.len.to_u64()), n) { present.push(n.clone()) } }
+    }
+    let mark: IgnoreMark = w.ignores.mark()
+    let chain: u32 = parent_chain
+    if present.len() > 0 && !is_outside(relative(w.o.cwd, dir)) { chain = w.extend(parent_chain, dir, .Some(present))? }
+    let state: DirState = if parent is .Some(p) {
+        w.ignores.child_state(chain, parent_chain, w.frames[p].state, dir, name)
+    } else { w.ignores.start_state(chain, dir) }
+    w.frames.push(Frame { prefix: with_slash(dir), names, items, index: 0, chain, state, match_states: states, mark })
+}
+
+/// Finds the next file. Returns `.None` at the end.
+pub fn Walker.next(mut w: Walker) -> Option<str> needs { std.sys.Fs, std.os.Libc, walk.DarwinBulkSys } fails { WalkError } {
+    loop {
+        let .Some(path) = w.next_of_group()? else { return .None }
+        // One group does not find a file twice
+        if w.groups.len() == 1 || w.found.insert(path.clone()) { return .Some(path) }
+    }
+}
+
+priv fn Walker.next_of_group(mut w: Walker) -> Option<str> needs { std.sys.Fs, std.os.Libc, walk.DarwinBulkSys } fails { WalkError } {
+    loop {
+        if w.single != "" { return .Some(std.mem.take(mut w.single)) }
+        let depth: u64 = w.frames.len()
+        if depth == 0 {
+            if w.group >= w.groups.len() { return .None }
+            w.open_group()?
+            continue
+        }
+        let f: u64 = depth - 1
+        if w.frames[f].index >= w.frames[f].items.len() {
+            let mark: IgnoreMark = w.frames[f].mark
+            w.frames.truncate(f)
+            w.ignores.release(mark)
+            continue
+        }
+        let item: walk.RawDirItem = w.frames[f].items[w.frames[f].index]
+        w.frames[f].index += 1
+        let is_dir: bool = item.kind is .Dir
+        if !is_dir && !(item.kind is .File) && !((item.kind is .Symlink) && w.o.list_symlinks) { continue }
+        // A name that is not valid UTF-8 has U+FFFD in place of its bytes, as in Node.js
+        let name: str = slcore.to_text(w.frames[f].names.view_range(item.off.to_u64(), item.off.to_u64() + item.len.to_u64()))
+        let folded: str = fold_name(name)
+        let full: str = "${w.frames[f].prefix}${name}"
+        // `cwd` and the directories above it are not checked, also when a walk from above `cwd` comes down to it
+        if is_dir { if is_skipped_directory(folded) && !with_slash(w.o.cwd).starts_with("${full}/") { continue } }
+        else if is_skipped_file(folded) { continue }
+        if w.ignores.is_ignored_in(w.frames[f].state, folded, is_dir) { continue }
+        if is_dir {
+            let states: Vec<i32> = w.matcher.enter(w.frames[f].match_states, name)
+            w.open_dir(full, w.frames[f].chain, .Some(f), states, name)?
+        } else if w.matcher.matches(w.frames[f].match_states, name, full[w.pattern_root.len()..]) { return .Some(full) }
+    }
+}
