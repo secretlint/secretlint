@@ -224,6 +224,16 @@ describe("keyword scan", () => {
             assert.strictEqual(runsRules("nothing", false), true);
             assert.strictEqual(scanner.scansInParts, false);
         });
+        it("should be left to lintSource() if the content is too long for a string", () => {
+            const { scanner } = createScannerOf(createRule("token", "tok_"), createFileRule(undefined));
+            // Buffer of Node.js throws ERR_STRING_TOO_LONG
+            const bytes = Object.assign(new TextEncoder().encode("nothing"), {
+                utf8Slice() {
+                    throw new Error("Cannot create a string longer than 0x1fffffe8 characters");
+                },
+            });
+            assert.strictEqual(scanner.scan(bytes, { isWhole: true }).runsRules, true);
+        });
         it("should be counted as a test of the pattern with the profile", () => {
             const plan = getKeywordScanPlan({ config: toConfig(createFileRule(["id:"])) });
             assert.ok(plan);

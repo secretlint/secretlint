@@ -268,7 +268,14 @@ export const createKeywordScanner = (
         if (targets.length === 0 || !isWhole) {
             return targets.length > 0;
         }
-        const content = decodeBytes(bytes, contentStart, bytes.length);
+        let content: string;
+        try {
+            content = decodeBytes(bytes, contentStart, bytes.length);
+        } catch {
+            // The content is longer than the longest string of the runtime, so the scan can not decide.
+            // `lintSource()` decides: it does not decode the content for a pattern of other file paths
+            return true;
+        }
         return targets.some((pattern) => test(pattern, content));
     };
     const view = {
