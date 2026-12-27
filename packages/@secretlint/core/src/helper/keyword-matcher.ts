@@ -443,7 +443,7 @@ export const createKeywordMatcher = (
         return depths;
     };
     type Prefilter = { tables: KeywordPrefilter; depths: Int32Array; candidates: Int32Array };
-    // undefined if the keywords can not have a prefilter
+    // undefined if the platform can not have a prefilter
     const getPrefilter = lazy((): { prefilter: Prefilter | undefined } => {
         const tables = createKeywordPrefilter(trieKeywords, guards);
         return {

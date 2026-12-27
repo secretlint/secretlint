@@ -379,7 +379,7 @@ type Options = { enableIDScan?: boolean };
 
 `@secretlint/tester` checks `keywords` and `scope` of your patterns: it fails if the result differs from running the patterns on the whole content.
 
-A keyword can have any character, and the case is ignored only for ASCII letters. If the prefix of a secret is short or common, such as `00` or `SK`, the keyword is in most files and the pattern runs for many lines.
+A keyword can have any character, and the case is ignored only for ASCII letters. A keyword without a guard has 3 or more characters, and a character that is not ASCII counts as its UTF-8 bytes. A shorter one in a pattern is an error, and in `meta.keywords` it makes the rule run on every file. If the prefix of a secret is short or common, such as `00` or `SK`, the keyword is in most files and the pattern runs for many lines.
 For such a keyword, write the characters that follow it in the secret as a guard: `{ keyword, after }`. Secretlint finds the keyword only where the guard is met, while it scans for the keywords.
 
 ```ts
@@ -392,7 +392,7 @@ For such a keyword, write the characters that follow it in the secret as a guard
 }
 ```
 
-- `after` is one set of ASCII characters and one least count, in the syntax of regular expressions: `[...]` and `{n,}`. `n` is from 1 to 255.
+- `after` is one set of ASCII characters and one least count, in the syntax of regular expressions: `[...]` and `{n,}`. `n` is from 1 to 255. The keyword and `n` characters are 3 or more characters together.
 - In the set, write characters and ranges such as `a-z`. `\` is written only before `\` and `]`, and a `-` as a character is the last item.
 - The set is compared as it is written: `[a-f0-9]` does not have `A`. So a guard also keeps a pattern from a common word in another case: `{ keyword: "ASIA", after: "[A-Z0-9]{16,}" }` is not found in `asia-northeast1`.
 - The syntax is strict: a guard has one way to write it. Other forms, such as `{40}`, `{32,40}`, `+`, `\d`, and `[^...]`, are an error, and the error tells the supported form.

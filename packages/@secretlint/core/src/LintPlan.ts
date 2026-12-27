@@ -21,8 +21,15 @@ import type {
 import { secretLintProfiler } from "@secretlint/profiler";
 import debug0 from "debug";
 import { getKeywordMatcher, type KeywordMatcher } from "./helper/keyword-matcher.js";
-import { normalizeKeyword, toAsciiLowerCase } from "./helper/normalize-keyword.js";
-import { type KeywordGuard, keywordGuardKey, parseKeywordObject } from "./helper/keyword-guard.js";
+import { keywordLength, normalizeKeyword, toAsciiLowerCase } from "./helper/normalize-keyword.js";
+import {
+    type KeywordGuard,
+    keywordGuardKey,
+    KeywordWithoutGuard,
+    messageOfShortKeyword,
+    MIN_KEYWORD_LENGTH,
+    parseKeywordObject,
+} from "./helper/keyword-guard.js";
 import { createKeywordScanPlan, type KeywordScanPlan } from "./keyword-scan.js";
 import type { AllowMessage } from "./messages/filter-message-id.js";
 import { creator as rulePattern, type Options as RulePatternOptions } from "./builtin/rules/pattern/index.js";
@@ -215,7 +222,7 @@ const isRule = (ruleDescriptor: SecretLintCoreConfigUnionRule): ruleDescriptor i
 
 /**
  * Normalize keywords.
- * Return undefined if the pre-filter can not be used: no keywords, empty keywords, or an invalid keyword.
+ * Return undefined if the pre-filter can not be used: no keywords, empty keywords, or an invalid or too short keyword.
  */
 const normalizeKeywords = (keywords: unknown): string[] | undefined => {
     if (!Array.isArray(keywords) || keywords.length === 0) {
@@ -224,7 +231,7 @@ const normalizeKeywords = (keywords: unknown): string[] | undefined => {
     const normalized: string[] = [];
     for (const keyword of keywords) {
         const normalizedKeyword = normalizeKeyword(keyword);
-        if (normalizedKeyword === undefined) {
+        if (normalizedKeyword === undefined || keywordLength(normalizedKeyword) < MIN_KEYWORD_LENGTH) {
             return undefined;
         }
         normalized.push(normalizedKeyword);
@@ -234,14 +241,18 @@ const normalizeKeywords = (keywords: unknown): string[] | undefined => {
 /**
  * Normalize `keywords` of a pattern. An item is a string, or a keyword object `{ keyword, after }`.
  * Return undefined if the pre-filter can not be used: no keywords, empty keywords, or an invalid string.
- * It throws if a keyword object is not supported: running the pattern without the guard would hide the mistake
- * as a slow lint, and a guard of a newer secretlint must not be read in another way.
+ * It throws if a string is too short, or if a keyword object is not supported: running the pattern without
+ * the keyword or the guard would hide the mistake as a slow lint, and a guard of a newer secretlint must not be read
+ * in another way.
  */
 const normalizePatternKeywords = (ruleId: string, keywords: unknown): PlanKeyword[] | undefined => {
     if (!Array.isArray(keywords) || keywords.length === 0) {
         return undefined;
     }
     const normalized: (PlanKeyword | undefined)[] = keywords.map((item: unknown) => {
+        if (item instanceof KeywordWithoutGuard) {
+            return { keyword: toAsciiLowerCase(item.keyword), guard: undefined, after: undefined };
+        }
         if (typeof item === "object" && item !== null) {
             try {
                 const guarded = parseKeywordObject(item);
@@ -256,6 +267,12 @@ ${error instanceof Error ? error.message : String(error)}`,
             }
         }
         const keyword = normalizeKeyword(item);
+        const shortMessage = keyword === undefined ? undefined : messageOfShortKeyword(keyword);
+        if (shortMessage !== undefined) {
+            throw new Error(
+                `The rule "${ruleId}" has a pattern with a keyword that is not supported.\n${shortMessage}`,
+            );
+        }
         return keyword === undefined ? undefined : { keyword, guard: undefined, after: undefined };
     });
     if (normalized.includes(undefined)) {

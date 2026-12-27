@@ -12,7 +12,7 @@ import { basename } from "../../path-util.js";
 import { extractKeywords } from "../../../helper/extract-keywords.js";
 import { matchesInLine } from "../../../helper/matches-in-line.js";
 import { normalizeKeyword } from "../../../helper/normalize-keyword.js";
-import { parseKeywordObject } from "../../../helper/keyword-guard.js";
+import { KeywordWithoutGuard, messageOfShortKeyword, parseKeywordObject } from "../../../helper/keyword-guard.js";
 
 /**
  * Return true if the file path matches the globs, in the same way as `micromatch([filePath], globs).length > 0`.
@@ -122,6 +122,9 @@ const keywordsOfEntry = (entry: PatternType): SecretLintRulePatternKeyword[] | u
         throw new Error(`Pattern "${entry.name}" has "keywords" that is not an array.`);
     }
     return keywords.map((keyword: unknown): SecretLintRulePatternKeyword => {
+        if (keyword instanceof KeywordWithoutGuard) {
+            return keyword as unknown as SecretLintRulePatternKeyword;
+        }
         if (typeof keyword === "object" && keyword !== null) {
             // a keyword with a guard: { keyword, after }
             try {
@@ -142,6 +145,10 @@ ${error instanceof Error ? error.message : String(error)}`,
                 `Pattern "${entry.name}" has a keyword that is not supported: ${JSON.stringify(keyword)}
 A keyword is a non-empty string without U+FFFD and lone surrogates, or a keyword with a guard.`,
             );
+        }
+        const shortMessage = messageOfShortKeyword(keyword as string);
+        if (shortMessage !== undefined) {
+            throw new Error(`Pattern "${entry.name}" has a keyword that is not supported.\n${shortMessage}`);
         }
         return keyword as string;
     });

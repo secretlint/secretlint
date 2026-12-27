@@ -1,5 +1,10 @@
 import assert from "node:assert";
-import { formatGuardedKeyword, parseKeywordGuard, parseKeywordObject } from "../../src/helper/keyword-guard.js";
+import {
+    formatGuardedKeyword,
+    messageOfShortKeyword,
+    parseKeywordGuard,
+    parseKeywordObject,
+} from "../../src/helper/keyword-guard.js";
 
 describe("keyword-guard", () => {
     describe("parseKeywordGuard", () => {
@@ -77,6 +82,13 @@ describe("keyword-guard", () => {
                 after: "[0-9a-f]{32,}",
                 guard: { chars: "0123456789abcdef", min: 32 },
             });
+        });
+        it("counts the length of the keyword in UTF-8 bytes", () => {
+            assert.strictEqual(messageOfShortKeyword("鍵"), undefined);
+            assert.strictEqual(messageOfShortKeyword("\u212A"), undefined);
+            assert.match(messageOfShortKeyword("é") as string, /too short/);
+            assert.strictEqual(parseKeywordObject({ keyword: "é", after: "[a-z]{1,}" }).keyword, "é");
+            assert.throws(() => parseKeywordObject({ keyword: "k", after: "[a-z]{1,}" }), /together/);
         });
         it("throws on an object that is not a keyword with a guard", () => {
             assert.throws(() => parseKeywordObject({ keyword: "SK" }), /`after` is required.*the string "SK"/s);

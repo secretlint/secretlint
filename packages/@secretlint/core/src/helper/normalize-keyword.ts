@@ -16,6 +16,13 @@ export const toAsciiLowerCase = (text: string): string => {
     return text.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
 };
 
+const textEncoder = new TextEncoder();
+/**
+ * The number of the UTF-8 bytes of the keyword. A character that is not ASCII is two to four of them,
+ * and it narrows down the files more than one ASCII character does.
+ */
+export const keywordLength = (keyword: string): number => textEncoder.encode(keyword).length;
+
 /**
  * Normalize a keyword for matching.
  * Return `undefined` if the keyword matcher can not match it.

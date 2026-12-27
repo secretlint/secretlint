@@ -5,6 +5,7 @@ import type {
     SecretLintRawSource,
     SecretLintRuleCreator,
     SecretLintRulePattern,
+    SecretLintRulePatternKeyword,
     SecretLintRulePresetCreator,
 } from "@secretlint/types";
 
@@ -175,7 +176,7 @@ describe("lintSource with patterns", () => {
             assert.strictEqual(state.contentReads, 0);
             // without the guard, the "file" scope pattern needs the content
             const unguarded = createSources("id = 100\n");
-            const unguardedRule = createPatternRule([guardedPattern({ scope: "file", keywords: ["00"] })]);
+            const unguardedRule = createPatternRule([guardedPattern({ scope: "file", keywords: ["id "] })]);
             await lintSource({ source: unguarded.bytesSource, options: { config: toConfig(unguardedRule) } });
             assert.ok(unguarded.state.contentReads > 0);
         });
@@ -195,7 +196,7 @@ describe("lintSource with patterns", () => {
             const rule = createPatternRule([
                 tokenPattern({ pattern: /00[a-z]{4}/g, keywords: [{ keyword: "00", after: "[a-z]{4,}" }] }),
                 tokenPattern({ pattern: /00[0-9]{6}/g, keywords: [{ keyword: "00", after: "[0-9]{6,}" }] }),
-                tokenPattern({ pattern: /x00!/g, keywords: ["00"] }),
+                tokenPattern({ pattern: /x00!/g, keywords: ["00!"] }),
             ]);
             const content = "00abcd\n00123456\nx00!\n00ab 0012\n";
             const { messages } = await lintBoth(content, toConfig(rule));
@@ -211,6 +212,15 @@ describe("lintSource with patterns", () => {
             const content = "tok_ab12\n00abcd\n0012\n";
             const { messages } = await lintBoth(content, toConfig(rule));
             assert.deepStrictEqual(toRangeTexts(content, messages), ["tok_ab12", "00abcd"]);
+        });
+        it("should throw on a keyword that is too short, with the rule", async () => {
+            const lint = (keywords: SecretLintRulePatternKeyword[]) => {
+                const rule = createPatternRule([tokenPattern({ keywords })]);
+                return lintBoth("tok_ab12", toConfig(rule));
+            };
+            await assert.rejects(lint(["ab"]), /The rule ".+" has a pattern[^]+"ab" is too short/);
+            await assert.rejects(lint([{ keyword: "a", after: "[a-z]{1,}" }]), /3 or more characters together/);
+            await lint(["abc", { keyword: "a", after: "[a-z]{2,}" }]);
         });
         it("should throw on a keyword object that is not supported, with the rule and the supported form", async () => {
             const cases: [unknown, RegExp][] = [
@@ -354,8 +364,8 @@ describe("lintSource with patterns", () => {
     });
     it("should stop at empty matches", async () => {
         const rule = createPatternRule([
-            tokenPattern({ pattern: /x*/g, keywords: ["x"] }),
-            tokenPattern({ pattern: /(?=𠮷)/gu, keywords: ["k"], scope: "file" }),
+            tokenPattern({ pattern: /x*/g, keywords: ["axx"] }),
+            tokenPattern({ pattern: /(?=𠮷)/gu, keywords: ["axx"], scope: "file" }),
         ]);
         const content = "axxb 𠮷k";
         const { messages } = await lintBoth(content, toConfig(rule));

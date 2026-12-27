@@ -8,13 +8,9 @@
  * Google Code Search (https://swtch.com/~rsc/regexp/regexp4.html) and `regex_syntax::hir::literal` of Rust.
  */
 
-import { normalizeKeyword } from "./normalize-keyword.js";
+import { MIN_KEYWORD_LENGTH } from "./keyword-guard.js";
+import { keywordLength, normalizeKeyword } from "./normalize-keyword.js";
 
-/**
- * A keyword with fewer UTF-8 bytes than this is not used, because it is found in most files and makes the scan report many positions.
- */
-const MIN_KEYWORD_LENGTH = 3;
-const textEncoder = new TextEncoder();
 /**
  * A character that can match another character with the "i" flag, such as "é" and "É"
  */
@@ -48,15 +44,10 @@ type Parser = {
     index: number;
 };
 
-/**
- * The number of the UTF-8 bytes of the keyword: a character that is not ASCII is two to four of them,
- * and it is as rare in most files as two to four ASCII characters
- */
-const lengthOf = (keyword: string): number => textEncoder.encode(keyword).length;
 const scoreOf = (set: KeywordSet): number => {
     let min = Infinity;
     for (const keyword of set) {
-        min = Math.min(min, lengthOf(keyword));
+        min = Math.min(min, keywordLength(keyword));
     }
     return min;
 };
