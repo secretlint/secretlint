@@ -27,6 +27,7 @@ Look at the largest rows first. Removing a row that has 5% of the core time make
 | `other work` | Work that has no stage, such as decoding a content | `node --cpu-prof`. Add a stage if it stays large |
 | `wait: no worker is started` | One core works while the others have no thread | The timeline: what the main thread does before the workers start |
 | `wait: a worker is starting` | The start of a thread is expensive for this run | The number of the workers for a short run |
+| `wait: a worker waits for the search of the files` | The search finds files more slowly than the workers read them | `search files`: the ignore files and the globs |
 | `wait: a worker waits for the main thread` | The main thread is the limit. Making the work of the workers cheaper does not make the run shorter | `run the rules` and `other work` of the main thread in `threads` of the JSON |
 | `wait: the main thread waits for workers`, `wait: a worker has no files left` | The end of the run is not balanced | Large files, and the number of the files that a thread takes at once |
 
@@ -36,11 +37,11 @@ Look at the largest rows first. Removing a row that has 5% of the core time make
 
 ```
 main      SFFFFFFFFLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLO
-worker 1  ............ssLLLLLLLLLLLLLLLLLLLLLLLLL.
-worker 2  ............ssLLLLLLLLLLLLLLLLLLLLLLLL..
+worker 1  ...sLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL.
+worker 2  .....sLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL..
 ```
 
-In this example, only the main thread works while the files are searched (`F`) and at the start of the lint (`L`). The other cores wait (`.`) until the workers are started (`s`).
+In this example, the main thread searches the files (`F`) and then lints (`L`). The workers start (`s`) during the search and lint the files that are already found. Before that, their cores wait (`.`).
 
 ## Check the CPU time
 

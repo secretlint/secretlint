@@ -415,7 +415,7 @@ The first lines have the total time, the time to start before the command runs, 
 - **Rule**: the time of each rule
 - **Pattern**: the time of each pattern of `patterns`, how many times it ran, and how many matches it found.
   A pattern with many `Runs` and no `Matches` may need more specific `keywords`
-- **Keyword with a guard**: how many places of a keyword with a guard were found, and how many met the guard
+- **Keyword with a guard**: how many places of a keyword with a guard were found, and how many met the guard. In a large lint, the first number is an estimate
 - **File**: the files that took the longest time to lint
 
 The text output shows the top 10 of the rules, the patterns, and the files.

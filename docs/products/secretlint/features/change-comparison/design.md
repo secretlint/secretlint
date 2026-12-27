@@ -143,7 +143,7 @@ The Markdown output starts with the heading "Profile and benchmark: base vs head
 1. A heading with the set, the commit, and the number of files.
 2. One line that says what changed: `✅ No change in findings and pattern work` with the ratio of the run time, or `⚠️ Changed:` with the list of what changed (findings, pattern work, files of rules, keyword guards, or a slower run time).
 3. Only when repositories were skipped: how many, and the name and the reason of each.
-4. A summary table of the base, the head, and the change: the run time with the ratio and a mark (`⚠️ slower` or `faster`), the findings, the files, the sum of the pattern runs, the sum of the pattern matches, and the keywords found by a guard.
+4. A summary table of the base, the head, and the change: the run time with the ratio and a mark (`⚠️ slower` or `faster`), the findings, the files, the sum of the pattern runs, the sum of the pattern matches, and the places where the guard of a keyword was met. The places where a keyword with a guard was found are not compared, because the profile estimates them.
 5. Only when they differ: the patterns, the rules, and the keyword guards that differ, and the added and removed findings, at most 50 rows each. A finding of the repositories set is a link to the line of the file at the commit.
 6. One profile section with the base and the head side by side: the time of each phase, the top 10 rules and the top 10 patterns by the time of the head (time, ratio, files or runs and matches of each build), and the slowest files of the head. A ratio is shown only when one of the times is 1 ms or more, and it is marked `⚠️` when the head is 1.3x or more and 5 ms or more slower.
 

@@ -86,8 +86,9 @@ planにないパターンは、キーワードを探す処理に登録されま�
 `@secretlint/core`は、`@secretlint/secretlint-rule-pattern`のオプションを、他の組み込みルールの`patterns`と同じように、lint計画のパターンとして読みます。
 このルールのcreatorは`patterns: []`を持ち、`create()`を持ちません。coreは計画を作るときに、idではなくcreatorのオブジェクトでこのルールを見分け、`options.patterns`の各エントリを`src/builtin/rules/pattern/user-patterns.ts`の`compileUserPatterns()`で変換します。
 
-- `patterns`(または`pattern`)の各RegExp風の文字列は、スコープ`file`の計画のパターンになります。文字列は、これまで`matchPatterns()`が使っていた`@textlint/regexp-string-matcher`の`createRegExp()`でRegExpにするので、同じテキストに一致します。`/source/flags`は`new RegExp(source, flags + "ug")`になり、それ以外の文字列はエスケープします。
+- `patterns`(または`pattern`)の各RegExp風の文字列は、計画のパターンになります。文字列は、これまで`matchPatterns()`が使っていた`@textlint/regexp-string-matcher`の`createRegExp()`でRegExpにするので、同じテキストに一致します。`/source/flags`は`new RegExp(source, flags + "ug")`になり、それ以外の文字列はエスケープします。
 - 計画のパターンのキーワードは、エントリに`keywords`があればそれです。なければ`src/helper/extract-keywords.ts`の`extractKeywords(regex)`の結果で、見つからなければキーワードなしです。`keywords: []`はキーワードなしを意味し、パターンはすべてのファイルで実行します。見つけたキーワードが誤っているときの逃げ道になります。
+- キーワードが`extractKeywords()`の結果で、`src/helper/matches-in-line.ts`の`matchesInLine(regex)`がtrueなら、スコープは`line`です。キーワードのある行だけを確かめればよく、これはワーカースレッドでもできます。`matchesInLine()`は正規表現を読み、どの部分も改行に一致せず、内容全体の`^`と`$`を持たないときだけtrueを返します。知らない構文にはfalseを返します。誤って`line`にすると、一致を見落とすためです。それ以外のスコープは`file`です。利用者が書いたキーワードは、一致する場所とは別の行にあってもよいので、`file`になります。
 - 計画のパターンの`report()`は、全体の`allows`とエントリの`allows`を確認し、これまでのルールと同じく、エントリの名前を入れたメッセージ`PATTERN`を報告します。
 - `filePathGlobs`は、計画のパターンのファイルパスの条件になります。coreはパターンを実行する前にこれを確認し、globが一致しないパターンは、キーワードが見つかっても実行しません。パスはこれまでと同じく`picomatch`で照合します。
 - `filePathGlobs`だけのエントリはパスのパターンになります。パスが一致すると、内容全体を範囲にしてファイル名を報告します。パスのパターンはキーワードを必要とせず、計画はパスのパターンを別に持ちます。そのため、どのキーワードにもどのパスのパターンにも一致しないファイルでは、どのルールも実行しません。ワーカースレッドのキーワード走査はパスを確認しないので、パスのパターンが有効な間は、キーワード走査の計画の`requiresKeyword`をfalseにし、ワーカーはすべてのファイルをメインスレッドに渡します。

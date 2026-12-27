@@ -22,7 +22,8 @@ Requirementsと同じく、globと無視ルールだけを扱います。
 
 ## 実装方針
 
-`secretlint`パッケージの`searchFiles()`が、`skipDirectoryNames: [".git", "node_modules"]`、`skipFileNames`（設定ファイルと`.secretlintignore`の名前）、無視ファイルの名前、`ignoreRules`として`--secretlintignore`で渡したファイルのルール、`ignoreCase: true`を渡して`@secretlint/walker`の`walk()`を呼びます。
+`secretlint`パッケージの`searchFiles()`と`searchFilesIterable()`が、`skipDirectoryNames: [".git", "node_modules"]`、`skipFileNames`（設定ファイルと`.secretlintignore`の名前）、無視ファイルの名前、`ignoreRules`として`--secretlintignore`で渡したファイルのルール、`ignoreCase: true`を渡して`@secretlint/walker`を呼びます。
+コマンドは`searchFilesIterable()`を使います。探索が見つけたファイルから順に返すので、探索が終わる前にlintを始められます（[秘密情報の検査](../secret-scanning/requirements.ja.md#すべてのファイルが見つかる前に始める)を参照）。`searchFiles()`は、それを1つの一覧に集めます。
 `skipDirectoryNames`と`skipFileNames`は、`Set`を1回引いて名前で判定します。walkはその名前のディレクトリに入らず、その名前のファイルを選びません。パターンのグループや直接渡したパスは、cwdからのパス（`..`を除く）にその名前のディレクトリがあるか、ファイルがその名前なら落とします。これらは`ignoreRules`とは別のオプションです。`ignoreRules`のルールは`.gitignore`の意味のまま、cwdから照合します。
 
 ### 引数はパスかglobである
@@ -220,7 +221,7 @@ sequenceDiagram
 
 ## API・インターフェース
 
-- `@secretlint/walker`の`walk({ cwd, patterns, ignoreFileNames, ignoreRules, ignoreCase, ... })`と`walkSync()`。`ignoreFileNames`はwalkerが各ディレクトリで探す無視ファイルの名前で、`ignoreRules`は`cwd`から照合するルールの組です。語彙は、無視ファイルと、その1行であるルールの二つです。ライブラリとしての`ignoreCase`の既定はfalseで、大文字小文字を区別するファイルシステムでのGitと同じです。コマンドは常にtrueを渡します。
+- `@secretlint/walker`の`walk({ cwd, patterns, ignoreFileNames, ignoreRules, ignoreCase, ... })`と`walkSync()`は、すべてのファイルを返します。`walkIterateSync()`は同じオプションを持つジェネレーターで、同じファイルを同じ順序で、見つけるたびに返します。`ignoreFileNames`はwalkerが各ディレクトリで探す無視ファイルの名前で、`ignoreRules`は`cwd`から照合するルールの組です。語彙は、無視ファイルと、その1行であるルールの二つです。ライブラリとしての`ignoreCase`の既定はfalseで、大文字小文字を区別するファイルシステムでのGitと同じです。コマンドは常にtrueを渡します。
 - `walk()`の`dot`は、ライブラリとしての既定がfalseで、Node.jsの`path.matchesGlob()`と同じです。コマンドは常にtrueを渡します。
 - `compileGlobPattern(pattern, { dot })`は、`/`区切りの相対パスを調べる関数を返し、上限を超えるパターンには`GlobPatternError`を投げます。`compileGlobStepper(pattern, { dot })`は、同じパターンを`start`、`advance(state, text)`、`isMatch(state)`、`test(path)`を持つステッパーとして返し、パスを部分ごとに読めるようにします。部分ごとに読めないパターンでは、`advance`が`STEP_UNSUPPORTED`を返します。これらは`@secretlint/walker`の内部のAPIで、`GlobPatternError`はexportします。エラーは`code`（[globの照合にかかる時間](#globの照合にかかる時間)を参照）と`pattern`を持ちます。
 - `compileGitignore(contents, { ignoreCase })`は照合を返します。パスには`test(path)`、ディレクトリのエントリには`forDirectory(dir)`、`forSubdirectory(rules, name)`、`testEntry(rules, name, isDirectory)`を使います。`@secretlint/walker`の内部のAPIです。

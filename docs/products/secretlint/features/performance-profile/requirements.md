@@ -161,6 +161,7 @@ With `--output`, the lint results are written to the file as without `--profile`
 | Files | A linted file | Time of the lint of the file, without reading it | 10 with the longest time | 10 with the longest time |
 
 A phase can run in another phase, and the summary shows it with the indent of the name (text) or with `depth` (JSON). The time of a phase includes the phases in it.
+The search for files goes on while the lint runs, so these two phases overlap. The core time has this time of the main thread only as the search.
 
 ##### Startup and memory
 
@@ -188,6 +189,7 @@ Every moment of every core is in one stage, so the stages add up to the core tim
 | Other work | `other` | Work | The time of a thread that no other stage has, such as decoding a content and passing files between threads |
 | No worker is started | `wait:not-started` | Wait | A core has no thread, because no worker thread is created yet or none is created in the run |
 | A worker is starting | `wait:starting` | Wait | A worker thread is created and does not read files yet |
+| A worker waits for the search of the files | `wait:files` | Wait | A worker thread has no files, because the main thread has not found the next ones yet |
 | A worker waits for the main thread | `wait:main-thread` | Wait | The main thread has too many files that it has not linted |
 | The main thread waits for workers | `wait:workers` | Wait | The main thread has no files, and a worker still has |
 | A worker has no files left | `wait:ended` | Wait | A worker thread ended before the run |
@@ -208,6 +210,7 @@ A line below them explains the characters.
 
 A keyword with a guard is shown as the keyword and its guard, such as `00 [0-9A-Za-z_-]{40,}`. The keyword is in lower case, and the set is written in the order of the characters.
 The patterns of the keyword run only for the places where the guard was met. A guard whose two numbers are close drops few places, so a rule author sees a guard that is too loose here.
+In a large lint, the number of the places where the keyword was found is an estimate from a part of the files, because Secretlint skips most of the places whose guard is not met without looking at each of them. The number of the places where the guard was met is always exact.
 The section is not shown when no keyword with a guard was found.
 
 ##### Shared cost
