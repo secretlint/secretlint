@@ -295,10 +295,11 @@ const openSharedFileList = (shared: SharedFileList): { pathOf(fileIndex: number)
 export type ThreadStage = "open" | "read" | "scan" | "wait" | "wait-file" | "other";
 export type ThreadStageTimes = Record<ThreadStage, { count: number; duration: number; maxDuration: number }>;
 /**
- * The clock of a thread. The thread is always in one stage, so the times of the stages add up to the time of the thread.
+ * The timer of a thread. It measures the elapsed time (wall clock time) of the stages.
+ * The thread is always in one stage, so the times of the stages add up to the time of the thread.
  * It is created only for the profile
  */
-export type ThreadStageClock = {
+export type ThreadStageTimer = {
     /**
      * End the current stage, and start this stage
      */
@@ -312,7 +313,7 @@ export type ThreadStageClock = {
      */
     totals(): { stages: ThreadStageTimes; bytes: number };
 };
-export const createThreadStageClock = (now: () => number = () => performance.now()): ThreadStageClock => {
+export const createThreadStageTimer = (now: () => number = () => performance.now()): ThreadStageTimer => {
     const stages: ThreadStageTimes = {
         open: { count: 0, duration: 0, maxDuration: 0 },
         read: { count: 0, duration: 0, maxDuration: 0 },
@@ -385,14 +386,14 @@ const fillBuffer = (fd: number, buffer: Buffer, length: number, position: number
 export const createClaimedFileReader = ({
     plan,
     getScanner,
-    clock,
+    timer,
 }: {
     plan: KeywordScanPlan;
     getScanner: () => KeywordScanner;
     /**
-     * The clock of the thread, for the profile. The thread is in the stage "other" when the file is read
+     * The timer of the thread, for the profile. The thread is in the stage "other" when the file is read
      */
-    clock?: ThreadStageClock | undefined;
+    timer?: ThreadStageTimer | undefined;
 }): ((filePath: string) => ClaimedFile) => {
     // The memory of the parts. It is created for the first large file
     let part: Buffer | undefined;
@@ -407,7 +408,7 @@ export const createClaimedFileReader = ({
         let offset = 0;
         let length = fillBuffer(fd, part, 0, 0);
         if (detectContentType(filePath, part.subarray(0, length)) === "binary") {
-            clock?.addBytes(length);
+            timer?.addBytes(length);
             return "binary";
         }
         if (!plan.requiresKeyword || !getScanner().scansInParts) {
@@ -421,14 +422,14 @@ export const createClaimedFileReader = ({
                 // A line is longer than a part
                 return "whole";
             }
-            clock?.enter("scan");
+            timer?.enter("scan");
             const { runsRules } = getScanner().scan(part.subarray(0, end), { offset });
-            clock?.enter("read");
+            timer?.enter("read");
             if (runsRules) {
                 return "whole";
             }
             if (isLast) {
-                clock?.addBytes(offset + length);
+                timer?.addBytes(offset + length);
                 return "no-messages";
             }
             const restLength = length - end;
@@ -443,7 +444,7 @@ export const createClaimedFileReader = ({
         const fd = fs.openSync(filePath, "r");
         try {
             const size = fs.fstatSync(fd).size;
-            clock?.enter("read");
+            timer?.enter("read");
             let buffer = sharedBuffer;
             if (size > FILE_PART_SIZE) {
                 const result = scanInParts(fd, filePath);
@@ -473,21 +474,21 @@ export const createClaimedFileReader = ({
                 sharedBuffer = buffer;
             }
             const content = buffer.subarray(0, length);
-            clock?.addBytes(length);
+            timer?.addBytes(length);
             return detectContentType(filePath, content) === "binary" ? "binary" : content;
         } finally {
             fs.closeSync(fd);
         }
     };
-    if (clock === undefined) {
+    if (timer === undefined) {
         return readFile;
     }
     return (filePath) => {
-        clock.enter("open");
+        timer.enter("open");
         try {
             return readFile(filePath);
         } finally {
-            clock.enter("other");
+            timer.enter("other");
         }
     };
 };
@@ -542,7 +543,7 @@ export type WorkerMessage =
           /**
            * The time of each stage and the bytes of the files. undefined without the profile
            */
-          clock: ReturnType<ThreadStageClock["totals"]> | undefined;
+          timer: ReturnType<ThreadStageTimer["totals"]> | undefined;
       };
 export type WorkerData = {
     plan: KeywordScanPlan;
@@ -566,24 +567,24 @@ export const scanFilesInWorker = (
     post: (message: WorkerMessage, transfer: ArrayBuffer[]) => void,
 ): void => {
     const startTime = performance.now();
-    const clock = profile ? createThreadStageClock() : undefined;
+    const timer = profile ? createThreadStageTimer() : undefined;
     const scanner = createKeywordScanner(plan, { profile });
     const { pathOf, states } = openSharedFileList(fileList);
     const state = openSharedScanState(header);
-    const readFile = createClaimedFileReader({ plan, getScanner: () => scanner, clock });
+    const readFile = createClaimedFileReader({ plan, getScanner: () => scanner, timer });
     const waitForMainThread = () => {
-        clock?.enter("wait");
+        timer?.enter("wait");
         state.waitForPendingBytes(pendingBytesLimit);
-        clock?.enter("other");
+        timer?.enter("other");
     };
     let scannedCount = 0;
     state.addReadyWorker();
     while (true) {
         waitForMainThread();
         const start = state.claim();
-        clock?.enter("wait-file");
+        timer?.enter("wait-file");
         const fileCount = state.waitForFile(start);
-        clock?.enter("other");
+        timer?.enter("other");
         if (start >= fileCount) {
             post(
                 {
@@ -593,7 +594,7 @@ export const scanFilesInWorker = (
                     lineTests: scanner.lineTests(),
                     guardCounts: scanner.takeGuardCounts(),
                     startedAt: performance.timeOrigin + startTime,
-                    clock: clock?.totals(),
+                    timer: timer?.totals(),
                 },
                 [],
             );
@@ -637,9 +638,9 @@ export const scanFilesInWorker = (
                 continue;
             }
             const byteLength = content.length;
-            clock?.enter("scan");
+            timer?.enter("scan");
             const scan = scanner.scan(content);
-            clock?.enter("other");
+            timer?.enter("other");
             if (!scan.runsRules && plan.requiresKeyword) {
                 // No rule runs for the file
                 states[fileIndex] = FileScanState.NoMessages;

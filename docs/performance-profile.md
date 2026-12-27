@@ -45,7 +45,7 @@ In this example, the main thread searches the files (`F`) and then lints (`L`). 
 
 ## Check the CPU time
 
-The stages are measured with a clock. The CPU time in the third line is measured by the operating system.
+The time of a stage is the elapsed time (wall clock time), which includes waiting for the disk. The CPU time in the third line is measured by the operating system.
 If the CPU time is much smaller than the sum of the work, the threads wait for the disk or for other processes, and the profile is not of the code. Run it again on a machine that does nothing else.
 
 Also compare the time of a run with and without `--profile`. The profile may make a run a few percent slower. If the difference is larger, a measured stage does more work with the profile than without it, so do not trust the time of that stage.

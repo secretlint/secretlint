@@ -133,7 +133,7 @@ describe("parallel keyword scan", () => {
             lineTests: [],
             guardCounts: [],
             startedAt: (messages.at(-1) as { startedAt: number }).startedAt,
-            clock: undefined,
+            timer: undefined,
         });
     });
     it("should return the time of the stages and the bytes of the files with the profile", async () => {
@@ -144,8 +144,8 @@ describe("parallel keyword scan", () => {
         const missingFilePath = path.join(files.dir, "not-found.txt");
         const filePathList = [...files.filePathList, missingFilePath, largeFilePath];
         const done = scan({ requiresKeyword: true, filePathList, profile: true }, plan).messages.at(-1);
-        assert.ok(done?.type === "done" && done.clock);
-        const { stages, bytes } = done.clock;
+        assert.ok(done?.type === "done" && done.timer);
+        const { stages, bytes } = done.timer;
         assert.strictEqual(
             bytes,
             [...files.filePathList, largeFilePath].reduce((total, filePath) => total + fs.statSync(filePath).size, 0),
