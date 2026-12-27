@@ -163,7 +163,7 @@ const openSharedFilePaths = (shared: SharedFilePaths): { count: number; pathOf(f
  * - "other": everything else
  */
 export type ThreadStage = "open" | "read" | "scan" | "wait" | "other";
-export type ThreadStageTimes = Record<ThreadStage, { count: number; duration: number }>;
+export type ThreadStageTimes = Record<ThreadStage, { count: number; duration: number; maxDuration: number }>;
 /**
  * The clock of a thread. The thread is always in one stage, so the times of the stages add up to the time of the thread.
  * It is created only for the profile
@@ -184,18 +184,22 @@ export type ThreadStageClock = {
 };
 export const createThreadStageClock = (now: () => number = () => performance.now()): ThreadStageClock => {
     const stages: ThreadStageTimes = {
-        open: { count: 0, duration: 0 },
-        read: { count: 0, duration: 0 },
-        scan: { count: 0, duration: 0 },
-        wait: { count: 0, duration: 0 },
-        other: { count: 0, duration: 0 },
+        open: { count: 0, duration: 0, maxDuration: 0 },
+        read: { count: 0, duration: 0, maxDuration: 0 },
+        scan: { count: 0, duration: 0, maxDuration: 0 },
+        wait: { count: 0, duration: 0, maxDuration: 0 },
+        other: { count: 0, duration: 0, maxDuration: 0 },
     };
     let bytes = 0;
     let current = stages.other;
     let enteredAt = now();
     const endCurrent = () => {
         const time = now();
-        current.duration += time - enteredAt;
+        const duration = time - enteredAt;
+        current.duration += duration;
+        if (duration > current.maxDuration) {
+            current.maxDuration = duration;
+        }
         enteredAt = time;
     };
     return {

@@ -211,6 +211,7 @@ const createFileLinter = ({ config, options }: { config: SecretLintCoreConfig; o
             const readStartTime = secretLintProfiler.isEnabled ? secretLintProfiler.now() : 0;
             const source = await createRawSource(filePath);
             if (secretLintProfiler.isEnabled) {
+                secretLintProfiler.count("@node>bytes", undefined, source.contentBytes?.length ?? 0);
                 secretLintProfiler.record("@node>read-file", undefined, readStartTime);
             }
             const result = await lintSource({ source, options: lintOptions });
@@ -225,6 +226,7 @@ const createFileLinter = ({ config, options }: { config: SecretLintCoreConfig; o
             return { result: createReadErrorResult(filePath, error), content: undefined };
         }
         if (secretLintProfiler.isEnabled) {
+            secretLintProfiler.count("@node>bytes", undefined, source.contentBytes?.length ?? 0);
             secretLintProfiler.record("@node>read-file", undefined, readStartTime);
         }
         const result = await lintSource({ source, options: lintOptions });
@@ -550,10 +552,10 @@ const lintFiles = async ({
             }
         }
         const mainDuration = performance.now() - mainStartTime;
-        while (workers.isRunning()) {
+        for (let waitCount = 1; workers.isRunning(); waitCount++) {
             const waitStartTime = secretLintProfiler.now();
             await workers.waitForMessage();
-            secretLintProfiler.record("@node>wait-workers", undefined, waitStartTime);
+            secretLintProfiler.record("@node>wait-workers", String(waitCount), waitStartTime);
             await lintHandedFiles();
         }
         await lintHandedFiles();

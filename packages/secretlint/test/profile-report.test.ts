@@ -25,6 +25,7 @@ const stats: SecretLintProfilerStat[] = [
     stat("@core>pattern", "@secretlint/secretlint-rule-b#1 /b #1 x/gu", 1, 8),
     stat("@core>rule-handler", "@secretlint/secretlint-rule-a", 1, 0.6),
     stat("@core>rule-handler", "@secretlint/secretlint-rule-b", 1, 8.1),
+    stat("@core>rules", undefined, 2, 8.7),
     stat("@core>lint", "/cwd/a.txt", 1, 40),
     stat("@core>lint", "/cwd/b.txt", 1, 2.004),
     stat("@node>format", undefined, 1, 3),
@@ -282,7 +283,11 @@ Time(ms)  File
                 stat("secretlint>search-files", undefined, 1, 20, 10),
                 stat("@node>open-file", undefined, 5, 5),
                 stat("@core>keyword-scan", undefined, 5, 25),
-                stat("@node>wait-workers", undefined, 2, 10, 80),
+                stat("@node>wait-workers", "1", 1, 5, 70),
+                stat("@node>wait-workers", "2", 1, 5, 85),
+                // async rules overlap: only the time of all rules is used
+                stat("@core>rule-handler", "rule-a", 1, 200),
+                stat("@core>rules", undefined, 1, 15),
                 stat("@node>bytes", undefined, 2_000_000, 0),
                 stat("@node>thread-start", "worker 1", 1, 10, 40),
                 stat("@node>keyword-scan-thread", "worker 1", 9, 35, 50),
@@ -302,8 +307,9 @@ Time(ms)  File
             "open-file": 10,
             "keyword-scan": 45,
             format: 5,
-            // 25 of the main thread and 7 of the worker
-            other: 32,
+            rules: 15,
+            // 10 of the main thread and 7 of the worker
+            other: 17,
             // 100 of the core without a thread, and 40 of the worker
             "wait:not-started": 140,
             "wait:starting": 10,
@@ -322,7 +328,7 @@ Time(ms)  File
             output.includes(
                 [
                     "Timeline (1 character = 1.67ms)",
-                    "main      SSSSSSFFFFFFFFFFFFLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLwwwwwwOOO...",
+                    "main      SSSSSSFFFFFFFFFFFFLLLLLLLLLLLLLLLLLLLLLLLLwwwLLLLLLwwwOOO...",
                     "worker 1  ........................ssssssLLLLLLLLLLLLLLLLLLLLL.........",
                 ].join("\n"),
             ),

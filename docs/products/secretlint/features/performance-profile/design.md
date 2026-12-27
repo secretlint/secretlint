@@ -76,7 +76,7 @@ When a change adds a measured point to code that runs for each file or each patt
 | `@node>thread-start` | thread name | engine | From creating a worker thread until it starts to read files |
 | `@node>thread-stage` | `{thread name}>{stage}` | engine | The time of a stage in a worker thread. The stages are `open-file`, `read-file`, `keyword-scan`, `line-check`, and `wait`, the wait for the main thread |
 | `@node>open-file` | | engine | Open a file and get its size, in the main thread |
-| `@node>wait-workers` | | engine | The main thread waits until a worker hands files or ends |
+| `@node>wait-workers` | number of the wait | engine | The main thread waits until a worker hands files or ends. Each wait has its own total, so that the timeline shows the lint between them |
 | `@node>keyword-scan-thread` | thread name | engine | The time of a thread and the files that it read, when worker threads were used. A worker measures them and the engine adds them with `addTotal()` |
 | `@node>read-file` | | engine | Read a file and decide if it is text, in the main thread. For the `mask-result` formatter it includes opening the file |
 | `@node>format` | | engine | Format the results |
@@ -89,6 +89,7 @@ When a change adds a measured point to code that runs for each file or each patt
 | `@core>pattern-line-test` | pattern id | core | Test a line with a pattern. When worker threads were used, it includes the tests of the workers: a worker measures them and the engine adds them with `addTotal()`. They are not in `@core>line-check`, which is the time of the main thread |
 | `@core>pattern` | pattern id | core | Run a pattern and report the matches |
 | `@core>pattern-match` | pattern id | core | The number of matches. It has no time |
+| `@core>rules` | | core | Run all rules for a content, from the start of the first to the end of the last. The core time uses it, because async rules can overlap and the sum of `@core>rule-handler` can be longer |
 | `@core>rule-handler` | rule id | core | Run a rule for a content: its patterns, or its handler |
 
 The id of a pattern is `{rule id}#{index of the pattern in the rule} {regular expression}`. A pattern has no name, so the regular expression identifies it for a reader.

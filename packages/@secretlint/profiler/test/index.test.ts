@@ -91,9 +91,14 @@ describe("profile", () => {
     it("should add a total that was measured somewhere else, with the time of the first start", () => {
         const profiler = new SecretLintProfiler({ now: createClock([]).now, enabled: true });
         profiler.addTotal("@node>thread-start", "worker 1", { count: 1, duration: 30, startTime: 200 });
-        profiler.addTotal("@node>thread-start", "worker 1", { count: 1, duration: 10, startTime: 300 });
+        profiler.addTotal("@node>thread-start", "worker 1", {
+            count: 2,
+            duration: 40,
+            maxDuration: 35,
+            startTime: 300,
+        });
         assert.deepStrictEqual(profiler.getStats(), [
-            { type: "@node>thread-start", id: "worker 1", count: 2, duration: 40, maxDuration: 30, startTime: 200 },
+            { type: "@node>thread-start", id: "worker 1", count: 3, duration: 70, maxDuration: 35, startTime: 200 },
         ]);
     });
     it("should be disabled by default", () => {

@@ -277,7 +277,7 @@ const MAIN_THREAD_STAGES: readonly (readonly [SecretLintProfileReportStageName, 
     ["read-file", "@node>read-file"],
     ["keyword-scan", "@core>keyword-scan"],
     ["line-check", "@core>line-check"],
-    ["rules", "@core>rule-handler"],
+    ["rules", "@core>rules"],
     ["format", "@node>format"],
     ["wait:workers", "@node>wait-workers"],
 ];
@@ -328,11 +328,11 @@ const createThreads = (stats: readonly SecretLintProfilerStat[], startup: number
         type: SecretLintProfilerStatType,
         id?: string,
     ): SecretLintProfileReportThread["timeline"] => {
-        const stat = stats.find((stat) => stat.type === type && (id === undefined || stat.id === id));
-        if (stat?.startTime === undefined) {
-            return [];
-        }
-        return [{ span, start: stat.startTime, end: stat.startTime + stat.duration }];
+        return stats
+            .filter((stat) => stat.type === type && (id === undefined || stat.id === id))
+            .flatMap(({ startTime, duration }) => {
+                return startTime === undefined ? [] : [{ span, start: startTime, end: startTime + duration }];
+            });
     };
     const elapsed = startup + durationOf("secretlint>cli");
     const createThread = (
@@ -351,9 +351,18 @@ const createThreads = (stats: readonly SecretLintProfilerStat[], startup: number
     };
     // The lint is the time of "@node>execute" that is not a wait or the format
     const [execute] = spanOf("lint", "@node>execute");
-    const [wait] = spanOf("wait:workers", "@node>wait-workers");
-    const [format] = spanOf("format", "@node>format");
-    const lintEnd = wait?.start ?? format?.start ?? execute?.end;
+    const executeSpans: SecretLintProfileReportThread["timeline"] = [];
+    let lintStart = execute?.start ?? 0;
+    for (const span of [...spanOf("wait:workers", "@node>wait-workers"), ...spanOf("format", "@node>format")]) {
+        if (span.start > lintStart) {
+            executeSpans.push({ span: "lint", start: lintStart, end: span.start });
+        }
+        executeSpans.push(span);
+        lintStart = span.end;
+    }
+    if (execute && execute.end > lintStart) {
+        executeSpans.push({ span: "lint", start: lintStart, end: execute.end });
+    }
     const main = createThread(
         "main",
         [
@@ -364,10 +373,8 @@ const createThreads = (stats: readonly SecretLintProfilerStat[], startup: number
             { span: "startup" as const, start: 0, end: startup },
             ...spanOf("load-config", "@node>load-config"),
             ...spanOf("search-files", "secretlint>search-files"),
-            ...(execute && lintEnd !== undefined ? [{ ...execute, end: lintEnd }] : []),
-            ...(wait ? [wait] : []),
-            ...(format ? [format] : []),
-        ].sort((a, b) => a.start - b.start),
+            ...executeSpans,
+        ],
     );
     const workers = stats
         .filter((stat) => stat.type === "@node>thread-start")
