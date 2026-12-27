@@ -23,12 +23,13 @@ def figure(rows,size,title,sub,note,**adjust):
     f.text(.012,.14/h,note,fontsize=10,color="#666666")
     return f,ax
 VM="Linux VM, 4 vCPU, Xeon 2.1 GHz. secretlint ba2f51c (v15.4.0 + #1916), "
-f,ax=figure((2,5),(19,8),"secretlint in Blood: command line","Same rules, same algorithm, same output, no SIMD. Canary preset (137 rules, 272 keywords). Shorter is better. Each panel has its own scale.",
-    VM+"Node.js 22.24, Bun 1.5.0, Blood 0.0.23. Files in the page cache. Time is the median. Peak memory is the maximum resident set size.",left=.05,right=.985,top=.74,bottom=.075,wspace=.45,hspace=.62)
-for a,(k,t,n) in zip(ax[0],SETS): panel(a,"Time: "+t,[(b,P[k+"|canary"][b]["ms"]) for b in B],ms,n+", 4 CPUs")
-panel(ax[0][4],"Time: linux, 1 CPU",[(b,P["linux@1|canary"][b]["ms"]) for b in B],ms,"94,633 files, 1 CPU")
-for a,(k,t,n) in zip(ax[1],SETS): panel(a,"Peak memory: "+t,[(b,P[k+"|canary"][b]["mb"]) for b in B],MB,n+", 4 CPUs")
-panel(ax[1][4],"Size of the binary",[("Bun AOT",85064592/1e6),("Blood",int(sys.argv[2])/1e6)],MB,"Linux x64, not compressed")
+f,ax=figure((5,2),(11,13.2),"secretlint in Blood: command line","Same rules, same algorithm, same output, no SIMD. Canary preset (137 rules, 272 keywords).\nShorter is better. Each panel has its own scale.",
+    "Size of the binary (Linux x64): Bun AOT %s, Blood %s. Time is the median. Memory is the maximum resident set size.\n"%(MB(85064592/1e6),MB(int(sys.argv[2])/1e6))
+    +VM+"Node.js 22.24, Bun 1.5.0, Blood 0.0.23.\nFiles in the page cache.",left=.085,right=.98,top=.868,bottom=.075,wspace=.25,hspace=.72)
+for a,(k,t,n) in zip(ax,SETS+[("linux@1","linux, 1 CPU","94,633 files")]):
+    note=n if "@" in k else n+", 4 CPUs"
+    panel(a[0],t+": time",[(b,P[k+"|canary"][b]["ms"]) for b in B],ms,note)
+    panel(a[1],t+": peak memory",[(b,P[k+"|canary"][b]["mb"]) for b in B],MB,note)
 f.savefig(D+"/cli.png",dpi=130,facecolor="white")
 w=lambda x:[("JavaScript",x["js"]),("Blood (WASM)",x["blood"])]
 f,ax=figure((1,4),(17,4),"secretlint in Blood: browser","Same rules, same algorithm, same output, no SIMD. Canary preset (137 rules, 272 keywords). Shorter is better. Each panel has its own scale.",
