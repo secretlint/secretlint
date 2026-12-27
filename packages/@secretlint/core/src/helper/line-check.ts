@@ -23,10 +23,10 @@ const LINE_FEED = 0x0a;
 const textDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
 /**
  * Decode a part of UTF-8 bytes.
- * The part is a line: it starts after a line feed and ends with a line feed,
+ * The part is some lines: it starts after a line feed and ends with a line feed or at the end of the content,
  * so the result is the same as the part of the decoded whole content.
  */
-const decodeBytes = (bytes: Uint8Array, start: number, end: number): string => {
+export const decodeBytes = (bytes: Uint8Array, start: number, end: number): string => {
     // Buffer of Node.js decodes a part of it without creating a view
     const utf8Slice = (bytes as { utf8Slice?: (start: number, end: number) => string }).utf8Slice;
     if (typeof utf8Slice === "function") {

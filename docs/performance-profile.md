@@ -22,7 +22,7 @@ Look at the largest rows first: the longest bars (`█` is work, `░` is a wait
 | --- | --- | --- |
 | `scan for keywords` | Each byte is expensive, or there are many bytes | `ns/byte`: compare it with another directory and with fewer rules |
 | `open files`, `read files` | Many small files, or files that are not in the file cache of the system | Run it again: the second run reads from the cache |
-| `check the lines with a keyword` | Keywords are found in many lines that have no secret | The Pattern table: many line tests and few matches |
+| `check the lines with a keyword` | Keywords are found in many lines that have no secret, or a pattern without keywords or with `\s` is tested on the whole content of many files | The Pattern table: many line tests and few matches |
 | `run the rules` | Rules run for many files. They run only on the main thread | The Rule and Pattern tables |
 | `other work` | Work that has no stage, such as decoding a content | `node --cpu-prof`. Add a stage if it stays large |
 | `wait: no worker is started` | One core works while the others have no thread | The timeline: what the main thread does before the workers start |

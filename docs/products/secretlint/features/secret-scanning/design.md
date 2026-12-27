@@ -350,19 +350,30 @@ The scan can be made parallel in several ways, and the choice follows from two c
 
 So the scan runs on worker threads, and the design keeps the start-up of a worker small and constant.
 A worker that runs `lintSource()` has to load the configuration and every rule, and custom rules can be of any size. Its start-up grows with the rules and it is not constant.
-The keyword scan needs no rule: it needs only the keywords, which are strings. The check of the lines that have a keyword needs only the regular expressions of the patterns, which a worker can create from their source and flags. So a worker loads only the keyword matcher and the line check of the core, and it gets the keywords and the regular expressions as data. This code does not grow when rules are added.
+The keyword scan needs no rule: it needs only the keywords, which are strings. Testing the patterns needs only their regular expressions, which a worker can create from their source and flags. So a worker loads only the keyword matcher and the code of the core that tests the patterns, and it gets the keywords and the regular expressions as data. This code does not grow when rules are added.
 The rules stay on the main thread, are loaded once, and run for one file at a time as before.
 
 ##### The scan as a step of its own
 
 The core has an entry `@secretlint/core/keyword-scan` for the first step of the lint alone.
 It imports only the keyword matcher: no rule, no configuration, and no Node.js module.
-`getKeywordScanPlan({ config })` of the core returns what to scan for as plain data: the keywords, `requiresKeyword`, `ruleCheck`, and an id of all of these.
+`getKeywordScanPlan({ config })` of the core returns what to scan for as plain data: the keywords, `requiresKeyword`, `alwaysRunsRules`, `ruleCheck`, and an id of the keywords and `ruleCheck`.
 `requiresKeyword` is true when no rule or pattern runs without keywords. Then a source without a keyword has no messages.
-`ruleCheck` is what tells if a rule runs for a source that has a keyword. It has the "line" scope patterns as the source and the flags of their regular expressions with the indexes of their keywords, and the indexes of the keywords that select a rule for the whole content: the keywords of a rule without patterns and of a "file" scope pattern.
+`alwaysRunsRules` is true when a rule may run whatever the scan finds: a rule without patterns and keywords, or a pattern that reports a file by its path. When it is false, a source whose scan has `runsRules: false` has no messages, also if a pattern without keywords is enabled.
+`ruleCheck` is what tells if a rule runs for a source. The scan decides it for each kind of pattern and rule:
+
+| What is enabled | What `ruleCheck` has | When a rule runs |
+| --- | --- | --- |
+| A "line" scope pattern | The regular expression and the keywords | It matches a line that has its keyword |
+| A "file" scope pattern, such as `/password\s*=/`, whose match can go over a line | The regular expression and the keywords | The content has its keyword, and it matches the content |
+| A pattern without keywords, such as `/[0-9]{41}/` | The regular expression | It matches the content |
+| A rule without patterns that has keywords | The keywords | The content has its keyword |
+
+A regular expression is its source and its flags, and the keywords are their indexes. The table is the same for a pattern of a built-in rule and for a pattern that a user writes.
 `createKeywordScanner(plan).scan(bytes)` returns the id of the plan, which keywords are in the bytes, `lineMatched`, and `runsRules`.
 The scanner decodes each line that has a keyword of a pattern and tests it with the regular expression of the pattern, and `lineMatched` is true if one matches. It is the same check as the one in `lintSource()`: both call one function of the core.
-`runsRules` is true if `lineMatched` is true or a keyword for the whole content is found.
+The scanner decodes the whole content only if a pattern has to be tested on it, and it stops at the first pattern that matches. A match only tells that a rule runs: the main thread runs the patterns again to create the messages. Few files match, so running a pattern twice on them costs little.
+`runsRules` is true if a row of the table is true.
 `lintSource()` accepts this result as `keywordScanResult`, and uses it in place of its own scan of the bytes and its own check of the lines if the id is the id of its own plan for the content type of the source.
 The result does not have the positions of the keywords. A position has a number of the matcher, and a matcher can add numbers while it scans, so the numbers can differ between the matchers of two threads. So the scanner always checks the lines by itself, with the matcher that found the positions, and the result has only what means the same on every thread.
 
@@ -370,6 +381,10 @@ The scanner can also scan a source in parts, so that the caller does not need th
 Each part ends after a line feed, and the caller passes where the part starts in the source as `offset`, because only the part at the offset 0 can start with a byte order mark.
 A keyword, its guard, and the line that a pattern is tested on are then always inside one part, so no rule runs for the source if `runsRules` is false for every part.
 This is not true if a keyword or the characters of a guard include a line feed. The scanner tells it with `scansInParts: false`, and the caller scans the whole source.
+
+A match of a pattern that runs on the whole content can go over the end of a part, and `^` and `$` mean something else in a part. So the scanner tests such a pattern only if the caller tells with `isWhole: true` that the bytes are the whole source.
+Without it, `runsRules` is true if the part has a keyword of such a pattern. The caller then reads the whole source and scans it with `isWhole: true`. The default is the one that never misses a match.
+With a pattern without keywords, every part would give this answer, so `scansInParts` is false.
 
 The core does not start workers by itself. A worker needs the URL of a script file, and sharing memory between threads in a browser needs cross-origin isolation, so only the caller knows how to start one. The Node.js engine does it for files, and a tool in a browser can do the same with Web Workers.
 
@@ -417,24 +432,24 @@ If the search fails, the lint fails with the error of the search, and nothing is
 | Larger, and binary | The first part, which tells that the file is binary |
 
 A large text file is read again as a whole, into memory that is not kept, only if a rule runs for one of its parts or if a line is longer than a part. This is rare, so the second read costs little.
-If a rule runs for every file, a large text file is not scanned in parts, because the rule needs the whole content.
+If a rule runs for every file, or if a pattern has no keywords, a large text file is not scanned in parts, because the whole content is needed.
 
 **Lint.** What happens next depends on the file.
 
-- **No rule runs for it.** The file is text, the scan returns `runsRules: false`, and the plan has `requiresKeyword`. The file gets a result without messages. A worker only writes the state "no messages".
+- **No rule runs for it.** The file is text, the scan returns `runsRules: false`, and the plan has `alwaysRunsRules: false`. The file gets a result without messages. A worker only writes the state "no messages".
 - **It is binary.** The main thread lints it with a source that reads the file when a rule reads its content. Most rules for binary files check only the file name, so most binary files are not read again. A worker only writes the state "binary", and the main thread lints the file after the workers end.
 - **It is text, and a rule may run for it.** The main thread lints it with `lintSource()`, and gives the result of the scan as `keywordScanResult`. A worker hands the file to the main thread: it copies the bytes into the memory of a batch, and moves the batch to the main thread with the results of the scan after the 32 files, or before the batch gets larger than 1MB. A file larger than 1MB is a batch by itself. The memory is moved, not copied, and it is created only when there is a file to hand, because most claims have none. The main thread uses the result of the worker, so it does not detect the content type or check the lines again.
 
-The check of the lines is in the worker because a keyword selects many more files than a pattern matches, and a line can be very long. If the main thread checked the lines, it would get every file that has a keyword, and it would be the limit.
-A pattern that a user writes for the rule `@secretlint/secretlint-rule-pattern` is also checked this way, if its keywords come from the regular expression and no match can go over a line. If the user writes `keywords`, they can be on another line than the match, so every file with a keyword reaches the main thread.
+The patterns are tested in the worker because a keyword selects many more files than a pattern matches, and a line can be very long. If the main thread tested them, it would get every file that has a keyword, and it would be the limit.
+A pattern that a user writes for the rule `@secretlint/secretlint-rule-pattern` is tested in the same way. It is tested only on the lines that have a keyword if its keywords come from the regular expression and no match can go over a line. If the user writes `keywords`, they can be on another line than the match, so it is tested on the whole content of a file that has a keyword.
 
 The main thread does not read a text file that a worker read. This matters where reading is the main cost: on some machines, reading the files takes more than half of the time of the lint.
 
-A rule without keywords, such as a rule of patterns that a user writes, runs for every file. Then `requiresKeyword` is false, and the workers hand every text file. The reads, the scans, and the checks of the lines are still done by the workers, and the main thread runs the rules. In this case the main thread is the limit, because the rules run only there.
+A rule without patterns and keywords runs for every file, and a pattern that reports a file by its path may. Then `alwaysRunsRules` is true, and the workers hand every text file. The reads, the scans, and the tests of the patterns are still done by the workers, and the main thread runs the rules. In this case the main thread is the limit, because the rules run only there.
 
 Between its own claims, the main thread lets the messages of the workers arrive and lints the handed files first, because they hold memory.
 It claims files only when no handed file is left. If it claimed files while the workers wait for it, it would read them and look for keywords by itself, although it is the slowest part.
-A worker waits before it claims files, and after it hands a batch in the middle of a claim, while the main thread has more than 32MB of handed bytes to lint. So the memory has a limit when the main thread is slower than the workers, as with a rule without keywords.
+A worker waits before it claims files, and after it hands a batch in the middle of a claim, while the main thread has more than 32MB of handed bytes to lint. So the memory has a limit when the main thread is slower than the workers, as with a rule that runs for every file.
 The limit works only if a batch is small and its memory is freed soon. Without a limit of the batch, 32 large files in a row would be one batch that is much larger than the limit. The main thread frees the memory of a batch when it has linted the batch, because the garbage collector can free it much later, while the workers hand more. Both threads count the size of the memory that is moved, not the size of the files in it, so the count returns to zero.
 
 ##### Share the tables of the scan
@@ -476,6 +491,7 @@ Both decisions use time, not the number of files, so they follow the size of the
 - The bytes that the rules see are the bytes that were scanned: the worker hands the same bytes that it scanned, so a file that changes during the lint can not make the result of the scan and the content differ.
 - The result of the scan is used only for a text file, because the plan is for the text content type. A binary file is linted without a result. The worker detects the content type with the same function and the same bytes as the source creator.
 - The check of the lines is one function of the core for the worker and for `lintSource()`. The worker creates the regular expressions from the source and the flags of the ones that the main thread uses, so both test a line in the same way.
+- A pattern that runs on the whole content is tested on the string that the rule would get: all bytes of the source without the byte order mark, decoded in the same way.
 - `lintSource()` ignores a result with the id of another plan. The id has the keywords and the patterns, so a result for other patterns of the same keywords is not used.
 - A file that a worker could not read, or that a failed worker claimed and did not hand, stays without a result. The main thread lints these files by itself at the end, so a file that can not be read has the same result.
 - The results are stored by the index of the file, so the order of the results is the order of the files.
@@ -630,6 +646,7 @@ A rule returns handlers, and the `file(source)` handler receives the source code
 
 `createKeywordScanner(plan)` returns a scanner, and `scanner.scan(bytes)` returns a `KeywordScanResult`: the id of the plan, the keywords that were found, `hasKeyword`, `lineMatched`, and `runsRules`.
 `createKeywordScanner(plan, { profile: true })` also counts the tests of lines for each pattern, and `scanner.lineTests()` returns them.
+`scanner.scan(bytes, { isWhole: true })` also tests the patterns that run on the whole content.
 `scanner.scan(bytes, { offset })` scans a part of a source that starts at the offset, and `scanner.scansInParts` tells whether a source can be scanned in parts.
 `getKeywordScanPlan({ config, locale?, contentType? })` of `@secretlint/core` returns the `KeywordScanPlan` for a configuration, or `undefined` when no rule has keywords.
 The plan and the result are plain data and typed arrays, so they can be sent to another thread. `getKeywordScanTables(plan)` returns the tables for the scanners of other threads. `createKeywordScanner()` does not create tables if it gets them.
@@ -715,6 +732,11 @@ This was the first version of this design. It was not chosen because of a config
 A worker would hand every file that has a keyword, and the main thread would check the lines that have the keyword.
 This was the version before the worker got the regular expressions. It was not chosen because a keyword selects many more files than a rule runs for, so the main thread became the limit where many files have a keyword or lines are long.
 Sending the regular expressions did not make the start-up of a worker longer in the measurements.
+
+### Select the files with a condition that is made from the regular expression
+
+The core would read what comes before and after the keyword from the regular expression of a pattern, and a keyword would count only where this condition is true.
+It was not chosen because the core would need its own parser of regular expressions, and a mistake in it would miss a secret. Testing the regular expression itself in the worker narrows down to fewer files, needs no such code, and also helps a pattern without keywords.
 
 ### A list of the file names that the rules for binary content check
 
@@ -809,4 +831,4 @@ It was not chosen because the rules for text would then not run for a source fil
 ## Open questions
 
 - The open questions of the Requirements: an option, and a limit for many cores.
-- With a rule without keywords, or with common keywords that a user writes in `keywords`, the main thread is the limit: workers still make a large lint shorter, but less, and a lint that is just long enough to start workers can become a little slower. Whether such a rule can declare keywords is a separate question.
+- With a rule without patterns and keywords, or with a pattern that reports a file by its path, the main thread is the limit: workers still make a large lint shorter, but less, and a lint that is just long enough to start workers can become a little slower. A pattern of a path could be checked before a file is handed, because the main thread has all paths.

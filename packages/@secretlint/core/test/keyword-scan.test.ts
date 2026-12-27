@@ -162,6 +162,80 @@ describe("keyword scan", () => {
             config: toConfig(createRule("token", "tok_"), createRule("always", undefined)),
         });
         assert.strictEqual(plan?.requiresKeyword, false);
+        // The scan tests the pattern, so it still decides if a rule runs
+        assert.strictEqual(plan?.alwaysRunsRules, false);
+    });
+    it("should tell that a rule always runs if the scan can not decide it", () => {
+        const handlerRule: SecretLintRuleCreator = {
+            messages,
+            meta: { id: "handler", recommended: true, type: "scanner", supportedContentTypes: ["text"] },
+            create() {
+                return {};
+            },
+        };
+        const plan = getKeywordScanPlan({ config: toConfig(createRule("token", "tok_"), handlerRule) });
+        assert.strictEqual(plan?.alwaysRunsRules, true);
+    });
+    describe("patterns that run on the whole content", () => {
+        const createFileRule = (
+            keywords: NonNullable<SecretLintRuleCreator["patterns"]>[number]["keywords"],
+        ): SecretLintRuleCreator => {
+            const rule = createRule("pair", "tok_");
+            return {
+                ...rule,
+                patterns: rule.patterns?.map((pattern) => ({
+                    ...pattern,
+                    pattern: /^id:\s*[0-9]{4}$/gm,
+                    keywords,
+                    scope: "file" as const,
+                })),
+            };
+        };
+        const createScannerOf = (...rules: SecretLintRuleCreator[]) => {
+            const plan = getKeywordScanPlan({ config: toConfig(...rules) });
+            assert.ok(plan);
+            const scanner = createKeywordScanner(structuredClone(plan));
+            return {
+                scanner,
+                runsRules: (content: string, isWhole = true) => {
+                    return scanner.scan(new TextEncoder().encode(content), { isWhole }).runsRules;
+                },
+            };
+        };
+        it("should be tested if the content has the keyword", () => {
+            const { scanner, runsRules } = createScannerOf(createFileRule(["id:"]));
+            assert.strictEqual(runsRules("id:\n1234"), true);
+            assert.strictEqual(runsRules("id:\nabcd"), false);
+            assert.strictEqual(runsRules("nothing"), false);
+            // The byte order mark is not a part of the content
+            assert.strictEqual(runsRules("\uFEFFid: 1234"), true);
+            assert.strictEqual(scanner.scansInParts, true);
+        });
+        it("should not be tested without the whole content, because a match can go over the end of a part", () => {
+            const { runsRules } = createScannerOf(createFileRule(["id:"]));
+            assert.strictEqual(runsRules("id:\n", false), true);
+            assert.strictEqual(runsRules("nothing\n", false), false);
+        });
+        it("should be tested on every content if the pattern has no keywords", () => {
+            const { scanner, runsRules } = createScannerOf(createRule("token", "tok_"), createFileRule(undefined));
+            assert.strictEqual(runsRules("id:\n1234"), true);
+            assert.strictEqual(runsRules("id:\nabcd"), false);
+            assert.strictEqual(runsRules("tok_ab12"), true);
+            assert.strictEqual(runsRules("nothing", false), true);
+            assert.strictEqual(scanner.scansInParts, false);
+        });
+        it("should be counted as a test of the pattern with the profile", () => {
+            const plan = getKeywordScanPlan({ config: toConfig(createFileRule(["id:"])) });
+            assert.ok(plan);
+            const scanner = createKeywordScanner(plan, { profile: true });
+            for (const content of ["id: 1\nid: 2", "nothing", "id: 1234"]) {
+                scanner.scan(new TextEncoder().encode(content), { isWhole: true });
+            }
+            assert.deepStrictEqual(
+                scanner.lineTests().map(({ count }) => count),
+                [2],
+            );
+        });
     });
     it("should report the same messages with the result of the scan", async () => {
         const plan = getKeywordScanPlan({ config: tokenConfig });
@@ -214,6 +288,7 @@ describe("keyword scan", () => {
         const plan = getKeywordScanPlan({ config: tokenConfig });
         assert.deepStrictEqual(plan?.ruleCheck, {
             contentKeywordIndexes: [],
+            contentPatterns: [],
             linePatterns: [
                 {
                     source: "(?:tok|key)_[a-z0-9]{4}",

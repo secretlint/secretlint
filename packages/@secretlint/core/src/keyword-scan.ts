@@ -7,13 +7,13 @@
  *
  * `lintSource()` does both steps. This module is the first step alone, so that a caller can run it somewhere else,
  * such as in a worker thread, and pass the result to `lintSource()`.
- * It also checks the lines that have a keyword with the regular expressions of the patterns,
+ * It also tests the regular expressions of the patterns, on the lines that have a keyword or on the whole content,
  * so it tells if a rule runs for the source.
  * It does not import rules or config, and it does not depend on Node.js.
  */
 import { createKeywordMatcher, getKeywordMatcher, type KeywordMatcherTables } from "./helper/keyword-matcher.js";
 import { formatGuardedKeyword, type KeywordGuard } from "./helper/keyword-guard.js";
-import { groupPatternsByKeyword, hasLineMatchInBytes, isKeywordFound } from "./helper/line-check.js";
+import { decodeBytes, groupPatternsByKeyword, hasLineMatchInBytes, isKeywordFound } from "./helper/line-check.js";
 import { lazy } from "./helper/lazy.js";
 
 /**
@@ -40,19 +40,40 @@ export type KeywordScanPlan = {
      */
     readonly requiresKeyword: boolean;
     /**
-     * What decides if a rule runs for a source that has a keyword
+     * true if a rule may run for every source, whatever the scan finds: a rule without patterns and keywords,
+     * or a pattern that reports a file by its path.
+     * If it is false, no rule runs for a source whose scan has `runsRules: false`.
+     */
+    readonly alwaysRunsRules: boolean;
+    /**
+     * What decides if a rule runs for a source
      */
     readonly ruleCheck: KeywordScanRuleCheck;
 };
 /**
- * The data of the rules that the scan needs to tell if a rule runs for a source that has a keyword.
+ * The data of the rules that the scan needs to tell if a rule runs for a source.
  * It has the regular expressions of the patterns as strings, not the rules.
  */
 export type KeywordScanRuleCheck = {
     /**
-     * Indexes of the keywords that select a rule or a pattern for the whole content
+     * Indexes of the keywords that select a rule without patterns. The scan can not run the code of the rule
      */
     readonly contentKeywordIndexes: readonly number[];
+    /**
+     * The patterns that run on the whole content
+     */
+    readonly contentPatterns: readonly {
+        readonly source: string;
+        readonly flags: string;
+        /**
+         * undefined if the pattern has no keywords: it runs on every source
+         */
+        readonly keywordIndexes: readonly number[] | undefined;
+        /**
+         * The id of the pattern in the profile
+         */
+        readonly profileId: string;
+    }[];
     /**
      * The patterns that run on the lines that have their keywords
      */
@@ -94,9 +115,10 @@ export type KeywordScanResult = {
      */
     readonly lineMatched: boolean;
     /**
-     * false if no rule that has keywords runs for the source:
-     * the source has no keyword, or it has only keywords of patterns that do not match the lines of the keywords.
-     * A rule or a pattern without keywords still runs. See `requiresKeyword` of the plan.
+     * false if no pattern matches the source, and it has no keyword of a rule without patterns.
+     * A rule can still run if `alwaysRunsRules` of the plan is true.
+     * It can be true for a source that no pattern matches if the scan did not test the patterns of the whole content.
+     * See `isWhole` of `scan()`.
      */
     readonly runsRules: boolean;
 };
@@ -105,11 +127,13 @@ export const createKeywordScanPlan = ({
     keywords,
     guards,
     requiresKeyword,
+    alwaysRunsRules,
     ruleCheck,
 }: {
     keywords: readonly string[];
     guards: readonly (KeywordGuard | undefined)[];
     requiresKeyword: boolean;
+    alwaysRunsRules: boolean;
     ruleCheck: KeywordScanRuleCheck;
 }): KeywordScanPlan => {
     // `null` for a keyword without a guard, so that the plan is the same after JSON
@@ -123,6 +147,7 @@ export const createKeywordScanPlan = ({
         keywords: [...keywords],
         guards: planGuards,
         requiresKeyword,
+        alwaysRunsRules,
         ruleCheck,
     };
 };
@@ -141,15 +166,22 @@ export type KeywordScanner = {
      * No rule runs for the source if `runsRules` is false for all parts.
      * Pass where the part starts in the source as `offset`: only the bytes at the offset 0, which is the default,
      * can start with a byte order mark.
+     *
+     * Pass `isWhole: true` if the bytes are the whole source. Then the patterns that run on the whole content
+     * are tested too. Without it, their match can go over the end of the bytes,
+     * so `runsRules` is true if the bytes have a keyword of such a pattern, or if such a pattern has no keywords.
      */
-    scan(bytes: Uint8Array, options?: { offset?: number }): KeywordScanResult;
+    scan(bytes: Uint8Array, options?: { offset?: number; isWhole?: boolean }): KeywordScanResult;
     /**
-     * true if the scan of the parts of a source finds the same keywords as the scan of the whole source.
-     * It is false if a keyword, or the characters of a guard, can include a line feed.
+     * true if it is useful to scan the parts of a source: the parts have the same keywords as the whole source,
+     * and a part can tell that no rule runs.
+     * It is false if a keyword, or the characters of a guard, can include a line feed,
+     * or if a pattern without keywords has to be tested on the whole content.
      */
     readonly scansInParts: boolean;
     /**
      * The tests of lines that the scanner did for each pattern, if it was created with `profile: true`.
+     * A test of the whole content is counted as one test.
      * The duration is in milliseconds.
      */
     lineTests(): KeywordScanLineTests[];
@@ -196,41 +228,68 @@ export const createKeywordScanner = (
               })
             : getKeywordMatcher(plan.keywords, guards);
     const ruleCheck = plan.ruleCheck;
-    const linePatterns = ruleCheck.linePatterns.map((pattern) => {
-        return {
-            // Created at the first use, because most patterns are never tested
-            getTester: lazy(() => new RegExp(pattern.source, pattern.flags)),
-            keywordIndexes: pattern.keywordIndexes,
-            tests: { profileId: pattern.profileId, count: 0, duration: 0 },
-        };
+    const createPattern = <Indexes>(pattern: {
+        source: string;
+        flags: string;
+        keywordIndexes: Indexes;
+        profileId: string;
+    }) => ({
+        // Created at the first use, because most patterns are never tested
+        getTester: lazy(() => new RegExp(pattern.source, pattern.flags)),
+        keywordIndexes: pattern.keywordIndexes,
+        tests: { profileId: pattern.profileId, count: 0, duration: 0 },
     });
-    type ScannerLinePattern = (typeof linePatterns)[number];
-    // Measure each test only for the profile, because it reads the clock twice for a line
+    const linePatterns = ruleCheck.linePatterns.map((pattern) => createPattern(pattern));
+    const contentPatterns = ruleCheck.contentPatterns.map((pattern) => createPattern(pattern));
+    type ScannerPattern = (typeof linePatterns)[number] | (typeof contentPatterns)[number];
+    // Measure each test only for the profile, because it reads the clock twice for a test
     const test = options.profile
-        ? (pattern: ScannerLinePattern, line: string): boolean => {
+        ? (pattern: ScannerPattern, text: string): boolean => {
               const startTime = performance.now();
-              const matched = pattern.getTester().test(line);
+              const matched = pattern.getTester().test(text);
               pattern.tests.count++;
               pattern.tests.duration += performance.now() - startTime;
               return matched;
           }
-        : undefined;
+        : (pattern: ScannerPattern, text: string): boolean => pattern.getTester().test(text);
+    /**
+     * Return true if a pattern that runs on the whole content may match.
+     * The content is decoded only if it has a keyword of such a pattern, or if such a pattern has no keywords
+     */
+    const mayMatchContent = (
+        found: Readonly<Uint8Array>,
+        bytes: Uint8Array,
+        contentStart: number,
+        isWhole: boolean,
+    ): boolean => {
+        const targets = contentPatterns.filter(({ keywordIndexes }) => {
+            return keywordIndexes === undefined || isKeywordFound(keywordIndexes, found);
+        });
+        if (targets.length === 0 || !isWhole) {
+            return targets.length > 0;
+        }
+        const content = decodeBytes(bytes, contentStart, bytes.length);
+        return targets.some((pattern) => test(pattern, content));
+    };
     const view = {
         matcher,
         linePatternsOfKeyword: groupPatternsByKeyword(plan.keywords.length, linePatterns),
     };
     return {
         scansInParts:
+            !contentPatterns.some((pattern) => pattern.keywordIndexes === undefined) &&
             !plan.keywords.some((keyword) => keyword.includes("\n")) &&
             !guards.some((guard) => guard?.chars.includes("\n")),
-        scan(bytes, { offset = 0 } = {}) {
+        scan(bytes, { offset = 0, isWhole = false } = {}) {
             const contentStart = offset === 0 && hasUtf8BOM(bytes) ? 3 : 0;
             const hits = matcher.scan(bytes, contentStart);
             const hasKeyword = hits.count > 0;
             // The lines are always checked here, with the matcher that created the hits
             const lineMatched = hasKeyword && hasLineMatchInBytes(view, hits, bytes, contentStart, test);
             const runsRules =
-                hasKeyword && (lineMatched || isKeywordFound(ruleCheck.contentKeywordIndexes, hits.found));
+                lineMatched ||
+                isKeywordFound(ruleCheck.contentKeywordIndexes, hits.found) ||
+                mayMatchContent(hits.found, bytes, contentStart, isWhole);
             return { planId: plan.id, found: hits.found, hasKeyword, lineMatched, runsRules };
         },
         takeGuardCounts() {
@@ -243,7 +302,9 @@ export const createKeywordScanner = (
             });
         },
         lineTests() {
-            return linePatterns.filter((pattern) => pattern.tests.count > 0).map((pattern) => ({ ...pattern.tests }));
+            return [...linePatterns, ...contentPatterns]
+                .filter((pattern) => pattern.tests.count > 0)
+                .map((pattern) => ({ ...pattern.tests }));
         },
     };
 };
