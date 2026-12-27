@@ -156,6 +156,22 @@ export const hasUtf8BOM = (bytes: Uint8Array): boolean => {
     return bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
 };
 
+/**
+ * What the bytes of a scan are: the whole source, or a part of it.
+ * Only a part has an offset, because the whole source always starts at 0.
+ */
+export type KeywordScanOptions =
+    | {
+          readonly isWhole: true;
+          readonly offset?: undefined;
+      }
+    | {
+          readonly isWhole?: false;
+          /**
+           * Where the part starts in the source. The default is 0
+           */
+          readonly offset?: number;
+      };
 export type KeywordScanner = {
     /**
      * Scan UTF-8 bytes for the keywords of the plan, and check the lines that have a keyword of a pattern.
@@ -171,7 +187,7 @@ export type KeywordScanner = {
      * are tested too. Without it, their match can go over the end of the bytes,
      * so `runsRules` is true if the bytes have a keyword of such a pattern, or if such a pattern has no keywords.
      */
-    scan(bytes: Uint8Array, options?: { offset?: number; isWhole?: boolean }): KeywordScanResult;
+    scan(bytes: Uint8Array, options?: KeywordScanOptions): KeywordScanResult;
     /**
      * true if it is useful to scan the parts of a source: the parts have the same keywords as the whole source,
      * and a part can tell that no rule runs.
