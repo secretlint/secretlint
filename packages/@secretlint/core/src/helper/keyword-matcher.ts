@@ -100,15 +100,16 @@ const textEncoder = new TextEncoder();
  */
 const PREFILTER_CHUNK_WORDS = 4096;
 /**
- * If more than one of this number of words in a chunk is a candidate, the lanes read the rest of the input:
- * the part is unusual, such as a list of keywords
+ * If more than one of this number of words in a chunk is a candidate, the automaton reads the rest of the input
+ * in order: the part is unusual, such as a list of keywords
  */
-const MIN_CHUNK_WORDS_PER_CANDIDATE = 16;
+const MIN_CHUNK_WORDS_PER_CANDIDATE = 4;
 /**
- * If more than one of this number of words in a window is a candidate, the lanes are faster than the prefilter
- * for these keywords and these files. Then the lanes read `PREFILTER_PAUSE_BYTES`, and the prefilter is tried again
+ * If more than one of this number of words in a window is a candidate, the prefilter does not make the scan faster
+ * for these keywords and these files. Then the automaton reads `PREFILTER_PAUSE_BYTES` in order,
+ * and the prefilter is tried again
  */
-const MIN_WINDOW_WORDS_PER_CANDIDATE = 32;
+const MIN_WINDOW_WORDS_PER_CANDIDATE = 8;
 const PREFILTER_WINDOW_WORDS = 256 * 1024;
 const PREFILTER_PAUSE_BYTES = 32 * 1024 * 1024;
 /**
@@ -146,58 +147,6 @@ const scanToOutput = (
         }
     }
     lastOffset[0] = offset;
-    return i;
-};
-
-/**
- * The number of the lanes of {@link scanLanesToOutput}
- */
-const LANE_COUNT = 3;
-/**
- * An input that is shorter than this is scanned in one lane, because the lanes have a cost to start
- */
-const MIN_LANES_LENGTH = 512;
-/**
- * The max number of the bytes to read to find where a lane can start
- */
-const MAX_LANE_START_SEARCH = 1024;
-/**
- * Like {@link scanToOutput}, but read three places of the bytes ("lanes") in turn.
- *
- * Each step of the automaton needs the state of the step before, so a scan of one place mostly waits for
- * the memory of the table. The lanes do not need each other, so a processor runs their steps at the same time.
- *
- * It reads the byte at `step` of each lane, until a lane gets to a state with an output, and returns that step.
- * It returns `end` if no step before `end` does. The offset of the last state of each lane is in `offsets`.
- */
-const scanLanesToOutput = (
-    table: Int32Array,
-    classes: Uint8Array,
-    bytes: Uint8Array,
-    starts: readonly number[],
-    step: number,
-    end: number,
-    outputStart: number,
-    offsets: Int32Array,
-): number => {
-    const start0 = starts[0] as number;
-    const start1 = starts[1] as number;
-    const start2 = starts[2] as number;
-    let offset0 = (offsets[0] as number) | 0;
-    let offset1 = (offsets[1] as number) | 0;
-    let offset2 = (offsets[2] as number) | 0;
-    let i = step;
-    for (; i < end; i++) {
-        offset0 = (table[(offset0 + (classes[bytes[start0 + i] as number] as number)) | 0] as number) | 0;
-        offset1 = (table[(offset1 + (classes[bytes[start1 + i] as number] as number)) | 0] as number) | 0;
-        offset2 = (table[(offset2 + (classes[bytes[start2 + i] as number] as number)) | 0] as number) | 0;
-        if (offset0 >= outputStart || offset1 >= outputStart || offset2 >= outputStart) {
-            break;
-        }
-    }
-    offsets[0] = offset0;
-    offsets[1] = offset1;
-    offsets[2] = offset2;
     return i;
 };
 
@@ -455,7 +404,7 @@ export const createKeywordMatcher = (
         };
     });
     let scannedBytes = 0;
-    // The state of the choice between the prefilter and the lanes. It changes only the speed, not the hits
+    // The state of the choice between the prefilter and reading in order. It changes only the speed, not the hits
     let windowWords = 0;
     let windowCandidates = 0;
     let pauseBytes = 0;
@@ -499,17 +448,17 @@ export const createKeywordMatcher = (
         unmetWeight = isSample ? GUARD_COUNT_SAMPLE_INTERVAL : 0;
         return isSample ? undefined : prefilter;
     };
-    // The scan loops write the hits to these buffers, one for each lane, and `scan()` returns a copy of the used parts.
-    // They are the only state of the matcher that changes, and it is not visible from outside:
-    // a scan runs to the end synchronously, so two scans never use the buffers at the same time.
-    const buffers = Array.from({ length: LANE_COUNT }, () => new Int32Array(INITIAL_POSITIONS_SIZE));
-    const writtenLengths = new Int32Array(LANE_COUNT);
+    // The scan loops write the hits to this buffer, and `scan()` returns a copy of the used part.
+    // It is the only state of the matcher that changes, and it is not visible from outside:
+    // a scan runs to the end synchronously, so two scans never use the buffer at the same time.
+    let buffer = new Int32Array(INITIAL_POSITIONS_SIZE);
+    let writtenLength = 0;
     // The last index that the scan of the candidates recorded, or -1
     let lastIndex = -1;
     /**
-     * Write [state, index] of a hit to the buffer of the lane, if the guard of a keyword of the state is met
+     * Write [state, index] of a hit to the buffer, if the guard of a keyword of the state is met
      */
-    const recordHit = (input: string | Uint8Array, offset: number, index: number, lane: number): void => {
+    const recordHit = (input: string | Uint8Array, offset: number, index: number): void => {
         if (index <= lastIndex) {
             // The scan of the candidates recorded it
             return;
@@ -522,45 +471,16 @@ export const createKeywordMatcher = (
                 return;
             }
         }
-        let buffer = buffers[lane] as Int32Array;
-        const written = writtenLengths[lane] as number;
-        if (written >= buffer.length) {
+        if (writtenLength >= buffer.length) {
             const grown = new Int32Array(buffer.length * 2);
             grown.set(buffer);
-            buffers[lane] = buffer = grown;
+            buffer = grown;
         }
-        buffer[written] = id;
-        buffer[written + 1] = index;
-        writtenLengths[lane] = written + 2;
+        buffer[writtenLength] = id;
+        buffer[writtenLength + 1] = index;
+        writtenLength += 2;
     };
-    const lastOffsets = new Int32Array(LANE_COUNT);
-    /**
-     * Read the bytes in order with the automaton
-     */
-    const scanRange = (bytes: Uint8Array, start: number, end: number, startOffset: number, lane: number): void => {
-        let offset = startOffset;
-        for (let i = start; i < end; i++) {
-            i = scanToOutput(transitions, charClass, bytes, i, end, offset, firstOutputOffset, lastOffsets);
-            offset = lastOffsets[0] as number;
-            if (offset >= firstOutputOffset) {
-                recordHit(bytes, offset, i, lane);
-            }
-        }
-    };
-    /**
-     * Return the first index from `from` where a lane can start, or -1 if it is not found.
-     * No keyword has the byte before the index, so the automaton is in its first state there,
-     * and a scan from the index finds the same keywords as a scan from the start of the input.
-     */
-    const findLaneStart = (bytes: Uint8Array, from: number): number => {
-        const end = Math.min(from + MAX_LANE_START_SEARCH, bytes.length);
-        for (let i = from; i < end; i++) {
-            if (charClass[bytes[i] as number] === 0) {
-                return i + 1;
-            }
-        }
-        return -1;
-    };
+    const lastOffsets = new Int32Array(1);
     /**
      * Scan the bytes with the prefilter while it has few candidates, and return the index of the rest.
      * No keyword starts before the index, apart from the ones that are recorded
@@ -604,7 +524,7 @@ export const createKeywordMatcher = (
                     offset = lastOffsets[0] as number;
                     // The scan from an earlier candidate records all keywords that end where it reads
                     if (index > lastIndex) {
-                        recordHit(bytes, offset, index, 0);
+                        recordHit(bytes, offset, index);
                         lastIndex = index;
                     }
                 }
@@ -614,48 +534,17 @@ export const createKeywordMatcher = (
         return rest;
     };
     /**
-     * Write the hits of the bytes to the buffers. The hits of a lane are before the hits of the next lane
+     * Scan the bytes with the prefilter, and read the rest in order with the automaton
      */
-    const scanBytes = (bytes: Uint8Array, inputStart: number): void => {
-        const start = inputStart === 0 ? scanCandidates(bytes) : inputStart;
+    const scanBytes = (bytes: Uint8Array, start: number): void => {
         const end = bytes.length;
-        const laneLength = Math.floor((end - start) / LANE_COUNT);
-        const start1 = end - start < MIN_LANES_LENGTH ? -1 : findLaneStart(bytes, start + laneLength);
-        const start2 = start1 < 0 ? -1 : findLaneStart(bytes, Math.max(start1, start + laneLength * 2));
-        if (start2 < 0) {
-            scanRange(bytes, start, end, 0, 0);
-            return;
-        }
-        const starts = [start, start1, start2];
-        const ends = [start1, start2, end];
-        // All lanes have a byte for these steps
-        const stepCount = Math.min(start1 - start, start2 - start1, end - start2);
-        lastOffsets.fill(0);
-        for (let step = 0; step < stepCount; step++) {
-            step = scanLanesToOutput(
-                transitions,
-                charClass,
-                bytes,
-                starts,
-                step,
-                stepCount,
-                firstOutputOffset,
-                lastOffsets,
-            );
-            if (step >= stepCount) {
-                break;
+        let offset = 0;
+        for (let i = start === 0 ? scanCandidates(bytes) : start; i < end; i++) {
+            i = scanToOutput(transitions, charClass, bytes, i, end, offset, firstOutputOffset, lastOffsets);
+            offset = lastOffsets[0] as number;
+            if (offset >= firstOutputOffset) {
+                recordHit(bytes, offset, i);
             }
-            for (let lane = 0; lane < LANE_COUNT; lane++) {
-                const offset = lastOffsets[lane] as number;
-                if (offset >= firstOutputOffset) {
-                    recordHit(bytes, offset, (starts[lane] as number) + step, lane);
-                }
-            }
-        }
-        // The rest of each lane. scanRange() writes to lastOffsets, so read it before
-        const offsets = Array.from(lastOffsets);
-        for (let lane = 0; lane < LANE_COUNT; lane++) {
-            scanRange(bytes, (starts[lane] as number) + stepCount, ends[lane] as number, offsets[lane] as number, lane);
         }
     };
     /**
@@ -703,7 +592,7 @@ export const createKeywordMatcher = (
                 }
             }
             if (offset >= outputStart) {
-                recordHit(text, offset, i, 0);
+                recordHit(text, offset, i);
             }
         }
     };
@@ -716,7 +605,7 @@ export const createKeywordMatcher = (
         if (keywords.length === 0) {
             return noHits;
         }
-        writtenLengths.fill(0);
+        writtenLength = 0;
         lastIndex = -1;
         unmetWeight = 1;
         if (typeof input === "string") {
@@ -724,18 +613,12 @@ export const createKeywordMatcher = (
         } else {
             scanBytes(input, start);
         }
-        const length = writtenLengths.reduce((total, written) => total + written, 0);
+        const length = writtenLength;
         if (length === 0) {
             // Most inputs have no keyword. Nothing is created for them
             return noHits;
         }
-        const positions = new Int32Array(length);
-        let copiedLength = 0;
-        for (let lane = 0; lane < LANE_COUNT; lane++) {
-            const written = writtenLengths[lane] as number;
-            positions.set((buffers[lane] as Int32Array).subarray(0, written), copiedLength);
-            copiedLength += written;
-        }
+        const positions = buffer.slice(0, length);
         const found = new Uint8Array(keywords.length);
         for (let i = 0; i < length; i += 2) {
             const output = outputs[positions[i] as number] as number[];

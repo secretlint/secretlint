@@ -131,6 +131,17 @@ describe("keyword-prefilter", () => {
         const count = findCandidateWords(prefilter, words, 0, words.length - 1, candidates);
         assert.deepStrictEqual([...candidates.subarray(0, count)], [10]);
     });
+    it("finds the keywords when they can start with too many combinations of 4 characters", () => {
+        const guards = Array.from({ length: 100 }, (_, i) => parseKeywordGuard(`[A-Za-z0-9_-]{${i + 2},}`));
+        const keywords = [...guards.map(() => "x"), "ghp_"];
+        const prefilter = createKeywordPrefilter(keywords, guards);
+        assert.ok(prefilter?.starts.every((start) => start === 1));
+        const filler = " ".repeat(300);
+        assertSameAsText(
+            createScan(keywords, guards),
+            `${filler}xab${filler}ghp_${filler}x${"a".repeat(120)}${filler}`,
+        );
+    });
     it("finds a keyword that is shorter than 4 characters", () => {
         const guard = parseKeywordGuard("[a-z]{2,}");
         const scan = createScan(["a", "key", "ghp_"], [guard, undefined, undefined]);
