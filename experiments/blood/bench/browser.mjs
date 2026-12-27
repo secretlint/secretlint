@@ -4,6 +4,8 @@ import http from "node:http";
 import fs from "node:fs";
 const { chromium } = createRequire("/opt/")("playwright");
 const T = { js: "text/javascript", wasm: "application/wasm", json: "application/json" };
+const DIST = "/tmp/br2/dist";
+const files = new Map(fs.readdirSync(DIST).map((name) => ["/" + name, fs.readFileSync(`${DIST}/${name}`)]));
 const srv = http
     .createServer((q, r) => {
         const u = q.url;
@@ -13,7 +15,7 @@ const srv = http
             return r.end("<!doctype html><title>t</title>");
         }
         r.setHeader("content-type", T[u.split(".").pop()]);
-        r.end(fs.readFileSync("/tmp/br2/dist" + u));
+        r.end(files.get(u));
     })
     .listen(0);
 const base = `http://localhost:${srv.address().port}`;

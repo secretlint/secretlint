@@ -21,6 +21,8 @@ const snaps = cases
             want,
         };
     });
+const DIST = "/tmp/br2/dist";
+const files = new Map(fs.readdirSync(DIST).map((name) => ["/" + name, fs.readFileSync(`${DIST}/${name}`)]));
 const srv = http
     .createServer((q, r) => {
         const u = q.url;
@@ -29,11 +31,7 @@ const srv = http
             return r.end("<!doctype html><title>t</title>");
         }
         r.setHeader("content-type", T[u.split(".").pop()]);
-        r.end(
-            u === "/snaps.json"
-                ? JSON.stringify(snaps.map(({ want: _want, ...x }) => x))
-                : fs.readFileSync("/tmp/br2/dist" + u),
-        );
+        r.end(u === "/snaps.json" ? JSON.stringify(snaps.map(({ want: _want, ...x }) => x)) : files.get(u));
     })
     .listen(0);
 const br = await chromium.launch();
