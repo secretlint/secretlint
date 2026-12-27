@@ -121,250 +121,152 @@ If no keyword is found and no rule or pattern runs without keywords, the result 
 If a keyword is found, the core checks the lines that have a keyword on the bytes, and decodes the content only when a pattern or a rule runs.
 A pattern without keywords runs on the whole string, so the core does not need to look for the keywords again.
 
-When it reads in order, the automaton does one table lookup for each byte, whatever the keywords are.
-The tables that narrow down the places are also made only from the keywords and guards of the enabled rules, and not from what contents are usually like, such as which characters are common. This is why it meets "Any content" of the Requirements.
+In a sequential scan, the automaton does one table lookup for each byte, whatever the keywords are.
+The tables of the n-gram filter are also made only from the keywords and guards of the enabled rules, and not from what contents are usually like, such as which characters are common. This is why it meets "Any content" of the Requirements.
 
-As for the number of keywords, the time of reading in order barely changes. The narrowing down gets more candidates with more keywords, and slowly takes longer. When it is not faster any more, the matcher reads in order instead.
-So the time gets close to the time of reading in order and stays there, however many keywords are added. This is why it meets "The number of keywords" of the Requirements.
+With more keywords, the n-gram filter scan has more places left to read, and slowly takes longer. When it is not faster than a sequential scan any more, the matcher changes to the sequential scan.
+So the time gets close to the time of a sequential scan and stays there, however many keywords are added. This is why it meets "The number of keywords" of the Requirements.
 
 #### Scan of the bytes
 
-If the automaton reads the bytes in order from the start, there is a wait at every byte: it can not look up the table again until the result of the last lookup, the next "match state", arrives. The match state tells how many characters of which keyword match so far.
+To look for the keywords in the bytes of a file, the matcher uses one of two methods: the "n-gram filter scan" or the "sequential scan".
 
-There are two ways to make the wait shorter.
+| Method | How it reads | When it is used |
+| --- | --- | --- |
+| [N-gram filter scan](#n-gram-filter-scan) | Narrows down the places that may have a keyword by sequences of n characters (n-grams), and reads only what is left | The default |
+| [Sequential scan](#sequential-scan) | Reads everything from the start, one character at a time | When narrowing down does not pay off |
 
-- **Read only the places where a keyword may start.** No keyword starts at most places, so they can be skipped. A place that is left is called a "candidate". It is the faster way while there are few candidates.
-- **Read three places in turn.** While one place waits, the other two go on. Its time does not depend on the candidates.
-
-Which one is faster depends on the keywords and the content, so the matcher chooses while it reads. The result is the same either way.
+Both find the same keywords. Only the speed differs, so the matcher chooses the faster one while it reads.
 
 ```mermaid
 flowchart TD
-    bytes["Bytes of a file"] --> choice{"Choice of the way to read<br>are there few candidates?"}
-    choice -->|"yes"| narrow["Selection of the candidates<br>4 bytes at a time, with tables"]
-    choice -->|"no"| lanes["Reading in order with lanes<br>the automaton reads three places in turn"]
-    narrow -->|"candidates"| head["Check of the first characters<br>are the first 4 characters of a keyword there?"]
-    narrow -->|"most places"| skip["Skipped"]
-    head -->|"candidates that are left"| check["Matching of the candidates<br>the automaton reads them"]
-    head -->|"no"| skip
-    check --> hits["Keywords that are found, and their places"]
-    lanes --> hits
+    bytes["Bytes of a file"] --> choice{"Choice of the method"}
+    choice --> filter["N-gram filter scan"]
+    choice --> order["Sequential scan"]
+    filter --> hits["Keywords that are found"]
+    order --> hits
 ```
 
-| Name | What it does |
-| --- | --- |
-| [Choice of the way to read](#choice-of-the-way-to-read) | Counts the candidates, and changes the way to read when there are too many |
-| [Selection of the candidates](#selection-of-the-candidates) | Looks up tables 4 bytes at a time, and drops the places where no keyword can start |
-| [Check of the first characters](#check-of-the-first-characters) | Checks if the first 4 characters of a keyword are at a candidate |
-| [Matching of the candidates](#matching-of-the-candidates) | Reads from the candidates that are left with the automaton, and finds the keywords |
-| [Reading in order with lanes](#reading-in-order-with-lanes) | Reads all bytes with the automaton, three places in turn |
+##### Choice of the method
 
-"Selection of the candidates" and "Check of the first characters" may keep a place that has no keyword, but they never drop a place where a keyword starts. The automaton checks what is left, so the result is the same as reading the bytes in order.
+The default is the n-gram filter scan. The matcher divides the content into "blocks" of 4 characters, and counts the blocks that are left after the filter. If there are too many, it changes to the sequential scan.
 
-##### Choice of the way to read
+```mermaid
+flowchart TD
+    first{"Is it a case for<br>a sequential scan<br>from the start?"} -->|"yes"| order["Read with the<br>sequential scan"]
+    first -->|"no"| filter["Start with the<br>n-gram filter scan"]
+    filter --> count{"Are more blocks left<br>than the limit?"}
+    count -->|"yes"| order
+    count -->|"no"| rest["Read to the end with the<br>n-gram filter scan"]
+```
 
-The matcher selects candidates first, and counts how many are left after "Check of the first characters". There are two limits, because there are two reasons for too many candidates.
-
-| What has too many | Limit | What is read in order |
+| Where many blocks are left | Limit | What the sequential scan reads |
 | --- | --- | --- |
-| A part of a file, such as a list of keywords | More than one candidate in 16 blocks of 4 bytes, in a part of 16 KiB | From that part to the end of the file |
-| Most files, because the keywords are many or common | More than one candidate in 32 blocks, in 1 MiB of files | The next 32 MiB. Then the matcher selects candidates again |
+| A part of a file, such as a list of keywords | More than one in 4 blocks, in 16 KiB | The rest of the file |
+| Most files, such as when there are many common keywords | More than one in 8 blocks, in 1 MiB of files | The next 32 MiB. Then the matcher tries the n-gram filter scan again |
 
-For example, with a few hundred keywords there are few candidates, and all files are read by them. With several thousand keywords the second limit is passed soon, so almost all files are read in order.
-The first limit gives the time a limit also for content that is almost only keywords. The second limit does not depend on a number of keywords: it is decided by what is found in the files.
-The matcher tries again after 32 MiB, because the next directory can have other files. What this costs is one part in 32.
+The number of keywords does not decide it, because a few keywords can also leave many blocks if they are common.
+The matcher tries again because the next directory can have other files.
 
-In these cases the bytes are read in order from the start.
+In these cases the matcher does not try the n-gram filter scan, and uses the sequential scan from the start.
 
 | Case | Reason |
 | --- | --- |
-| Until the thread has read 8 MiB in total | For a small lint, creating the tables takes longer than what they save |
-| The bytes do not start at a multiple of 4 bytes in memory, such as after a byte order mark | 4 bytes can not be read at once |
-| The CPU is big-endian | The characters are in the opposite order when 4 bytes are read at once |
+| Until the thread has read 8 MiB in total | For a small lint, creating the tables of the n-gram filter takes longer than what they save |
+| The bytes do not start at a multiple of 4 bytes in memory | 4 characters can not be read at once |
+| The CPU is big-endian | The characters are in the opposite order when 4 characters are read at once |
 
-"Scan of the string" reads in order without lanes, because only the few files that still have a rule after "Check of the lines" are scanned as a string.
+##### N-gram filter scan
 
-##### Selection of the candidates
+The automaton reads only the places that have the same 4 characters as the first 4 characters of a keyword. Such a place is called a "head match".
 
-The bytes are divided into "blocks" of 4 bytes. This is how `ghp_` is looked for in `token=ghp_abcd12`.
+For example, the first 4 characters of the keyword `github_pat_` are `gith`.
+
+| Content of the file | Is `gith` there? | What happens |
+| --- | --- | --- |
+| `const a = 1` | No | It is skipped |
+| `github.com` | Yes | The rest is read, and it is not a keyword |
+| `github_pat_11AB` | Yes | The rest is read, and the keyword is found |
+
+This is how `see github.com for docs.` is read. Only the parts with a thick border are read, and the parts with a dashed border are skipped.
 
 ```mermaid
 block-beta
-    columns 4
-    b1["toke"] b2["n=<b>gh</b>"] b3["<b>p_</b>ab"] b4["cd12"]
-    r1["not a candidate"] r2["candidate"] r3["not a candidate"] r4["not a candidate"]
+    columns 6
+    b1["see "] b2["<b>gith</b>"] b3["<b>ub.c</b>"] b4["om f"] b5["or d"] b6["ocs."]
+    r1["skip"] r2["<b>read</b><br>(head match)"] r3["<b>read on</b><br>(not a keyword)"] r4["skip"] r5["skip"] r6["skip"]
+    classDef read stroke:#f47230,stroke-width:4px
+    classDef skip stroke-dasharray:4 4
+    class b2,b3,r2,r3 read
+    class b1,b4,b5,b6,r1,r4,r5,r6 skip
 ```
 
-A keyword can also start in the middle of a block. There are 4 places where it can start, so for each of them the matcher works out in advance which 2 characters are in each half of the block and of the next block. `?` is any character.
+With more keywords, there are more kinds of first 4 characters. Then there are more head matches that have nothing to do with a keyword, such as `github.com`, and fewer places can be skipped.
 
-| Where `ghp_` starts | First half of the block | Last half of the block | First half of the next block | Last half of the next block |
+To find the head matches, the matcher does not compare the content with each keyword. It creates tables from the keywords in advance, and looks them up with the sequences of 2 characters (2-grams) and 4 characters (4-grams) of the content. There are three steps.
+
+1. **Narrowing down with 2-grams**: divides the next 8 characters into pairs, looks up the tables with them, and skips the places without a head match.
+2. **Check with 4-grams**: looks up a table with the 4 characters of what is left, to check if a head match is really there.
+3. **Matching of the rest**: reads on from the head match, to check if it matches to the end of a keyword.
+
+Steps 1 and 2 may keep a place without a head match, but they never skip a place that has a keyword. So nothing is missed.
+
+###### Narrowing down with 2-grams
+
+The matcher decides for each block if it is kept or skipped. It reads 4 characters at once, and looks up the tables with 2 characters each. This is how the keyword `ghp_` is looked for in `token=ghp_abcd12`.
+
+| Block | `toke` | `n=gh` | `p_ab` | `cd12` |
+| --- | --- | --- | --- | --- |
+| Does `ghp_` start in this block? | No | It can start at character 3 | No | No |
+| What happens | Skipped | Kept | Skipped | Skipped |
+
+`ghp_` can start at any of the 4 characters of a block. So for each of the 4 ways to start, the matcher works out in advance which character is at which position. `?` is any character.
+
+| Where `ghp_` starts | Characters 1 and 2 of the block | Characters 3 and 4 | Characters 1 and 2 of the next block | Characters 3 and 4 |
 | --- | --- | --- | --- | --- |
 | Character 1 | `gh` | `p_` | `??` | `??` |
 | Character 2 | `?g` | `hp` | `_?` | `??` |
 | Character 3 | `??` | `gh` | `p_` | `??` |
 | Character 4 | `??` | `?g` | `hp` | `_?` |
 
-In the example above, the second block has `n=`, `gh`, `p_`, and `ab`, which match the row "Character 3", so it is a candidate. The first block has `to` and `ke`, which match no row.
+`n=gh` and the next `p_ab` match the row "Character 3", so the block is kept. `toke` and the next `n=gh` match no row, so the block is skipped.
 
-Instead of comparing the rows one by one, the matcher uses the 2 characters as an index into a table. A value of the table tells, as 0 or 1, if these 2 characters can be at this position. A block is a candidate if the values of the 4 positions are all 1.
-If a keyword has a [guard](#keywords-with-a-guard), a `?` after the keyword is only a character of the guard.
+There are many keywords, so comparing the rows one by one is slow. Instead, tables of 2-grams tell if "these 2 characters can be at this position". The matcher looks them up for the 4 positions, and keeps the block if the answer is yes for all of them.
 
-There are many keywords, so the rows are divided into 16 "groups", and one value has the 0 or 1 of all 16 groups side by side. One calculation checks the 16 groups at the same time.
-In one group, the 2 characters of different rows can mix and make a candidate. So the rows are assigned in a way that adds as few matching combinations of characters to a group as possible.
+If one table had all keywords, the characters of different keywords would mix, and too many blocks would be kept. So the rows are divided into 16 "groups", and the answer is recorded for each group. One calculation checks the 16 groups at the same time. The rows are assigned in a way that adds as few matching combinations of characters to a group as possible.
 
 There are two reasons why this is fast.
 
-- **It does not wait for the result before.** A lookup needs only the characters that were read. Unlike with the automaton, a CPU can look up the tables for the next blocks at the same time.
-- **It does not branch on the content.** A CPU guesses where a branch goes, and has to redo work when the guess is wrong. A branch for each candidate would cause many wrong guesses. So the matcher always writes the number of the block to a list, and moves the write position forward only for a candidate. The number of a block that is not a candidate is overwritten by the next one.
+- **It does not wait for the result before.** A lookup needs only the characters that were read. A CPU can look up the tables for the next blocks at the same time.
+- **It does not branch on the result.** With a branch such as "record the block if it is kept", a CPU often guesses the next work wrong and has to redo it. So the matcher always writes the number of the block, and the next number overwrites it if the block is not kept.
 
-The lookup treats the upper and lower case of a letter as the same character. Some symbols, such as `-` and a carriage return, also become the same character, which only adds candidates that are not needed.
+If a keyword has a [guard](#keywords-with-a-guard), a `?` after the keyword is only a character of the guard. The upper and lower case of a letter are the same character. Some symbols, such as `-` and a carriage return, also become the same character, which only keeps more blocks.
 
-Dividing strings into groups, narrowing down the candidates with tables, and then checking them is the same idea as FDR of Hyperscan, a library for string matching ([paper](https://usenix.org/system/files/nsdi19-wang-xiang.pdf)). FDR uses SIMD instructions, while this uses only plain integer calculations of JavaScript.
+Dividing strings into groups, narrowing down with tables, and then checking is the same idea as FDR of Hyperscan, a library for string matching ([paper](https://usenix.org/system/files/nsdi19-wang-xiang.pdf)). FDR uses SIMD instructions, while this uses only integer calculations of JavaScript.
 
-##### Check of the first characters
+###### Check with 4-grams
 
-From each of the 4 places of a candidate block where a keyword can start, the matcher takes 4 characters and checks if they are in a table of "the first 4 characters of the keywords".
-Most candidates that come from a mix in a group are dropped here. A keyword that is shorter than 4 characters is in the table with all characters that can follow it.
-This also does not branch on whether a candidate is kept.
+From each of the characters 1 to 4 of a kept block, the matcher takes 4 characters and checks if they are in a table of "the first 4 characters of the keywords".
 
-##### Matching of the candidates
+In "Narrowing down with 2-grams", the characters of different keywords in one group can mix, and a block without a head match can be kept. Most of these are dropped here.
 
-For each candidate that is left, the automaton reads from the start of the block.
+A keyword that is shorter than 4 characters is in the table with all characters that can follow it. When there are many short keywords and too many of these combinations, creating the table would take long, so this check is skipped.
 
-1. For each byte, update the match state.
+###### Matching of the rest
+
+For each block with a head match, the automaton reads from the start of the block.
+
+1. For each character, update the "match state": how many characters of which keyword match so far.
 2. If a keyword matches to its end, record it together with its place.
-3. When no keyword that starts in this block can match any more, go to the next candidate.
+3. When no keyword that starts in this block can match any more, go to the next block.
 
-The same place can be read twice from candidates that are close to each other. A place that an earlier candidate has recorded is not recorded again.
+The same place can be read twice when head matches are close to each other. A place that is already recorded is not recorded again.
 
-##### Reading in order with lanes
+##### Sequential scan
 
-When the bytes are read in order, the automaton reads every byte, so no place is skipped. What can be made shorter is the wait at each byte.
-
-A CPU can do lookups at the same time, even in one thread, if they do not use the results of each other. So the matcher divides the bytes into three "lanes", which makes three lookups that do not depend on each other. Their waits overlap, so the whole scan ends earlier. A method like this is called interleaving.
-
-References:
-
-- [Interleaved entropy coders](https://arxiv.org/pdf/1402.3392): interleaves independent decoders, so that a CPU can run them at the same time
-- [Huffman revisited part 5](https://fastcompression.blogspot.com/2015/10/huffman-revisited-part-5-combining.html): divides compressed data into four parts and decodes them at the same time
-- [CRC32C of Linux](https://git.zx2c4.com/linux-rng/plain/lib/crc/x86/crc32c-3way.S): divides the data into three lanes for the calculation
-- [Memory-level parallelism](https://en.wikipedia.org/wiki/Memory-level_parallelism): one core can wait for several reads of memory at the same time
-
-The number of lanes does not depend on the number of cores. The lower bound is estimated from "the wait for one byte ÷ the time to process it", and the upper bound from the number of registers of a CPU, which gives 2 to 4. Among them, 3 was the fastest in a measurement.
-
-In the next chart, time goes from left to right. One bar is from the start of the lookup for one byte until its result arrives.
-
-```mermaid
----
-displayMode: compact
----
-gantt
-    dateFormat x
-    axisFormat ·
-    section No lanes
-    Byte 1 :0, 3
-    Byte 2 :3, 6
-    Byte 3 :6, 9
-    section Lane 1
-    Byte 1 :active, 0, 3
-    Byte 2 :active, 3, 6
-    Byte 3 :active, 6, 9
-    section Lane 2
-    Byte 1 :active, 1, 4
-    Byte 2 :active, 4, 7
-    Byte 3 :active, 7, 10
-    section Lane 3
-    Byte 1 :active, 2, 5
-    Byte 2 :active, 5, 8
-    Byte 3 :active, 8, 11
-```
-
-The instructions in one bar are:
-
-- **ADD**: adds the kind of the character to the match state, to get the place in the table
-- **LOAD**: loads the value of the table, the next match state, from memory into a register
-
-There is one ADD and one LOAD for each byte. The number in the chart tells which byte of the lane it is.
-
-```mermaid
----
-displayMode: compact
----
-gantt
-    dateFormat x
-    axisFormat ·
-    section Lane 1
-    ADD 1 :active, 0, 3
-    LOAD 1 :active, 3, 9
-    ADD 2 :9, 12
-    LOAD 2 :12, 18
-    section Lane 2
-    ADD 1 :active, 3, 6
-    LOAD 1 :active, 6, 12
-    ADD 2 :12, 15
-    LOAD 2 :15, 21
-    section Lane 3
-    ADD 1 :active, 6, 9
-    LOAD 1 :active, 9, 15
-    ADD 2 :15, 18
-    LOAD 2 :18, 24
-```
-
-The next ADD can not start until the result of the LOAD in the same lane arrives. The instructions of the other lanes can start without this wait. The LOAD that reads the character is not in the chart, because it does not use the match state and can go ahead.
-
-###### How the lanes are divided
-
-A file of 3,000 bytes is divided like this (the cuts move a little).
-
-- Lane 1: bytes 1 to 1,000
-- Lane 2: bytes 1,001 to 2,000
-- Lane 3: bytes 2,001 to 3,000
-
-The first row of the next diagram is the content of the file from the start to the end. A cut is the one byte that separates two lanes.
-
-```mermaid
-block-beta
-    columns 5
-    lane1["Lane 1<br>(from the start)"] gap1["Cut<br>(such as a newline)"] lane2["Lane 2"] gap2["Cut<br>(such as a newline)"] lane3["Lane 3<br>(to the end)"]
-    space:5
-    hits1["Keywords<br>that are found"] space hits2["Keywords<br>that are found"] space hits3["Keywords<br>that are found"]
-    space:5
-    result["Join the arrays of the lanes into one array, and return it"]:5
-    lane1 --> hits1
-    lane2 --> hits2
-    lane3 --> hits3
-    hits1 --> result
-    hits2 --> result
-    hits3 --> result
-```
-
-The cuts are decided in these steps.
-
-1. Divide the bytes into three equal parts, which gives two candidates for a cut.
-2. From each candidate, look forward for a byte that no keyword has, such as a newline, and make it the cut.
-3. Start the next lane right after the cut.
-
-No keyword is cut in two at such a cut, so the result is the same as reading the bytes in order. Bytes that are shorter than 512 bytes, or where step 2 finds no such byte within 1,024 bytes, are read without lanes.
-
-###### Scan of the lanes
-
-The lanes are scanned in these steps.
-
-1. Read one byte of lane 1, lane 2, and lane 3, in this order. For each byte, update the match state of its lane.
-2. If a keyword matches to its end, put it into the array of the lane together with its place.
-3. Move all three lanes to the next byte, and go back to 1. Repeat this until the shortest lane ends.
-4. Read the rest of the other lanes, one lane after the other.
-5. Join the three arrays in the order of lanes 1, 2, and 3, and return them.
-
-In steps 1 to 3, the bytes are read in the order of these numbers.
-
-| | Byte 1 | Byte 2 | Byte 3 | … |
-| --- | --- | --- | --- | --- |
-| Lane 1 | 1 | 4 | 7 | … |
-| Lane 2 | 2 | 5 | 8 | … |
-| Lane 3 | 3 | 6 | 9 | … |
-
-A [guard](#keywords-with-a-guard) is checked at the place where the keyword is found. The check can read bytes of the next lane, and it does not change the match state.
+The automaton reads everything from the start, one character at a time. For each character it updates the match state, and if a keyword matches to its end, it records the keyword together with its place.
+A lookup needs the result of the one before (the match state), so there is a wait at every character. In return, the time barely depends on the number of keywords or on the content.
+"Scan of the string" also reads this way.
 
 #### Keywords with a guard
 
@@ -832,24 +734,32 @@ It was not chosen because most lints are short. The start of the workers would t
 
 It was not chosen because it needs an order of the files that does not depend on the threads, and it moves the ignore files and the globs to the workers. The workers already have work during the search, so the gain is small.
 
-### Select the candidates with SIMD instructions
+### Narrow down with SIMD instructions
 
 SIMD instructions in WebAssembly would look at 16 bytes at once and drop the parts that can not have a keyword, and the automaton would check only the rest.
 It was not chosen by the maintainer, because it soon stops working as keywords are added: with only 100 more keywords, most parts were kept.
 The tables that SIMD instructions can look up are small, so a character is looked up as two parts of 4 bits, and different characters mix easily. The chosen way looks up large tables with 2 whole characters as the index and combines the results of 4 positions, so the keywords mix less as they grow.
 Choosing rare bytes from a table of how common each byte is was also not chosen: Secretlint does not limit the content, so the core does not assume which bytes are common.
 
-### Only one of the two ways to read the bytes
+### Read three parts of the content in turn
 
-The matcher would always select candidates, or always read three places in turn.
-Selecting candidates alone was not chosen because it gets slower than reading in order when there are many times the keywords of today.
-Reading three places in turn alone was not chosen because it still reads every byte, and with the keywords of today, selecting candidates is faster.
-A choice by the number of keywords was also not chosen: a few common keywords make more candidates than many rare ones, so the matcher counts the candidates.
+A sequential scan waits at every character. If the content is divided into three parts, the other two can go on while one waits, so the waits overlap and the scan gets shorter.
+It still reads every character, so with the keywords of today it is slower than the n-gram filter scan. It gets faster with several times the keywords of today, but having a third method only for this was not chosen. Which method is better is mostly decided by the number of built-in rules, and that number is not expected to be much larger than in other tools.
+Reading the n-gram filter itself in three parts was also not chosen, because it does not get faster. The filter does not wait for the result before, so there is no wait to make shorter.
+
+### Narrow down with only 2-grams or only 4-grams
+
+With only 2-grams, the automaton has to read all blocks that are kept because the characters of different keywords mix. With only 4-grams, each block needs lookups of a large table for 4 places, so also the places that are skipped take time.
+Both were slower than narrowing down with 2-grams and then checking with 4-grams.
+
+### Choose the method by the number of keywords
+
+It was not chosen because a few common keywords leave more blocks than many rare ones. The matcher counts the blocks that are left instead.
 
 ### Look for long runs of characters that look like a secret
 
 Many secrets have a long run of letters and digits after the keyword. Only the places with such a run would be checked.
-It was not chosen because source code also has many long names, so not many candidates were dropped. It would also need guards for many more rules.
+It was not chosen because source code also has many long names, so not many places were dropped. It would also need guards for many more rules.
 
 ### Check the guards after the scan
 
