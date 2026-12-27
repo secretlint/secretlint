@@ -27,7 +27,9 @@ export type KeywordPrefilter = {
      */
     readonly lastHalves: Int32Array;
     /**
-     * `starts[hash of 4 bytes]` is 1 if a keyword may start with the 4 bytes
+     * `starts[hash of 4 bytes]` is 1 if a keyword may start with the 4 bytes.
+     * All of them are 1 if the keywords can start with too many combinations. Then only the two tables narrow down
+     * the places, and the matcher stops using the prefilter if too many are left
      */
     readonly starts: Uint8Array;
 };
@@ -48,6 +50,12 @@ const FOLDED_BYTES = Array.from({ length: 256 }, (_, byte) => byte).filter((byte
 const HASH_BITS = 17;
 const HASH_SHIFT = 32 - HASH_BITS;
 const HASH_MULTIPLIER = 0x9e3779b1;
+/**
+ * The most combinations of 4 bytes to write to `starts`, for all keywords together.
+ * One short keyword with a wide guard can start with more than 100,000 combinations, so many of them take
+ * a long time to write, and they fill the table
+ */
+const MAX_START_COUNT = 1 << 20;
 
 const isLittleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
@@ -130,6 +138,7 @@ export const createKeywordPrefilter = (
         return undefined;
     }
     const starts = new Uint8Array(1 << HASH_BITS);
+    let startCount = 0;
     const entries: Half[][] = [];
     const halfIds = new Map<string, number>();
     const createHalf = (low: ByteSet, high: ByteSet): Half => {
@@ -161,11 +170,14 @@ export const createKeywordPrefilter = (
             readonly number[],
             readonly number[],
         ];
-        for (const byte0 of set0) {
-            for (const byte1 of set1) {
-                for (const byte2 of set2) {
-                    for (const byte3 of set3) {
-                        starts[hashOf(byte0 | (byte1 << 8) | (byte2 << 16) | (byte3 << 24))] = 1;
+        startCount += set0.length * set1.length * set2.length * set3.length;
+        if (startCount <= MAX_START_COUNT) {
+            for (const byte0 of set0) {
+                for (const byte1 of set1) {
+                    for (const byte2 of set2) {
+                        for (const byte3 of set3) {
+                            starts[hashOf(byte0 | (byte1 << 8) | (byte2 << 16) | (byte3 << 24))] = 1;
+                        }
                     }
                 }
             }
@@ -174,6 +186,9 @@ export const createKeywordPrefilter = (
         for (let start = 0; start < WORD_SIZE; start++) {
             entries.push([0, 2, 4, 6].map((place) => createHalf(bytesAt(place - start), bytesAt(place + 1 - start))));
         }
+    }
+    if (startCount > MAX_START_COUNT) {
+        starts.fill(1);
     }
     const groupOf = assignGroups(entries, halfIds.size);
     const firstHalves = new Int32Array(1 << 16);
