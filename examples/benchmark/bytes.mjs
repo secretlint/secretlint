@@ -41,21 +41,36 @@ const median = (values) => {
  * Create the function that does the work of a stage for a file. It uses the code of Secretlint
  */
 const createStage = async ({ root, plan, stageIndex }) => {
-    const { createKeywordScanner } = await importModule(root, "@secretlint/core/module/keyword-scan.js");
+    const { createKeywordScanner, hasUtf8BOM } = await importModule(root, "@secretlint/core/module/keyword-scan.js");
+    const { getKeywordMatcher } = await importModule(root, "@secretlint/core/module/helper/keyword-matcher.js");
     const { createClaimedFileReader } = await importModule(root, "@secretlint/node/module/keyword-scan-files.js");
     if (stageIndex === 0) {
         return (filePath) => fs.closeSync(fs.openSync(filePath, "r"));
     }
-    // A scanner that finds nothing: the reader still reads a large file in parts
-    const noScanner = { scansInParts: true, scan: () => ({ runsRules: false }) };
-    // Without the line patterns, the scanner only looks for the keywords
-    const keywordsOnly = { ...plan, ruleCheck: { ...plan.ruleCheck, linePatterns: [] } };
-    const scanner = [noScanner, createKeywordScanner(keywordsOnly), createKeywordScanner(plan)][stageIndex - 1];
-    const readFile = createClaimedFileReader({ plan, getScanner: () => scanner });
+    const scanner = createKeywordScanner(plan);
+    // The scanner looks for the keywords with this matcher, and then checks the lines
+    const matcher = getKeywordMatcher(plan.keywords, plan.guards);
+    const scan = [
+        () => {},
+        (bytes, offset) => matcher.scan(bytes, offset === 0 && hasUtf8BOM(bytes) ? 3 : 0),
+        (bytes, offset) => scanner.scan(bytes, { offset }),
+    ][stageIndex - 1];
+    const readFile = createClaimedFileReader({
+        plan,
+        getScanner: () => ({
+            scansInParts: scanner.scansInParts,
+            // The reader reads a large file again if a rule runs for it. The stages must read the same bytes,
+            // so that their difference has no reading. So no rule runs for a file here
+            scan: (bytes, { offset = 0 } = {}) => {
+                scan(bytes, offset);
+                return { runsRules: false };
+            },
+        }),
+    });
     return (filePath) => {
         const content = readFile(filePath);
         if (typeof content !== "string") {
-            scanner.scan(content);
+            scan(content, 0);
         }
     };
 };
@@ -72,8 +87,7 @@ const runWorker = async () => {
     for (let ready = Atomics.load(header, 1); ready < threads; ready = Atomics.load(header, 1)) {
         Atomics.wait(header, 1, ready);
     }
-    const now = () => performance.timeOrigin + performance.now();
-    const start = now();
+    const start = performance.now();
     while (true) {
         const first = Atomics.add(header, 0, CLAIM_SIZE);
         if (first >= filePaths.length) {
@@ -84,11 +98,11 @@ const runWorker = async () => {
             runStage(filePaths[i]);
         }
     }
-    parentPort.postMessage({ start, end: now() });
+    parentPort.postMessage(performance.now() - start);
 };
 
 /**
- * Run a stage for all files, and return its time in milliseconds.
+ * Run a stage for all files, and return the sum of the times that the threads worked, in milliseconds.
  * Each run has new threads: code that was optimized for another stage would change the time
  */
 const measureStage = async (data) => {
@@ -107,7 +121,7 @@ const measureStage = async (data) => {
                     }),
             ),
         );
-        return Math.max(...times.map((time) => time.end)) - Math.min(...times.map((time) => time.start));
+        return times.reduce((total, time) => total + time, 0);
     } finally {
         await Promise.all(workers.map((worker) => worker.terminate()));
     }
@@ -230,7 +244,7 @@ const measure = async ({ directory, preset, threads, runs, root, binary }) => {
     }
 
     const nsPerByte = (milliseconds) => (milliseconds * 1e6) / bytes;
-    const totals = stageTimes.map((times) => median(times) * threads);
+    const totals = stageTimes.map((times) => median(times));
     const stages = STAGES.map((stage, index) => {
         const threadTime = totals[index] - (totals[index - 1] ?? 0);
         return { ...stage, nsPerByte: nsPerByte(threadTime), usPerFile: (threadTime * 1e3) / filePaths.length };
