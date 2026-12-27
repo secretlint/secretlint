@@ -19,7 +19,7 @@ const CASED_CHARACTER = /[\p{Changes_When_Casemapped}\p{Changes_When_Casefolded}
  * Return the part of the keyword for a character of the regular expression,
  * or undefined if a match can have another character there, or no keyword can have it.
  */
-const toKeywordCharacter = (char: string, ignoreCase: boolean): string | undefined => {
+export const toKeywordCharacter = (char: string, ignoreCase: boolean): string | undefined => {
     if (ignoreCase && char.charCodeAt(0) >= 128 && CASED_CHARACTER.test(char)) {
         return undefined;
     }

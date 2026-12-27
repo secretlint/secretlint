@@ -2,7 +2,7 @@ import assert from "node:assert";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { extractKeywords } from "../../src/helper/extract-keywords.js";
+import { extractKeywords, toKeywordCharacter } from "../../src/helper/extract-keywords.js";
 import { builtinRules } from "../../src/builtin/index.js";
 
 describe("extractKeywords", () => {
@@ -86,7 +86,7 @@ describe("extractKeywords", () => {
                 code = 0xe000;
             }
             const char = String.fromCodePoint(code);
-            if (extractKeywords(new RegExp(`${char}{3}a${char}bc`, "iu"))?.[0] === `a${char}bc`) {
+            if (toKeywordCharacter(char, true) === char) {
                 characterClass += char;
             } else {
                 others.push(char);
