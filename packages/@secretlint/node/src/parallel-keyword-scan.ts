@@ -17,7 +17,7 @@ import {
     type HandedFiles,
     openSharedScanState,
     type SharedScanState,
-    type ThreadStageClock,
+    type ThreadStageTimer,
     type WorkerData,
     type WorkerMessage,
 } from "./keyword-scan-files.js";
@@ -107,7 +107,7 @@ export type KeywordScanWorkers = {
          */
         startTime: number;
         duration: number;
-        clock: ReturnType<ThreadStageClock["totals"]> | undefined;
+        timer: ReturnType<ThreadStageTimer["totals"]> | undefined;
         lineTests: KeywordScanLineTests[];
         guardCounts: KeywordScanGuardCount[];
     }[];
@@ -170,7 +170,7 @@ export const createKeywordScanWorkers = ({
                     createTime,
                     startTime: message.startedAt - performance.timeOrigin,
                     duration: message.duration,
-                    clock: message.clock,
+                    timer: message.timer,
                     lineTests: message.lineTests,
                     guardCounts: message.guardCounts,
                 });

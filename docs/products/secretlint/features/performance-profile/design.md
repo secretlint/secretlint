@@ -34,22 +34,23 @@ The profiler is disabled by default. The command enables it for `--profile`, and
 - **A pair of marks** for a phase that runs once or a few times, such as loading the configuration. The code marks the start and the end with the type, and the profiler finds the start by the type and the id.
 - **A start time and a record** for code that runs for each file or each pattern, or that can run again before it ends. The code reads the clock, does the work, and records the type, the id, and the start time. Each call has its own start time, so lints that overlap are all recorded.
 
-### A clock for each thread that reads files
+### A timer for each thread that reads files
 
-A thread that reads files goes through short stages for each file: open, read, and scan. It has a clock that is always in one stage. `enter()` ends the current stage and starts the next one, so one reading of the time is both the end of a stage and the start of the next, and no time is lost between them.
+A thread that reads files goes through short stages for each file: open, read, and scan. It has one timer that measures the elapsed time (wall clock time) of each stage, not the CPU time. The time is from `performance.now()`.
+The timer always measures one stage. `enter()` ends the current stage and starts the next one, so one reading of the time is both the end of a stage and the start of the next, and no time is lost between them.
 The code that reads a file enters the stages, and it is the same code for the main thread and the worker threads. A change of how files are read or scanned moves the calls of `enter()` with the code.
 
-A worker thread has its own clock and sends the totals with its last message. The origin of `performance.now()` is different in each thread, so a worker sends when it started as `performance.timeOrigin + performance.now()`, and the main thread converts it to its own clock.
-The scanner of a thread measures the tests of lines by itself, and the clock has them in the stage of the scan. The engine subtracts them from the scan and records them as the line check.
+A worker thread has its own timer and sends the totals with its last message. The origin of `performance.now()` is different in each thread, so a worker sends when it started as `performance.timeOrigin + performance.now()`, and the main thread converts it to its own `performance.now()`.
+The scanner of a thread measures the tests of lines by itself, and the timer has them in the stage of the scan. The engine subtracts them from the scan and records them as the line check.
 
-The clock exists only when the profiler is enabled. Without it, the code that reads a file checks for `undefined`.
+The timer exists only when the profiler is enabled. Without it, the code that reads a file checks for `undefined`.
 
 ### The time of all cores
 
 The command creates the core time from the totals, without a new measurement:
 
 - The main thread: the startup, the phases, and the wait for the workers. The rest of the time of the run is `other`
-- A worker thread: the time before it was created, the time to start, the stages of its clock, and the time after it ended. The rest is `other`
+- A worker thread: the time before it was created, the time to start, the stages of its timer, and the time after it ended. The rest is `other`
 - A core without a thread: the time of the whole run is `wait:not-started`
 
 So the stages of a thread always add up to the time of the run. A stage that is forgotten in the code makes `other` larger, and the sum stays right.

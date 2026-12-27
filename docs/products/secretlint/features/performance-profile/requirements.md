@@ -194,7 +194,7 @@ Every moment of every core is in one stage, so the stages add up to the core tim
 
 The names say what is done, not how it is implemented. A change that moves work to another thread or another time keeps them, so that the profiles before and after it can be compared. A new reason to wait gets a new name.
 
-A stage is measured with a clock, so it includes the time in which the operating system reads the disk or runs another process. The CPU time in the third line is measured by the operating system, for all threads of the process. When it is much smaller than the work, the threads wait for the disk or for other processes.
+The time of a stage is the elapsed time (wall clock time), so it includes the time in which the operating system reads the disk or runs another process. The CPU time in the third line is measured by the operating system, for all threads of the process. When it is much smaller than the work, the threads wait for the disk or for other processes.
 The two are not equal in a normal run: the CPU time also has the threads of the runtime, such as the garbage collector, and a worker thread that is starting uses the CPU.
 
 The time for a byte is the time of the stage divided by the bytes of the files that the threads read, in nanoseconds. It has the core time, not the time that a user waits. It is `-` in the text and `null` in JSON when no thread read a file, such as for the standard input.

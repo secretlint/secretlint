@@ -28,7 +28,7 @@ import {
     CLAIM_SIZE,
     type ClaimedFile,
     createClaimedFileReader,
-    createThreadStageClock,
+    createThreadStageTimer,
     FileScanState,
     type HandedFiles,
 } from "./keyword-scan-files.js";
@@ -363,14 +363,14 @@ const lintFiles = async ({
     }
     // The main thread reads the files that it claims in the same way as the workers
     let mainKeywordScanner: KeywordScanner | undefined;
-    const mainClock = secretLintProfiler.isEnabled ? createThreadStageClock() : undefined;
+    const mainTimer = secretLintProfiler.isEnabled ? createThreadStageTimer() : undefined;
     const readClaimedFile = createClaimedFileReader({
         plan,
         getScanner: () => {
             mainKeywordScanner ??= createKeywordScanner(plan, { profile: secretLintProfiler.isEnabled });
             return mainKeywordScanner;
         },
-        clock: mainClock,
+        timer: mainTimer,
     });
     const createNoMessagesResult = (filePath: string): SecretLintCoreResult => {
         // No rule runs for the file. It is the same result as `lintSource()` returns for it
@@ -424,7 +424,7 @@ const lintFiles = async ({
         }
     };
     /**
-     * The time of the lines that the scan checked. The clock of a thread has it in the stage "scan"
+     * The time of the lines that the scan checked. The timer of a thread has it in the stage "scan"
      */
     const lineCheckOf = (lineTests: KeywordScanLineTests[]): { count: number; duration: number } => {
         return lineTests.reduce(
@@ -436,10 +436,10 @@ const lintFiles = async ({
      * Add what the main thread did to read the files. `lintSource()` records the rest of the lint by itself
      */
     const addMainThreadStages = () => {
-        if (mainClock === undefined) {
+        if (mainTimer === undefined) {
             return;
         }
-        const { stages, bytes } = mainClock.totals();
+        const { stages, bytes } = mainTimer.totals();
         const lineTests = mainKeywordScanner?.lineTests() ?? [];
         const lineCheck = lineCheckOf(lineTests);
         secretLintProfiler.addTotal("@node>open-file", undefined, stages.open);
@@ -465,10 +465,10 @@ const lintFiles = async ({
             startTime: thread.startTime,
         });
         addScanCounts(thread);
-        if (thread.clock === undefined) {
+        if (thread.timer === undefined) {
             return;
         }
-        const { stages, bytes } = thread.clock;
+        const { stages, bytes } = thread.timer;
         const lineCheck = lineCheckOf(thread.lineTests);
         const totals = {
             "open-file": stages.open,
