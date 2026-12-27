@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_CAL_COM: str = "@secretlint/secretlint-rule-cal-com"
+
+pub fn rule_cal_com() -> Rule {
+    let rule: Rule = Rule.new(ID_CAL_COM, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/cal-com.md")
+    rule.add_message("CAL_COM_API_KEY", "found Cal.com API key: \u{1}TOKEN\u{1}", "Cal.comのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])cal_live_[a-f0-9]{32}(?![A-Za-z0-9_])", "gu",
+        [("cal_live_", "")], "CAL_COM_API_KEY",
+    )
+    rule
+}

@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_APIFY: str = "@secretlint/secretlint-rule-apify"
+
+pub fn rule_apify() -> Rule {
+    let rule: Rule = Rule.new(ID_APIFY, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/apify.md")
+    rule.add_message("APIFY_API_TOKEN", "found Apify API token: \u{1}TOKEN\u{1}", "ApifyのAPIトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])apify_api_[A-Za-z0-9]{36}(?![A-Za-z0-9_])", "gu",
+        [("apify_api_", "")], "APIFY_API_TOKEN",
+    )
+    rule
+}

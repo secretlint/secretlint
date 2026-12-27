@@ -1,0 +1,19 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_POLAR: str = "@secretlint/secretlint-rule-polar"
+
+pub fn rule_polar() -> Rule {
+    let rule: Rule = Rule.new(ID_POLAR, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/polar.md")
+    rule.add_message("POLAR_ACCESS_TOKEN", "found Polar access token: \u{1}TOKEN\u{1}", "Polarのアクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("POLAR_WEBHOOK_SECRET", "found Polar webhook secret: \u{1}TOKEN\u{1}", "Polarのwebhookシークレット: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])polar_[op]at_[A-Za-z0-9]{43}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("polar_oat_", ""), ("polar_pat_", "")], "POLAR_ACCESS_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])polar_whs_[A-Za-z0-9]{43}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("polar_whs_", "")], "POLAR_WEBHOOK_SECRET",
+    )
+    rule
+}

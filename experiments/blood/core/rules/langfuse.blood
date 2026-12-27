@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_LANGFUSE: str = "@secretlint/secretlint-rule-langfuse"
+
+pub fn rule_langfuse() -> Rule {
+    let rule: Rule = Rule.new(ID_LANGFUSE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/langfuse.md")
+    rule.add_message("LANGFUSE_SECRET_KEY", "found Langfuse secret key: \u{1}TOKEN\u{1}", "Langfuseのシークレットキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])sk-lf-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}(?![A-Za-z0-9_-])", "gu",
+        [("sk-lf-", "")], "LANGFUSE_SECRET_KEY",
+    )
+    rule
+}

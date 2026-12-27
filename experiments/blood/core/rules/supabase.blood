@@ -1,0 +1,25 @@
+/// Written by gen/rules.mjs from @secretlint/core, except the part below "logic".
+namespace slcore
+
+pub const ID_SUPABASE: str = "@secretlint/secretlint-rule-supabase"
+
+pub fn rule_supabase() -> Rule {
+    let rule: Rule = Rule.new(ID_SUPABASE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/supabase.md")
+    rule.add_message("SUPABASE_PERSONAL_ACCESS_TOKEN", "found Supabase personal access token: \u{1}TOKEN\u{1}", "Supabaseパーソナルアクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("SUPABASE_SECRET_KEY", "found Supabase secret key: \u{1}TOKEN\u{1}", "Supabaseシークレットキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{L}\\p{N}_])sbp_(?:oauth_|v0_)?[a-f0-9]{40}(?![\\p{L}\\p{N}_])", "gu",
+        [("sbp_", "")], "SUPABASE_PERSONAL_ACCESS_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{L}\\p{N}_])sb_secret_[A-Za-z0-9_-]{31}(?![A-Za-z0-9_-])", "gu",
+        [("sb_secret_", "")], "SUPABASE_SECRET_KEY",
+    )
+    rule.set_check(RuleCheck.SupabaseSecret)
+    rule
+}
+
+// ---- logic ----
+
+/// The key of the local development is the same for everyone.
+priv fn check_supabase_secret(h: [u8], caps: Vec<u64>, _path: str, _rule: PlanRule, mut _out: MatchReport) -> bool { !std.bytes.eq(h[(caps[0] + 10)..caps[1]], b"N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz") }

@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_SAMSARA: str = "@secretlint/secretlint-rule-samsara"
+
+pub fn rule_samsara() -> Rule {
+    let rule: Rule = Rule.new(ID_SAMSARA, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/samsara.md")
+    rule.add_message("SAMSARA_API_TOKEN", "found Samsara API token: \u{1}TOKEN\u{1}", "SamsaraのAPIトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])samsara_api_[A-Za-z0-9]{26,32}(?![A-Za-z0-9_])", "gu",
+        [("samsara_api_", "")], "SAMSARA_API_TOKEN",
+    )
+    rule
+}

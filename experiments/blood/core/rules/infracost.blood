@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_INFRACOST: str = "@secretlint/secretlint-rule-infracost"
+
+pub fn rule_infracost() -> Rule {
+    let rule: Rule = Rule.new(ID_INFRACOST, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/infracost.md")
+    rule.add_message("INFRACOST_API_KEY", "found Infracost API key: \u{1}TOKEN\u{1}", "InfracostのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_-])ico-[A-Za-z0-9]{32}(?![A-Za-z0-9_-])", "gu",
+        [("ico-", "[A-Za-z0-9]{32,}")], "INFRACOST_API_KEY",
+    )
+    rule
+}

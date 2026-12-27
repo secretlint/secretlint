@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_XENDIT: str = "@secretlint/secretlint-rule-xendit"
+
+pub fn rule_xendit() -> Rule {
+    let rule: Rule = Rule.new(ID_XENDIT, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/xendit.md")
+    rule.add_message("XENDIT_SECRET_API_KEY", "found Xendit secret API key: \u{1}TOKEN\u{1}", "XenditのシークレットAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])xnd_production_[A-Za-z0-9/=+]{30,72}(?![A-Za-z0-9/=+_-])", "gu",
+        [("xnd_production_", "")], "XENDIT_SECRET_API_KEY",
+    )
+    rule
+}

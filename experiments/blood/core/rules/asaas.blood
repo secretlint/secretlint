@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_ASAAS: str = "@secretlint/secretlint-rule-asaas"
+
+pub fn rule_asaas() -> Rule {
+    let rule: Rule = Rule.new(ID_ASAAS, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/asaas.md")
+    rule.add_message("ASAAS_API_KEY", "found Asaas API key: \u{1}TOKEN\u{1}", "AsaasのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "\\$$aact_(?:prod|hmlg)_[A-Za-z0-9+/=:-]{20,300}(?![A-Za-z0-9+/=:_-])", "gu",
+        [("$$aact_prod_", ""), ("$$aact_hmlg_", "")], "ASAAS_API_KEY",
+    )
+    rule
+}

@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_COCKROACHDB: str = "@secretlint/secretlint-rule-cockroachdb"
+
+pub fn rule_cockroachdb() -> Rule {
+    let rule: Rule = Rule.new(ID_COCKROACHDB, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/cockroachdb.md")
+    rule.add_message("COCKROACHDB_CLOUD_API_KEY", "found CockroachDB Cloud API key: \u{1}TOKEN\u{1}", "CockroachDB CloudのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])CCDB1_[A-Za-z0-9]{22}_[A-Za-z0-9]{40}(?![A-Za-z0-9_])", "gu",
+        [("CCDB1_", "")], "COCKROACHDB_CLOUD_API_KEY",
+    )
+    rule
+}

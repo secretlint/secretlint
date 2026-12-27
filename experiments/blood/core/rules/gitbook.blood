@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_GITBOOK: str = "@secretlint/secretlint-rule-gitbook"
+
+pub fn rule_gitbook() -> Rule {
+    let rule: Rule = Rule.new(ID_GITBOOK, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitbook.md")
+    rule.add_message("GITBOOK_API_TOKEN", "found GitBook API token: \u{1}TOKEN\u{1}", "GitBookのAPIトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])gb_api_[A-Za-z0-9]{20,64}(?![A-Za-z0-9_])", "gu",
+        [("gb_api_", "")], "GITBOOK_API_TOKEN",
+    )
+    rule
+}

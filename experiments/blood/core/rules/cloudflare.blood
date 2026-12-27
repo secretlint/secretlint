@@ -1,0 +1,22 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_CLOUDFLARE: str = "@secretlint/secretlint-rule-cloudflare"
+
+pub fn rule_cloudflare() -> Rule {
+    let rule: Rule = Rule.new(ID_CLOUDFLARE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/cloudflare.md")
+    rule.add_message("CLOUDFLARE_GLOBAL_API_KEY", "found Cloudflare Global API Key: \u{1}TOKEN\u{1}", "Cloudflare Global API Keyが見つかりました: \u{1}TOKEN\u{1}", ["TOKEN"])
+    rule.add_message("CLOUDFLARE_USER_API_TOKEN", "found Cloudflare User API Token: \u{1}TOKEN\u{1}", "Cloudflare User API Tokenが見つかりました: \u{1}TOKEN\u{1}", ["TOKEN"])
+    rule.add_message("CLOUDFLARE_ACCOUNT_API_TOKEN", "found Cloudflare Account API Token: \u{1}TOKEN\u{1}", "Cloudflare Account API Tokenが見つかりました: \u{1}TOKEN\u{1}", ["TOKEN"])
+    rule.add_message("CLOUDFLARE_ORIGIN_CA_KEY", "found Cloudflare Origin CA Key: \u{1}TOKEN\u{1}", "Cloudflare Origin CA Keyが見つかりました: \u{1}TOKEN\u{1}", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<!\\p{L})(?<prefix>cfk|cfut|cfat)_[A-Za-z0-9]{40}[0-9a-f]{8}(?![A-Za-z0-9])", "gu",
+        [("cfk_", ""), ("cfut_", ""), ("cfat_", "")], "CLOUDFLARE_GLOBAL_API_KEY",
+    )
+    rule.set_choices("prefix", [("cfk", "CLOUDFLARE_GLOBAL_API_KEY"), ("cfut", "CLOUDFLARE_USER_API_TOKEN"), ("cfat", "CLOUDFLARE_ACCOUNT_API_TOKEN")])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])v1\\.0-[a-f0-9]{24}-[a-f0-9]{146}(?![A-Za-z0-9_-])", "gu",
+        [("v1.0-", "[a-f0-9]{24,}")], "CLOUDFLARE_ORIGIN_CA_KEY",
+    )
+    rule
+}

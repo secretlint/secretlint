@@ -1,0 +1,24 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_AZURE_KEY: str = "@secretlint/secretlint-rule-azure-key"
+
+pub fn rule_azure_key() -> Rule {
+    let rule: Rule = Rule.new(ID_AZURE_KEY, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/azure-key.md")
+    rule.add_message("AZURE_KEY", "found Azure key: \u{1}TOKEN\u{1}", "Azureのキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("AZURE_ENTRA_CLIENT_SECRET", "found client secret of Microsoft Entra ID: \u{1}TOKEN\u{1}", "Microsoft Entra IDのクライアントシークレット: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("AZURE_STORAGE_ACCOUNT_KEY", "found Azure Storage account key: \u{1}TOKEN\u{1}", "Azure Storageのアカウントキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![A-Za-z0-9])[A-Za-z0-9]{52}JQQJ9[9DH][A-Za-z0-9][A-L][A-Za-z0-9]{16}[A-Za-z][A-Za-z0-9]{7}(?:[A-Za-z0-9]{2}==)?(?![A-Za-z0-9])", "g",
+        [("JQQJ99", ""), ("JQQJ9D", ""), ("JQQJ9H", "")], "AZURE_KEY",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_~.+/-])[A-Za-z0-9_~.-]{3}[78]Q~[A-Za-z0-9_~.-]{31,34}(?![A-Za-z0-9_~.+/-])", "gu",
+        [("7Q~", "[A-Za-z0-9_~.-]{31,}"), ("8Q~", "[A-Za-z0-9_~.-]{31,}")], "AZURE_ENTRA_CLIENT_SECRET",
+    )
+    rule.add_line_pattern(
+        "(?<![A-Za-z0-9+/_-])[A-Za-z0-9+/]{76}\\+ASt[A-Za-z0-9+/]{5}[AQgw]==(?![A-Za-z0-9+/_=-])", "gu",
+        [("+ASt", "[A-Za-z0-9+/]{6,}")], "AZURE_STORAGE_ACCOUNT_KEY",
+    )
+    rule
+}

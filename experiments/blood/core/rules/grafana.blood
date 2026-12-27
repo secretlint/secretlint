@@ -1,0 +1,19 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_GRAFANA: str = "@secretlint/secretlint-rule-grafana"
+
+pub fn rule_grafana() -> Rule {
+    let rule: Rule = Rule.new(ID_GRAFANA, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/grafana.md")
+    rule.add_message("GRAFANA_CLOUD_API_TOKEN", "found Grafana Cloud API token: \u{1}TOKEN\u{1}", "Grafana Cloud API トークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("GRAFANA_SERVICE_ACCOUNT_TOKEN", "found Grafana Service Account token: \u{1}TOKEN\u{1}", "Grafana Service Account トークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<!\\p{L})glc_[A-Za-z0-9+/]{32,400}={0,2}(?![A-Za-z0-9+/=])", "gu",
+        [("glc_", "")], "GRAFANA_CLOUD_API_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<!\\p{L})glsa_[A-Za-z0-9]{32}_[A-Fa-f0-9]{8}(?![A-Fa-f0-9])", "gu",
+        [("glsa_", "")], "GRAFANA_SERVICE_ACCOUNT_TOKEN",
+    )
+    rule
+}

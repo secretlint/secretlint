@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_PERSONA: str = "@secretlint/secretlint-rule-persona"
+
+pub fn rule_persona() -> Rule {
+    let rule: Rule = Rule.new(ID_PERSONA, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/persona.md")
+    rule.add_message("PERSONA_API_KEY", "found Persona API key: \u{1}TOKEN\u{1}", "PersonaのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])persona_(?:production|sandbox)_(?=[A-Za-z0-9_-]{0,79}\\d)[A-Za-z0-9_-]{20,80}(?![A-Za-z0-9_-])", "gu",
+        [("persona_production_", ""), ("persona_sandbox_", "")], "PERSONA_API_KEY",
+    )
+    rule
+}

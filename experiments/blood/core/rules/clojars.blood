@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_CLOJARS: str = "@secretlint/secretlint-rule-clojars"
+
+pub fn rule_clojars() -> Rule {
+    let rule: Rule = Rule.new(ID_CLOJARS, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/clojars.md")
+    rule.add_message("CLOJARS_DEPLOY_TOKEN", "found Clojars deploy token: \u{1}TOKEN\u{1}", "Clojarsのデプロイトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])CLOJARS_[a-f0-9]{60}(?![A-Za-z0-9_])", "gu",
+        [("CLOJARS_", "")], "CLOJARS_DEPLOY_TOKEN",
+    )
+    rule
+}

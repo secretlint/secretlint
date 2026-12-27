@@ -24,17 +24,17 @@ pub fn find_builtin(id: str) -> u32 {
     find_exact("@secretlint/secretlint-rule-${to_text(id[12..])}")
 }
 
+/// The rules of a preset, by their indexes.
+priv fn preset_rules(preset: u32) -> Vec<u32> { if preset == PRESET_BASE { PRESET_RECOMMEND[..].to_vec() } else { PRESET_CANARY[..].to_vec() } }
+
 /// Whether the preset has the rule.
 pub fn preset_has(preset: u32, id: str) -> bool {
-    if preset == PRESET_BASE { for r in PRESET_RECOMMEND { if RULE_IDS[r.to_u64()] == id { return true } } }
-    else { for r in PRESET_CANARY { if RULE_IDS[r.to_u64()] == id { return true } } }
+    let rules: Vec<u32> = preset_rules(preset)
+    for r in rules { if RULE_IDS[r.to_u64()] == id { return true } }
     false
 }
 
-pub fn rule_has_message(rule: u32, id: str) -> bool {
-    for m in rule_field(rule, 5)..rule_field(rule, 6) { if MSG_IDS[m.to_u64()] == id { return true } }
-    false
-}
+pub fn rule_has_message(rule: u32, id: str) -> bool { builtin_rule(rule).message_index(id) != NO_INDEX }
 
 priv fn find_exact(id: str) -> u32 {
     if id == PRESET_RECOMMEND_ID { return PRESET_BASE }
@@ -47,20 +47,10 @@ pub fn ConfigRule.new(move id: str, builtin: u32) -> ConfigRule {
     ConfigRule { id, builtin, options: UNDEFINED, disabled: false, severity: "", allow_message_ids: [], rules: [] }
 }
 
-pub const KIND_PATTERNS: u32 = 0
-pub const KIND_GCP: u32 = 1
-pub const KIND_FILTER: u32 = 2
-pub const KIND_AZURE: u32 = 3
-pub const KIND_USER: u32 = 4
-
-pub fn rule_field(rule: u32, field: u64) -> u32 { RULES[rule.to_u64() * RULE_FIELDS + field] }
-pub fn pattern_field(pattern: u32, field: u64) -> u32 { PATTERNS[pattern.to_u64() * PATTERN_FIELDS + field] }
-
 /// A rule with the options that it uses.
 pub struct PlanRule {
     pub id: str
-    pub builtin: u32
-    pub kind: u32
+    pub def: Rule
     pub parent: str
     pub severity: str
     pub allow_message_ids: Vec<str>
@@ -71,7 +61,7 @@ pub struct PlanRule {
 }
 
 pub struct PlanPattern {
-    /// The index of a built-in pattern, or `NO_INDEX` for a pattern of the user.
+    /// The index of the pattern in its rule, or `NO_INDEX` for a pattern of the user.
     pub builtin: u32
     pub regex: RegexText
     pub line: bool
@@ -132,9 +122,8 @@ pub fn Plan.new(d: Doc, config: Vec<ConfigRule>, locale: str) -> Plan fails { Li
     for rule in config {
         if rule.disabled { continue }
         if rule.builtin < PRESET_BASE { register(mut b, d, rule, "")?; continue }
-        let count: u64 = if rule.builtin == PRESET_BASE { PRESET_RECOMMEND.len() } else { PRESET_CANARY.len() }
-        for i in 0..count {
-            let builtin: u32 = if rule.builtin == PRESET_BASE { PRESET_RECOMMEND[i] } else { PRESET_CANARY[i] }
+        let list: Vec<u32> = preset_rules(rule.builtin)
+        for builtin in list {
             let id: str = RULE_IDS[builtin.to_u64()]
             let own: ConfigRule = ConfigRule.new(id.clone(), builtin)
             let found: bool = false
@@ -162,19 +151,19 @@ priv fn register(mut b: Builder, d: Doc, rule: ConfigRule, parent: str) fails { 
             fail LintError { message: "rule.id:${rule.id} is already registered.\n\nDuplicated rule.id is something wrong in .secretlintrc.\n" }
         }
     }
-    let kind: u32 = rule_field(rule.builtin, 2)
+    let def: Rule = builtin_rule(rule.builtin)
     let patterns: Vec<PlanPattern> = []
     let checksum: u32 = d.get(rule.options, "checkChecksum")
-    if kind == KIND_USER { patterns = user_patterns(mut b, d, rule.options)? }
+    if def.kind is .UserPatterns { patterns = user_patterns(mut b, d, rule.options)? }
     else {
         let allows: u32 = b.allows.len().to_u32()
         b.allows.push(d.texts(d.get(rule.options, "allows")))
-        for p in rule_field(rule.builtin, 7)..rule_field(rule.builtin, 8) {
-            if !is_enabled(d, rule, PATTERN_WHENS[p.to_u64()])? { continue }
-            patterns.push(builtin_pattern(p, allows)?)
+        for i in 0..def.patterns.len() {
+            if !is_enabled(d, rule, def.patterns[i].when)? { continue }
+            patterns.push(builtin_pattern(def.patterns[i], i.to_u32(), allows)?)
         }
         // a rule without patterns has its options here
-        if kind != KIND_PATTERNS { patterns.push(handler_pattern(allows)) }
+        if !(def.kind is .Patterns) { patterns.push(handler_pattern(allows)) }
     }
     let from: u32 = b.patterns.len().to_u32()
     for x in move patterns {
@@ -183,7 +172,7 @@ priv fn register(mut b: Builder, d: Doc, rule: ConfigRule, parent: str) fails { 
     }
     let to: u32 = b.patterns.len().to_u32()
     b.rules.push(PlanRule {
-        id: rule.id.clone(), builtin: rule.builtin, kind, parent: parent.clone(),
+        id: rule.id.clone(), def, parent: parent.clone(),
         severity: if rule.severity == "" { "error" } else { rule.severity.clone() },
         allow_message_ids: rule.allow_message_ids.clone(), check_checksum: !(d.is_bool(checksum) && !d.on(checksum)), from, to,
     })
@@ -193,18 +182,17 @@ priv fn handler_pattern(allows: u32) -> PlanPattern {
     PlanPattern { builtin: NO_INDEX, regex: RegexText { source: "", flags: "" }, line: false, has_keywords: false, keywords: [], path_only: false, name: "", globs: [], allows, id: 0 }
 }
 
-priv fn builtin_pattern(p: u32, allows: u32) -> PlanPattern fails { LintError } {
+priv fn builtin_pattern(p: RulePattern, index: u32, allows: u32) -> PlanPattern fails { LintError } {
     let keywords: Vec<Keyword> = []
-    let line: bool = pattern_field(p, 0) == 1
-    for k in pattern_field(p, 1)..pattern_field(p, 2) {
-        let word: str = lower_text(KEYWORDS[k.to_u64()])
+    let line: bool = p.line
+    for k in p.keywords {
+        let word: str = lower_text(k.0)
         if word.contains("\n") { line = false }
-        let after: str = KEYWORD_GUARDS[k.to_u64()]
-        let guard: Option<Guard> = if after == "" { .None } else { .Some(parse_guard(after)?) }
+        let guard: Option<Guard> = if k.1 == "" { .None } else { .Some(parse_guard(k.1)?) }
         keywords.push(Keyword { bytes: std.slice.to_vec<u8>(word), guard })
     }
-    let regex: RegexText = RegexText { source: PATTERN_SOURCES[p.to_u64()], flags: PATTERN_FLAGS[p.to_u64()] }
-    PlanPattern { builtin: p, regex, line, has_keywords: true, keywords, path_only: false, name: "", globs: [], allows, id: 0 }
+    let regex: RegexText = RegexText { source: p.source.clone(), flags: p.flags.clone() }
+    PlanPattern { builtin: index, regex, line, has_keywords: true, keywords, path_only: false, name: "", globs: [], allows, id: 0 }
 }
 
 priv fn is_enabled(d: Doc, rule: ConfigRule, when: str) -> bool fails { LintError } {
@@ -318,10 +306,12 @@ priv fn keyword_key(k: Keyword) -> str {
     to_text(out.view_of())
 }
 
-priv fn rule_keyword(k: u32) -> Keyword {
-    let word: str = lower_text(KEYWORDS[k.to_u64()])
+priv fn rule_keyword(k: str) -> Keyword {
+    let word: str = lower_text(k)
     Keyword { bytes: std.slice.to_vec<u8>(word), guard: .None }
 }
+
+fn has_patterns(r: Rule) -> bool { r.kind is .Patterns || r.kind is .UserPatterns }
 
 /// `content` is 0 for text and 1 for binary files.
 priv fn View.new(b: Builder, content: u64) -> View {
@@ -342,11 +332,11 @@ priv fn View.new(b: Builder, content: u64) -> View {
     let sorted: Vec<(str, Keyword)> = []
     for i in 0..b.rules.len() {
         let r: view PlanRule = b.rules[i]
-        if rule_field(r.builtin, content) == 0 { continue }
-        if r.kind == KIND_PATTERNS || r.kind == KIND_USER {
+        if !(if content == 0 { r.def.text } else { r.def.binary }) { continue }
+        if has_patterns(r.def) {
             for x in r.from..r.to { let p: view PlanPattern = b.patterns[x.to_u64()]; for k in p.keywords { add_sorted(mut sorted, mut map, k) } }
         } else if content == 0 {
-            for k in rule_field(r.builtin, 3)..rule_field(r.builtin, 4) { add_sorted(mut sorted, mut map, rule_keyword(k)) }
+            for k in r.def.keywords { add_sorted(mut sorted, mut map, rule_keyword(k)) }
         }
     }
     sorted.sort_by { x, y => x.0.cmp(y.0) }
@@ -360,12 +350,12 @@ priv fn View.new(b: Builder, content: u64) -> View {
     for _i in 0..keywords.len() { line_patterns.push([]) }
     for i in 0..b.rules.len() {
         let r: view PlanRule = b.rules[i]
-        if rule_field(r.builtin, content) == 0 { continue }
+        if !(if content == 0 { r.def.text } else { r.def.binary }) { continue }
         rules.push(i.to_u32())
         let own: Vec<u32> = []
-        if r.kind != KIND_PATTERNS && r.kind != KIND_USER {
+        if !has_patterns(r.def) {
             if content == 0 {
-                for k in rule_field(r.builtin, 3)..rule_field(r.builtin, 4) {
+                for k in r.def.keywords {
                     let index: u32 = map.get(keyword_key(rule_keyword(k))) ?? 0
                     own.push(index)
                     content_keywords.push(index)

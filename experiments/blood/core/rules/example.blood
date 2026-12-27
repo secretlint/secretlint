@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_EXAMPLE: str = "@secretlint/secretlint-rule-example"
+
+pub fn rule_example() -> Rule {
+    let rule: Rule = Rule.new(ID_EXAMPLE, "https://github.com/secretlint/secretlint/blob/master/packages/%40secretlint/secretlint-rule-example/README.md")
+    rule.add_message("EXAMPLE_MESSAGE", "found secret: \u{1}ID\u{1}", "secret: \u{1}ID\u{1} がみつかりました", ["ID"])
+    rule.add_file_pattern(
+        "SECRET", "g",
+        [("SECRET", "")], "EXAMPLE_MESSAGE",
+    )
+    rule
+}

@@ -1,0 +1,19 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_LINEAR: str = "@secretlint/secretlint-rule-linear"
+
+pub fn rule_linear() -> Rule {
+    let rule: Rule = Rule.new(ID_LINEAR, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/linear.md")
+    rule.add_message("LINEAR_API_TOKEN", "found linear api token: \u{1}ID\u{1}", "linear api token: \u{1}ID\u{1} がみつかりました", ["ID"])
+    rule.add_message("LINEAR_OAUTH_ACCESS_TOKEN", "found Linear OAuth access token: \u{1}TOKEN\u{1}", "LinearのOAuthアクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<!\\p{L})lin_api_[a-zA-Z0-9_]{32,128}(?![a-zA-Z0-9_])", "gu",
+        [("lin_api_", "")], "LINEAR_API_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<!\\p{L})lin_oauth_[a-zA-Z0-9_]{32,128}(?![a-zA-Z0-9_])", "gu",
+        [("lin_oauth_", "")], "LINEAR_OAUTH_ACCESS_TOKEN",
+    )
+    rule
+}

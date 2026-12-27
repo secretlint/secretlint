@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_KONG_KONNECT: str = "@secretlint/secretlint-rule-kong-konnect"
+
+pub fn rule_kong_konnect() -> Rule {
+    let rule: Rule = Rule.new(ID_KONG_KONNECT, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/kong-konnect.md")
+    rule.add_message("KONG_KONNECT_ACCESS_TOKEN", "found Kong Konnect access token: \u{1}TOKEN\u{1}", "Kong Konnectのアクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])[ks]pat_[A-Za-z0-9]{49}(?![A-Za-z0-9_])", "gu",
+        [("kpat_", "[A-Za-z0-9]{49,}"), ("spat_", "[A-Za-z0-9]{49,}")], "KONG_KONNECT_ACCESS_TOKEN",
+    )
+    rule
+}

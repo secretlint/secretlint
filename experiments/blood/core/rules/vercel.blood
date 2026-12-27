@@ -1,0 +1,19 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_VERCEL: str = "@secretlint/secretlint-rule-vercel"
+
+pub fn rule_vercel() -> Rule {
+    let rule: Rule = Rule.new(ID_VERCEL, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/vercel.md")
+    rule.add_message("VERCEL_PERSONAL_ACCESS_TOKEN", "found Vercel personal access token: \u{1}ID\u{1}", "Vercel personal access token: \u{1}ID\u{1} がみつかりました", ["ID"])
+    rule.add_message("VERCEL_INTEGRATION_TOKEN", "found Vercel integration token: \u{1}ID\u{1}", "Vercel integration token: \u{1}ID\u{1} がみつかりました", ["ID"])
+    rule.add_message("VERCEL_APP_ACCESS_TOKEN", "found Vercel app access token: \u{1}ID\u{1}", "Vercel app access token: \u{1}ID\u{1} がみつかりました", ["ID"])
+    rule.add_message("VERCEL_APP_REFRESH_TOKEN", "found Vercel app refresh token: \u{1}ID\u{1}", "Vercel app refresh token: \u{1}ID\u{1} がみつかりました", ["ID"])
+    rule.add_message("VERCEL_AI_GATEWAY_API_KEY", "found Vercel AI Gateway API key: \u{1}ID\u{1}", "Vercel AI Gateway API key: \u{1}ID\u{1} がみつかりました", ["ID"])
+    rule.add_line_pattern(
+        "(?<!\\p{L})(?<prefix>vcp|vci|vca|vcr|vck)_[A-Za-z0-9]{20,60}(?![A-Za-z0-9])", "gu",
+        [("vcp_", ""), ("vci_", ""), ("vca_", ""), ("vcr_", ""), ("vck_", "")], "VERCEL_PERSONAL_ACCESS_TOKEN",
+    )
+    rule.set_choices("prefix", [("vcp", "VERCEL_PERSONAL_ACCESS_TOKEN"), ("vci", "VERCEL_INTEGRATION_TOKEN"), ("vca", "VERCEL_APP_ACCESS_TOKEN"), ("vcr", "VERCEL_APP_REFRESH_TOKEN"), ("vck", "VERCEL_AI_GATEWAY_API_KEY")])
+    rule
+}

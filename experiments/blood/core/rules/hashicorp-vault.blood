@@ -1,0 +1,24 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_HASHICORP_VAULT: str = "@secretlint/secretlint-rule-hashicorp-vault"
+
+pub fn rule_hashicorp_vault() -> Rule {
+    let rule: Rule = Rule.new(ID_HASHICORP_VAULT, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/hashicorp-vault.md")
+    rule.add_message("HASHICORP_VAULT_SERVICE_TOKEN", "found HashiCorp Vault service token: \u{1}TOKEN\u{1}", "HashiCorp Vault service token: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("HASHICORP_VAULT_BATCH_TOKEN", "found HashiCorp Vault batch token: \u{1}TOKEN\u{1}", "HashiCorp Vault batch token: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("HASHICORP_VAULT_RECOVERY_TOKEN", "found HashiCorp Vault recovery token: \u{1}TOKEN\u{1}", "HashiCorp Vault recovery token: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<!\\p{L})hvs\\.[A-Za-z0-9_-]{90,120}(?![A-Za-z0-9_-])", "gu",
+        [("hvs.", "")], "HASHICORP_VAULT_SERVICE_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<!\\p{L})hvb\\.[A-Za-z0-9_-]{138,300}(?![A-Za-z0-9_-])", "gu",
+        [("hvb.", "")], "HASHICORP_VAULT_BATCH_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<!\\p{L})hvr\\.[A-Za-z0-9_-]{90,120}(?![A-Za-z0-9_-])", "gu",
+        [("hvr.", "")], "HASHICORP_VAULT_RECOVERY_TOKEN",
+    )
+    rule
+}

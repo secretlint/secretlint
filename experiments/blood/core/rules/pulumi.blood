@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_PULUMI: str = "@secretlint/secretlint-rule-pulumi"
+
+pub fn rule_pulumi() -> Rule {
+    let rule: Rule = Rule.new(ID_PULUMI, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/pulumi.md")
+    rule.add_message("PULUMI_ACCESS_TOKEN", "found Pulumi access token: \u{1}TOKEN\u{1}", "Pulumiのアクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])pul-[a-f0-9]{40}(?![A-Za-z0-9_-])", "gu",
+        [("pul-", "[a-f0-9]{40,}")], "PULUMI_ACCESS_TOKEN",
+    )
+    rule
+}

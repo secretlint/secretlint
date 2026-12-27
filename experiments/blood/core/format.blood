@@ -645,8 +645,8 @@ pub fn out_messages(p: Plan, messages: Vec<Message>, with_json: bool) -> Vec<Out
     let out: Vec<OutMessage> = []
     for m in messages {
         let rule: view PlanRule = p.rules[m.rule.to_u64()]
-        let id: str = MSG_IDS[m.id.to_u64()].clone()
-        let url: str = RULE_URLS[rule.builtin.to_u64()].clone()
+        let id: str = rule.def.messages[m.id.to_u64()].id.clone()
+        let url: str = rule.def.url.clone()
         let json: std.bytes.Bytes = std.bytes.Bytes.new()
         if with_json { push_message(mut json, p, m) }
         out.push(OutMessage {

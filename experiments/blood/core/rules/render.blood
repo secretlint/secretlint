@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_RENDER: str = "@secretlint/secretlint-rule-render"
+
+pub fn rule_render() -> Rule {
+    let rule: Rule = Rule.new(ID_RENDER, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/render.md")
+    rule.add_message("RENDER_API_KEY", "found Render API key: \u{1}TOKEN\u{1}", "RenderのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])rnd_[A-Za-z0-9]{28}(?![A-Za-z0-9_])", "gu",
+        [("rnd_", "[A-Za-z0-9]{28,}")], "RENDER_API_KEY",
+    )
+    rule
+}

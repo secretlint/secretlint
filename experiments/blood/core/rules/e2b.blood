@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_E2B: str = "@secretlint/secretlint-rule-e2b"
+
+pub fn rule_e2b() -> Rule {
+    let rule: Rule = Rule.new(ID_E2B, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/e2b.md")
+    rule.add_message("E2B_API_KEY", "found E2B API key: \u{1}TOKEN\u{1}", "E2BのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])e2b_[a-f0-9]{40}(?![A-Za-z0-9_])", "gu",
+        [("e2b_", "[a-f0-9]{40,}")], "E2B_API_KEY",
+    )
+    rule
+}

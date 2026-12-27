@@ -1,0 +1,47 @@
+/// Written by gen/rules.mjs from @secretlint/core, except the part below "logic".
+namespace slcore
+
+pub const ID_AZURE: str = "@secretlint/secretlint-rule-azure"
+
+pub fn rule_azure() -> Rule {
+    let rule: Rule = Rule.new(ID_AZURE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/azure.md")
+    rule.kind = RuleKind.Azure
+    rule.ignores_dummy = false
+    rule.keywords = ["tenant", "client"]
+    rule.add_message("AzureTenantId", "found Azure AD tenant ID: \u{1}ID\u{1}", "", ["ID"])
+    rule.add_message("AzureClientId", "found Azure Client ID: \u{1}ID\u{1}", "", ["ID"])
+    rule.add_message("AzureClientSecret", "found Azure Client Secret: \u{1}SECRET\u{1}", "", ["SECRET"])
+    rule
+}
+
+// ---- logic ----
+
+priv const AZURE_SOURCES: [str; 3] = [
+    "[\"']?(?:azure|ad)_?tenant_?id[\"']?\\s*(?::|=>|=|:=)\\s*[\"']?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})[\"']?\\b",
+    "[\"']?(?:azure)?_?client_?id[\"']?\\s*(?::|=>|=|:=)\\s*[\"']?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})[\"']?\\b",
+    "[\"']?(?:azure)?_?client_?secret[\"']?\\s*(?::|=>|=|:=)\\s*[\"']?([-_.~a-z0-9]{40})[\"']?\\b",
+]
+
+priv fn run_azure(mut l: Linter, p: Plan, rule: u32, text: [u8]) fails { LintError } {
+    let allows: u32 = p.patterns[p.rules[rule.to_u64()].from.to_u64()].allows
+    if l.handler_regexes.len() == 0 { for i in 0..3 { l.handler_regexes.push(compile_pattern(RegexText { source: AZURE_SOURCES[i], flags: "gi" })?) } }
+    for i in 0..3 {
+        let from: u64 = 0
+        while from <= text.len() && l.handler_regexes[i].find(text, from, mut l.machine) {
+            from = next_from(text, l.machine)
+            let start: u64 = l.machine.caps[0]
+            let value: [u8] = group_text(text, l.machine.caps, 1)
+            if l.is_allowed(p, allows, value)? { continue }
+            // the range starts at the match, and has the length of the value
+            let length: u64 = bytes_of_units(text, start, utf16_len(value))
+            l.report(p, rule, i.to_u32(), start, start + length, [to_text(value)])
+        }
+    }
+}
+
+priv fn bytes_of_units(h: [u8], from: u64, units: u64) -> u64 {
+    let i: u64 = from
+    let n: u64 = 0
+    while n < units && i < h.len() { n += if h[i] >= 0xf0 { 2 } else { 1 }; i += seq_len(h[i]) }
+    i - from
+}

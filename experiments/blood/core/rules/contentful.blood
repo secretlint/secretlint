@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_CONTENTFUL: str = "@secretlint/secretlint-rule-contentful"
+
+pub fn rule_contentful() -> Rule {
+    let rule: Rule = Rule.new(ID_CONTENTFUL, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/contentful.md")
+    rule.add_message("CONTENTFUL_PERSONAL_ACCESS_TOKEN", "found Contentful personal access token: \u{1}TOKEN\u{1}", "Contentfulの個人用アクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])CFPAT-(?:[a-f0-9]{64}|[A-Za-z0-9_-]{43,46})(?![A-Za-z0-9_-])", "gu",
+        [("CFPAT-", "")], "CONTENTFUL_PERSONAL_ACCESS_TOKEN",
+    )
+    rule
+}

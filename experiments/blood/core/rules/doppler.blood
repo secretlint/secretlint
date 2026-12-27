@@ -1,0 +1,44 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_DOPPLER: str = "@secretlint/secretlint-rule-doppler"
+
+pub fn rule_doppler() -> Rule {
+    let rule: Rule = Rule.new(ID_DOPPLER, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/doppler.md")
+    rule.add_message("DOPPLER_PERSONAL_TOKEN", "found Doppler personal token: \u{1}TOKEN\u{1}", "Dopplerパーソナルトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("DOPPLER_SERVICE_TOKEN", "found Doppler service token: \u{1}TOKEN\u{1}", "Dopplerサービストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("DOPPLER_SERVICE_ACCOUNT_TOKEN", "found Doppler service account token: \u{1}TOKEN\u{1}", "Dopplerサービスアカウントトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("DOPPLER_SERVICE_ACCOUNT_IDENTITY_TOKEN", "found Doppler service account identity token: \u{1}TOKEN\u{1}", "Dopplerサービスアカウントアイデンティティトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("DOPPLER_CLI_TOKEN", "found Doppler CLI token: \u{1}TOKEN\u{1}", "Doppler CLIトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("DOPPLER_SCIM_TOKEN", "found Doppler SCIM token: \u{1}TOKEN\u{1}", "Doppler SCIMトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("DOPPLER_AUDIT_TOKEN", "found Doppler audit token: \u{1}TOKEN\u{1}", "Doppler監査トークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{L}\\p{N}_])dp\\.pt\\.[A-Za-z0-9]{40,44}(?![\\p{L}\\p{N}_])", "gu",
+        [("dp.pt.", "")], "DOPPLER_PERSONAL_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{L}\\p{N}_])dp\\.st\\.(?:[a-z0-9_-]{2,35}\\.)?(?<secret>[A-Za-z0-9]{40,44})(?![\\p{L}\\p{N}_]|\\.[A-Za-z0-9])", "gu",
+        [("dp.st.", "")], "DOPPLER_SERVICE_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{L}\\p{N}_])dp\\.sa\\.[A-Za-z0-9]{40,44}(?![\\p{L}\\p{N}_])", "gu",
+        [("dp.sa.", "")], "DOPPLER_SERVICE_ACCOUNT_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{L}\\p{N}_])dp\\.said\\.[A-Za-z0-9]{40,44}(?![\\p{L}\\p{N}_])", "gu",
+        [("dp.said.", "")], "DOPPLER_SERVICE_ACCOUNT_IDENTITY_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{L}\\p{N}_])dp\\.ct\\.[A-Za-z0-9]{40,44}(?![\\p{L}\\p{N}_])", "gu",
+        [("dp.ct.", "")], "DOPPLER_CLI_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{L}\\p{N}_])dp\\.scim\\.[A-Za-z0-9]{40,44}(?![\\p{L}\\p{N}_])", "gu",
+        [("dp.scim.", "")], "DOPPLER_SCIM_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{L}\\p{N}_])dp\\.audit\\.[A-Za-z0-9]{40,44}(?![\\p{L}\\p{N}_])", "gu",
+        [("dp.audit.", "")], "DOPPLER_AUDIT_TOKEN",
+    )
+    rule
+}

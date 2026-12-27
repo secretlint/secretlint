@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_ADAFRUIT_IO: str = "@secretlint/secretlint-rule-adafruit-io"
+
+pub fn rule_adafruit_io() -> Rule {
+    let rule: Rule = Rule.new(ID_ADAFRUIT_IO, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/adafruit-io.md")
+    rule.add_message("ADAFRUIT_IO_KEY", "found Adafruit IO key: \u{1}TOKEN\u{1}", "Adafruit IOのキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])aio_[A-Za-z0-9]{28}(?![A-Za-z0-9_])", "gu",
+        [("aio_", "[A-Za-z0-9]{28,}")], "ADAFRUIT_IO_KEY",
+    )
+    rule
+}

@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_YANDEX_CLOUD: str = "@secretlint/secretlint-rule-yandex-cloud"
+
+pub fn rule_yandex_cloud() -> Rule {
+    let rule: Rule = Rule.new(ID_YANDEX_CLOUD, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/yandex-cloud.md")
+    rule.add_message("YANDEX_CLOUD_API_KEY", "found Yandex Cloud API key: \u{1}TOKEN\u{1}", "Yandex CloudのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])AQVN[A-Za-z0-9_-]{35,38}(?![A-Za-z0-9_-])", "gu",
+        [("AQVN", "[A-Za-z0-9_-]{35,}")], "YANDEX_CLOUD_API_KEY",
+    )
+    rule
+}

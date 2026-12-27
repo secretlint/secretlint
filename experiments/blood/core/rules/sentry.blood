@@ -1,0 +1,40 @@
+/// Written by gen/rules.mjs from @secretlint/core, except the part below "logic".
+namespace slcore
+
+pub const ID_SENTRY: str = "@secretlint/secretlint-rule-sentry"
+
+pub fn rule_sentry() -> Rule {
+    let rule: Rule = Rule.new(ID_SENTRY, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/sentry.md")
+    rule.add_message("SENTRY_ORGANIZATION_TOKEN", "found Sentry organization auth token: \u{1}TOKEN\u{1}", "Sentry organization auth トークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("SENTRY_PERSONAL_TOKEN", "found Sentry personal auth token: \u{1}TOKEN\u{1}", "Sentry personal auth トークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("SENTRY_USER_APP_TOKEN", "found Sentry user app auth token: \u{1}TOKEN\u{1}", "Sentry user app auth トークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<!\\p{L})sntrys_(?<payload>[A-Za-z0-9+/_-]{10,4096}={0,2})_[A-Za-z0-9+/_-]{43}(?![\\p{Alphabetic}0-9_+/=-])", "gu",
+        [("sntrys_", "")], "SENTRY_ORGANIZATION_TOKEN",
+    )
+    rule.set_check(RuleCheck.Sentry)
+    rule.add_line_pattern(
+        "(?<!\\p{L})sntryu_[a-f0-9]{64}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("sntryu_", "")], "SENTRY_PERSONAL_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<!\\p{L})sntrya_[a-f0-9]{64}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("sntrya_", "")], "SENTRY_USER_APP_TOKEN",
+    )
+    rule
+}
+
+// ---- logic ----
+
+fn is_sentry_payload(s: [u8]) -> bool {
+    let json: std.bytes.Bytes = std.bytes.Bytes.with_capacity(s.len())
+    if !decode_base64_json(s, true, true, mut json) { return false }
+    try {
+        if !(json_kind(json.view_of())? is .Object) { return false }
+        let c: std.json.Cursor = std.json.Cursor.new(json.view_of())
+        let iat: Option<std.json.Cursor> = c.get_field("iat")?
+        if iat is .Some(v) { v.kind()? is .Number } else { false }
+    } catch { std.json.Bad { .. } => false }
+}
+
+priv fn check_sentry(h: [u8], caps: Vec<u64>, _path: str, _rule: PlanRule, mut _out: MatchReport) -> bool { is_sentry_payload(group_text(h, caps, 1)) }

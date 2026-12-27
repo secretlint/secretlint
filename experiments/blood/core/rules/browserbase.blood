@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_BROWSERBASE: str = "@secretlint/secretlint-rule-browserbase"
+
+pub fn rule_browserbase() -> Rule {
+    let rule: Rule = Rule.new(ID_BROWSERBASE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/browserbase.md")
+    rule.add_message("BROWSERBASE_API_KEY", "found Browserbase API key: \u{1}TOKEN\u{1}", "BrowserbaseのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])bb_live_(?=[A-Za-z0-9_-]{0,63}\\d)[A-Za-z0-9_-]{20,64}(?![A-Za-z0-9_-])", "gu",
+        [("bb_live_", "")], "BROWSERBASE_API_KEY",
+    )
+    rule
+}

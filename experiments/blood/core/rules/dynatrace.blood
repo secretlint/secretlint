@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_DYNATRACE: str = "@secretlint/secretlint-rule-dynatrace"
+
+pub fn rule_dynatrace() -> Rule {
+    let rule: Rule = Rule.new(ID_DYNATRACE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/dynatrace.md")
+    rule.add_message("DYNATRACE_TOKEN", "found Dynatrace token: \u{1}TOKEN\u{1}", "Dynatraceのトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])dt0[cs]\\d{2}\\.[A-Z0-9]{24}\\.[A-Z0-9]{64}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("dt0c", ""), ("dt0s", "")], "DYNATRACE_TOKEN",
+    )
+    rule
+}

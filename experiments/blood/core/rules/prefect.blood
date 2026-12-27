@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_PREFECT: str = "@secretlint/secretlint-rule-prefect"
+
+pub fn rule_prefect() -> Rule {
+    let rule: Rule = Rule.new(ID_PREFECT, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/prefect.md")
+    rule.add_message("PREFECT_API_KEY", "found Prefect API key: \u{1}TOKEN\u{1}", "PrefectのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])pn[ub]_[A-Za-z0-9]{36}(?![A-Za-z0-9_])", "gu",
+        [("pnu_", "[A-Za-z0-9]{36,}"), ("pnb_", "[A-Za-z0-9]{36,}")], "PREFECT_API_KEY",
+    )
+    rule
+}

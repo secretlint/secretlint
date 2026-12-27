@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_OPENAI: str = "@secretlint/secretlint-rule-openai"
+
+pub fn rule_openai() -> Rule {
+    let rule: Rule = Rule.new(ID_OPENAI, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/openai.md")
+    rule.add_message("OPENAI_TOKEN", "found OpenAI API token: \u{1}TOKEN\u{1}", "OpenAI API トークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "sk-(?:proj|svcacct|admin)-(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})T3BlbkFJ(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})\\b|sk-[a-zA-Z0-9]{20}T3BlbkFJ[a-zA-Z0-9]{20}", "g",
+        [("T3BlbkFJ", "")], "OPENAI_TOKEN",
+    )
+    rule
+}

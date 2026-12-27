@@ -1,0 +1,71 @@
+/// Written by gen/rules.mjs from @secretlint/core, except the part below "logic".
+namespace slcore
+
+pub const ID_GCP: str = "@secretlint/secretlint-rule-gcp"
+
+pub fn rule_gcp() -> Rule {
+    let rule: Rule = Rule.new(ID_GCP, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gcp.md")
+    rule.kind = RuleKind.Gcp
+    rule.binary = true
+    rule.ignores_dummy = false
+    rule.keywords = ["private_key_id"]
+    rule.add_message("PrivateKeyP12", "found GCP Service Account's private key(p12): \u{1}FILE_NAME\u{1}", "GCPサービスアカウントの秘密鍵(p12) \u{1}FILE_NAME\u{1} がみつかりました", ["FILE_NAME"])
+    rule.add_message("PrivateKeyJSON", "found GCP Service Account's private key(json): \u{1}FILE_NAME\u{1}", "GCPサービスアカウントの秘密鍵(json): \u{1}FILE_NAME\u{1} がみつかりました", ["FILE_NAME"])
+    rule
+}
+
+// ---- logic ----
+
+priv const KEY_KINDS: [str; 5] = ["DSA", "RSA", "EC", "PGP", "OPENSSH"]
+
+priv fn has_key_header(s: [u8]) -> bool {
+    let from: u64 = 0
+    while from < s.len() {
+        let at: u64 = index_of(s[from..], b"-----BEGIN", false)
+        if at == NONE { return false }
+        let p: u64 = from + at + 10
+        for k in 0..6 {
+            // `\s?(kind)?\s?PRIVATE KEY`
+            for spaces in 0..4 {
+                let q: u64 = p
+                if (spaces & 1) != 0 { if q < s.len() && is_json_space(s[q]) { q += 1 } else { continue } }
+                if k > 0 { let w: [u8] = KEY_KINDS[k - 1]; if contains_at(s, q, w, false) { q += w.len() } else { continue } }
+                if (spaces & 2) != 0 { if q < s.len() && is_json_space(s[q]) { q += 1 } else { continue } }
+                if contains_at(s, q, b"PRIVATE KEY", false) { return true }
+            }
+        }
+        from = p
+    }
+    false
+}
+
+/// Whether the JSON document is the private key of a GCP service account.
+fn is_gcp_key_json(src: [u8]) -> bool {
+    try {
+        if !(json_kind(src)? is .Object) { return false }
+        let c: std.json.Cursor = std.json.Cursor.new(src)
+        if !(c.get_field("private_key_id")? is .Some(_)) { return false }
+        let key: Option<std.json.Cursor> = c.get_field("private_key")?
+        if key is .Some(v) { v.kind()? is .Str && has_key_header(v.as_str()?) } else { false }
+    } catch { std.json.Bad { .. } => false }
+}
+
+priv fn run_gcp(mut l: Linter, p: Plan, rule: u32, content: [u8], text: [u8], path: str) fails { LintError } {
+    let allows: u32 = p.patterns[p.rules[rule.to_u64()].from.to_u64()].allows
+    let ext: str = to_text(ext_name(path))
+    let name: str = to_text(base_name(path))
+    if ext == ".p12" {
+        if l.is_allowed(p, allows, name)? || !is_gcp_p12(content) { return }
+        l.report(p, rule, 0, 0, text.len(), [name])
+    } else if ext == ".json" {
+        if index_of(text, b"private_key_id", false) == NONE || !is_gcp_key_json(text) { return }
+        // an error of an allowed text is not reported here, as in secretlint
+        let d: Doc = Doc.new()
+        let root: u32 = d.parse_json(text) catch { DocError { .. } => return }
+        for key in ["private_key_id", "private_key"] {
+            let value: u32 = d.get(root, key)
+            if d.is_text(value) { if l.is_allowed(p, allows, d.text(value)) catch { LintError { .. } => return } { return } }
+        }
+        l.report(p, rule, 1, 0, text.len(), [name])
+    }
+}

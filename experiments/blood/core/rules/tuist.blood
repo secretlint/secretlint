@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_TUIST: str = "@secretlint/secretlint-rule-tuist"
+
+pub fn rule_tuist() -> Rule {
+    let rule: Rule = Rule.new(ID_TUIST, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/tuist.md")
+    rule.add_message("TUIST_ACCOUNT_TOKEN", "found Tuist account token: \u{1}TOKEN\u{1}", "Tuistのアカウントトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])tuist_[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}_[A-Za-z0-9+/]{27}=(?![A-Za-z0-9+/=])", "gu",
+        [("tuist_", "[a-f0-9-]{36,}")], "TUIST_ACCOUNT_TOKEN",
+    )
+    rule
+}

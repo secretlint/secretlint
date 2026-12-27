@@ -1,0 +1,18 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_STRIPE: str = "@secretlint/secretlint-rule-stripe"
+
+pub fn rule_stripe() -> Rule {
+    let rule: Rule = Rule.new(ID_STRIPE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/stripe.md")
+    rule.add_message("STRIPE_SECRET_KEY_LIVE", "found Stripe Live Secret Key: \u{1}KEY\u{1}", "Stripe Live Secret Keyが見つかりました: \u{1}KEY\u{1}", ["KEY"])
+    rule.add_message("STRIPE_SECRET_KEY_TEST", "found Stripe Test Secret Key: \u{1}KEY\u{1}", "Stripe Test Secret Keyが見つかりました: \u{1}KEY\u{1}", ["KEY"])
+    rule.add_message("STRIPE_RESTRICTED_KEY_LIVE", "found Stripe Live Restricted Key: \u{1}KEY\u{1}", "Stripe Live Restricted Keyが見つかりました: \u{1}KEY\u{1}", ["KEY"])
+    rule.add_message("STRIPE_RESTRICTED_KEY_TEST", "found Stripe Test Restricted Key: \u{1}KEY\u{1}", "Stripe Test Restricted Keyが見つかりました: \u{1}KEY\u{1}", ["KEY"])
+    rule.add_line_pattern(
+        "(?<!\\p{L})(?<prefix>sk_live|sk_test|rk_live|rk_test)_[a-zA-Z0-9]{24,99}(?![a-zA-Z0-9])", "gu",
+        [("sk_live_", ""), ("sk_test_", ""), ("rk_live_", ""), ("rk_test_", "")], "STRIPE_SECRET_KEY_LIVE",
+    )
+    rule.set_choices("prefix", [("sk_live", "STRIPE_SECRET_KEY_LIVE"), ("sk_test", "STRIPE_SECRET_KEY_TEST"), ("rk_live", "STRIPE_RESTRICTED_KEY_LIVE"), ("rk_test", "STRIPE_RESTRICTED_KEY_TEST")])
+    rule
+}

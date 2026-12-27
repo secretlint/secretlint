@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_PLANETSCALE: str = "@secretlint/secretlint-rule-planetscale"
+
+pub fn rule_planetscale() -> Rule {
+    let rule: Rule = Rule.new(ID_PLANETSCALE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/planetscale.md")
+    rule.add_message("PLANETSCALE_TOKEN", "found PlanetScale token: \u{1}TOKEN\u{1}", "PlanetScaleのトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])pscale_(?:tkn|oauth|pw)_[A-Za-z0-9_.-]{31,63}[A-Za-z0-9_-](?![A-Za-z0-9_-])", "gu",
+        [("pscale_tkn_", ""), ("pscale_oauth_", ""), ("pscale_pw_", "")], "PLANETSCALE_TOKEN",
+    )
+    rule
+}

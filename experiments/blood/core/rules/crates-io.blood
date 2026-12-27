@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_CRATES_IO: str = "@secretlint/secretlint-rule-crates-io"
+
+pub fn rule_crates_io() -> Rule {
+    let rule: Rule = Rule.new(ID_CRATES_IO, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/crates-io.md")
+    rule.add_message("CRATES_IO_API_TOKEN", "found crates.io API token: \u{1}TOKEN\u{1}", "crates.ioのAPIトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])cio[A-Za-z0-9]{32}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("cio", "[A-Za-z0-9]{32,}")], "CRATES_IO_API_TOKEN",
+    )
+    rule
+}

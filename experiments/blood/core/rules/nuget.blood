@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_NUGET: str = "@secretlint/secretlint-rule-nuget"
+
+pub fn rule_nuget() -> Rule {
+    let rule: Rule = Rule.new(ID_NUGET, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/nuget.md")
+    rule.add_message("NUGET_API_KEY", "found NuGet API key: \u{1}TOKEN\u{1}", "NuGetのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])oy2[a-p][a-z2-7]{42}(?![A-Za-z0-9_])", "gu",
+        [("oy2", "[a-z2-7]{43,}")], "NUGET_API_KEY",
+    )
+    rule
+}

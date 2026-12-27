@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_LAUNCHDARKLY: str = "@secretlint/secretlint-rule-launchdarkly"
+
+pub fn rule_launchdarkly() -> Rule {
+    let rule: Rule = Rule.new(ID_LAUNCHDARKLY, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/launchdarkly.md")
+    rule.add_message("LAUNCHDARKLY_KEY", "found LaunchDarkly key: \u{1}TOKEN\u{1}", "LaunchDarklyのキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_-])(?:api|sdk)-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}(?![A-Za-z0-9_-])", "gu",
+        [("api-", "[a-f0-9-]{36,}"), ("sdk-", "[a-f0-9-]{36,}")], "LAUNCHDARKLY_KEY",
+    )
+    rule
+}

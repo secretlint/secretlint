@@ -1,0 +1,19 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_CIRCLECI: str = "@secretlint/secretlint-rule-circleci"
+
+pub fn rule_circleci() -> Rule {
+    let rule: Rule = Rule.new(ID_CIRCLECI, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/circleci.md")
+    rule.add_message("CIRCLECI_PERSONAL_API_TOKEN", "found CircleCI personal API token: \u{1}TOKEN\u{1}", "CircleCIの個人用APIトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("CIRCLECI_PROJECT_API_TOKEN", "found CircleCI project API token: \u{1}TOKEN\u{1}", "CircleCIのプロジェクト用APIトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])CCIPAT_[1-9A-HJ-NP-Za-km-z]{21,22}_[a-f0-9]{40}(?![A-Za-z0-9_])", "gu",
+        [("CCIPAT_", "")], "CIRCLECI_PERSONAL_API_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])(?<!(?:\\.svg|badge|shield|insights-snapshot)[^\\s\"'<>()]{0,300})CCIPRJ_[1-9A-HJ-NP-Za-km-z]{21,22}_[a-f0-9]{40}(?![A-Za-z0-9_])", "gu",
+        [("CCIPRJ_", "")], "CIRCLECI_PROJECT_API_TOKEN",
+    )
+    rule
+}

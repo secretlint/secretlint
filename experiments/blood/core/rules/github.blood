@@ -1,0 +1,48 @@
+/// Written by gen/rules.mjs from @secretlint/core, except the part below "logic".
+namespace slcore
+
+pub const ID_GITHUB: str = "@secretlint/secretlint-rule-github"
+
+pub fn rule_github() -> Rule {
+    let rule: Rule = Rule.new(ID_GITHUB, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/github.md")
+    rule.add_message("GITHUB_TOKEN", "found GitHub Token(\u{1}typeName\u{1}): \u{1}KEY\u{1}", "GitHub Token(\u{1}typeName\u{1})が見つかりました： \u{1}KEY\u{1}", ["KEY", "typeName"])
+    rule.add_line_pattern(
+        "(?<!\\p{L})(?<type>ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{36}(?![A-Za-z0-9_])", "gu",
+        [("ghp_", ""), ("gho_", ""), ("ghu_", ""), ("ghs_", ""), ("ghr_", "")], "GITHUB_TOKEN",
+    )
+    rule.set_check(RuleCheck.Github)
+    rule.add_line_pattern(
+        "(?<!\\p{L})(?<type>github_pat)_[A-Za-z0-9_]{82}(?![A-Za-z0-9_])", "gu",
+        [("github_pat_", "")], "GITHUB_TOKEN",
+    )
+    rule.set_check(RuleCheck.Github)
+    rule.add_line_pattern(
+        "(?<!\\p{L})(?<type>ghs)_[0-9]{1,20}_[A-Za-z0-9_-]{1,1000}\\.[A-Za-z0-9_-]{1,10000}\\.[A-Za-z0-9_-]{1,1000}(?![A-Za-z0-9_-])", "gu",
+        [("ghs_", "")], "GITHUB_TOKEN",
+    )
+    rule.set_check(RuleCheck.Github)
+    rule
+}
+
+// ---- logic ----
+
+priv const GITHUB_TYPES: [str; 6] = ["ghp", "gho", "ghu", "ghs", "ghr", "github_pat"]
+
+priv const GITHUB_NAMES: [str; 6] = [
+    "GitHub personal access tokens", "OAuth access tokens", "GitHub user-to-server tokens", "GitHub server-to-server tokens",
+    "refresh tokens", "fine-grained personal access tokens",
+]
+
+fn valid_github_checksum(token: [u8]) -> bool {
+    if token.len() != 40 { return true }
+    for b in token[4..40] { if b == '_' { return true } }
+    has_checksum(token[4..34], token[34..40])
+}
+
+priv fn check_github(h: [u8], caps: Vec<u64>, _path: str, rule: PlanRule, mut out: MatchReport) -> bool {
+    let token: [u8] = h[caps[0]..caps[1]]
+    let kind: str = to_text(group_text(h, caps, 1))
+    out.data.push(to_text(token))
+    for i in 0..6 { if GITHUB_TYPES[i] == kind { out.data.push(GITHUB_NAMES[i].clone()) } }
+    !rule.check_checksum || valid_github_checksum(token)
+}

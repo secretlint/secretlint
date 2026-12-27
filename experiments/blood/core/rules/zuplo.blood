@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_ZUPLO: str = "@secretlint/secretlint-rule-zuplo"
+
+pub fn rule_zuplo() -> Rule {
+    let rule: Rule = Rule.new(ID_ZUPLO, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/zuplo.md")
+    rule.add_message("ZUPLO_API_KEY", "found Zuplo API key: \u{1}TOKEN\u{1}", "ZuploのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])zpka_[a-z0-9]{32}_[a-f0-9]{8}(?![A-Za-z0-9_])", "gu",
+        [("zpka_", "")], "ZUPLO_API_KEY",
+    )
+    rule
+}

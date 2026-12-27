@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_HEROKU: str = "@secretlint/secretlint-rule-heroku"
+
+pub fn rule_heroku() -> Rule {
+    let rule: Rule = Rule.new(ID_HEROKU, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/heroku.md")
+    rule.add_message("HEROKU_API_KEY", "found Heroku API key: \u{1}TOKEN\u{1}", "Heroku APIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])HRKU-(?:AA[A-Za-z0-9_-]{58}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})(?![A-Za-z0-9_-])", "gu",
+        [("HRKU-", "")], "HEROKU_API_KEY",
+    )
+    rule
+}

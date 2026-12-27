@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_HUGGINGFACE: str = "@secretlint/secretlint-rule-huggingface"
+
+pub fn rule_huggingface() -> Rule {
+    let rule: Rule = Rule.new(ID_HUGGINGFACE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/huggingface.md")
+    rule.add_message("HUGGINGFACE_USER_ACCESS_TOKEN", "found Hugging Face User Access Token: \u{1}TOKEN\u{1}", "Hugging Face User Access Token: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<!\\p{L})hf_[a-zA-Z]{34}(?![a-zA-Z])", "gu",
+        [("hf_", "")], "HUGGINGFACE_USER_ACCESS_TOKEN",
+    )
+    rule
+}

@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_THUNDERSTORE: str = "@secretlint/secretlint-rule-thunderstore"
+
+pub fn rule_thunderstore() -> Rule {
+    let rule: Rule = Rule.new(ID_THUNDERSTORE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/thunderstore.md")
+    rule.add_message("THUNDERSTORE_API_TOKEN", "found Thunderstore service account token: \u{1}TOKEN\u{1}", "Thunderstoreのサービスアカウントのトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])tss_[A-Za-z0-9]{36}(?![A-Za-z0-9_])", "gu",
+        [("tss_", "[A-Za-z0-9]{36,}")], "THUNDERSTORE_API_TOKEN",
+    )
+    rule
+}

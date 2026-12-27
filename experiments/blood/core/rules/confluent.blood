@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_CONFLUENT: str = "@secretlint/secretlint-rule-confluent"
+
+pub fn rule_confluent() -> Rule {
+    let rule: Rule = Rule.new(ID_CONFLUENT, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/confluent.md")
+    rule.add_message("CONFLUENT_API_SECRET", "found Confluent Cloud API secret: \u{1}TOKEN\u{1}", "Confluent CloudのAPIシークレット: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_+/-])cflt[A-Za-z0-9+/]{60}(?![A-Za-z0-9+/=_-])", "gu",
+        [("cflt", "[A-Za-z0-9+/]{60,}")], "CONFLUENT_API_SECRET",
+    )
+    rule
+}

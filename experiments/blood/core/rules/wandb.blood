@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_WANDB: str = "@secretlint/secretlint-rule-wandb"
+
+pub fn rule_wandb() -> Rule {
+    let rule: Rule = Rule.new(ID_WANDB, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/wandb.md")
+    rule.add_message("WANDB_API_KEY", "found Weights & Biases API key: \u{1}TOKEN\u{1}", "Weights & BiasesのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])wandb_v1_[A-Za-z0-9_]{77,78}(?![A-Za-z0-9_])", "gu",
+        [("wandb_v1_", "")], "WANDB_API_KEY",
+    )
+    rule
+}

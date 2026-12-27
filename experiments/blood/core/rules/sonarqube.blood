@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_SONARQUBE: str = "@secretlint/secretlint-rule-sonarqube"
+
+pub fn rule_sonarqube() -> Rule {
+    let rule: Rule = Rule.new(ID_SONARQUBE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/sonarqube.md")
+    rule.add_message("SONARQUBE_TOKEN", "found SonarQube token: \u{1}TOKEN\u{1}", "SonarQubeのトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])sq[upa]_[a-f0-9]{40}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("squ_", "[a-f0-9]{40,}"), ("sqp_", "[a-f0-9]{40,}"), ("sqa_", "[a-f0-9]{40,}")], "SONARQUBE_TOKEN",
+    )
+    rule
+}

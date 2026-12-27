@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_PORTAINER: str = "@secretlint/secretlint-rule-portainer"
+
+pub fn rule_portainer() -> Rule {
+    let rule: Rule = Rule.new(ID_PORTAINER, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/portainer.md")
+    rule.add_message("PORTAINER_ACCESS_TOKEN", "found Portainer access token: \u{1}TOKEN\u{1}", "Portainerのアクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])ptr_[A-Za-z0-9+/]{43}=(?![A-Za-z0-9+/=])", "gu",
+        [("ptr_", "[A-Za-z0-9+/]{43,}")], "PORTAINER_ACCESS_TOKEN",
+    )
+    rule
+}

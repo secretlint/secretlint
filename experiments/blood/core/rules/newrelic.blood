@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_NEWRELIC: str = "@secretlint/secretlint-rule-newrelic"
+
+pub fn rule_newrelic() -> Rule {
+    let rule: Rule = Rule.new(ID_NEWRELIC, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/newrelic.md")
+    rule.add_message("NEW_RELIC_USER_KEY", "found New Relic user key: \u{1}TOKEN\u{1}", "New Relicのユーザーキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])NRAK-[A-Z0-9]{27}(?![A-Za-z0-9_-])", "gu",
+        [("NRAK-", "[A-Z0-9]{27,}")], "NEW_RELIC_USER_KEY",
+    )
+    rule
+}

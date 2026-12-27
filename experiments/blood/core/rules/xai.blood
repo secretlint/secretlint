@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_XAI: str = "@secretlint/secretlint-rule-xai"
+
+pub fn rule_xai() -> Rule {
+    let rule: Rule = Rule.new(ID_XAI, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/xai.md")
+    rule.add_message("XAI_API_KEY", "found xAI API key: \u{1}TOKEN\u{1}", "xAI APIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])xai-[A-Za-z0-9]{80}(?![A-Za-z0-9_-])", "gu",
+        [("xai-", "")], "XAI_API_KEY",
+    )
+    rule
+}

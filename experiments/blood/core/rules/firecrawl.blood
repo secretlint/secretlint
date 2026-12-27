@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_FIRECRAWL: str = "@secretlint/secretlint-rule-firecrawl"
+
+pub fn rule_firecrawl() -> Rule {
+    let rule: Rule = Rule.new(ID_FIRECRAWL, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/firecrawl.md")
+    rule.add_message("FIRECRAWL_API_KEY", "found Firecrawl API key: \u{1}TOKEN\u{1}", "Firecrawl APIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_-])fc-[a-f0-9]{32}(?![A-Za-z0-9_-])", "gu",
+        [("fc-", "[a-f0-9]{32,}")], "FIRECRAWL_API_KEY",
+    )
+    rule
+}

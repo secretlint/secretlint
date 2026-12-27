@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_LICHESS: str = "@secretlint/secretlint-rule-lichess"
+
+pub fn rule_lichess() -> Rule {
+    let rule: Rule = Rule.new(ID_LICHESS, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/lichess.md")
+    rule.add_message("LICHESS_ACCESS_TOKEN", "found Lichess access token: \u{1}TOKEN\u{1}", "Lichessのアクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])li[po]_[A-Za-z0-9]{16,60}(?![A-Za-z0-9_])", "gu",
+        [("lip_", "[A-Za-z0-9]{16,}"), ("lio_", "[A-Za-z0-9]{16,}")], "LICHESS_ACCESS_TOKEN",
+    )
+    rule
+}

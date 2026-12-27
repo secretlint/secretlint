@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_RUBYGEMS: str = "@secretlint/secretlint-rule-rubygems"
+
+pub fn rule_rubygems() -> Rule {
+    let rule: Rule = Rule.new(ID_RUBYGEMS, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/rubygems.md")
+    rule.add_message("RUBYGEMS_API_TOKEN", "found RubyGems API token: \u{1}TOKEN\u{1}", "RubyGems APIトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{L}\\p{N}_])rubygems_[a-f0-9]{48}(?![\\p{L}\\p{N}_])", "gu",
+        [("rubygems_", "")], "RUBYGEMS_API_TOKEN",
+    )
+    rule
+}

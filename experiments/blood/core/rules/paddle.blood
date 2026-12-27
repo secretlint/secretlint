@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_PADDLE: str = "@secretlint/secretlint-rule-paddle"
+
+pub fn rule_paddle() -> Rule {
+    let rule: Rule = Rule.new(ID_PADDLE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/paddle.md")
+    rule.add_message("PADDLE_API_KEY", "found Paddle API key: \u{1}TOKEN\u{1}", "Paddle APIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])pdl_(?:live|sdbx)_apikey_[a-z0-9]{26}_[A-Za-z0-9]{22}_[A-Za-z0-9]{3}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("pdl_live_apikey_", ""), ("pdl_sdbx_apikey_", "")], "PADDLE_API_KEY",
+    )
+    rule
+}

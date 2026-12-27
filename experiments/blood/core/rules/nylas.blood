@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_NYLAS: str = "@secretlint/secretlint-rule-nylas"
+
+pub fn rule_nylas() -> Rule {
+    let rule: Rule = Rule.new(ID_NYLAS, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/nylas.md")
+    rule.add_message("NYLAS_API_KEY", "found Nylas API key: \u{1}TOKEN\u{1}", "NylasのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])nyk_[A-Za-z0-9_-]{67,70}(?![A-Za-z0-9_-])", "gu",
+        [("nyk_", "[A-Za-z0-9_-]{67,}")], "NYLAS_API_KEY",
+    )
+    rule
+}

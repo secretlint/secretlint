@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_AIRTABLE: str = "@secretlint/secretlint-rule-airtable"
+
+pub fn rule_airtable() -> Rule {
+    let rule: Rule = Rule.new(ID_AIRTABLE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/airtable.md")
+    rule.add_message("AIRTABLE_PERSONAL_ACCESS_TOKEN", "found Airtable personal access token: \u{1}TOKEN\u{1}", "Airtableの個人用アクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])pat[A-Za-z0-9]{14}\\.[a-f0-9]{64}(?![A-Za-z0-9_])", "gu",
+        [("pat", "[A-Za-z0-9]{14,}")], "AIRTABLE_PERSONAL_ACCESS_TOKEN",
+    )
+    rule
+}

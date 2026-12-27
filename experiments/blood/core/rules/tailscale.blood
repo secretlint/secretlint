@@ -1,0 +1,20 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_TAILSCALE: str = "@secretlint/secretlint-rule-tailscale"
+
+pub fn rule_tailscale() -> Rule {
+    let rule: Rule = Rule.new(ID_TAILSCALE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/tailscale.md")
+    rule.add_message("TAILSCALE_API_KEY", "found Tailscale API access token: \u{1}KEY\u{1}", "Tailscale API アクセストークン: \u{1}KEY\u{1} がみつかりました", ["KEY"])
+    rule.add_message("TAILSCALE_AUTH_KEY", "found Tailscale pre-authentication key: \u{1}KEY\u{1}", "Tailscale 事前認証キー: \u{1}KEY\u{1} がみつかりました", ["KEY"])
+    rule.add_message("TAILSCALE_CLIENT_KEY", "found Tailscale OAuth client key: \u{1}KEY\u{1}", "Tailscale OAuth クライアントキー: \u{1}KEY\u{1} がみつかりました", ["KEY"])
+    rule.add_message("TAILSCALE_SCIM_KEY", "found Tailscale SCIM key: \u{1}KEY\u{1}", "Tailscale SCIM キー: \u{1}KEY\u{1} がみつかりました", ["KEY"])
+    rule.add_message("TAILSCALE_WEBHOOK_KEY", "found Tailscale webhook key: \u{1}KEY\u{1}", "Tailscale Webhook キー: \u{1}KEY\u{1} がみつかりました", ["KEY"])
+    rule.add_message("TAILSCALE_KEY", "found Tailscale key: \u{1}KEY\u{1}", "Tailscale キー: \u{1}KEY\u{1} がみつかりました", ["KEY"])
+    rule.add_line_pattern(
+        "(?<!\\p{L})tskey-(?<type>[a-z]{2,20})-[0-9A-Za-z_]{8,40}-[0-9A-Za-z_]{16,60}(?![0-9A-Za-z_])", "gu",
+        [("tskey-", "")], "TAILSCALE_KEY",
+    )
+    rule.set_choices("type", [("api", "TAILSCALE_API_KEY"), ("auth", "TAILSCALE_AUTH_KEY"), ("client", "TAILSCALE_CLIENT_KEY"), ("scim", "TAILSCALE_SCIM_KEY"), ("webhook", "TAILSCALE_WEBHOOK_KEY")])
+    rule
+}

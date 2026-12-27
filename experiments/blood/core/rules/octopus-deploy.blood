@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_OCTOPUS_DEPLOY: str = "@secretlint/secretlint-rule-octopus-deploy"
+
+pub fn rule_octopus_deploy() -> Rule {
+    let rule: Rule = Rule.new(ID_OCTOPUS_DEPLOY, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/octopus-deploy.md")
+    rule.add_message("OCTOPUS_DEPLOY_API_KEY", "found Octopus Deploy API key: \u{1}TOKEN\u{1}", "Octopus DeployのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_-])API-[A-Z0-9]{26}(?![A-Za-z0-9_-])", "gu",
+        [("API-", "[A-Z0-9]{26,}")], "OCTOPUS_DEPLOY_API_KEY",
+    )
+    rule
+}

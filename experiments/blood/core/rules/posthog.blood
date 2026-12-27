@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_POSTHOG: str = "@secretlint/secretlint-rule-posthog"
+
+pub fn rule_posthog() -> Rule {
+    let rule: Rule = Rule.new(ID_POSTHOG, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/posthog.md")
+    rule.add_message("POSTHOG_PERSONAL_API_KEY", "found PostHog personal API key: \u{1}TOKEN\u{1}", "PostHogパーソナルAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])phx_[A-Za-z0-9]{43,49}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("phx_", "")], "POSTHOG_PERSONAL_API_KEY",
+    )
+    rule
+}

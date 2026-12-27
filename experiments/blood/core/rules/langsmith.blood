@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_LANGSMITH: str = "@secretlint/secretlint-rule-langsmith"
+
+pub fn rule_langsmith() -> Rule {
+    let rule: Rule = Rule.new(ID_LANGSMITH, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/langsmith.md")
+    rule.add_message("LANGSMITH_API_KEY", "found LangSmith API key: \u{1}TOKEN\u{1}", "LangSmith APIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])lsv2_(?:pt|sk)_[a-f0-9]{32}_[a-f0-9]{10}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("lsv2_pt_", ""), ("lsv2_sk_", "")], "LANGSMITH_API_KEY",
+    )
+    rule
+}

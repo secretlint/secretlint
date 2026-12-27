@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_UNKEY: str = "@secretlint/secretlint-rule-unkey"
+
+pub fn rule_unkey() -> Rule {
+    let rule: Rule = Rule.new(ID_UNKEY, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/unkey.md")
+    rule.add_message("UNKEY_ROOT_KEY", "found Unkey root key: \u{1}TOKEN\u{1}", "Unkeyのルートキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])unkey_[A-Za-z0-9]{20,32}(?![A-Za-z0-9_])", "gu",
+        [("unkey_", "[A-Za-z0-9]{20,}")], "UNKEY_ROOT_KEY",
+    )
+    rule
+}

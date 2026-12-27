@@ -1,0 +1,42 @@
+/// Written by gen/rules.mjs from @secretlint/core, except the part below "logic".
+namespace slcore
+
+pub const ID_NPM: str = "@secretlint/secretlint-rule-npm"
+
+pub fn rule_npm() -> Rule {
+    let rule: Rule = Rule.new(ID_NPM, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/npm.md")
+    rule.add_message("PackageJSON_xOauthToken", "found GitHub Token: \u{1}TOKEN\u{1}", "GitHub Token: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("Npmrc_authToken", "found npmrc authToken: \u{1}TOKEN\u{1}", "npmrc authToken: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("NPM_ACCESS_TOKEN", "found npm access token: \u{1}TOKEN\u{1}", "npm access token: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "https?:\\/\\/(?<secret>.{1,256}):x-oauth-basic@github.com\\/", "g",
+        [(":x-oauth-basic@github", "")], "PackageJSON_xOauthToken",
+    )
+    rule.set_check(RuleCheck.NpmPackage)
+    rule.add_file_pattern(
+        "_authToken=(?<secret>[^$$].*)", "g",
+        [("_authToken=", "")], "Npmrc_authToken",
+    )
+    rule.set_check(RuleCheck.Npmrc)
+    rule.add_line_pattern(
+        "(?<!\\p{L})npm_[A-Za-z0-9_]{36}(?![A-Za-z0-9_])", "gu",
+        [("npm_", "")], "NPM_ACCESS_TOKEN",
+    )
+    rule
+}
+
+// ---- logic ----
+
+priv fn is_package_file(path: str) -> bool { path == "" || path.ends_with("package.json") || path.ends_with("package-lock.json") }
+
+priv fn check_npm_package(_h: [u8], caps: Vec<u64>, path: str, _rule: PlanRule, mut out: MatchReport) -> bool {
+    out.from = caps[2]
+    out.to = caps[3]
+    is_package_file(path)
+}
+
+priv fn check_npmrc(_h: [u8], caps: Vec<u64>, path: str, _rule: PlanRule, mut out: MatchReport) -> bool {
+    out.from = caps[2]
+    out.to = caps[3]
+    path == "" || (!is_package_file(path) && path.ends_with(".npmrc"))
+}

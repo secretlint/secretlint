@@ -1,0 +1,19 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_JFROG: str = "@secretlint/secretlint-rule-jfrog"
+
+pub fn rule_jfrog() -> Rule {
+    let rule: Rule = Rule.new(ID_JFROG, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/jfrog.md")
+    rule.add_message("JFROG_API_KEY", "found JFrog API key: \u{1}TOKEN\u{1}", "JFrogのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("JFROG_REFERENCE_TOKEN", "found JFrog reference token: \u{1}TOKEN\u{1}", "JFrogのリファレンストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])AKCp[A-Za-z0-9]{69}(?![A-Za-z0-9_])", "gu",
+        [("AKCp", "[A-Za-z0-9]{69,}")], "JFROG_API_KEY",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_+/-])cmVmd[A-Za-z0-9]{59}(?![A-Za-z0-9+/=_-])", "gu",
+        [("cmVmd", "[A-Za-z0-9]{59,}")], "JFROG_REFERENCE_TOKEN",
+    )
+    rule
+}

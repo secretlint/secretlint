@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_TAVILY: str = "@secretlint/secretlint-rule-tavily"
+
+pub fn rule_tavily() -> Rule {
+    let rule: Rule = Rule.new(ID_TAVILY, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/tavily.md")
+    rule.add_message("TAVILY_API_KEY", "found Tavily API key: \u{1}TOKEN\u{1}", "Tavily APIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])tvly-(?:(?:dev|prod)-)?(?:[A-Za-z0-9]{32}|[A-Za-z0-9]{5,6}-[A-Za-z0-9]{42})(?![A-Za-z0-9_-])", "gu",
+        [("tvly-", "")], "TAVILY_API_KEY",
+    )
+    rule
+}

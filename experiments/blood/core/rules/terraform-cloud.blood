@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_TERRAFORM_CLOUD: str = "@secretlint/secretlint-rule-terraform-cloud"
+
+pub fn rule_terraform_cloud() -> Rule {
+    let rule: Rule = Rule.new(ID_TERRAFORM_CLOUD, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/terraform-cloud.md")
+    rule.add_message("TERRAFORM_CLOUD_API_TOKEN", "found HCP Terraform API token: \u{1}TOKEN\u{1}", "HCP TerraformのAPIトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![A-Za-z0-9])[A-Za-z0-9]{14}\\.atlasv1\\.[A-Za-z0-9_-]{60,70}(?![A-Za-z0-9_-])", "g",
+        [(".atlasv1.", "")], "TERRAFORM_CLOUD_API_TOKEN",
+    )
+    rule
+}

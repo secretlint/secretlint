@@ -1,6 +1,7 @@
 /// Finds all keywords in one pass over the bytes, as `helper/keyword-matcher.ts` and `helper/keyword-prefilter.ts` of
 /// @secretlint/core do: an automaton (Aho-Corasick) over UTF-8 bytes, and a filter that finds the words of four bytes
 /// where a keyword may start. The filter is written after some megabytes, and all threads share it.
+/// A filter of vectors runs before that, and stays when its small tables are enough for the keywords.
 namespace slcore
 
 /// The characters that must follow a keyword.
@@ -131,6 +132,8 @@ pub fn Matcher.new(move keywords: Vec<Keyword>) -> Matcher {
 // ---- filter ----
 
 priv const GROUP_COUNT: u64 = 16
+/// Tables of 16 bytes: for each half of the groups and each of four places, the low and the high four bits of a byte.
+priv const NIBBLE_TABLES: u64 = 16
 priv const FOLD_BYTE: u8 = 0xdf
 priv const FOLD_WORD: u32 = 0xdfdf_dfdf
 priv const HASH_BITS: u32 = 17
@@ -145,6 +148,9 @@ priv const STATE_READY: u32 = 2
 /// The entries are atomic only because the threads share them: a read is a plain load of the processor.
 priv struct Prefilter {
     state: std.sync.Atomic<u32>
+    /// The same for `nibbles` and `starts`, which the filter of vectors reads.
+    vector_state: std.sync.Atomic<u32>
+    nibbles: Vec<std.sync.Atomic<u32>>
     first_halves: Vec<std.sync.Atomic<u32>>
     last_halves: Vec<std.sync.Atomic<u32>>
     /// One byte for each hash, four in an entry.
@@ -153,7 +159,8 @@ priv struct Prefilter {
 
 priv fn Prefilter.new() -> Prefilter {
     Prefilter {
-        state: std.sync.Atomic.new<u32>(STATE_EMPTY), first_halves: Vec.zeroed_atomic_u32(65536), last_halves: Vec.zeroed_atomic_u32(65536),
+        state: std.sync.Atomic.new<u32>(STATE_EMPTY), vector_state: std.sync.Atomic.new<u32>(STATE_EMPTY),
+        nibbles: Vec.zeroed_atomic_u32(NIBBLE_TABLES * 4), first_halves: Vec.zeroed_atomic_u32(65536), last_halves: Vec.zeroed_atomic_u32(65536),
         starts: Vec.zeroed_atomic_u32(32768),
     }
 }
@@ -236,16 +243,70 @@ priv fn assign_groups(entries: Vec<[u32; 4]>, halves: Vec<Half>) -> Vec<u64> {
     group_of
 }
 
-priv fn Prefilter.write(p: Prefilter, keywords: Vec<Keyword>) {
-    let starts_view: [std.sync.Atomic<u32>] = p.starts.view_of()
-    let first_view: [std.sync.Atomic<u32>] = p.first_halves.view_of()
-    let last_view: [std.sync.Atomic<u32>] = p.last_halves.view_of()
+/// The bytes that can be at `place` of the text of a keyword, in both cases.
+priv fn text_bytes_at(k: Keyword, place: u64) -> Vec<u8> {
+    let out: Vec<u8> = []
+    if place < k.bytes.len() {
+        let b: u8 = lower(k.bytes[place])
+        out.push(b)
+        if b >= 97 && b <= 122 { out.push(b - 32) }
+        return out
+    }
+    if k.guard is .Some(g) { if place < k.bytes.len() + g.min { return g.chars.clone() } }
+    for b in 0..256 { out.push(b.to_u8()) }
+    out
+}
+
+/// The low and the high four bits of the bytes at the four places, as sets of 16 bits.
+priv fn nibble_sets(sets: Vec<Vec<u8>>) -> [u32; 8] {
+    let out: [u32; 8] = [0; 8]
+    for k in 0..4 {
+        for b in sets[k] {
+            out[k * 2] = out[k * 2] | (1u32 << (b & 15).to_u32())
+            out[k * 2 + 1] = out[k * 2 + 1] | (1u32 << (b >> 4).to_u32())
+        }
+    }
+    out
+}
+
+priv fn nibble_share(sets: [u32; 8]) -> f64 {
+    let p: f64 = 1.0
+    for i in 0..8 { p *= sets[i].popcount().to_f64() / 16.0 }
+    p
+}
+
+priv fn merged_sets(a: [u32; 8], b: [u32; 8]) -> [u32; 8] {
+    let out: [u32; 8] = [0; 8]
+    for i in 0..8 { out[i] = a[i] | b[i] }
+    out
+}
+
+/// Puts the keywords in groups. A keyword goes to the group whose share of all texts grows least.
+priv fn assign_nibble_groups(entries: Vec<[u32; 8]>) -> [[u32; 8]; 16] {
+    let groups: [[u32; 8]; 16] = [[0; 8]; 16]
+    let sorted: Vec<(f64, u64)> = []
+    for i in 0..entries.len() { sorted.push((nibble_share(entries[i]), i)) }
+    sorted.sort_by { a, b => if a.0 > b.0 { Ordering.Less } else if a.0 < b.0 { Ordering.Greater } else { a.1.cmp(b.1) } }
+    for item in sorted {
+        let best: u64 = 0
+        let best_growth: f64 = 1.0e300
+        for g in 0..GROUP_COUNT {
+            let growth: f64 = nibble_share(merged_sets(groups[g], entries[item.1])) - nibble_share(groups[g])
+            if growth < best_growth { best_growth = growth; best = g }
+        }
+        groups[best] = merged_sets(groups[best], entries[item.1])
+    }
+    groups
+}
+
+/// Writes the tables of the filter of vectors.
+priv fn Prefilter.write_vectors(p: Prefilter, keywords: Vec<Keyword>) {
     let folded: Vec<u8> = folded_bytes()
     let starts: Vec<u32> = Vec.filled<u32>(32768, 0)
     let start_count: u64 = 0
-    let entries: Vec<[u32; 4]> = []
-    let halves: Vec<Half> = []
+    let entries: Vec<[u32; 8]> = []
     for k in keywords {
+        entries.push(nibble_sets([text_bytes_at(k, 0), text_bytes_at(k, 1), text_bytes_at(k, 2), text_bytes_at(k, 3)]))
         let s0: Vec<u8> = bytes_at(k, 0)
         let s1: Vec<u8> = bytes_at(k, 1)
         let s2: Vec<u8> = bytes_at(k, 2)
@@ -260,6 +321,33 @@ priv fn Prefilter.write(p: Prefilter, keywords: Vec<Keyword>) {
                 starts[h >> 2] = starts[h >> 2] | (1u32 << ((h & 3) * 8).to_u32())
             } } } }
         }
+    }
+    let starts_view: [std.sync.Atomic<u32>] = p.starts.view_of()
+    for i in 0..32768 {
+        starts_view[i].store(if start_count > MAX_START_COUNT { 0x0101_0101 } else { starts[i] }, std.sync.Ordering.Relaxed)
+    }
+    let groups: [[u32; 8]; 16] = assign_nibble_groups(entries)
+    let nibbles: Vec<u32> = Vec.filled<u32>(NIBBLE_TABLES * 4, 0)
+    for g in 0..GROUP_COUNT {
+        for i in 0..8 {
+            for n in 0..16 {
+                if (groups[g][i] >> n.to_u32()) & 1 == 0 { continue }
+                let at: u64 = ((g >> 3) * 8 + i) * 4 + (n >> 2)
+                nibbles[at] = nibbles[at] | (1u32 << ((g & 7) + (n & 3) * 8).to_u32())
+            }
+        }
+    }
+    let nibbles_view: [std.sync.Atomic<u32>] = p.nibbles.view_of()
+    for i in 0..nibbles.len() { nibbles_view[i].store(nibbles[i], std.sync.Ordering.Relaxed) }
+}
+
+priv fn Prefilter.write(p: Prefilter, keywords: Vec<Keyword>) {
+    let first_view: [std.sync.Atomic<u32>] = p.first_halves.view_of()
+    let last_view: [std.sync.Atomic<u32>] = p.last_halves.view_of()
+    let folded: Vec<u8> = folded_bytes()
+    let entries: Vec<[u32; 4]> = []
+    let halves: Vec<Half> = []
+    for k in keywords {
         // The keyword can start at each byte of a word
         for start in 0..4 {
             let e: [u32; 4] = [0; 4]
@@ -269,9 +357,6 @@ priv fn Prefilter.write(p: Prefilter, keywords: Vec<Keyword>) {
             }
             entries.push(e)
         }
-    }
-    for i in 0..32768 {
-        starts_view[i].store(if start_count > MAX_START_COUNT { 0x0101_0101 } else { starts[i] }, std.sync.Ordering.Relaxed)
     }
     let groups: Vec<u64> = assign_groups(entries, halves)
     // Collect the bits of the same half, because writing them to the table can take many entries
@@ -313,6 +398,76 @@ priv fn is_start(starts: [std.sync.Atomic<u32>], word: u32) -> u32 {
     (starts[h >> 2].load(std.sync.Ordering.Relaxed) >> ((h & 3) * 8).to_u32()) & 1
 }
 
+/// The tables of 16 bytes, each two times for the two halves of a vector.
+priv fn Prefilter.vector_tables(p: Prefilter) -> Vec<u8> {
+    let nibbles: [std.sync.Atomic<u32>] = p.nibbles.view_of()
+    let out: Vec<u8> = []
+    for i in 0..NIBBLE_TABLES {
+        for k in 0..32 {
+            let entry: u32 = nibbles[i * 4 + ((k & 15) >> 2)].load(std.sync.Ordering.Relaxed)
+            out.push(((entry >> ((k & 3) * 8).to_u32()) & 0xff).to_u8())
+        }
+    }
+    out
+}
+
+/// Whether a keyword may start at one of the first four bytes.
+@inline(always)
+priv fn has_start(starts: [std.sync.Atomic<u32>], text: u64) -> u32 {
+    let eight: u64 = text & 0xdfdf_dfdf_dfdf_dfdf
+    is_start(starts, (eight & 0xffff_ffff).to_u32()) | is_start(starts, ((eight >> 8) & 0xffff_ffff).to_u32())
+        | is_start(starts, ((eight >> 16) & 0xffff_ffff).to_u32()) | is_start(starts, ((eight >> 24) & 0xffff_ffff).to_u32())
+}
+
+/// Writes the indexes of the words of [from, to) where a keyword may start, and returns the number of them.
+/// It also reads the word at `to`. 32 places are checked at once: a place stays if one group has its four bytes.
+priv fn Prefilter.find_words_in_vectors(p: Prefilter, tables: [u8], h: [u8], from: u64, to: u64, mut out: [u32], mut flagged: u64) -> u64 {
+    let starts: [std.sync.Atomic<u32>] = p.starts.view_of()
+    let al0: simd<u8, 32> = std.simd.u8x32.load(tables, 0); let ah0: simd<u8, 32> = std.simd.u8x32.load(tables, 32)
+    let al1: simd<u8, 32> = std.simd.u8x32.load(tables, 64); let ah1: simd<u8, 32> = std.simd.u8x32.load(tables, 96)
+    let al2: simd<u8, 32> = std.simd.u8x32.load(tables, 128); let ah2: simd<u8, 32> = std.simd.u8x32.load(tables, 160)
+    let al3: simd<u8, 32> = std.simd.u8x32.load(tables, 192); let ah3: simd<u8, 32> = std.simd.u8x32.load(tables, 224)
+    let bl0: simd<u8, 32> = std.simd.u8x32.load(tables, 256); let bh0: simd<u8, 32> = std.simd.u8x32.load(tables, 288)
+    let bl1: simd<u8, 32> = std.simd.u8x32.load(tables, 320); let bh1: simd<u8, 32> = std.simd.u8x32.load(tables, 352)
+    let bl2: simd<u8, 32> = std.simd.u8x32.load(tables, 384); let bh2: simd<u8, 32> = std.simd.u8x32.load(tables, 416)
+    let bl3: simd<u8, 32> = std.simd.u8x32.load(tables, 448); let bh3: simd<u8, 32> = std.simd.u8x32.load(tables, 480)
+    let count: u64 = 0
+    let last: u64 = NONE
+    let at: u64 = from * 4
+    let end: u64 = to * 4
+    while at + 35 <= h.len() && at + 32 <= end {
+        let v0: simd<u8, 32> = std.simd.u8x32.load(h, at)
+        let v1: simd<u8, 32> = std.simd.u8x32.load(h, at + 1)
+        let v2: simd<u8, 32> = std.simd.u8x32.load(h, at + 2)
+        let v3: simd<u8, 32> = std.simd.u8x32.load(h, at + 3)
+        let l0: simd<u8, 32> = v0 & 15u8; let h0: simd<u8, 32> = v0 >> 4u8
+        let l1: simd<u8, 32> = v1 & 15u8; let h1: simd<u8, 32> = v1 >> 4u8
+        let l2: simd<u8, 32> = v2 & 15u8; let h2: simd<u8, 32> = v2 >> 4u8
+        let l3: simd<u8, 32> = v3 & 15u8; let h3: simd<u8, 32> = v3 >> 4u8
+        let a: simd<u8, 32> = std.simd.u8x32.swizzle(al0, l0) & std.simd.u8x32.swizzle(ah0, h0) & std.simd.u8x32.swizzle(al1, l1) & std.simd.u8x32.swizzle(ah1, h1)
+            & std.simd.u8x32.swizzle(al2, l2) & std.simd.u8x32.swizzle(ah2, h2) & std.simd.u8x32.swizzle(al3, l3) & std.simd.u8x32.swizzle(ah3, h3)
+        let b: simd<u8, 32> = std.simd.u8x32.swizzle(bl0, l0) & std.simd.u8x32.swizzle(bh0, h0) & std.simd.u8x32.swizzle(bl1, l1) & std.simd.u8x32.swizzle(bh1, h1)
+            & std.simd.u8x32.swizzle(bl2, l2) & std.simd.u8x32.swizzle(bh2, h2) & std.simd.u8x32.swizzle(bl3, l3) & std.simd.u8x32.swizzle(bh3, h3)
+        let mask: u32 = ((a | b) != 0u8).bitmask()
+        flagged += mask.popcount().to_u64()
+        while mask != 0 {
+            let place: u64 = at + mask.trailing_zeros().to_u64()
+            mask = mask & (mask - 1)
+            if place >> 2 != last && is_start(starts, std.bytes.load_u32_le(h, place) & FOLD_WORD) != 0 {
+                last = place >> 2
+                out[count] = last.to_u32()
+                count += 1
+            }
+        }
+        at += 32
+    }
+    // the end of the text, where a vector does not fit
+    for index in (at >> 2)..to {
+        if has_start(starts, std.bytes.load_u64_le(h, index * 4)) != 0 { out[count] = index.to_u32(); count += 1 }
+    }
+    count
+}
+
 /// Writes the indexes of the words of [from, to) where a keyword may start, and returns the number of them.
 /// It also reads the word at `to`.
 priv fn Prefilter.find_words(p: Prefilter, h: [u8], from: u64, to: u64, mut out: [u32]) -> u64 {
@@ -333,11 +488,7 @@ priv fn Prefilter.find_words(p: Prefilter, h: [u8], from: u64, to: u64, mut out:
     for i in 0..count {
         let index: u32 = out[i]
         out[kept] = index
-        let at: u64 = index.to_u64() * 4
-        let eight: u64 = std.bytes.load_u64_le(h, at) & 0xdfdf_dfdf_dfdf_dfdf
-        let started: u32 = is_start(starts, (eight & 0xffff_ffff).to_u32()) | is_start(starts, ((eight >> 8) & 0xffff_ffff).to_u32())
-            | is_start(starts, ((eight >> 16) & 0xffff_ffff).to_u32()) | is_start(starts, ((eight >> 24) & 0xffff_ffff).to_u32())
-        kept += started.to_u64()
+        kept += has_start(starts, std.bytes.load_u64_le(h, index.to_u64() * 4)).to_u64()
     }
     kept
 }
@@ -345,6 +496,10 @@ priv fn Prefilter.find_words(p: Prefilter, h: [u8], from: u64, to: u64, mut out:
 // ---- scan ----
 
 pub const PREFILTER_MIN_BYTES: u64 = 8388608
+/// The tables of the filter of vectors are small, so they are written much earlier.
+priv const VECTOR_MIN_BYTES: u64 = 65536
+/// The filter of vectors stays if it leaves at most one of this many places to check.
+priv const MIN_BYTES_PER_FLAGGED: u64 = 32
 priv const PREFILTER_CHUNK_WORDS: u64 = 4096
 priv const MIN_CHUNK_WORDS_PER_CANDIDATE: u64 = 4
 priv const MIN_WINDOW_WORDS_PER_CANDIDATE: u64 = 8
@@ -365,6 +520,10 @@ pub struct Scan {
     subset_of: Vec<u32>
     candidates: Vec<u32>
     has_filter: bool
+    /// The tables of the filter of vectors, when this thread uses it.
+    vector_tables: Vec<u8>
+    vector_bytes: u64
+    flagged: u64
     scanned: u64
     window_words: u64
     window_candidates: u64
@@ -375,7 +534,7 @@ pub struct Scan {
 
 pub fn Scan.new() -> Scan {
     Scan {
-        hits: [], found: [], subsets: [], subset_of: [], candidates: [], has_filter: false, scanned: 0, window_words: 0,
+        hits: [], found: [], subsets: [], subset_of: [], candidates: [], has_filter: false, vector_tables: [], vector_bytes: 0, flagged: 0, scanned: 0, window_words: 0,
         window_candidates: 0, pause: 0, last: NONE, filter_min: PREFILTER_MIN_BYTES,
     }
 }
@@ -429,20 +588,32 @@ priv fn Matcher.record(m: Matcher, h: [u8], offset: u32, index: u64, mut s: Scan
     s.hits.push(Hit { id, index })
 }
 
-/// Whether the filter is used for these bytes. It writes the shared tables if this thread has scanned enough.
+/// Whether the tables in `state` can be read. The first thread that asks for them writes them.
+priv fn is_written(state: std.sync.Atomic<u32>, write: || -> ()) -> bool {
+    if state.load(std.sync.Ordering.Acquire) == STATE_READY { return true }
+    let (_old, won) = state.compare_exchange(STATE_EMPTY, STATE_WRITING, std.sync.Ordering.AcqRel, std.sync.Ordering.Acquire)
+    if !won { return false }
+    write()
+    state.store(STATE_READY, std.sync.Ordering.Release)
+    true
+}
+
+/// Whether a filter is used for these bytes. It writes the shared tables if this thread has scanned enough.
 priv fn Matcher.choose_filter(m: Matcher, length: u64, mut s: Scan) -> bool {
     s.scanned += length
     if s.pause > 0 { s.pause -= length.to_i64(); return false }
     if s.has_filter { return true }
-    if m.prefilter.state.load(std.sync.Ordering.Acquire) != STATE_READY {
-        if s.scanned < s.filter_min { return false }
-        let (_old, won) = m.prefilter.state.compare_exchange(STATE_EMPTY, STATE_WRITING, std.sync.Ordering.AcqRel, std.sync.Ordering.Acquire)
-        if !won { return false }
-        m.prefilter.write(m.keywords)
-        m.prefilter.state.store(STATE_READY, std.sync.Ordering.Release)
+    let p: view Prefilter = m.prefilter
+    if s.vector_tables.len() == 0 {
+        if s.scanned < s.filter_min && s.scanned < VECTOR_MIN_BYTES { return false }
+        if !is_written(p.vector_state, || -> () { p.write_vectors(m.keywords) }) { return false }
+        s.vector_tables = p.vector_tables()
+        s.candidates = Vec.filled<u32>(PREFILTER_CHUNK_WORDS + 1, 0)
     }
-    s.has_filter = true
-    s.candidates = Vec.filled<u32>(PREFILTER_CHUNK_WORDS + 1, 0)
+    // The other filter does not depend on the number of keywords, but its tables take longer to write
+    if s.scanned >= s.filter_min && s.flagged * MIN_BYTES_PER_FLAGGED > s.vector_bytes && is_written(p.state, || -> () { p.write(m.keywords) }) {
+        s.has_filter = true
+    }
     true
 }
 
@@ -455,7 +626,10 @@ priv fn Matcher.scan_candidates(m: Matcher, h: [u8], mut s: Scan) -> u64 {
     let from: u64 = 0
     while from < words {
         let to: u64 = if from + PREFILTER_CHUNK_WORDS < words { from + PREFILTER_CHUNK_WORDS } else { words }
-        let count: u64 = m.prefilter.find_words(h, from, to, mut s.candidates)
+        let count: u64 = if s.has_filter { m.prefilter.find_words(h, from, to, mut s.candidates) } else {
+            s.vector_bytes += (to - from) * 4
+            m.prefilter.find_words_in_vectors(s.vector_tables, h, from, to, mut s.candidates, mut s.flagged)
+        }
         s.window_words += to - from
         s.window_candidates += count
         if s.window_words >= PREFILTER_WINDOW_WORDS {

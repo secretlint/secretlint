@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_PINECONE: str = "@secretlint/secretlint-rule-pinecone"
+
+pub fn rule_pinecone() -> Rule {
+    let rule: Rule = Rule.new(ID_PINECONE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/pinecone.md")
+    rule.add_message("PINECONE_API_KEY", "found Pinecone API key: \u{1}TOKEN\u{1}", "PineconeのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])pcsk_[A-Za-z0-9]{5,6}_[A-Za-z0-9]{62,63}(?![A-Za-z0-9_])", "gu",
+        [("pcsk_", "")], "PINECONE_API_KEY",
+    )
+    rule
+}

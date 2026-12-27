@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_SOURCEGRAPH: str = "@secretlint/secretlint-rule-sourcegraph"
+
+pub fn rule_sourcegraph() -> Rule {
+    let rule: Rule = Rule.new(ID_SOURCEGRAPH, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/sourcegraph.md")
+    rule.add_message("SOURCEGRAPH_ACCESS_TOKEN", "found Sourcegraph access token: \u{1}TOKEN\u{1}", "Sourcegraphのアクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])sgp_(?:(?:[a-fA-F0-9]{16}|local)_)?[a-fA-F0-9]{40}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("sgp_", "")], "SOURCEGRAPH_ACCESS_TOKEN",
+    )
+    rule
+}

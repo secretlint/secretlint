@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_POSTMAN: str = "@secretlint/secretlint-rule-postman"
+
+pub fn rule_postman() -> Rule {
+    let rule: Rule = Rule.new(ID_POSTMAN, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/postman.md")
+    rule.add_message("POSTMAN_API_KEY", "found Postman API key: \u{1}TOKEN\u{1}", "Postman APIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])PMAK-[A-Fa-f0-9]{24}-[A-Fa-f0-9]{34}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("PMAK-", "")], "POSTMAN_API_KEY",
+    )
+    rule
+}

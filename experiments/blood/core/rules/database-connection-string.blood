@@ -1,0 +1,236 @@
+/// Written by gen/rules.mjs from @secretlint/core, except the part below "logic".
+namespace slcore
+
+pub const ID_DATABASE_CONNECTION_STRING: str = "@secretlint/secretlint-rule-database-connection-string"
+
+pub fn rule_database_connection_string() -> Rule {
+    let rule: Rule = Rule.new(ID_DATABASE_CONNECTION_STRING, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/database-connection-string.md")
+    rule.add_message("MongoDBConnection", "found MongoDB connection string: \u{1}URI\u{1}", "MongoDB接続文字列: \u{1}URI\u{1} がみつかりました", ["URI"])
+    rule.add_message("MySQLConnection", "found MySQL connection string: \u{1}URI\u{1}", "MySQL接続文字列: \u{1}URI\u{1} がみつかりました", ["URI"])
+    rule.add_message("PostgreSQLConnection", "found PostgreSQL connection string: \u{1}URI\u{1}", "PostgreSQL接続文字列: \u{1}URI\u{1} がみつかりました", ["URI"])
+    rule.add_line_pattern(
+        "mongodb(?:\\+srv)?:\\/\\/(?:(?<username>[^:\\/\\s]{1,100}):(?<password>[^@\\/\\s]{1,200})@)?(?<host>[^\\/\\s?]{1,100})(?:\\/(?<database>[^?\\s]{0,100}))?(?:\\?(?<options>[^\\s]{0,500}))?", "gi",
+        [("mongodb://", ""), ("mongodb+srv://", "")], "MongoDBConnection",
+    )
+    rule.set_check(RuleCheck.Database)
+    rule.add_line_pattern(
+        "(?:jdbc:)?mysql(?:x)?:\\/\\/(?:(?<username>[^:\\/\\s]{1,100}):(?<password>[^@\\/\\s]{1,200})@)?(?<host>[^\\/\\s?]{1,100})(?:\\/(?<database>[^?\\s]{0,100}))?(?:\\?(?<options>[^\\s]{0,500}))?", "gi",
+        [("mysql://", ""), ("mysqlx://", "")], "MySQLConnection",
+    )
+    rule.set_check(RuleCheck.Database)
+    rule.add_line_pattern(
+        "postgres(?:ql)?:\\/\\/(?:(?<username>[^:\\/\\s]{1,100}):(?<password>[^@\\/\\s]{1,200})@)?(?<host>[^\\/\\s?]{1,100})(?:\\/(?<database>[^?\\s]{0,100}))?(?:\\?(?<options>[^\\s]{0,500}))?", "gi",
+        [("postgres://", ""), ("postgresql://", "")], "PostgreSQLConnection",
+    )
+    rule.set_check(RuleCheck.Database)
+    rule
+}
+
+// ---- logic ----
+
+priv fn is_db_variable_like(s: [u8]) -> bool {
+    if is_variable_like(s) || has_wrapped(s, b"$(", ')', 1) { return true }
+    if s.len() < 2 || s.len() > 32 || s[0] != '$' { return false }
+    for i in 1..s.len() {
+        let b: u8 = lower(s[i])
+        if !((b >= 'a' && b <= 'z') || b == '_' || (i > 1 && b >= '0' && b <= '9')) { return false }
+    }
+    true
+}
+
+priv const DB_WORDS: [str; 10] = ["password", "username", "secret", "mypassword", "myusername", "root", "admin", "user", "pass", "REPLACE_WITH_PASSWORD"]
+
+priv const PLACEHOLDER_WORDS: [str; 33] = [
+    "your", "my", "the", "some", "new", "db", "database", "test", "dev", "local", "user", "app", "root", "admin", "postgres", "mysql", "mongo",
+    "example", "sample", "dummy", "strong", "secure", "super", "change", "me", "replace", "with", "insert", "enter", "here", "password", "passwd", "pass",
+]
+
+priv const PLACEHOLDER_WORDS_2: [str; 3] = ["pwd", "secret", "placeholder"]
+
+priv const MAIN_WORDS: [str; 7] = ["pass", "pwd", "secret", "placeholder", "your", "changeme", "change-me"]
+
+/// Matches words of placeholders one after another until the end of `s`.
+priv fn only_placeholder_words(s: [u8], at: u64) -> bool {
+    if at == s.len() { return at > 0 }
+    for k in 0..36 {
+        let word: str = if k < 33 { PLACEHOLDER_WORDS[k] } else { PLACEHOLDER_WORDS_2[k - 33] }
+        if !contains_at(s, at, word, true) { continue }
+        let next: u64 = at + word.len()
+        if next < s.len() && (s[next] == '-' || s[next] == '_') && only_placeholder_words(s, next + 1) { return true }
+        if only_placeholder_words(s, next) { return true }
+    }
+    false
+}
+
+priv fn is_bracketed(s: [u8], open: u8, close: u8) -> bool {
+    if s.len() < 3 || s[0] != open || s[s.len() - 1] != close { return false }
+    let inner: [u8] = s[1..(s.len() - 1)]
+    if utf16_len(inner) > 100 { return false }
+    for b in inner { if b == close { return false } }
+    true
+}
+
+priv fn is_placeholder(s: [u8]) -> bool {
+    if is_bracketed(s, '[', ']') || is_bracketed(s, '<', '>') { return true }
+    if s.len() > 4 && contains_at(s, 0, b"**", false) && ends_with(s, b"**") {
+        let inner: [u8] = s[2..(s.len() - 2)]
+        let stars: bool = false
+        for b in inner { if b == '*' { stars = true } }
+        if !stars && utf16_len(inner) <= 100 { return true }
+    }
+    let masked: bool = utf16_len(s) >= 3
+    let i: u64 = 0
+    while i < s.len() {
+        let cp: u32 = decode_at(s, i)
+        if cp != 0x2a && cp != 0x2e && cp != 0x2022 { masked = false }
+        i += seq_len(s[i])
+    }
+    if masked { return true }
+    let main: bool = index_of(s, b"change_me", true) != NONE
+    for k in 0..MAIN_WORDS.len() { if index_of(s, MAIN_WORDS[k], true) != NONE { main = true } }
+    main && only_placeholder_words(s, 0)
+}
+
+fn is_real_db_login(user: [u8], password: [u8]) -> bool {
+    if std.bytes.eq(user, password) || utf16_len(password) < 4 || is_db_variable_like(password) { return false }
+    for i in 0..DB_WORDS.len() { if eq_fold(password, DB_WORDS[i]) { return false } }
+    if index_of(user, b"[^", false) != NONE || index_of(password, b"[^", false) != NONE { return false }
+    !is_placeholder(password) && !is_one_character(password)
+}
+
+/// The part of `s` before a closing quote that ends a string of the source code.
+priv fn before_closing_quote(s: [u8]) -> u64 {
+    for i in 0..s.len() {
+        let b: u8 = s[i]
+        if b != '"' && b != '\'' && b != '`' { continue }
+        if i + 1 == s.len() { return i }
+        let n: u8 = s[i + 1]
+        if n == ',' || n == ';' || n == ':' || n == ')' || n == ']' || n == '}' || n == '>' || n == '\\' { return i }
+    }
+    s.len()
+}
+
+priv fn is_loopback(s: [u8]) -> bool {
+    if eq_fold(s, b"localhost") || eq_fold(s, b"0.0.0.0") || eq_fold(s, b"[::1]") || eq_fold(s, b"host.docker.internal") { return true }
+    if !contains_at(s, 0, b"127", false) { return false }
+    let p: u64 = 3
+    for _k in 0..3 {
+        if p >= s.len() || s[p] != '.' { return false }
+        p += 1
+        let from: u64 = p
+        while p < s.len() && s[p] >= '0' && s[p] <= '9' && p - from < 3 { p += 1 }
+        if p == from { return false }
+    }
+    p == s.len()
+}
+
+priv fn is_single_label(s: [u8]) -> bool {
+    for c in s {
+        let b: u8 = lower(c)
+        if !((b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '_' || b == '-') { return false }
+    }
+    s.len() > 0
+}
+
+priv const RESERVED: [str; 4] = [".test", ".example", ".invalid", ".localhost"]
+
+priv const EXAMPLES: [str; 3] = ["example.com", "example.net", "example.org"]
+
+priv fn is_reserved_domain(name: [u8]) -> bool {
+    let s: [u8] = if name.len() > 0 && name[name.len() - 1] == '.' { name[0..(name.len() - 1)] } else { name }
+    for i in 0..4 {
+        let tail: [u8] = RESERVED[i]
+        if s.len() >= tail.len() && contains_at(s, s.len() - tail.len(), tail, true) { return true }
+    }
+    for i in 0..3 {
+        let tail: [u8] = EXAMPLES[i]
+        if s.len() >= tail.len() && contains_at(s, s.len() - tail.len(), tail, true)
+            && (s.len() == tail.len() || s[s.len() - tail.len() - 1] == '.') { return true }
+    }
+    false
+}
+
+/// The end of the host name at the start of `host`, without the port.
+priv fn host_name_len(host: [u8]) -> u64 {
+    if host.len() > 2 && host[0] == '[' {
+        let p: u64 = 1
+        while p < host.len() {
+            let b: u8 = lower(host[p])
+            if !((b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || b == ':' || b == '.') { break }
+            p += 1
+        }
+        if p > 1 && p < host.len() && host[p] == ']' { return p + 1 }
+    }
+    let p: u64 = 0
+    while p < host.len() {
+        let b: u8 = host[p]
+        if b == ':' || b == '"' || b == '\'' || b == '`' || b == ',' || b == ';' || b == ')' || b == ']' || b == '}' || b == '<' || b == '>' || b == '\\' { break }
+        p += 1
+    }
+    p
+}
+
+priv fn skip_wrapped(s: [u8], at: u64, open: [u8], close: [u8]) -> u64 {
+    if !contains_at(s, at, open, false) { return NONE }
+    let p: u64 = at + open.len()
+    while p < s.len() && s[p] != close[0] { p += 1 }
+    if contains_at(s, p, close, false) { p + close.len() } else { NONE }
+}
+
+/// The end of the host with its variables, without the port.
+priv fn host_without_port_len(s: [u8]) -> u64 {
+    let p: u64 = 0
+    while p < s.len() {
+        let next: u64 = skip_wrapped(s, p, b"{{", b"}}")
+        if next == NONE { next = skip_wrapped(s, p, b"${", b"}") }
+        if next == NONE { next = skip_wrapped(s, p, b"{", b"}") }
+        if next == NONE { next = skip_wrapped(s, p, b"$(", b")") }
+        if next == NONE && s[p] == '$' && !(p + 1 < s.len() && (s[p + 1] == '{' || s[p + 1] == '(')) { next = p + 1 }
+        if next == NONE && s[p] != ':' && s[p] != '{' && s[p] != '$' { next = p + 1 }
+        if next == NONE { break }
+        p = next
+    }
+    p
+}
+
+priv fn is_local_host(host: [u8]) -> bool {
+    let name: [u8] = host[0..host_name_len(host)]
+    is_loopback(name) || is_single_label(name) || is_reserved_domain(name)
+        || is_db_variable_like(host[0..host_without_port_len(host)])
+}
+
+fn is_local_or_placeholder_host(hosts: [u8], options: [u8]) -> bool {
+    if utf16_len(hosts) >= 100 { return false }
+    let own: [u8] = options[0..before_closing_quote(options)]
+    for i in 0..own.len() {
+        if i > 0 && own[i - 1] != '&' && own[i - 1] != ';' { continue }
+        if contains_at(own, i, b"host=", true) || contains_at(own, i, b"hostaddr=", true) { return false }
+    }
+    let list: [u8] = hosts[0..before_closing_quote(hosts)]
+    let from: u64 = 0
+    for i in 0..list.len() { if list[i] == '@' { from = i + 1 } }
+    let to: u64 = list.len()
+    if from < to && list[from] == '[' {
+        // a list of hosts in brackets, not an IPv6 address
+        let p: u64 = from + 1
+        let other: bool = false
+        while p < to && list[p] != '[' && list[p] != ']' {
+            let b: u8 = lower(list[p])
+            if (b >= 'g' && b <= 'z') || b == ',' { other = true }
+            p += 1
+        }
+        if other && p < to && list[p] == ']' { from += 1; to = p }
+    }
+    let start: u64 = from
+    for i in from..(to + 1) {
+        if i < to && list[i] != ',' { continue }
+        if !is_local_host(list[start..i]) { return false }
+        start = i + 1
+    }
+    true
+}
+
+priv fn check_database(h: [u8], caps: Vec<u64>, _path: str, _rule: PlanRule, mut _out: MatchReport) -> bool {
+    group_text(h, caps, 1).len() > 0 && is_real_db_login(group_text(h, caps, 1), group_text(h, caps, 2))
+        && !is_local_or_placeholder_host(group_text(h, caps, 3), group_text(h, caps, 5))
+}

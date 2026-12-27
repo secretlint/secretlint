@@ -1,0 +1,64 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_GITLAB: str = "@secretlint/secretlint-rule-gitlab"
+
+pub fn rule_gitlab() -> Rule {
+    let rule: Rule = Rule.new(ID_GITLAB, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/gitlab.md")
+    rule.add_message("GITLAB_PERSONAL_ACCESS_TOKEN", "found GitLab Personal Access Token: \u{1}KEY\u{1}", "GitLab Personal Access Tokenが見つかりました: \u{1}KEY\u{1}", ["KEY"])
+    rule.add_message("GITLAB_OAUTH_APPLICATION_SECRET", "found GitLab OAuth Application Secret: \u{1}KEY\u{1}", "GitLab OAuth Application Secretが見つかりました: \u{1}KEY\u{1}", ["KEY"])
+    rule.add_message("GITLAB_DEPLOY_TOKEN", "found GitLab Deploy Token: \u{1}KEY\u{1}", "GitLab Deploy Tokenが見つかりました: \u{1}KEY\u{1}", ["KEY"])
+    rule.add_message("GITLAB_RUNNER_AUTHENTICATION_TOKEN", "found GitLab Runner Authentication Token: \u{1}KEY\u{1}", "GitLab Runner Authentication Tokenが見つかりました: \u{1}KEY\u{1}", ["KEY"])
+    rule.add_message("GITLAB_CI_JOB_TOKEN", "found GitLab CI/CD Job Token: \u{1}KEY\u{1}", "GitLab CI/CD Job Tokenが見つかりました: \u{1}KEY\u{1}", ["KEY"])
+    rule.add_message("GITLAB_PIPELINE_TRIGGER_TOKEN", "found GitLab Pipeline Trigger Token: \u{1}KEY\u{1}", "GitLab Pipeline Trigger Tokenが見つかりました: \u{1}KEY\u{1}", ["KEY"])
+    rule.add_message("GITLAB_FEED_TOKEN", "found GitLab Feed Token: \u{1}KEY\u{1}", "GitLab Feed Tokenが見つかりました: \u{1}KEY\u{1}", ["KEY"])
+    rule.add_message("GITLAB_INCOMING_MAIL_TOKEN", "found GitLab Incoming Mail Token: \u{1}KEY\u{1}", "GitLab Incoming Mail Tokenが見つかりました: \u{1}KEY\u{1}", ["KEY"])
+    rule.add_message("GITLAB_AGENT_TOKEN", "found GitLab Agent for Kubernetes Token: \u{1}KEY\u{1}", "GitLab Agent for Kubernetes Tokenが見つかりました: \u{1}KEY\u{1}", ["KEY"])
+    rule.add_message("GITLAB_SCIM_TOKEN", "found GitLab SCIM Token: \u{1}KEY\u{1}", "GitLab SCIM Tokenが見つかりました: \u{1}KEY\u{1}", ["KEY"])
+    rule.add_message("GITLAB_FEATURE_FLAGS_CLIENT_TOKEN", "found GitLab Feature Flags Client Token: \u{1}KEY\u{1}", "GitLab Feature Flags Client Tokenが見つかりました: \u{1}KEY\u{1}", ["KEY"])
+    rule.add_line_pattern(
+        "(?<!\\p{L})glpat-[A-Za-z0-9_-]{20,128}(?![A-Za-z0-9_-])", "gu",
+        [("glpat-", "")], "GITLAB_PERSONAL_ACCESS_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<!\\p{L})gloas-[A-Za-z0-9_-]{64}(?![A-Za-z0-9_-])", "gu",
+        [("gloas-", "")], "GITLAB_OAUTH_APPLICATION_SECRET",
+    )
+    rule.add_line_pattern(
+        "(?<!\\p{L})gldt-[A-Za-z0-9_-]{20}(?![A-Za-z0-9_-])", "gu",
+        [("gldt-", "")], "GITLAB_DEPLOY_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<!\\p{L})glrtr?-(?:t\\d_)?(?:[A-Za-z0-9_-]{27,300}\\.(?:[0-9a-z]{2}\\.)?[0-9a-z]{9}|[A-Za-z0-9_-]{20})(?![A-Za-z0-9_-])", "gu",
+        [("glrt-", ""), ("glrtr-", "")], "GITLAB_RUNNER_AUTHENTICATION_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<!\\p{L})glcbt-[A-Za-z0-9]{1,5}_[A-Za-z0-9_-]{20}(?![A-Za-z0-9_-])", "gu",
+        [("glcbt-", "")], "GITLAB_CI_JOB_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<!\\p{L})glptt-(?:[a-f0-9]{40}|[A-Za-z0-9_-]{20})(?![A-Za-z0-9_-])", "gu",
+        [("glptt-", "")], "GITLAB_PIPELINE_TRIGGER_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<!\\p{L})glft-(?:[a-f0-9]{64}-\\d{1,20}|[A-Za-z0-9_-]{20})(?![A-Za-z0-9_-])", "gu",
+        [("glft-", "")], "GITLAB_FEED_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<!\\p{L})glimt-[a-z0-9]{23,25}(?![A-Za-z0-9_-])", "gu",
+        [("glimt-", "")], "GITLAB_INCOMING_MAIL_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<!\\p{L})glagent-(?:[A-Za-z0-9_-]{27,300}\\.(?:[0-9a-z]{2}\\.)?[0-9a-z]{9}|[A-Za-z0-9_-]{50})(?![A-Za-z0-9_-])", "gu",
+        [("glagent-", "")], "GITLAB_AGENT_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<!\\p{L})glsoat-[A-Za-z0-9_-]{20}(?![A-Za-z0-9_-])", "gu",
+        [("glsoat-", "")], "GITLAB_SCIM_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<!\\p{L})glffct-[A-Za-z0-9_-]{20}(?![A-Za-z0-9_-])", "gu",
+        [("glffct-", "")], "GITLAB_FEATURE_FLAGS_CLIENT_TOKEN",
+    )
+    rule
+}

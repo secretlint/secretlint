@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_REPLICATE: str = "@secretlint/secretlint-rule-replicate"
+
+pub fn rule_replicate() -> Rule {
+    let rule: Rule = Rule.new(ID_REPLICATE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/replicate.md")
+    rule.add_message("REPLICATE_API_TOKEN", "found Replicate API token: \u{1}TOKEN\u{1}", "Replicate APIトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{L}\\p{N}_])r8_[A-Za-z0-9_-]{37}(?![\\p{L}\\p{N}_-])", "gu",
+        [("r8_", "")], "REPLICATE_API_TOKEN",
+    )
+    rule
+}

@@ -1,0 +1,24 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_DIGITALOCEAN: str = "@secretlint/secretlint-rule-digitalocean"
+
+pub fn rule_digitalocean() -> Rule {
+    let rule: Rule = Rule.new(ID_DIGITALOCEAN, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/digitalocean.md")
+    rule.add_message("DIGITALOCEAN_PAT", "found DigitalOcean personal access token: \u{1}TOKEN\u{1}", "DigitalOceanパーソナルアクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("DIGITALOCEAN_OAUTH_TOKEN", "found DigitalOcean OAuth token: \u{1}TOKEN\u{1}", "DigitalOcean OAuthトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("DIGITALOCEAN_OAUTH_REFRESH_TOKEN", "found DigitalOcean OAuth refresh token: \u{1}TOKEN\u{1}", "DigitalOcean OAuthリフレッシュトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])dop_v1_[a-f0-9]{64}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("dop_v1_", "")], "DIGITALOCEAN_PAT",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])doo_v1_[a-f0-9]{64}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("doo_v1_", "")], "DIGITALOCEAN_OAUTH_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])dor_v1_[a-f0-9]{64}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("dor_v1_", "")], "DIGITALOCEAN_OAUTH_REFRESH_TOKEN",
+    )
+    rule
+}

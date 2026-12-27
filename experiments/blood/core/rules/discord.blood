@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_DISCORD: str = "@secretlint/secretlint-rule-discord"
+
+pub fn rule_discord() -> Rule {
+    let rule: Rule = Rule.new(ID_DISCORD, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/discord.md")
+    rule.add_message("DISCORD_WEBHOOK_URL", "found Discord webhook URL: \u{1}TOKEN\u{1}", "DiscordのWebhook URL: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "https:\\/\\/(?:(?:canary|ptb)\\.)?discord(?:app)?\\.com\\/api\\/(?:v\\d{1,2}\\/)?webhooks\\/\\d{17,20}\\/[A-Za-z0-9_-]{60,80}(?![A-Za-z0-9_-])", "g",
+        [("discord.com/api/", ""), ("discordapp.com/api/", "")], "DISCORD_WEBHOOK_URL",
+    )
+    rule
+}

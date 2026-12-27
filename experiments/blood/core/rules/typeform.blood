@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_TYPEFORM: str = "@secretlint/secretlint-rule-typeform"
+
+pub fn rule_typeform() -> Rule {
+    let rule: Rule = Rule.new(ID_TYPEFORM, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/typeform.md")
+    rule.add_message("TYPEFORM_PERSONAL_ACCESS_TOKEN", "found Typeform personal access token: \u{1}TOKEN\u{1}", "Typeformのパーソナルアクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])tfp_[A-Za-z0-9_-]{40,60}(?![A-Za-z0-9_-])", "gu",
+        [("tfp_", "")], "TYPEFORM_PERSONAL_ACCESS_TOKEN",
+    )
+    rule
+}

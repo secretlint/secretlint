@@ -6,8 +6,8 @@ The base is secretlint `ba2f51c` (v15.4.0 and #1916).
 
 ## What is the same
 
-- All 139 built-in rules and both presets. `gen/rules.mjs` copies the keywords, the guards, the regular expressions, and the messages from `@secretlint/core`, so no condition is written by hand. The checks that rules have in JavaScript (such as the checksum of a GitHub token) are ported one by one.
-- The algorithm: the n-gram filter, the automaton as the fallback, the check by line, and threads that start one by one during the file search, with the same constants.
+- All 139 built-in rules and both presets, one file for each in `core/rules` and `core/presets`. `gen/rules.mjs` copies the keywords, the guards, the regular expressions, and the messages from `@secretlint/core`, so no condition is written by hand. The checks that rules have in JavaScript (such as the checksum of a GitHub token) are ported one by one, below the line `logic` in the file of the rule.
+- The algorithm, except the filter with SIMD below: the n-gram filter, the automaton as the fallback, the check by line, and threads that start one by one during the file search, with the same constants.
 - Options of rules, `rule-pattern`, `rule-filter-comments`, config files in JSON, JSON5, and YAML, the config search, globs, `.gitignore` and `.secretlintignore`, all 12 output formats, masking, standard input, Japanese messages, and `--init`.
 - `lintSource()` and `applyMask()` in browsers, as WebAssembly.
 
@@ -18,18 +18,19 @@ The base is secretlint `ba2f51c` (v15.4.0 and #1916).
 - `--profile` prints a short summary of its own.
 - An error prints its message without the stack of Node.js.
 - The regular expression engine is written here for the syntax that the rules use and that users can write in `rule-pattern`.
-- The hot table lookups of the filter do not use SIMD: `std.simd` of Blood 0.0.23 has no instruction that reads many table entries at once.
+- A filter with SIMD runs before the n-gram filter. It checks 32 places at once with small tables, for the first four bytes of the keywords and their guards, and never drops a place where a keyword starts. Its tables are written after 64 KB, not after 8 MB. When it leaves more than 1 of 32 places, a thread changes to the n-gram filter after 8 MB. That happens with the 272 keywords of `canary`, and not with the 113 of `recommend`.
 
 ## Layout
 
 | Directory | |
 | --- | --- |
-| `core` | Rules, scan, lint, config formats, output formats |
+| `core` | Scan, lint, config formats, output formats |
+| `core/rules`, `core/presets` | A file for each rule and preset |
 | `walker` | Globs, ignore files, file search |
 | `cli` | The command: options, config search, threads |
 | `wasm` | The module for browsers and its JavaScript side |
 | `snap` | The driver of the tests in `test` |
-| `gen` | Scripts that write the tables of rules, Unicode, and emoji |
+| `gen` | Scripts that write the rules, and the tables of Unicode and emoji |
 | `test`, `bench`, `results` | Tests, measurements, and their results. The scripts have the paths of the machine that they ran on |
 
 ## Build
@@ -60,4 +61,4 @@ The 5 failures: 1 loads a formatter in JavaScript, 3 read the report of `--profi
 
 ![Peak memory and size](results/memory.png)
 
-`results/perf.json` also has the numbers for `canary` and for 1 CPU.
+`results/perf.json` also has the numbers for `recommend`.

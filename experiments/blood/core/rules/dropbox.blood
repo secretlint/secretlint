@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_DROPBOX: str = "@secretlint/secretlint-rule-dropbox"
+
+pub fn rule_dropbox() -> Rule {
+    let rule: Rule = Rule.new(ID_DROPBOX, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/dropbox.md")
+    rule.add_message("DROPBOX_ACCESS_TOKEN", "found Dropbox access token: \u{1}TOKEN\u{1}", "Dropboxのアクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_.-])sl\\.(?:u\\.)?[A-Za-z0-9_-]{130,2000}(?![A-Za-z0-9_-])", "gu",
+        [("sl.", "[A-Za-z0-9_-]{130,}"), ("sl.u.", "[A-Za-z0-9_-]{130,}")], "DROPBOX_ACCESS_TOKEN",
+    )
+    rule
+}

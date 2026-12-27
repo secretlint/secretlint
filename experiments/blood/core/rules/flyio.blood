@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_FLYIO: str = "@secretlint/secretlint-rule-flyio"
+
+pub fn rule_flyio() -> Rule {
+    let rule: Rule = Rule.new(ID_FLYIO, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/flyio.md")
+    rule.add_message("FLYIO_ACCESS_TOKEN", "found Fly.io access token: \u{1}TOKEN\u{1}", "Fly.ioのアクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])(?:FlyV1 )?fm2_[A-Za-z0-9+\\/]{100,2000}={0,2}(?![A-Za-z0-9+\\/])", "gu",
+        [("fm2_", "[A-Za-z0-9+/]{100,}")], "FLYIO_ACCESS_TOKEN",
+    )
+    rule
+}

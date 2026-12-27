@@ -1,0 +1,43 @@
+/// Written by gen/rules.mjs from @secretlint/core, except the part below "logic".
+namespace slcore
+
+pub const ID_PRIVATEKEY: str = "@secretlint/secretlint-rule-privatekey"
+
+pub fn rule_privatekey() -> Rule {
+    let rule: Rule = Rule.new(ID_PRIVATEKEY, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/privatekey.md")
+    rule.add_message("PrivateKey", "found private key: \u{1}KEY\u{1}", "秘密鍵: \u{1}KEY\u{1} がみつかりました", ["KEY"])
+    rule.add_file_pattern(
+        "-----BEGIN[ ]?(?:(?:RSA|DSA|EC|OPENSSH|PGP) )?PRIVATE KEY(?: BLOCK)?-----\\n?([A-Za-z0-9+/=\\s\\\\]{100,10000})\\n?-----END[ ]?(?:(?:RSA|DSA|EC|OPENSSH|PGP) )?PRIVATE KEY(?: BLOCK)?-----", "gm",
+        [("PRIVATE KEY", "")], "PrivateKey",
+    )
+    rule.set_check(RuleCheck.PrivateKey)
+    rule
+}
+
+// ---- logic ----
+
+/// Whether a match of the private key pattern has a body of Base64 that starts as a key does.
+fn is_private_key_body(s: [u8]) -> bool {
+    let n: u64 = 0
+    let padding: bool = false
+    let head: std.bytes.Bytes = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < s.len() {
+        let b: u8 = s[i]
+        if is_json_space(b) { i += 1; continue }
+        if b == '\\' && i + 1 < s.len() && s[i + 1] == 'n' { i += 2; continue }
+        if b >= 0x80 {
+            if !is_wide_space(decode_at(s, i)) { return false }
+            i += seq_len(b)
+            continue
+        }
+        if b == '\\' || (padding && b != '=') || (b == '=' && n == 0) { return false }
+        if b == '=' { padding = true }
+        if n < 22 { head.push_byte(b) }
+        n += 1
+        i += 1
+    }
+    n >= 100 && (contains_at(head.view_of(), 0, b"MI", false) || contains_at(head.view_of(), 0, b"b3BlbnNzaC1rZXktdjE", false))
+}
+
+priv fn check_private_key(h: [u8], caps: Vec<u64>, _path: str, _rule: PlanRule, mut _out: MatchReport) -> bool { is_private_key_body(group_text(h, caps, 1)) }

@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_CEREBRAS: str = "@secretlint/secretlint-rule-cerebras"
+
+pub fn rule_cerebras() -> Rule {
+    let rule: Rule = Rule.new(ID_CEREBRAS, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/cerebras.md")
+    rule.add_message("CEREBRAS_API_KEY", "found Cerebras API key: \u{1}TOKEN\u{1}", "CerebrasのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])csk-[a-z0-9]{48}(?![A-Za-z0-9_-])", "gu",
+        [("csk-", "[a-z0-9]{48,}")], "CEREBRAS_API_KEY",
+    )
+    rule
+}

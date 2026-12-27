@@ -1,0 +1,19 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_DATABRICKS: str = "@secretlint/secretlint-rule-databricks"
+
+pub fn rule_databricks() -> Rule {
+    let rule: Rule = Rule.new(ID_DATABRICKS, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/databricks.md")
+    rule.add_message("DATABRICKS_PERSONAL_ACCESS_TOKEN", "found Databricks personal access token: \u{1}ID\u{1}", "Databricks personal access token: \u{1}ID\u{1} がみつかりました", ["ID"])
+    rule.add_message("DATABRICKS_OAUTH_SECRET", "found Databricks OAuth secret: \u{1}SECRET\u{1}", "Databricks OAuthシークレット: \u{1}SECRET\u{1} がみつかりました", ["SECRET"])
+    rule.add_line_pattern(
+        "(?<!\\p{L})dapi[A-Fa-f0-9]{32}(?:-[0-9])?(?![A-Fa-f0-9])", "gu",
+        [("dapi", "")], "DATABRICKS_PERSONAL_ACCESS_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])dose[a-f0-9]{32}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("dose", "[a-f0-9]{32,}")], "DATABRICKS_OAUTH_SECRET",
+    )
+    rule
+}

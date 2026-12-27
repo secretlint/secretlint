@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_BITBUCKET_DATA_CENTER: str = "@secretlint/secretlint-rule-bitbucket-data-center"
+
+pub fn rule_bitbucket_data_center() -> Rule {
+    let rule: Rule = Rule.new(ID_BITBUCKET_DATA_CENTER, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/bitbucket-data-center.md")
+    rule.add_message("BITBUCKET_DATA_CENTER_HTTP_ACCESS_TOKEN", "found Bitbucket Data Center HTTP access token: \u{1}TOKEN\u{1}", "Bitbucket Data CenterのHTTPアクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])BBDC-[A-Za-z0-9+/@_-]{40,50}(?![A-Za-z0-9+/@_-])", "gu",
+        [("BBDC-", "")], "BITBUCKET_DATA_CENTER_HTTP_ACCESS_TOKEN",
+    )
+    rule
+}

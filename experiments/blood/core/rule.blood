@@ -1,0 +1,85 @@
+/// What a file in `rules` defines: a rule with its messages and patterns, as a `SecretLintRuleCreator` of secretlint.
+namespace slcore
+
+pub enum RuleKind { Patterns, Gcp, FilterComments, Azure, UserPatterns }
+
+/// The texts have the names of the values as `\u{1}NAME\u{1}`.
+pub struct RuleMessage { pub id: str, pub en: str, pub ja: str, pub keys: Vec<str> }
+
+/// What a check changes in the report of a match. The range is the match, and the data the text of the range, if it does not.
+pub struct MatchReport { pub from: u64, pub to: u64, pub data: Vec<str> }
+
+pub struct RulePattern {
+    pub source: str
+    pub flags: str
+    /// Whether the pattern is tested on the lines with a keyword, or on the whole text.
+    pub line: bool
+    pub when: str
+    /// The keywords, and what must follow each.
+    pub keywords: Vec<(str, str)>
+    /// The index of the message.
+    pub message: u32
+    /// The named group that chooses another message, and the messages of its values.
+    pub group: str
+    pub choices: Vec<(str, u32)>
+    /// What decides if a match is reported.
+    pub check: RuleCheck
+}
+
+pub struct Rule {
+    pub id: str
+    pub url: str
+    pub kind: RuleKind
+    pub text: bool
+    pub binary: bool
+    pub ignores_dummy: bool
+    /// The keywords of a rule without patterns.
+    pub keywords: Vec<str>
+    pub messages: Vec<RuleMessage>
+    pub patterns: Vec<RulePattern>
+}
+
+/// A rule for text that has only patterns.
+pub fn Rule.new(id: str, url: str) -> Rule {
+    Rule { id: id.clone(), url: url.clone(), kind: RuleKind.Patterns, text: true, binary: false, ignores_dummy: true, keywords: [], messages: [], patterns: [] }
+}
+
+pub fn Rule.add_message(mut r: Rule, id: str, en: str, ja: str, move keys: Vec<str>) {
+    r.messages.push(RuleMessage { id: id.clone(), en: en.clone(), ja: ja.clone(), keys })
+}
+
+pub fn Rule.message_index(r: Rule, id: str) -> u32 {
+    for i in 0..r.messages.len() { if r.messages[i].id == id { return i.to_u32() } }
+    NO_INDEX
+}
+
+/// Adds a pattern that is tested on each line with one of its keywords.
+pub fn Rule.add_line_pattern(mut r: Rule, source: str, flags: str, move keywords: Vec<(str, str)>, message: str) {
+    r.add_file_pattern(source, flags, keywords, message)
+    let last: u64 = r.patterns.len() - 1
+    r.patterns[last].line = true
+}
+
+/// Adds a pattern that is tested on the whole text if it has one of the keywords.
+pub fn Rule.add_file_pattern(mut r: Rule, source: str, flags: str, move keywords: Vec<(str, str)>, message: str) {
+    let index: u32 = r.message_index(message)
+    r.patterns.push(RulePattern {
+        source: source.clone(), flags: flags.clone(), line: false, when: "", keywords, message: index, group: "", choices: [], check: RuleCheck.Always,
+    })
+}
+
+/// The option that turns on the last pattern.
+pub fn Rule.set_when(mut r: Rule, when: str) { let last: u64 = r.patterns.len() - 1; r.patterns[last].when = when.clone() }
+
+/// The check of the last pattern.
+pub fn Rule.set_check(mut r: Rule, check: RuleCheck) {
+    let last: u64 = r.patterns.len() - 1
+    r.patterns[last].check = check
+}
+
+/// The messages that a named group of the last pattern chooses.
+pub fn Rule.set_choices(mut r: Rule, group: str, choices: Vec<(str, str)>) {
+    let last: u64 = r.patterns.len() - 1
+    r.patterns[last].group = group.clone()
+    for c in choices { let index: u32 = r.message_index(c.1); r.patterns[last].choices.push((c.0.clone(), index)) }
+}

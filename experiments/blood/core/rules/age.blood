@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_AGE: str = "@secretlint/secretlint-rule-age"
+
+pub fn rule_age() -> Rule {
+    let rule: Rule = Rule.new(ID_AGE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/age.md")
+    rule.add_message("AGE_SECRET_KEY", "found age secret key: \u{1}TOKEN\u{1}", "ageの秘密鍵: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])AGE-SECRET-KEY-(?:PQ-)?1[AC-HJ-NP-Z02-9]{58}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("AGE-SECRET-KEY-", "")], "AGE_SECRET_KEY",
+    )
+    rule
+}

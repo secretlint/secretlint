@@ -1,0 +1,19 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_TRIGGER_DEV: str = "@secretlint/secretlint-rule-trigger-dev"
+
+pub fn rule_trigger_dev() -> Rule {
+    let rule: Rule = Rule.new(ID_TRIGGER_DEV, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/trigger-dev.md")
+    rule.add_message("TRIGGER_DEV_SECRET_KEY", "found Trigger.dev secret key: \u{1}TOKEN\u{1}", "Trigger.devのシークレットキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("TRIGGER_DEV_ACCESS_TOKEN", "found Trigger.dev access token: \u{1}TOKEN\u{1}", "Trigger.devのアクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])tr_(?:dev|stg|prod|preview)_(?:sk_)?(?:[A-Za-z0-9]{30}|[A-Za-z0-9]{24}|[A-Za-z0-9]{20})(?![A-Za-z0-9_])", "gu",
+        [("tr_dev_", ""), ("tr_stg_", ""), ("tr_prod_", ""), ("tr_preview_", "")], "TRIGGER_DEV_SECRET_KEY",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])tr_(?:pat|oat)_(?:[A-Za-z0-9]{42}|[a-z0-9]{40})(?![A-Za-z0-9_])", "gu",
+        [("tr_pat_", ""), ("tr_oat_", "")], "TRIGGER_DEV_ACCESS_TOKEN",
+    )
+    rule
+}

@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_PYPI: str = "@secretlint/secretlint-rule-pypi"
+
+pub fn rule_pypi() -> Rule {
+    let rule: Rule = Rule.new(ID_PYPI, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/pypi.md")
+    rule.add_message("PYPI_API_TOKEN", "found PyPI API token: \u{1}TOKEN\u{1}", "PyPI APIトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,22000}(?![\\p{Alphabetic}0-9_-])", "gu",
+        [("pypi-AgEIcHlwaS5vcmc", "")], "PYPI_API_TOKEN",
+    )
+    rule
+}

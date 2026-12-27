@@ -1,4 +1,4 @@
-/// The checks that some rules do after a regular expression has matched.
+/// Functions that the checks of several rules use.
 namespace slcore
 
 @inline
@@ -70,16 +70,6 @@ fn is_variable_like(s: [u8]) -> bool {
     false
 }
 
-priv fn is_db_variable_like(s: [u8]) -> bool {
-    if is_variable_like(s) || has_wrapped(s, b"$(", ')', 1) { return true }
-    if s.len() < 2 || s.len() > 32 || s[0] != '$' { return false }
-    for i in 1..s.len() {
-        let b: u8 = lower(s[i])
-        if !((b >= 'a' && b <= 'z') || b == '_' || (i > 1 && b >= '0' && b <= '9')) { return false }
-    }
-    true
-}
-
 /// Whether `s` is one character four times or more.
 priv fn is_one_character(s: [u8]) -> bool {
     if s.len() < 4 { return false }
@@ -87,208 +77,6 @@ priv fn is_one_character(s: [u8]) -> bool {
     if n == 4 || s.len() % n != 0 || s.len() / n < 4 { return false }
     for i in n..s.len() { if s[i] != s[i - n] { return false } }
     s[0] != '\n' && s[0] != '\r'
-}
-
-priv const URL_PLACEHOLDERS: [str; 9] = [
-    "localhost", "127.0.0.1", "password", "myusername", "{username}", "YOUR_USERNAME", "REPLACE_WITH_USERNAME", "{password}", "YOUR_PASSWORD",
-]
-
-fn is_real_basic_auth(user: [u8], password: [u8]) -> bool {
-    if user.len() < 2 || password.len() < 4 { return false }
-    if is_variable_like(user) || is_variable_like(password) || is_one_character(password) { return false }
-    for i in 0..URL_PLACEHOLDERS.len() {
-        let word: str = URL_PLACEHOLDERS[i]
-        if index_of(user, word, true) != NONE || index_of(password, word, true) != NONE { return false }
-    }
-    true
-}
-
-priv const DB_WORDS: [str; 10] = ["password", "username", "secret", "mypassword", "myusername", "root", "admin", "user", "pass", "REPLACE_WITH_PASSWORD"]
-priv const PLACEHOLDER_WORDS: [str; 33] = [
-    "your", "my", "the", "some", "new", "db", "database", "test", "dev", "local", "user", "app", "root", "admin", "postgres", "mysql", "mongo",
-    "example", "sample", "dummy", "strong", "secure", "super", "change", "me", "replace", "with", "insert", "enter", "here", "password", "passwd", "pass",
-]
-priv const PLACEHOLDER_WORDS_2: [str; 3] = ["pwd", "secret", "placeholder"]
-priv const MAIN_WORDS: [str; 7] = ["pass", "pwd", "secret", "placeholder", "your", "changeme", "change-me"]
-
-/// Matches words of placeholders one after another until the end of `s`.
-priv fn only_placeholder_words(s: [u8], at: u64) -> bool {
-    if at == s.len() { return at > 0 }
-    for k in 0..36 {
-        let word: str = if k < 33 { PLACEHOLDER_WORDS[k] } else { PLACEHOLDER_WORDS_2[k - 33] }
-        if !contains_at(s, at, word, true) { continue }
-        let next: u64 = at + word.len()
-        if next < s.len() && (s[next] == '-' || s[next] == '_') && only_placeholder_words(s, next + 1) { return true }
-        if only_placeholder_words(s, next) { return true }
-    }
-    false
-}
-
-priv fn is_bracketed(s: [u8], open: u8, close: u8) -> bool {
-    if s.len() < 3 || s[0] != open || s[s.len() - 1] != close { return false }
-    let inner: [u8] = s[1..(s.len() - 1)]
-    if utf16_len(inner) > 100 { return false }
-    for b in inner { if b == close { return false } }
-    true
-}
-
-priv fn is_placeholder(s: [u8]) -> bool {
-    if is_bracketed(s, '[', ']') || is_bracketed(s, '<', '>') { return true }
-    if s.len() > 4 && contains_at(s, 0, b"**", false) && ends_with(s, b"**") {
-        let inner: [u8] = s[2..(s.len() - 2)]
-        let stars: bool = false
-        for b in inner { if b == '*' { stars = true } }
-        if !stars && utf16_len(inner) <= 100 { return true }
-    }
-    let masked: bool = utf16_len(s) >= 3
-    let i: u64 = 0
-    while i < s.len() {
-        let cp: u32 = decode_at(s, i)
-        if cp != 0x2a && cp != 0x2e && cp != 0x2022 { masked = false }
-        i += seq_len(s[i])
-    }
-    if masked { return true }
-    let main: bool = index_of(s, b"change_me", true) != NONE
-    for k in 0..MAIN_WORDS.len() { if index_of(s, MAIN_WORDS[k], true) != NONE { main = true } }
-    main && only_placeholder_words(s, 0)
-}
-
-fn is_real_db_login(user: [u8], password: [u8]) -> bool {
-    if std.bytes.eq(user, password) || utf16_len(password) < 4 || is_db_variable_like(password) { return false }
-    for i in 0..DB_WORDS.len() { if eq_fold(password, DB_WORDS[i]) { return false } }
-    if index_of(user, b"[^", false) != NONE || index_of(password, b"[^", false) != NONE { return false }
-    !is_placeholder(password) && !is_one_character(password)
-}
-
-/// The part of `s` before a closing quote that ends a string of the source code.
-priv fn before_closing_quote(s: [u8]) -> u64 {
-    for i in 0..s.len() {
-        let b: u8 = s[i]
-        if b != '"' && b != '\'' && b != '`' { continue }
-        if i + 1 == s.len() { return i }
-        let n: u8 = s[i + 1]
-        if n == ',' || n == ';' || n == ':' || n == ')' || n == ']' || n == '}' || n == '>' || n == '\\' { return i }
-    }
-    s.len()
-}
-
-priv fn is_loopback(s: [u8]) -> bool {
-    if eq_fold(s, b"localhost") || eq_fold(s, b"0.0.0.0") || eq_fold(s, b"[::1]") || eq_fold(s, b"host.docker.internal") { return true }
-    if !contains_at(s, 0, b"127", false) { return false }
-    let p: u64 = 3
-    for _k in 0..3 {
-        if p >= s.len() || s[p] != '.' { return false }
-        p += 1
-        let from: u64 = p
-        while p < s.len() && s[p] >= '0' && s[p] <= '9' && p - from < 3 { p += 1 }
-        if p == from { return false }
-    }
-    p == s.len()
-}
-
-priv fn is_single_label(s: [u8]) -> bool {
-    for c in s {
-        let b: u8 = lower(c)
-        if !((b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '_' || b == '-') { return false }
-    }
-    s.len() > 0
-}
-
-priv const RESERVED: [str; 4] = [".test", ".example", ".invalid", ".localhost"]
-priv const EXAMPLES: [str; 3] = ["example.com", "example.net", "example.org"]
-
-priv fn is_reserved_domain(name: [u8]) -> bool {
-    let s: [u8] = if name.len() > 0 && name[name.len() - 1] == '.' { name[0..(name.len() - 1)] } else { name }
-    for i in 0..4 {
-        let tail: [u8] = RESERVED[i]
-        if s.len() >= tail.len() && contains_at(s, s.len() - tail.len(), tail, true) { return true }
-    }
-    for i in 0..3 {
-        let tail: [u8] = EXAMPLES[i]
-        if s.len() >= tail.len() && contains_at(s, s.len() - tail.len(), tail, true)
-            && (s.len() == tail.len() || s[s.len() - tail.len() - 1] == '.') { return true }
-    }
-    false
-}
-
-/// The end of the host name at the start of `host`, without the port.
-priv fn host_name_len(host: [u8]) -> u64 {
-    if host.len() > 2 && host[0] == '[' {
-        let p: u64 = 1
-        while p < host.len() {
-            let b: u8 = lower(host[p])
-            if !((b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || b == ':' || b == '.') { break }
-            p += 1
-        }
-        if p > 1 && p < host.len() && host[p] == ']' { return p + 1 }
-    }
-    let p: u64 = 0
-    while p < host.len() {
-        let b: u8 = host[p]
-        if b == ':' || b == '"' || b == '\'' || b == '`' || b == ',' || b == ';' || b == ')' || b == ']' || b == '}' || b == '<' || b == '>' || b == '\\' { break }
-        p += 1
-    }
-    p
-}
-
-priv fn skip_wrapped(s: [u8], at: u64, open: [u8], close: [u8]) -> u64 {
-    if !contains_at(s, at, open, false) { return NONE }
-    let p: u64 = at + open.len()
-    while p < s.len() && s[p] != close[0] { p += 1 }
-    if contains_at(s, p, close, false) { p + close.len() } else { NONE }
-}
-
-/// The end of the host with its variables, without the port.
-priv fn host_without_port_len(s: [u8]) -> u64 {
-    let p: u64 = 0
-    while p < s.len() {
-        let next: u64 = skip_wrapped(s, p, b"{{", b"}}")
-        if next == NONE { next = skip_wrapped(s, p, b"${", b"}") }
-        if next == NONE { next = skip_wrapped(s, p, b"{", b"}") }
-        if next == NONE { next = skip_wrapped(s, p, b"$(", b")") }
-        if next == NONE && s[p] == '$' && !(p + 1 < s.len() && (s[p + 1] == '{' || s[p + 1] == '(')) { next = p + 1 }
-        if next == NONE && s[p] != ':' && s[p] != '{' && s[p] != '$' { next = p + 1 }
-        if next == NONE { break }
-        p = next
-    }
-    p
-}
-
-priv fn is_local_host(host: [u8]) -> bool {
-    let name: [u8] = host[0..host_name_len(host)]
-    is_loopback(name) || is_single_label(name) || is_reserved_domain(name)
-        || is_db_variable_like(host[0..host_without_port_len(host)])
-}
-
-fn is_local_or_placeholder_host(hosts: [u8], options: [u8]) -> bool {
-    if utf16_len(hosts) >= 100 { return false }
-    let own: [u8] = options[0..before_closing_quote(options)]
-    for i in 0..own.len() {
-        if i > 0 && own[i - 1] != '&' && own[i - 1] != ';' { continue }
-        if contains_at(own, i, b"host=", true) || contains_at(own, i, b"hostaddr=", true) { return false }
-    }
-    let list: [u8] = hosts[0..before_closing_quote(hosts)]
-    let from: u64 = 0
-    for i in 0..list.len() { if list[i] == '@' { from = i + 1 } }
-    let to: u64 = list.len()
-    if from < to && list[from] == '[' {
-        // a list of hosts in brackets, not an IPv6 address
-        let p: u64 = from + 1
-        let other: bool = false
-        while p < to && list[p] != '[' && list[p] != ']' {
-            let b: u8 = lower(list[p])
-            if (b >= 'g' && b <= 'z') || b == ',' { other = true }
-            p += 1
-        }
-        if other && p < to && list[p] == ']' { from += 1; to = p }
-    }
-    let start: u64 = from
-    for i in from..(to + 1) {
-        if i < to && list[i] != ',' { continue }
-        if !is_local_host(list[start..i]) { return false }
-        start = i + 1
-    }
-    true
 }
 
 /// The CRC-32 of `s`.
@@ -311,12 +99,6 @@ fn has_checksum(random: [u8], sum: [u8]) -> bool {
     let value: u64 = 0
     for b in sum { value = value * 62 + base62(b) }
     crc32(random).to_u64() == value
-}
-
-fn valid_github_checksum(token: [u8]) -> bool {
-    if token.len() != 40 { return true }
-    for b in token[4..40] { if b == '_' { return true } }
-    has_checksum(token[4..34], token[34..40])
 }
 
 /// Decodes Base64 as `atob()` does, to UTF-8 of the Latin-1 characters. `canonical` asks for the
@@ -352,82 +134,7 @@ priv fn json_kind(src: [u8]) -> std.json.Kind fails { std.json.Bad } {
     kind
 }
 
-fn is_1password_payload(s: [u8]) -> bool {
-    let json: std.bytes.Bytes = std.bytes.Bytes.with_capacity(s.len())
-    if !decode_base64_json(s, true, false, mut json) { return false }
-    try { let k = json_kind(json.view_of())?; k is .Object || k is .Array } catch { std.json.Bad { .. } => false }
-}
-
-fn is_sentry_payload(s: [u8]) -> bool {
-    let json: std.bytes.Bytes = std.bytes.Bytes.with_capacity(s.len())
-    if !decode_base64_json(s, true, true, mut json) { return false }
-    try {
-        if !(json_kind(json.view_of())? is .Object) { return false }
-        let c: std.json.Cursor = std.json.Cursor.new(json.view_of())
-        let iat: Option<std.json.Cursor> = c.get_field("iat")?
-        if iat is .Some(v) { v.kind()? is .Number } else { false }
-    } catch { std.json.Bad { .. } => false }
-}
-
-priv const KEY_KINDS: [str; 5] = ["DSA", "RSA", "EC", "PGP", "OPENSSH"]
-
-priv fn has_key_header(s: [u8]) -> bool {
-    let from: u64 = 0
-    while from < s.len() {
-        let at: u64 = index_of(s[from..], b"-----BEGIN", false)
-        if at == NONE { return false }
-        let p: u64 = from + at + 10
-        for k in 0..6 {
-            // `\s?(kind)?\s?PRIVATE KEY`
-            for spaces in 0..4 {
-                let q: u64 = p
-                if (spaces & 1) != 0 { if q < s.len() && is_json_space(s[q]) { q += 1 } else { continue } }
-                if k > 0 { let w: [u8] = KEY_KINDS[k - 1]; if contains_at(s, q, w, false) { q += w.len() } else { continue } }
-                if (spaces & 2) != 0 { if q < s.len() && is_json_space(s[q]) { q += 1 } else { continue } }
-                if contains_at(s, q, b"PRIVATE KEY", false) { return true }
-            }
-        }
-        from = p
-    }
-    false
-}
-
 priv fn is_json_space(b: u8) -> bool { b == ' ' || (b >= 9 && b <= 13) }
-
-/// Whether the JSON document is the private key of a GCP service account.
-fn is_gcp_key_json(src: [u8]) -> bool {
-    try {
-        if !(json_kind(src)? is .Object) { return false }
-        let c: std.json.Cursor = std.json.Cursor.new(src)
-        if !(c.get_field("private_key_id")? is .Some(_)) { return false }
-        let key: Option<std.json.Cursor> = c.get_field("private_key")?
-        if key is .Some(v) { v.kind()? is .Str && has_key_header(v.as_str()?) } else { false }
-    } catch { std.json.Bad { .. } => false }
-}
-
-/// Whether a match of the private key pattern has a body of Base64 that starts as a key does.
-fn is_private_key_body(s: [u8]) -> bool {
-    let n: u64 = 0
-    let padding: bool = false
-    let head: std.bytes.Bytes = std.bytes.Bytes.new()
-    let i: u64 = 0
-    while i < s.len() {
-        let b: u8 = s[i]
-        if is_json_space(b) { i += 1; continue }
-        if b == '\\' && i + 1 < s.len() && s[i + 1] == 'n' { i += 2; continue }
-        if b >= 0x80 {
-            if !is_wide_space(decode_at(s, i)) { return false }
-            i += seq_len(b)
-            continue
-        }
-        if b == '\\' || (padding && b != '=') || (b == '=' && n == 0) { return false }
-        if b == '=' { padding = true }
-        if n < 22 { head.push_byte(b) }
-        n += 1
-        i += 1
-    }
-    n >= 100 && (contains_at(head.view_of(), 0, b"MI", false) || contains_at(head.view_of(), 0, b"b3BlbnNzaC1rZXktdjE", false))
-}
 
 priv const SEQUENCES: [str; 7] = [
     "01234567890123456789", "123456789123456789", "0123456789abcdef0123456789abcdef", "1234567890abcdef1234567890abcdef",

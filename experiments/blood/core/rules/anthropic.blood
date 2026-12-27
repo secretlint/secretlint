@@ -1,0 +1,24 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_ANTHROPIC: str = "@secretlint/secretlint-rule-anthropic"
+
+pub fn rule_anthropic() -> Rule {
+    let rule: Rule = Rule.new(ID_ANTHROPIC, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/anthropic.md")
+    rule.add_message("ANTHROPIC_API_KEY", "found Anthropic Claude API key: \u{1}KEY\u{1}", "Anthropic Claude API キー: \u{1}KEY\u{1} がみつかりました", ["KEY"])
+    rule.add_message("ANTHROPIC_ADMIN_API_KEY", "found Anthropic Admin API key: \u{1}KEY\u{1}", "Anthropic Admin API キー: \u{1}KEY\u{1} がみつかりました", ["KEY"])
+    rule.add_message("ANTHROPIC_OAUTH_TOKEN", "found Anthropic OAuth token: \u{1}TOKEN\u{1}", "AnthropicのOAuthトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<!\\p{L})sk-ant-api0\\d-[A-Za-z0-9_-]{90,128}AA(?![A-Za-z0-9_-])", "gu",
+        [("sk-ant-api0", "")], "ANTHROPIC_API_KEY",
+    )
+    rule.add_line_pattern(
+        "(?<!\\p{L})sk-ant-admin\\d{2}-[A-Za-z0-9_-]{90,128}AA(?![A-Za-z0-9_-])", "gu",
+        [("sk-ant-admin", "")], "ANTHROPIC_ADMIN_API_KEY",
+    )
+    rule.add_line_pattern(
+        "(?<!\\p{L})sk-ant-o[ar]t\\d{2}-[A-Za-z0-9_-]{90,128}AA(?![A-Za-z0-9_-])", "gu",
+        [("sk-ant-oat", ""), ("sk-ant-ort", "")], "ANTHROPIC_OAUTH_TOKEN",
+    )
+    rule
+}

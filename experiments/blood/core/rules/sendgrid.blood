@@ -1,0 +1,19 @@
+/// Written by gen/rules.mjs from @secretlint/core, except the part below "logic".
+namespace slcore
+
+pub const ID_SENDGRID: str = "@secretlint/secretlint-rule-sendgrid"
+
+pub fn rule_sendgrid() -> Rule {
+    let rule: Rule = Rule.new(ID_SENDGRID, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/sendgrid.md")
+    rule.add_message("SENDGRID_KEY", "found Sendgrid api key: \u{1}KEY\u{1}", "Sendgrid APIキーが見つかりました： \u{1}KEY\u{1}", ["KEY"])
+    rule.add_line_pattern(
+        "(?<!\\p{L})SG\\.\\w{1,128}\\.\\w{1,128}([-_]?)\\w{1,128}(?!\\w)", "gu",
+        [("SG.", "")], "SENDGRID_KEY",
+    )
+    rule.set_check(RuleCheck.Sendgrid)
+    rule
+}
+
+// ---- logic ----
+
+priv fn check_sendgrid(h: [u8], caps: Vec<u64>, _path: str, _rule: PlanRule, mut _out: MatchReport) -> bool { utf16_len(h[caps[0]..caps[1]]) == 69 }

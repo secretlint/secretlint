@@ -1,0 +1,19 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_ATLASSIAN: str = "@secretlint/secretlint-rule-atlassian"
+
+pub fn rule_atlassian() -> Rule {
+    let rule: Rule = Rule.new(ID_ATLASSIAN, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/atlassian.md")
+    rule.add_message("ATLASSIAN_API_TOKEN", "found Atlassian API token: \u{1}TOKEN\u{1}", "AtlassianのAPIトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("BITBUCKET_ACCESS_TOKEN", "found Bitbucket access token: \u{1}TOKEN\u{1}", "Bitbucketのアクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])ATATT3[A-Za-z0-9_-]{100,250}=[A-F0-9]{8}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("ATATT3", "")], "ATLASSIAN_API_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])ATCTT3[A-Za-z0-9_-]{100,250}=[A-F0-9]{8}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("ATCTT3", "")], "BITBUCKET_ACCESS_TOKEN",
+    )
+    rule
+}

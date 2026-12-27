@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_TOGETHER: str = "@secretlint/secretlint-rule-together"
+
+pub fn rule_together() -> Rule {
+    let rule: Rule = Rule.new(ID_TOGETHER, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/together.md")
+    rule.add_message("TOGETHER_API_KEY", "found Together AI API key: \u{1}TOKEN\u{1}", "Together AIのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])tg[op]_v1_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])", "gu",
+        [("tgo_v1_", ""), ("tgp_v1_", "")], "TOGETHER_API_KEY",
+    )
+    rule
+}

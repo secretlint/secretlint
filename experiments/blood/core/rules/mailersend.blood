@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_MAILERSEND: str = "@secretlint/secretlint-rule-mailersend"
+
+pub fn rule_mailersend() -> Rule {
+    let rule: Rule = Rule.new(ID_MAILERSEND, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/mailersend.md")
+    rule.add_message("MAILERSEND_API_TOKEN", "found MailerSend API token: \u{1}TOKEN\u{1}", "MailerSendのAPIトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])mlsn\\.[A-Za-z0-9]{30,100}(?![A-Za-z0-9_])", "gu",
+        [("mlsn.", "")], "MAILERSEND_API_TOKEN",
+    )
+    rule
+}

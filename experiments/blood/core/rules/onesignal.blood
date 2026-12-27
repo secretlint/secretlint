@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_ONESIGNAL: str = "@secretlint/secretlint-rule-onesignal"
+
+pub fn rule_onesignal() -> Rule {
+    let rule: Rule = Rule.new(ID_ONESIGNAL, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/onesignal.md")
+    rule.add_message("ONESIGNAL_API_KEY", "found OneSignal API key: \u{1}TOKEN\u{1}", "OneSignalのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])os_v2_(?:app|org)_[a-z2-7]{103}(?![A-Za-z0-9_])", "gu",
+        [("os_v2_app_", ""), ("os_v2_org_", "")], "ONESIGNAL_API_KEY",
+    )
+    rule
+}

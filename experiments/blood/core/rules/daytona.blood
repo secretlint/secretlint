@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_DAYTONA: str = "@secretlint/secretlint-rule-daytona"
+
+pub fn rule_daytona() -> Rule {
+    let rule: Rule = Rule.new(ID_DAYTONA, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/daytona.md")
+    rule.add_message("DAYTONA_API_KEY", "found Daytona API key: \u{1}TOKEN\u{1}", "DaytonaのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])dtn_[a-f0-9]{64}(?![A-Za-z0-9_])", "gu",
+        [("dtn_", "[a-f0-9]{64,}")], "DAYTONA_API_KEY",
+    )
+    rule
+}

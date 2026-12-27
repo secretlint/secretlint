@@ -29,8 +29,8 @@ pub fn push_place(mut out: std.bytes.Bytes, line: u64, column: u64) {
 /// Adds a message in the order of the members that secretlint has.
 pub fn push_message(mut out: std.bytes.Bytes, p: Plan, m: Message) {
     let rule: view PlanRule = p.rules[m.rule.to_u64()]
-    let id: str = MSG_IDS[m.id.to_u64()]
-    let url: str = RULE_URLS[rule.builtin.to_u64()]
+    let id: str = rule.def.messages[m.id.to_u64()].id.clone()
+    let url: str = rule.def.url.clone()
     out.push_str("{\"message\":")
     push_json_string(mut out, m.text)
     out.push_str(",\"range\":[")
@@ -51,7 +51,7 @@ pub fn push_message(mut out: std.bytes.Bytes, p: Plan, m: Message) {
     if url != "" { out.push_str(",\"docsUrl\":"); push_json_string(mut out, "${url}#${id}") }
     let i: u64 = 0
     out.push_str(",\"data\":{")
-    for key in MSG_KEYS[m.id.to_u64()].split(",") {
+    for key in rule.def.messages[m.id.to_u64()].keys {
         if i > 0 { out.push_byte(',') }
         push_json_string(mut out, key)
         out.push_byte(':')

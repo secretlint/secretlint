@@ -1,0 +1,22 @@
+/// Written by gen/rules.mjs from @secretlint/core, except the part below "logic".
+namespace slcore
+
+pub const ID_NUNTIQ: str = "@secretlint/secretlint-rule-nuntiq"
+
+pub fn rule_nuntiq() -> Rule {
+    let rule: Rule = Rule.new(ID_NUNTIQ, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/nuntiq.md")
+    rule.add_message("NUNTIQ_CUSTOMER_API_KEY", "found Nuntiq customer API key: \u{1}KEY\u{1}", "Nuntiq カスタマー API キー: \u{1}KEY\u{1} がみつかりました", ["KEY"])
+    rule.add_message("NUNTIQ_PARTNER_API_KEY", "found Nuntiq partner API key: \u{1}KEY\u{1}", "Nuntiq パートナー API キー: \u{1}KEY\u{1} がみつかりました", ["KEY"])
+    rule.add_message("NUNTIQ_ROTATION_SECRET", "found Nuntiq key rotation secret: \u{1}KEY\u{1}", "Nuntiq キーローテーションシークレット: \u{1}KEY\u{1} がみつかりました", ["KEY"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_-])nuntiq_(?<kind>ck|pk|rs)_(?:live|test|dev)_[0-9a-f]{8}_(?<random>[A-Za-z0-9_-]{43})(?<sum>[0-9A-Za-z]{6})(?![A-Za-z0-9_-])", "gu",
+        [("nuntiq_", "")], "NUNTIQ_CUSTOMER_API_KEY",
+    )
+    rule.set_choices("kind", [("ck", "NUNTIQ_CUSTOMER_API_KEY"), ("pk", "NUNTIQ_PARTNER_API_KEY"), ("rs", "NUNTIQ_ROTATION_SECRET")])
+    rule.set_check(RuleCheck.Nuntiq)
+    rule
+}
+
+// ---- logic ----
+
+priv fn check_nuntiq(h: [u8], caps: Vec<u64>, _path: str, _rule: PlanRule, mut _out: MatchReport) -> bool { has_checksum(group_text(h, caps, 2), group_text(h, caps, 3)) }

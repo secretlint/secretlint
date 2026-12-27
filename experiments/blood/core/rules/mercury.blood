@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_MERCURY: str = "@secretlint/secretlint-rule-mercury"
+
+pub fn rule_mercury() -> Rule {
+    let rule: Rule = Rule.new(ID_MERCURY, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/mercury.md")
+    rule.add_message("MERCURY_API_TOKEN", "found Mercury API token: \u{1}TOKEN\u{1}", "MercuryのAPIトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])mercury_production_[a-z]{3,6}_[A-Za-z0-9]{40,50}_yrucrem(?![A-Za-z0-9_])", "gu",
+        [("mercury_production_", "")], "MERCURY_API_TOKEN",
+    )
+    rule
+}

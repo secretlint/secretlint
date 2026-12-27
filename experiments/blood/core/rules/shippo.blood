@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_SHIPPO: str = "@secretlint/secretlint-rule-shippo"
+
+pub fn rule_shippo() -> Rule {
+    let rule: Rule = Rule.new(ID_SHIPPO, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/shippo.md")
+    rule.add_message("SHIPPO_API_KEY", "found Shippo API key: \u{1}TOKEN\u{1}", "Shippo APIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])shippo_(?:live|test)_[a-f0-9]{40}(?![\\p{Alphabetic}0-9_])", "gu",
+        [("shippo_live_", ""), ("shippo_test_", "")], "SHIPPO_API_KEY",
+    )
+    rule
+}

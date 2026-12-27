@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_NOTION: str = "@secretlint/secretlint-rule-notion"
+
+pub fn rule_notion() -> Rule {
+    let rule: Rule = Rule.new(ID_NOTION, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/notion.md")
+    rule.add_message("NOTION_INTEGRATION_TOKEN", "found Notion integration token: \u{1}TOKEN\u{1}", "Notion integration トークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<!\\p{L})ntn_[0-9]{11}[A-Za-z0-9]{35}(?![A-Za-z0-9])", "gu",
+        [("ntn_", "")], "NOTION_INTEGRATION_TOKEN",
+    )
+    rule
+}

@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_TELNYX: str = "@secretlint/secretlint-rule-telnyx"
+
+pub fn rule_telnyx() -> Rule {
+    let rule: Rule = Rule.new(ID_TELNYX, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/telnyx.md")
+    rule.add_message("TELNYX_API_KEY", "found Telnyx API key: \u{1}TOKEN\u{1}", "TelnyxのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])KEY[A-F0-9]{32}_[A-Za-z0-9]{22}(?![A-Za-z0-9_])", "gu",
+        [("KEY", "[A-F0-9]{32,}")], "TELNYX_API_KEY",
+    )
+    rule
+}

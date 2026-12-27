@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_AIKIDO: str = "@secretlint/secretlint-rule-aikido"
+
+pub fn rule_aikido() -> Rule {
+    let rule: Rule = Rule.new(ID_AIKIDO, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/aikido.md")
+    rule.add_message("AIKIDO_CI_TOKEN", "found Aikido CI token: \u{1}TOKEN\u{1}", "AikidoのCIトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])AIK_CI_(?:(?:US|ME)_)?[A-Za-z0-9]{64}(?![A-Za-z0-9_])", "gu",
+        [("AIK_CI_", "")], "AIKIDO_CI_TOKEN",
+    )
+    rule
+}

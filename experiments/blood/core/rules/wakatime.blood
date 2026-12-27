@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_WAKATIME: str = "@secretlint/secretlint-rule-wakatime"
+
+pub fn rule_wakatime() -> Rule {
+    let rule: Rule = Rule.new(ID_WAKATIME, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/wakatime.md")
+    rule.add_message("WAKATIME_API_KEY", "found WakaTime API key: \u{1}TOKEN\u{1}", "WakaTimeのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])waka_[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12}(?![A-Za-z0-9_-])", "gu",
+        [("waka_", "")], "WAKATIME_API_KEY",
+    )
+    rule
+}

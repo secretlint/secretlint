@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_VAL_TOWN: str = "@secretlint/secretlint-rule-val-town"
+
+pub fn rule_val_town() -> Rule {
+    let rule: Rule = Rule.new(ID_VAL_TOWN, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/val-town.md")
+    rule.add_message("VAL_TOWN_API_TOKEN", "found Val Town API token: \u{1}TOKEN\u{1}", "Val TownのAPIトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])vtwn_(?=[A-Za-z0-9_-]{0,79}\\d)[A-Za-z0-9_-]{20,80}(?![A-Za-z0-9_-])", "gu",
+        [("vtwn_", "")], "VAL_TOWN_API_TOKEN",
+    )
+    rule
+}

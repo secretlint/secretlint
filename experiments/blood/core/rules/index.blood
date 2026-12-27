@@ -1,0 +1,457 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const RULE_AWS: u32 = 0
+pub const RULE_GCP: u32 = 1
+pub const RULE_PRIVATEKEY: u32 = 2
+pub const RULE_NPM: u32 = 3
+pub const RULE_BASICAUTH: u32 = 4
+pub const RULE_SLACK: u32 = 5
+pub const RULE_SENDGRID: u32 = 6
+pub const RULE_SHOPIFY: u32 = 7
+pub const RULE_STRIPE: u32 = 8
+pub const RULE_GITHUB: u32 = 9
+pub const RULE_GITLAB: u32 = 10
+pub const RULE_GRAFANA: u32 = 11
+pub const RULE_OPENAI: u32 = 12
+pub const RULE_ANTHROPIC: u32 = 13
+pub const RULE_GROQ: u32 = 14
+pub const RULE_HUGGINGFACE: u32 = 15
+pub const RULE_LINEAR: u32 = 16
+pub const RULE_NOTION: u32 = 17
+pub const RULE_1PASSWORD: u32 = 18
+pub const RULE_DATABASE_CONNECTION_STRING: u32 = 19
+pub const RULE_HASHICORP_VAULT: u32 = 20
+pub const RULE_VERCEL: u32 = 21
+pub const RULE_DATABRICKS: u32 = 22
+pub const RULE_DOCKER: u32 = 23
+pub const RULE_FIGMA: u32 = 24
+pub const RULE_CLOUDFLARE: u32 = 25
+pub const RULE_TAILSCALE: u32 = 26
+pub const RULE_DIGITALOCEAN: u32 = 27
+pub const RULE_DOPPLER: u32 = 28
+pub const RULE_NUNTIQ: u32 = 29
+pub const RULE_POSTMAN: u32 = 30
+pub const RULE_PYPI: u32 = 31
+pub const RULE_REPLICATE: u32 = 32
+pub const RULE_RUBYGEMS: u32 = 33
+pub const RULE_SENTRY: u32 = 34
+pub const RULE_SUPABASE: u32 = 35
+pub const RULE_TELEGRAM: u32 = 36
+pub const RULE_FILTER_COMMENTS: u32 = 37
+pub const RULE_AZURE: u32 = 38
+pub const RULE_PATTERN: u32 = 39
+pub const RULE_POSTHOG: u32 = 40
+pub const RULE_MONGODB_ATLAS: u32 = 41
+pub const RULE_RESEND: u32 = 42
+pub const RULE_LANGSMITH: u32 = 43
+pub const RULE_OPENROUTER: u32 = 44
+pub const RULE_XAI: u32 = 45
+pub const RULE_AZURE_KEY: u32 = 46
+pub const RULE_TERRAFORM_CLOUD: u32 = 47
+pub const RULE_ATLASSIAN: u32 = 48
+pub const RULE_HEROKU: u32 = 49
+pub const RULE_CRATES_IO: u32 = 50
+pub const RULE_PLANETSCALE: u32 = 51
+pub const RULE_MAPBOX: u32 = 52
+pub const RULE_BUILDKITE: u32 = 53
+pub const RULE_SOURCEGRAPH: u32 = 54
+pub const RULE_DYNATRACE: u32 = 55
+pub const RULE_PERPLEXITY: u32 = 56
+pub const RULE_TYPEFORM: u32 = 57
+pub const RULE_PADDLE: u32 = 58
+pub const RULE_POLAR: u32 = 59
+pub const RULE_SHIPPO: u32 = 60
+pub const RULE_NEON: u32 = 61
+pub const RULE_NETLIFY: u32 = 62
+pub const RULE_FLYIO: u32 = 63
+pub const RULE_SONARQUBE: u32 = 64
+pub const RULE_LANGFUSE: u32 = 65
+pub const RULE_TOGETHER: u32 = 66
+pub const RULE_AGE: u32 = 67
+pub const RULE_TAVILY: u32 = 68
+pub const RULE_FIRECRAWL: u32 = 69
+pub const RULE_DISCORD: u32 = 70
+pub const RULE_NUGET: u32 = 71
+pub const RULE_PINECONE: u32 = 72
+pub const RULE_PULUMI: u32 = 73
+pub const RULE_WANDB: u32 = 74
+pub const RULE_RUNPOD: u32 = 75
+pub const RULE_PREFECT: u32 = 76
+pub const RULE_CIRCLECI: u32 = 77
+pub const RULE_BREVO: u32 = 78
+pub const RULE_HUBSPOT: u32 = 79
+pub const RULE_NEWRELIC: u32 = 80
+pub const RULE_CONTENTFUL: u32 = 81
+pub const RULE_AIRTABLE: u32 = 82
+pub const RULE_SQUARE: u32 = 83
+pub const RULE_CONVEX: u32 = 84
+pub const RULE_AIKIDO: u32 = 85
+pub const RULE_APIFY: u32 = 86
+pub const RULE_CLOJARS: u32 = 87
+pub const RULE_COCKROACHDB: u32 = 88
+pub const RULE_CONFLUENT: u32 = 89
+pub const RULE_FLUTTERWAVE: u32 = 90
+pub const RULE_GITBOOK: u32 = 91
+pub const RULE_JFROG: u32 = 92
+pub const RULE_LOOPS: u32 = 93
+pub const RULE_PORTAINER: u32 = 94
+pub const RULE_THUNDERSTORE: u32 = 95
+pub const RULE_WAKATIME: u32 = 96
+pub const RULE_XENDIT: u32 = 97
+pub const RULE_YANDEX_CLOUD: u32 = 98
+pub const RULE_ADOBE: u32 = 99
+pub const RULE_ASAAS: u32 = 100
+pub const RULE_BROWSERBASE: u32 = 101
+pub const RULE_CAL_COM: u32 = 102
+pub const RULE_CANVA: u32 = 103
+pub const RULE_CEREBRAS: u32 = 104
+pub const RULE_DATASTAX_ASTRA: u32 = 105
+pub const RULE_DAYTONA: u32 = 106
+pub const RULE_DENO_DEPLOY: u32 = 107
+pub const RULE_DEVCYCLE: u32 = 108
+pub const RULE_DEVIN: u32 = 109
+pub const RULE_DROPBOX: u32 = 110
+pub const RULE_DUFFEL: u32 = 111
+pub const RULE_E2B: u32 = 112
+pub const RULE_HELICONE: u32 = 113
+pub const RULE_INFRACOST: u32 = 114
+pub const RULE_KONG_KONNECT: u32 = 115
+pub const RULE_LABELBOX: u32 = 116
+pub const RULE_LAUNCHDARKLY: u32 = 117
+pub const RULE_LICHESS: u32 = 118
+pub const RULE_LLAMACLOUD: u32 = 119
+pub const RULE_MAILERSEND: u32 = 120
+pub const RULE_MERCURY: u32 = 121
+pub const RULE_NVIDIA: u32 = 122
+pub const RULE_NYLAS: u32 = 123
+pub const RULE_OCTOPUS_DEPLOY: u32 = 124
+pub const RULE_ONESIGNAL: u32 = 125
+pub const RULE_PERSONA: u32 = 126
+pub const RULE_PINTEREST: u32 = 127
+pub const RULE_RENDER: u32 = 128
+pub const RULE_TELNYX: u32 = 129
+pub const RULE_TRIGGER_DEV: u32 = 130
+pub const RULE_TUIST: u32 = 131
+pub const RULE_VAL_TOWN: u32 = 132
+pub const RULE_ZUPLO: u32 = 133
+pub const RULE_ADAFRUIT_IO: u32 = 134
+pub const RULE_BITBUCKET_DATA_CENTER: u32 = 135
+pub const RULE_EASYPOST: u32 = 136
+pub const RULE_SAMSARA: u32 = 137
+pub const RULE_UNKEY: u32 = 138
+pub const RULE_EXAMPLE: u32 = 139
+
+pub const RULE_IDS: [str; 140] = [
+    ID_AWS,
+    ID_GCP,
+    ID_PRIVATEKEY,
+    ID_NPM,
+    ID_BASICAUTH,
+    ID_SLACK,
+    ID_SENDGRID,
+    ID_SHOPIFY,
+    ID_STRIPE,
+    ID_GITHUB,
+    ID_GITLAB,
+    ID_GRAFANA,
+    ID_OPENAI,
+    ID_ANTHROPIC,
+    ID_GROQ,
+    ID_HUGGINGFACE,
+    ID_LINEAR,
+    ID_NOTION,
+    ID_1PASSWORD,
+    ID_DATABASE_CONNECTION_STRING,
+    ID_HASHICORP_VAULT,
+    ID_VERCEL,
+    ID_DATABRICKS,
+    ID_DOCKER,
+    ID_FIGMA,
+    ID_CLOUDFLARE,
+    ID_TAILSCALE,
+    ID_DIGITALOCEAN,
+    ID_DOPPLER,
+    ID_NUNTIQ,
+    ID_POSTMAN,
+    ID_PYPI,
+    ID_REPLICATE,
+    ID_RUBYGEMS,
+    ID_SENTRY,
+    ID_SUPABASE,
+    ID_TELEGRAM,
+    ID_FILTER_COMMENTS,
+    ID_AZURE,
+    ID_PATTERN,
+    ID_POSTHOG,
+    ID_MONGODB_ATLAS,
+    ID_RESEND,
+    ID_LANGSMITH,
+    ID_OPENROUTER,
+    ID_XAI,
+    ID_AZURE_KEY,
+    ID_TERRAFORM_CLOUD,
+    ID_ATLASSIAN,
+    ID_HEROKU,
+    ID_CRATES_IO,
+    ID_PLANETSCALE,
+    ID_MAPBOX,
+    ID_BUILDKITE,
+    ID_SOURCEGRAPH,
+    ID_DYNATRACE,
+    ID_PERPLEXITY,
+    ID_TYPEFORM,
+    ID_PADDLE,
+    ID_POLAR,
+    ID_SHIPPO,
+    ID_NEON,
+    ID_NETLIFY,
+    ID_FLYIO,
+    ID_SONARQUBE,
+    ID_LANGFUSE,
+    ID_TOGETHER,
+    ID_AGE,
+    ID_TAVILY,
+    ID_FIRECRAWL,
+    ID_DISCORD,
+    ID_NUGET,
+    ID_PINECONE,
+    ID_PULUMI,
+    ID_WANDB,
+    ID_RUNPOD,
+    ID_PREFECT,
+    ID_CIRCLECI,
+    ID_BREVO,
+    ID_HUBSPOT,
+    ID_NEWRELIC,
+    ID_CONTENTFUL,
+    ID_AIRTABLE,
+    ID_SQUARE,
+    ID_CONVEX,
+    ID_AIKIDO,
+    ID_APIFY,
+    ID_CLOJARS,
+    ID_COCKROACHDB,
+    ID_CONFLUENT,
+    ID_FLUTTERWAVE,
+    ID_GITBOOK,
+    ID_JFROG,
+    ID_LOOPS,
+    ID_PORTAINER,
+    ID_THUNDERSTORE,
+    ID_WAKATIME,
+    ID_XENDIT,
+    ID_YANDEX_CLOUD,
+    ID_ADOBE,
+    ID_ASAAS,
+    ID_BROWSERBASE,
+    ID_CAL_COM,
+    ID_CANVA,
+    ID_CEREBRAS,
+    ID_DATASTAX_ASTRA,
+    ID_DAYTONA,
+    ID_DENO_DEPLOY,
+    ID_DEVCYCLE,
+    ID_DEVIN,
+    ID_DROPBOX,
+    ID_DUFFEL,
+    ID_E2B,
+    ID_HELICONE,
+    ID_INFRACOST,
+    ID_KONG_KONNECT,
+    ID_LABELBOX,
+    ID_LAUNCHDARKLY,
+    ID_LICHESS,
+    ID_LLAMACLOUD,
+    ID_MAILERSEND,
+    ID_MERCURY,
+    ID_NVIDIA,
+    ID_NYLAS,
+    ID_OCTOPUS_DEPLOY,
+    ID_ONESIGNAL,
+    ID_PERSONA,
+    ID_PINTEREST,
+    ID_RENDER,
+    ID_TELNYX,
+    ID_TRIGGER_DEV,
+    ID_TUIST,
+    ID_VAL_TOWN,
+    ID_ZUPLO,
+    ID_ADAFRUIT_IO,
+    ID_BITBUCKET_DATA_CENTER,
+    ID_EASYPOST,
+    ID_SAMSARA,
+    ID_UNKEY,
+    ID_EXAMPLE,
+]
+
+/// The rule at the index.
+pub fn builtin_rule(index: u32) -> Rule {
+    match index {
+        0 => rule_aws(),
+        1 => rule_gcp(),
+        2 => rule_privatekey(),
+        3 => rule_npm(),
+        4 => rule_basicauth(),
+        5 => rule_slack(),
+        6 => rule_sendgrid(),
+        7 => rule_shopify(),
+        8 => rule_stripe(),
+        9 => rule_github(),
+        10 => rule_gitlab(),
+        11 => rule_grafana(),
+        12 => rule_openai(),
+        13 => rule_anthropic(),
+        14 => rule_groq(),
+        15 => rule_huggingface(),
+        16 => rule_linear(),
+        17 => rule_notion(),
+        18 => rule_1password(),
+        19 => rule_database_connection_string(),
+        20 => rule_hashicorp_vault(),
+        21 => rule_vercel(),
+        22 => rule_databricks(),
+        23 => rule_docker(),
+        24 => rule_figma(),
+        25 => rule_cloudflare(),
+        26 => rule_tailscale(),
+        27 => rule_digitalocean(),
+        28 => rule_doppler(),
+        29 => rule_nuntiq(),
+        30 => rule_postman(),
+        31 => rule_pypi(),
+        32 => rule_replicate(),
+        33 => rule_rubygems(),
+        34 => rule_sentry(),
+        35 => rule_supabase(),
+        36 => rule_telegram(),
+        37 => rule_filter_comments(),
+        38 => rule_azure(),
+        39 => rule_pattern(),
+        40 => rule_posthog(),
+        41 => rule_mongodb_atlas(),
+        42 => rule_resend(),
+        43 => rule_langsmith(),
+        44 => rule_openrouter(),
+        45 => rule_xai(),
+        46 => rule_azure_key(),
+        47 => rule_terraform_cloud(),
+        48 => rule_atlassian(),
+        49 => rule_heroku(),
+        50 => rule_crates_io(),
+        51 => rule_planetscale(),
+        52 => rule_mapbox(),
+        53 => rule_buildkite(),
+        54 => rule_sourcegraph(),
+        55 => rule_dynatrace(),
+        56 => rule_perplexity(),
+        57 => rule_typeform(),
+        58 => rule_paddle(),
+        59 => rule_polar(),
+        60 => rule_shippo(),
+        61 => rule_neon(),
+        62 => rule_netlify(),
+        63 => rule_flyio(),
+        64 => rule_sonarqube(),
+        65 => rule_langfuse(),
+        66 => rule_together(),
+        67 => rule_age(),
+        68 => rule_tavily(),
+        69 => rule_firecrawl(),
+        70 => rule_discord(),
+        71 => rule_nuget(),
+        72 => rule_pinecone(),
+        73 => rule_pulumi(),
+        74 => rule_wandb(),
+        75 => rule_runpod(),
+        76 => rule_prefect(),
+        77 => rule_circleci(),
+        78 => rule_brevo(),
+        79 => rule_hubspot(),
+        80 => rule_newrelic(),
+        81 => rule_contentful(),
+        82 => rule_airtable(),
+        83 => rule_square(),
+        84 => rule_convex(),
+        85 => rule_aikido(),
+        86 => rule_apify(),
+        87 => rule_clojars(),
+        88 => rule_cockroachdb(),
+        89 => rule_confluent(),
+        90 => rule_flutterwave(),
+        91 => rule_gitbook(),
+        92 => rule_jfrog(),
+        93 => rule_loops(),
+        94 => rule_portainer(),
+        95 => rule_thunderstore(),
+        96 => rule_wakatime(),
+        97 => rule_xendit(),
+        98 => rule_yandex_cloud(),
+        99 => rule_adobe(),
+        100 => rule_asaas(),
+        101 => rule_browserbase(),
+        102 => rule_cal_com(),
+        103 => rule_canva(),
+        104 => rule_cerebras(),
+        105 => rule_datastax_astra(),
+        106 => rule_daytona(),
+        107 => rule_deno_deploy(),
+        108 => rule_devcycle(),
+        109 => rule_devin(),
+        110 => rule_dropbox(),
+        111 => rule_duffel(),
+        112 => rule_e2b(),
+        113 => rule_helicone(),
+        114 => rule_infracost(),
+        115 => rule_kong_konnect(),
+        116 => rule_labelbox(),
+        117 => rule_launchdarkly(),
+        118 => rule_lichess(),
+        119 => rule_llamacloud(),
+        120 => rule_mailersend(),
+        121 => rule_mercury(),
+        122 => rule_nvidia(),
+        123 => rule_nylas(),
+        124 => rule_octopus_deploy(),
+        125 => rule_onesignal(),
+        126 => rule_persona(),
+        127 => rule_pinterest(),
+        128 => rule_render(),
+        129 => rule_telnyx(),
+        130 => rule_trigger_dev(),
+        131 => rule_tuist(),
+        132 => rule_val_town(),
+        133 => rule_zuplo(),
+        134 => rule_adafruit_io(),
+        135 => rule_bitbucket_data_center(),
+        136 => rule_easypost(),
+        137 => rule_samsara(),
+        138 => rule_unkey(),
+        _ => rule_example(),
+    }
+}
+
+/// The checks in the files of the rules. A name and not the function, because threads share the rules.
+@derive(Copy)
+pub enum RuleCheck { Always, AwsAccessKey, AwsSecretKey, PrivateKey, NpmPackage, Npmrc, Basicauth, Sendgrid, Github, OnePassword, Database, DockerSwarm, Nuntiq, Sentry, SupabaseSecret }
+
+/// Whether the match of a pattern is reported.
+fn run_check(check: RuleCheck, h: [u8], caps: Vec<u64>, path: str, rule: PlanRule, mut out: MatchReport) -> bool {
+    match check {
+        .Always => true,
+        .AwsAccessKey => check_aws_access_key(h, caps, path, rule, mut out),
+        .AwsSecretKey => check_aws_secret_key(h, caps, path, rule, mut out),
+        .PrivateKey => check_private_key(h, caps, path, rule, mut out),
+        .NpmPackage => check_npm_package(h, caps, path, rule, mut out),
+        .Npmrc => check_npmrc(h, caps, path, rule, mut out),
+        .Basicauth => check_basicauth(h, caps, path, rule, mut out),
+        .Sendgrid => check_sendgrid(h, caps, path, rule, mut out),
+        .Github => check_github(h, caps, path, rule, mut out),
+        .OnePassword => check_one_password(h, caps, path, rule, mut out),
+        .Database => check_database(h, caps, path, rule, mut out),
+        .DockerSwarm => check_docker_swarm(h, caps, path, rule, mut out),
+        .Nuntiq => check_nuntiq(h, caps, path, rule, mut out),
+        .Sentry => check_sentry(h, caps, path, rule, mut out),
+        .SupabaseSecret => check_supabase_secret(h, caps, path, rule, mut out),
+    }
+}

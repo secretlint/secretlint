@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_DATASTAX_ASTRA: str = "@secretlint/secretlint-rule-datastax-astra"
+
+pub fn rule_datastax_astra() -> Rule {
+    let rule: Rule = Rule.new(ID_DATASTAX_ASTRA, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/datastax-astra.md")
+    rule.add_message("DATASTAX_ASTRA_DB_APPLICATION_TOKEN", "found DataStax Astra DB application token: \u{1}TOKEN\u{1}", "DataStax Astra DBのアプリケーショントークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])AstraCS:[A-Za-z0-9:]{20,128}(?![A-Za-z0-9:_-])", "gu",
+        [("AstraCS:", "")], "DATASTAX_ASTRA_DB_APPLICATION_TOKEN",
+    )
+    rule
+}

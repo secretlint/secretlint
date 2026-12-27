@@ -1,0 +1,48 @@
+/// Written by gen/rules.mjs from @secretlint/core, except the part below "logic".
+namespace slcore
+
+pub const ID_AWS: str = "@secretlint/secretlint-rule-aws"
+
+pub fn rule_aws() -> Rule {
+    let rule: Rule = Rule.new(ID_AWS, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/aws.md")
+    rule.add_message("AWSAccountID", "found AWS Account ID: \u{1}ID\u{1}", "AWS Account ID: \u{1}ID\u{1} がみつかりました", ["ID"])
+    rule.add_message("AWSSecretAccessKey", "found AWS Secret Access Key: \u{1}KEY\u{1}", "AWS Secret Access Key: \u{1}KEY\u{1} がみつかりました", ["KEY"])
+    rule.add_message("AWSAccessKeyID", "found AWS Access Key ID: \u{1}ID\u{1}", "AWS Access Key Id: \u{1}ID\u{1} がみつかりました", ["ID"])
+    rule.add_message("AWSBedrockAPIKey", "found Amazon Bedrock API key: \u{1}KEY\u{1}", "Amazon Bedrock APIキー: \u{1}KEY\u{1} がみつかりました", ["KEY"])
+    rule.add_line_pattern(
+        "\\b(A3T[A-Z0-9]|AKIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA|ASIA)[A-Z0-9]{16}\\b", "g",
+        [("A3T", "[A-Z0-9]{17,}"), ("AKIA", "[A-Z0-9]{16,}"), ("AGPA", "[A-Z0-9]{16,}"), ("AIDA", "[A-Z0-9]{16,}"), ("AROA", "[A-Z0-9]{16,}"), ("AIPA", "[A-Z0-9]{16,}"), ("ANPA", "[A-Z0-9]{16,}"), ("ANVA", "[A-Z0-9]{16,}"), ("ASIA", "[A-Z0-9]{16,}")], "AWSAccessKeyID",
+    )
+    rule.set_when("options.enableIDScanRule")
+    rule.set_check(RuleCheck.AwsAccessKey)
+    rule.add_file_pattern(
+        "(\"|')?(AWS|aws|Aws)?_?(ACCOUNT|account|Account)_?(ID|id|Id)?(\"|')?\\s*(:|=>|=)\\s*(\"|')?[0-9]{4}\\-?[0-9]{4}\\-?[0-9]{4}(\"|')?\\b", "g",
+        [("account", "")], "AWSAccountID",
+    )
+    rule.set_when("options.enableIDScanRule")
+    rule.add_file_pattern(
+        "[\"']?(?:AWS|aws|Aws)?_?(?:SECRET|secret|Secret)_?(?:ACCESS|access|Access)_?(?:KEY|key|Key)[\"']?\\s*(?::|=>|=)\\s*[\"']?(?<secret>[A-Za-z0-9/\\+=]{40})[\"']?\\b", "g",
+        [("secret_access", ""), ("secretaccess", "")], "AWSSecretAccessKey",
+    )
+    rule.set_check(RuleCheck.AwsSecretKey)
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_+/-])ABSK[A-Za-z0-9+/]{109,269}={0,2}(?![A-Za-z0-9+/=])", "gu",
+        [("ABSK", "[A-Za-z0-9+/]{109,}")], "AWSBedrockAPIKey",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_-])bedrock-api-key-YmVkcm9jay5hbWF6b25hd3MuY29t[A-Za-z0-9+/]{100,5000}={0,2}(?![A-Za-z0-9+/=])", "gu",
+        [("bedrock-api-key-YmVkcm9jay5hbWF6b25hd3MuY29t", "")], "AWSBedrockAPIKey",
+    )
+    rule
+}
+
+// ---- logic ----
+
+/// The value in the documents of AWS is an example.
+priv fn check_aws_access_key(h: [u8], caps: Vec<u64>, _path: str, _rule: PlanRule, mut _out: MatchReport) -> bool { !std.bytes.eq(h[caps[0]..caps[1]], b"AKIAIOSFODNN7EXAMPLE") }
+
+priv fn check_aws_secret_key(h: [u8], caps: Vec<u64>, _path: str, _rule: PlanRule, mut out: MatchReport) -> bool {
+    out.from = caps[2]
+    out.to = caps[3]
+    !std.bytes.eq(h[out.from..out.to], b"wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")
+}

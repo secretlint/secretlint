@@ -1,0 +1,29 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_SLACK: str = "@secretlint/secretlint-rule-slack"
+
+pub fn rule_slack() -> Rule {
+    let rule: Rule = Rule.new(ID_SLACK, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/slack.md")
+    rule.add_message("SLACK_TOKEN", "found slack token: \u{1}TOKEN\u{1}", "Slackトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("IncomingWebhook", "found Slack Incoming Webhook: \u{1}URL\u{1}", "SlackのIncoming Webhooks: \u{1}URL\u{1} がみつかりました", ["URL"])
+    rule.add_message("SLACK_ROTATION_TOKEN", "found Slack token with rotation: \u{1}TOKEN\u{1}", "Slackのローテーション用トークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("SLACK_WORKFLOW_WEBHOOK", "found Slack workflow webhook: \u{1}URL\u{1}", "SlackのワークフローのWebhook: \u{1}URL\u{1} がみつかりました", ["URL"])
+    rule.add_line_pattern(
+        "\\b(?:xoxb|xoxp|xapp|xoxa|xoxo|xoxr)-(?:\\d-)?(?:\\d{0,39}[a-zA-Z][a-zA-Z0-9]{0,39}-){0,2}\\d{2,40}-(?:[a-zA-Z0-9]{1,40}-){0,4}[a-zA-Z0-9]{6,}\\b", "g",
+        [("xoxb-", ""), ("xoxp-", ""), ("xapp-", ""), ("xoxa-", ""), ("xoxo-", ""), ("xoxr-", "")], "SLACK_TOKEN",
+    )
+    rule.add_line_pattern(
+        "https:\\/\\/hooks\\.slack\\.com\\/services\\/T[a-zA-Z0-9]{1,40}\\/B[a-zA-Z0-9]{1,40}\\/[a-zA-Z0-9]{1,40}", "gi",
+        [("hooks.slack.com/services/", "")], "IncomingWebhook",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_.-])xoxe(?:\\.xox[bp]|\\.xapp)?-\\d-[a-zA-Z0-9]{140,180}(?![a-zA-Z0-9_-])", "gu",
+        [("xoxe.xox", ""), ("xoxe.xapp-", ""), ("xoxe-", "")], "SLACK_ROTATION_TOKEN",
+    )
+    rule.add_line_pattern(
+        "https:\\/\\/hooks\\.slack\\.com\\/(?:triggers\\/[TE][A-Z0-9]{6,14}\\/\\d{10,20}\\/[a-f0-9]{32}|workflows\\/[TE][A-Z0-9]{6,14}\\/A[A-Z0-9]{6,14}\\/\\d{6,20}\\/[a-zA-Z0-9]{16,40})(?![a-zA-Z0-9])", "g",
+        [("hooks.slack.com/triggers/", ""), ("hooks.slack.com/workflows/", "")], "SLACK_WORKFLOW_WEBHOOK",
+    )
+    rule
+}

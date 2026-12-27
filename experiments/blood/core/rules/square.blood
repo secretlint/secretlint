@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_SQUARE: str = "@secretlint/secretlint-rule-square"
+
+pub fn rule_square() -> Rule {
+    let rule: Rule = Rule.new(ID_SQUARE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/square.md")
+    rule.add_message("SQUARE_APPLICATION_SECRET", "found Square application secret: \u{1}TOKEN\u{1}", "Squareのアプリケーションシークレット: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])(?:sandbox-sq0csb|sq0csp)-[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])", "gu",
+        [("sq0csp-", ""), ("sandbox-sq0csb-", "")], "SQUARE_APPLICATION_SECRET",
+    )
+    rule
+}

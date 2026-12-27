@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_GROQ: str = "@secretlint/secretlint-rule-groq"
+
+pub fn rule_groq() -> Rule {
+    let rule: Rule = Rule.new(ID_GROQ, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/groq.md")
+    rule.add_message("GROQ_API_KEY", "found Groq API key: \u{1}KEY\u{1}", "Groq API キー: \u{1}KEY\u{1} がみつかりました", ["KEY"])
+    rule.add_line_pattern(
+        "(?<!\\p{L})gsk_[a-zA-Z0-9]{52}(?![a-zA-Z0-9])", "gu",
+        [("gsk_", "")], "GROQ_API_KEY",
+    )
+    rule
+}

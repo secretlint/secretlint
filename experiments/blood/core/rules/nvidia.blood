@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_NVIDIA: str = "@secretlint/secretlint-rule-nvidia"
+
+pub fn rule_nvidia() -> Rule {
+    let rule: Rule = Rule.new(ID_NVIDIA, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/nvidia.md")
+    rule.add_message("NVIDIA_API_KEY", "found NVIDIA API key: \u{1}TOKEN\u{1}", "NVIDIAのAPIキー: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])nvapi-[A-Za-z0-9_-]{60,70}(?![A-Za-z0-9_-])", "gu",
+        [("nvapi-", "")], "NVIDIA_API_KEY",
+    )
+    rule
+}

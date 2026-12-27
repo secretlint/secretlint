@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_MAPBOX: str = "@secretlint/secretlint-rule-mapbox"
+
+pub fn rule_mapbox() -> Rule {
+    let rule: Rule = Rule.new(ID_MAPBOX, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/mapbox.md")
+    rule.add_message("MAPBOX_SECRET_ACCESS_TOKEN", "found Mapbox secret access token: \u{1}TOKEN\u{1}", "Mapboxのシークレットアクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])sk\\.eyJ1Ijoi[A-Za-z0-9_-]{15,300}\\.[A-Za-z0-9_-]{22}(?![A-Za-z0-9_-])", "gu",
+        [("sk.eyJ1Ijoi", "")], "MAPBOX_SECRET_ACCESS_TOKEN",
+    )
+    rule
+}

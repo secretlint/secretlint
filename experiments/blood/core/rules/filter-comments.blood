@@ -1,0 +1,83 @@
+/// Written by gen/rules.mjs from @secretlint/core, except the part below "logic".
+namespace slcore
+
+pub const ID_FILTER_COMMENTS: str = "@secretlint/secretlint-rule-filter-comments"
+
+pub fn rule_filter_comments() -> Rule {
+    let rule: Rule = Rule.new(ID_FILTER_COMMENTS, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/filter-comments.md")
+    rule.kind = RuleKind.FilterComments
+    rule.ignores_dummy = false
+    rule.keywords = ["secretlint-"]
+    rule.add_message("IGNORE_MESSAGE", "disable by secretlint-disable comment", "", [])
+    rule
+}
+
+// ---- logic ----
+
+priv struct Ignored { start: u64, end: u64, rule: str }
+
+/// The start of the line after `at`, or `NONE`.
+priv fn next_line(h: [u8], at: u64) -> u64 {
+    let i: u64 = at
+    while i < h.len() {
+        if is_line_break(h, i) { return if h[i] == 0xe2 { i + 3 } else if h[i] == '\r' && i + 1 < h.len() && h[i + 1] == '\n' { i + 2 } else { i + 1 } }
+        i += 1
+    }
+    NONE
+}
+
+priv fn find_disabled(h: [u8], mut list: Vec<Ignored>) {
+    let at: u64 = 0
+    while at < h.len() {
+        let p: u64 = std.bytes.find_byte(h, at, h.len(), 's')
+        if p >= h.len() { break }
+        at = p + 1
+        if !has_at(h, p, b"secretlint-") { continue }
+        let q: u64 = p + 11
+        let kind: u64 = 0
+        let len: u64 = 0
+        if has_at(h, q, b"disable-next-line") { kind = 1; len = 17 }
+        else if has_at(h, q, b"disable-line") { kind = 2; len = 12 }
+        else if has_at(h, q, b"disable") { kind = 3; len = 7 }
+        else if has_at(h, q, b"enable") { kind = 4; len = 6 }
+        if kind == 0 { continue }
+        let from: u64 = q + len
+        let end: u64 = from
+        while end < h.len() && !is_line_break(h, end) { end += 1 }
+        at = end
+        let stop: u64 = from
+        while stop < end && !has_at(h, stop, b"--") { stop += 1 }
+        let start: u64 = p
+        let close: u64 = NONE
+        if kind <= 2 {
+            start = line_start(h, p)
+            if kind == 1 { start = next_line(h, start) }
+            if start == NONE { continue }
+            close = next_line(h, start)
+            // the last line has no next line, and secretlint has no end for it
+            if close == NONE { continue }
+            close = if h[close - 1] >= 0x80 { close - 3 } else { close - 1 }
+        }
+        let rules: Vec<str> = []
+        for part in to_text(h[from..stop]).split(",") { let name: str = to_text(trim_js(part)); if name != "" { rules.push(name) } }
+        if kind < 4 {
+            if rules.len() == 0 { rules.push("*") }
+            for rule in rules { list.push(Ignored { start, end: close, rule: rule.clone() }) }
+        } else if rules.len() == 0 { for i in 0..list.len() { if list[i].end == NONE { list[i].end = p } } }
+        else {
+            for rule in rules {
+                let i: u64 = list.len()
+                while i > 0 { i -= 1; if list[i].end == NONE && list[i].rule == rule { list[i].end = p; break } }
+            }
+        }
+    }
+}
+
+priv fn line_start(h: [u8], at: u64) -> u64 {
+    let start: u64 = 0
+    loop {
+        let next: u64 = next_line(h, start)
+        if next == NONE || next > at { return start }
+        start = next
+    }
+}

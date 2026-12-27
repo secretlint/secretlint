@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_SHOPIFY: str = "@secretlint/secretlint-rule-shopify"
+
+pub fn rule_shopify() -> Rule {
+    let rule: Rule = Rule.new(ID_SHOPIFY, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/shopify.md")
+    rule.add_message("SHOPIFY_KEY", "found Shopify api key: \u{1}KEY\u{1}", "Shopify APIキーが見つかりました： \u{1}KEY\u{1}", ["KEY"])
+    rule.add_line_pattern(
+        "(?<!\\p{L})(shppa|shpca|shpat|shpss)_[a-zA-Z0-9]{32,64}(?![a-zA-Z0-9])", "gu",
+        [("shppa_", ""), ("shpca_", ""), ("shpat_", ""), ("shpss_", "")], "SHOPIFY_KEY",
+    )
+    rule
+}

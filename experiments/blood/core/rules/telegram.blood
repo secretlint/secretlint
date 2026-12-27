@@ -1,0 +1,14 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_TELEGRAM: str = "@secretlint/secretlint-rule-telegram"
+
+pub fn rule_telegram() -> Rule {
+    let rule: Rule = Rule.new(ID_TELEGRAM, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/telegram.md")
+    rule.add_message("TELEGRAM_BOT_TOKEN", "found Telegram bot token: \u{1}TOKEN\u{1}", "Telegram ボットトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?=[0-9]{5})(?:(?<![\\p{Alphabetic}0-9_])|(?<=\\/bot))[0-9]{5,16}:(?<secret>A[A-Za-z0-9_-]{34})(?![\\p{Alphabetic}0-9_-])", "gu",
+        [(":A", "[A-Za-z0-9_-]{34,}")], "TELEGRAM_BOT_TOKEN",
+    )
+    rule
+}

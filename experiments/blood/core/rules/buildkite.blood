@@ -1,0 +1,19 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_BUILDKITE: str = "@secretlint/secretlint-rule-buildkite"
+
+pub fn rule_buildkite() -> Rule {
+    let rule: Rule = Rule.new(ID_BUILDKITE, "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/buildkite.md")
+    rule.add_message("BUILDKITE_API_ACCESS_TOKEN", "found Buildkite API access token: \u{1}TOKEN\u{1}", "BuildkiteのAPIアクセストークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_message("BUILDKITE_TOKEN", "found Buildkite token: \u{1}TOKEN\u{1}", "Buildkiteのトークン: \u{1}TOKEN\u{1} がみつかりました", ["TOKEN"])
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])bkua_[A-Za-z0-9_.-]{37,127}[A-Za-z0-9_-](?![A-Za-z0-9_-])", "gu",
+        [("bkua_", "")], "BUILDKITE_API_ACCESS_TOKEN",
+    )
+    rule.add_line_pattern(
+        "(?<![\\p{Alphabetic}0-9_])bk(?:aa|jat|aj|ar|awi|ur|tx|cqt|ct|pt|rt|tr|at|pat|ps|wi)_[A-Za-z0-9_.-]{37,2047}[A-Za-z0-9_-](?![A-Za-z0-9_-])", "gu",
+        [("bkaa_", ""), ("bkjat_", ""), ("bkaj_", ""), ("bkar_", ""), ("bkawi_", ""), ("bkur_", ""), ("bktx_", ""), ("bkcqt_", ""), ("bkct_", ""), ("bkpt_", ""), ("bkrt_", ""), ("bktr_", ""), ("bkat_", ""), ("bkpat_", ""), ("bkps_", ""), ("bkwi_", "")], "BUILDKITE_TOKEN",
+    )
+    rule
+}

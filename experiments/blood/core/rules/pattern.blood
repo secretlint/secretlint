@@ -1,0 +1,12 @@
+/// Written by gen/rules.mjs from @secretlint/core.
+namespace slcore
+
+pub const ID_PATTERN: str = "@secretlint/secretlint-rule-pattern"
+
+pub fn rule_pattern() -> Rule {
+    let rule: Rule = Rule.new(ID_PATTERN, "")
+    rule.kind = RuleKind.UserPatterns
+    rule.ignores_dummy = false
+    rule.add_message("PATTERN", "found matching \u{1}PATTERN_NAME\u{1}: \u{1}CREDENTIAL\u{1}", "\u{1}PATTERN_NAME\u{1}にマッチするパターンが見つかりました: \u{1}CREDENTIAL\u{1}", ["PATTERN_NAME", "CREDENTIAL"])
+    rule
+}
