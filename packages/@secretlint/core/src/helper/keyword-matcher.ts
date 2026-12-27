@@ -158,7 +158,8 @@ const scanToOutput = (
 const scanCandidate = (
     table: Int32Array,
     classes: Uint8Array,
-    depths: Int32Array,
+    depths: Uint32Array,
+    depthShift: number,
     bytes: Uint8Array,
     start: number,
     startOffset: number,
@@ -170,7 +171,7 @@ const scanCandidate = (
     let offset = startOffset | 0;
     for (let i = start; i < length; i++) {
         // The characters that match so far start here
-        if (i - (depths[offset] as number) >= startLimit) {
+        if (i - (depths[offset >> depthShift] as number) >= startLimit) {
             return -1;
         }
         offset = (table[(offset + (classes[bytes[i] as number] as number)) | 0] as number) | 0;
@@ -180,6 +181,126 @@ const scanCandidate = (
         }
     }
     return -1;
+};
+
+type Automaton = {
+    /** The class of each byte. 0 means "not used by any keyword" */
+    charClass: Uint8Array;
+    /** `transitions[state offset + class]` is the next state offset. A state offset is the state x `classCount` */
+    transitions: Int32Array;
+    /** The indexes of the keywords that end in each state */
+    outputs: number[][];
+    stateCount: number;
+    classCount: number;
+    /** The states from this offset complete a keyword */
+    firstOutputOffset: number;
+    /** `depths[state offset >> depthShift]` is the number of the bytes that match in the state */
+    depths: Uint32Array;
+    depthShift: number;
+};
+
+/**
+ * Create the Aho-Corasick automaton of the keywords: the UTF-8 bytes of each keyword, with ASCII letters lower-cased.
+ * It is a separate function so that the matcher does not keep the tables that only the creation needs:
+ * they are several times larger than the result, and each thread has its own matcher.
+ */
+const createAutomaton = (trieKeywords: readonly Uint8Array[]): Automaton => {
+    // Map each byte to a small character class
+    const charClass = new Uint8Array(BYTE_SIZE);
+    let classCount = 1;
+    let maxStateCount = 1;
+    for (const keyword of trieKeywords) {
+        maxStateCount += keyword.length;
+        for (const byte of keyword) {
+            if (charClass[byte] === 0) {
+                charClass[byte] = classCount++;
+            }
+        }
+    }
+    // keywords are lower-cased, so map upper-case letters to the same class
+    for (let code = 0x41; code <= 0x5a; code++) {
+        charClass[code] = charClass[code + 0x20] ?? 0;
+    }
+    // Build the trie: `trie[state * classCount + class]` is the child, or 0 (the root is never a child)
+    const trie = new Int32Array(maxStateCount * classCount);
+    const trieDepths = new Uint32Array(maxStateCount);
+    // Most states have no output, so they share one array
+    const noOutput: number[] = [];
+    const trieOutputs: number[][] = [noOutput];
+    trieKeywords.forEach((keyword, keywordIndex) => {
+        let state = 0;
+        for (let i = 0; i < keyword.length; i++) {
+            const index = state * classCount + (charClass[keyword[i] as number] as number);
+            let next = trie[index] as number;
+            if (next === 0) {
+                next = trieOutputs.length;
+                trie[index] = next;
+                trieDepths[next] = i + 1;
+                trieOutputs.push(noOutput);
+            }
+            state = next;
+        }
+        trieOutputs[state] = [...(trieOutputs[state] as number[]), keywordIndex];
+    });
+    // Fill the empty places of the trie with the transitions of the failure links (breadth-first).
+    // The state of a failure link is less deep, so it is already filled
+    const stateCount = trieOutputs.length;
+    const failure = new Int32Array(stateCount);
+    const queue = new Int32Array(stateCount);
+    let queueLength = 1;
+    for (let head = 0; head < queueLength; head++) {
+        const state = queue[head] as number;
+        const fail = failure[state] as number;
+        const failOutput = trieOutputs[fail] as number[];
+        if (state !== 0 && failOutput.length > 0) {
+            trieOutputs[state] = (trieOutputs[state] as number[]).concat(failOutput);
+        }
+        for (let cls = 0; cls < classCount; cls++) {
+            const index = state * classCount + cls;
+            const next = trie[index] as number;
+            const failTransition = state === 0 ? 0 : (trie[fail * classCount + cls] as number);
+            if (next === 0) {
+                trie[index] = failTransition;
+            } else {
+                failure[next] = failTransition;
+                queue[queueLength++] = next;
+            }
+        }
+    }
+    // Renumber the states: the states that complete a keyword go last.
+    // The scan loop finds a hit with one comparison, without reading another table.
+    const newState = new Int32Array(stateCount);
+    const outputs: number[][] = [];
+    for (let state = 0; state < stateCount; state++) {
+        if ((trieOutputs[state] as number[]).length === 0) {
+            newState[state] = outputs.length;
+            outputs.push(noOutput);
+        }
+    }
+    const firstOutputOffset = outputs.length * classCount;
+    for (let state = 0; state < stateCount; state++) {
+        const output = trieOutputs[state] as number[];
+        if (output.length > 0) {
+            newState[state] = outputs.length;
+            outputs.push(output);
+        }
+    }
+    // Pre-multiply states by classCount to save a multiplication per character.
+    // The table has one type of array, and the loops add integers:
+    // a compiler without a JIT (bun compile) also makes a fast loop from this
+    const transitions = new Int32Array(stateCount * classCount);
+    // The scan knows only the offset of a state. Offsets are `classCount` apart,
+    // so they are still different after a shift that is not more than `classCount`
+    const depthShift = 31 - Math.clz32(classCount);
+    const depths = new Uint32Array((transitions.length >> depthShift) + 1);
+    for (let state = 0; state < stateCount; state++) {
+        const offset = (newState[state] as number) * classCount;
+        for (let cls = 0; cls < classCount; cls++) {
+            transitions[offset + cls] = (newState[trie[state * classCount + cls] as number] as number) * classCount;
+        }
+        depths[offset >> depthShift] = trieDepths[state] as number;
+    }
+    return { charClass, transitions, outputs, stateCount, classCount, firstOutputOffset, depths, depthShift };
 };
 
 /**
@@ -199,101 +320,9 @@ export const createKeywordMatcher = (
     } = {},
 ): KeywordMatcher => {
     const trieKeywords = keywords.map((keyword) => textEncoder.encode(toAsciiLowerCase(keyword)));
-    // Map each byte to a small character class. 0 means "not used by any keyword".
-    const charClass = new Uint8Array(BYTE_SIZE);
-    let classCount = 1;
-    for (const keyword of trieKeywords) {
-        for (const byte of keyword) {
-            if (charClass[byte] === 0) {
-                charClass[byte] = classCount++;
-            }
-        }
-    }
+    const { charClass, transitions, outputs, stateCount, classCount, firstOutputOffset, depths, depthShift } =
+        createAutomaton(trieKeywords);
     const hasNonAsciiKeyword = charClass.subarray(ASCII_SIZE).some((cls) => cls !== 0);
-    // keywords are lower-cased, so map upper-case letters to the same class
-    for (let code = 0x41; code <= 0x5a; code++) {
-        charClass[code] = charClass[code + 0x20] ?? 0;
-    }
-    // Build the trie
-    const children: Int32Array[] = [new Int32Array(classCount).fill(-1)];
-    const trieOutputs: number[][] = [[]];
-    trieKeywords.forEach((keyword, keywordIndex) => {
-        let state = 0;
-        for (const byte of keyword) {
-            const cls = charClass[byte] ?? 0;
-            const stateChildren = children[state] as Int32Array;
-            let next = stateChildren[cls] ?? -1;
-            if (next < 0) {
-                next = children.length;
-                stateChildren[cls] = next;
-                children.push(new Int32Array(classCount).fill(-1));
-                trieOutputs.push([]);
-            }
-            state = next;
-        }
-        (trieOutputs[state] as number[]).push(keywordIndex);
-    });
-    // Build the transitions with failure links (breadth-first)
-    const stateCount = children.length;
-    const trieTransitions = new Int32Array(stateCount * classCount);
-    const failure = new Int32Array(stateCount);
-    const queue: number[] = [];
-    const rootChildren = children[0] as Int32Array;
-    for (let cls = 0; cls < classCount; cls++) {
-        const next = rootChildren[cls] ?? -1;
-        if (next > 0) {
-            trieTransitions[cls] = next;
-            queue.push(next);
-        }
-    }
-    for (let head = 0; head < queue.length; head++) {
-        const state = queue[head] as number;
-        const fail = failure[state] ?? 0;
-        trieOutputs[state] = (trieOutputs[state] as number[]).concat(trieOutputs[fail] as number[]);
-        const stateChildren = children[state] as Int32Array;
-        for (let cls = 0; cls < classCount; cls++) {
-            const next = stateChildren[cls] ?? -1;
-            const failTransition = trieTransitions[fail * classCount + cls] ?? 0;
-            if (next >= 0) {
-                failure[next] = failTransition;
-                trieTransitions[state * classCount + cls] = next;
-                queue.push(next);
-            } else {
-                trieTransitions[state * classCount + cls] = failTransition;
-            }
-        }
-    }
-    // Renumber the states: the states that complete a keyword go last.
-    // The scan loop finds a hit with one comparison, without reading another table.
-    const order: number[] = [];
-    for (let state = 0; state < stateCount; state++) {
-        if ((trieOutputs[state] as number[]).length === 0) {
-            order.push(state);
-        }
-    }
-    const firstOutputState = order.length;
-    for (let state = 0; state < stateCount; state++) {
-        if ((trieOutputs[state] as number[]).length > 0) {
-            order.push(state);
-        }
-    }
-    const newState = new Int32Array(stateCount);
-    order.forEach((oldState, state) => {
-        newState[oldState] = state;
-    });
-    // Pre-multiply states by classCount to save a multiplication per character.
-    // The table has one type of array, and the loops add integers:
-    // a compiler without a JIT (bun compile) also makes a fast loop from this
-    const transitions = new Int32Array(stateCount * classCount);
-    const outputs: number[][] = [];
-    order.forEach((oldState, state) => {
-        for (let cls = 0; cls < classCount; cls++) {
-            transitions[state * classCount + cls] =
-                (newState[trieTransitions[oldState * classCount + cls] as number] as number) * classCount;
-        }
-        outputs.push(trieOutputs[oldState] as number[]);
-    });
-    const firstOutputOffset = firstOutputState * classCount;
     // Keywords with a guard: when the automaton completes a keyword, `checkGuards()` reads the characters after it
     // and returns the id of the keywords whose guard is met (or that have no guard).
     // `outputs` gets a new entry for each subset of the keywords of a state, so an id is `state` or an added entry.
@@ -374,31 +403,13 @@ export const createKeywordMatcher = (
         subsetIds.set(key, id);
         return id;
     };
-    /**
-     * `depths[offset of a state]` is the number of the bytes that match in the state
-     */
-    const createDepths = (): Int32Array => {
-        const depths = new Int32Array(transitions.length);
-        const trieDepths = new Int32Array(stateCount);
-        // A state is always after its parent in `children`
-        children.forEach((stateChildren, state) => {
-            depths[(newState[state] as number) * classCount] = trieDepths[state] as number;
-            for (const next of stateChildren) {
-                if (next >= 0) {
-                    trieDepths[next] = (trieDepths[state] as number) + 1;
-                }
-            }
-        });
-        return depths;
-    };
-    type Prefilter = { tables: KeywordPrefilter; depths: Int32Array; candidates: Int32Array };
+    type Prefilter = { tables: KeywordPrefilter; candidates: Int32Array };
     // undefined if the platform can not have a prefilter
     const getPrefilter = lazy((): { prefilter: Prefilter | undefined } => {
         const tables = createKeywordPrefilter(trieKeywords, guards);
         return {
             prefilter: tables && {
                 tables,
-                depths: createDepths(),
                 candidates: new Int32Array(PREFILTER_CHUNK_WORDS + 1),
             },
         };
@@ -490,7 +501,7 @@ export const createKeywordMatcher = (
         if (filter === undefined) {
             return 0;
         }
-        const { tables, depths, candidates } = filter;
+        const { tables, candidates } = filter;
         const words = new Int32Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.length / WORD_SIZE));
         // The last word has no next word
         const wordCount = words.length - 1;
@@ -511,6 +522,7 @@ export const createKeywordMatcher = (
                         transitions,
                         charClass,
                         depths,
+                        depthShift,
                         bytes,
                         index,
                         offset,
