@@ -19,7 +19,7 @@ B=["Node.js","Bun AOT","Blood"]
 def head(f,t,s): f.text(.012,.965,t,fontsize=19,fontweight="bold",va="top"); f.text(.012,.905 if f.get_figheight()>5 else .875,s,fontsize=11.5,color="#666666",va="top")
 def foot(f,t): f.text(.012,.018,t,fontsize=10,color="#666666")
 f,ax=plt.subplots(2,4,figsize=(17,7.6)); f.subplots_adjust(left=.055,right=.985,top=.77,bottom=.09,wspace=.38,hspace=.62)
-head(f,"secretlint in Blood: run time","Same rules and same output. Canary preset (137 rules, 272 keywords). Median, shorter is better. Each panel has its own scale.")
+head(f,"secretlint in Blood: run time","Same rules, same algorithm, same output, no SIMD. Canary preset (137 rules, 272 keywords). Median, shorter is better. Each panel has its own scale.")
 for a,(k,t,n) in zip(ax[0],SETS): panel(a,t,[(b,P[k+"|canary"][b]["ms"]) for b in B],ms,n+", 4 CPUs")
 panel(ax[1][0],"linux",[(b,P["linux@1|canary"][b]["ms"]) for b in B],ms,"94,633 files, 1 CPU")
 w=lambda x:[("JavaScript",x["js"]),("Blood (WASM)",x["blood"])]

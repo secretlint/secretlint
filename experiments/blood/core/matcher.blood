@@ -496,6 +496,8 @@ priv fn Prefilter.find_words(p: Prefilter, h: [u8], from: u64, to: u64, mut out:
 // ---- scan ----
 
 pub const PREFILTER_MIN_BYTES: u64 = 8388608
+/// Whether the filter of vectors (SIMD) runs before the other filter. secretlint has no such filter, so it is off.
+priv const USES_VECTORS: bool = false
 /// The tables of the filter of vectors are small, so they are written much earlier.
 priv const VECTOR_MIN_BYTES: u64 = 65536
 /// The filter of vectors stays if it leaves at most one of this many places to check.
@@ -605,16 +607,15 @@ priv fn Matcher.choose_filter(m: Matcher, length: u64, mut s: Scan) -> bool {
     if s.has_filter { return true }
     let p: view Prefilter = m.prefilter
     if s.vector_tables.len() == 0 {
-        if s.scanned < s.filter_min && s.scanned < VECTOR_MIN_BYTES { return false }
+        if s.scanned < s.filter_min && (!USES_VECTORS || s.scanned < VECTOR_MIN_BYTES) { return false }
         if !is_written(p.vector_state, || -> () { p.write_vectors(m.keywords) }) { return false }
         s.vector_tables = p.vector_tables()
         s.candidates = Vec.filled<u32>(PREFILTER_CHUNK_WORDS + 1, 0)
     }
     // The other filter does not depend on the number of keywords, but its tables take longer to write
-    if s.scanned >= s.filter_min && s.flagged * MIN_BYTES_PER_FLAGGED > s.vector_bytes && is_written(p.state, || -> () { p.write(m.keywords) }) {
-        s.has_filter = true
-    }
-    true
+    let is_too_much: bool = !USES_VECTORS || s.flagged * MIN_BYTES_PER_FLAGGED > s.vector_bytes
+    if s.scanned >= s.filter_min && is_too_much && is_written(p.state, || -> () { p.write(m.keywords) }) { s.has_filter = true }
+    USES_VECTORS || s.has_filter
 }
 
 /// Scans the places that the filter finds, and returns where the rest starts, which the automaton reads in order.
