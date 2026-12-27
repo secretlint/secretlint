@@ -373,7 +373,7 @@ Secretlint reads the option and decides whether the pattern is a part of the lin
 Secretlint reads these options as patterns, in the same way as the patterns that the built-in rules declare: the patterns are data, and Secretlint runs them.
 
 - An entry without `patterns`, `pattern`, and `filePathGlobs` is not allowed, as before. When the options have no entry, the rule is not a part of the lint: it adds no keyword, and no file runs it.
-- An entry may have `keywords`, a list of ASCII strings. The pattern runs only on a file that contains one of them, matched ASCII case-insensitively. Every match of the pattern must contain one of the keywords; a match without one is not reported. A non-ASCII or empty keyword is an error. `keywords: []` runs the pattern on every file.
+- An entry may have `keywords`, a list of ASCII strings. The pattern runs only on a file that contains one of them, matched ASCII case-insensitively. Every match of the pattern must contain one of the keywords; a match without one is not reported. A non-ASCII or empty keyword is an error, and so is a keyword that is shorter than "The least length of a keyword". `keywords: []` runs the pattern on every file.
 - When an entry has no `keywords`, Secretlint finds strings that every match of a pattern must contain, and uses them as the keywords of that pattern. It only uses a string when it is sure: when a pattern has a part that it does not understand, the pattern has no keywords and runs on every file, as before.
 - The keywords are found only in the ASCII letters of a pattern. A pattern with the flag `i` also matches some non-ASCII letters that fold to an ASCII letter, such as the Kelvin sign (U+212A) for `k`. Such a match is not reported when the file has no keyword in ASCII. When Secretlint checks a pattern only on the lines that have a keyword, it is not reported when its line has no keyword in ASCII, also if another line has one. Secretlint is a linter and prefers no false positive to no false negative, so this is accepted.
 - An entry with only `filePathGlobs` reports a file whose path matches, without keywords and without matching its content.
@@ -398,6 +398,11 @@ The rule states the guard as data, as it states keywords, and Secretlint checks 
 - Every match of the pattern must contain one of its keywords, and for a guarded keyword also the characters that meet the guard. This is the same duty as for keywords, and the tests of the rule check it. See [Custom rules](../custom-rules/requirements.md).
 - A pattern can have strings and objects together in its keywords. The pattern runs where one of them is found.
 - A guarded keyword counts as a keyword for the "line" scope.
+
+##### The least length of a keyword
+
+A keyword such as `k` or `00` is in almost every file. It does not narrow down the files, so it makes the lint slower instead of faster.
+So a keyword has 3 or more characters. For a guarded keyword, the characters that the guard asks for count too: `{ keyword: "00", after: "[A-Za-z0-9_-]{40,}" }` is a keyword of 42 characters.
 - A guard is for a pattern. `meta.keywords` of a rule without patterns has no guard.
 - A user can write a guarded keyword. The object is data, so it can be in a configuration file: `keywords` of an entry of `@secretlint/secretlint-rule-pattern` has the same items. See "User-defined patterns".
 
@@ -436,6 +441,11 @@ When the value of the option that a condition names is set and is not `true` or 
 ##### A keyword of a user-defined pattern is not valid
 
 When `keywords` of an entry of `@secretlint/secretlint-rule-pattern` is not a list of non-empty ASCII strings and guarded keywords, Secretlint stops with an error that names the entry, and no file is linted.
+
+##### A keyword is too short
+
+When a keyword of a pattern, of a rule or of a user, is shorter than "The least length of a keyword", Secretlint stops with an error that names the rule or the entry, and the keyword, and no file is linted. The message says to write a guard.
+When a keyword in `meta.keywords` of a rule is too short, the rule runs on every file, as it does for the other values that are not valid there. So no secret is missed.
 
 ##### A guarded keyword is not supported
 

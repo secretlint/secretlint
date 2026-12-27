@@ -21,6 +21,13 @@ const ASCII_SIZE = 128;
 export const MAX_GUARD_MIN = 255;
 
 /**
+ * A keyword is this number of UTF-8 bytes or more, with the characters of its guard if it has one.
+ * A keyword is ASCII, so it is also the number of its characters.
+ * A shorter one is found in most files, so it does not narrow down the files, and the scan reports many positions.
+ */
+export const MIN_KEYWORD_LENGTH = 3;
+
+/**
  * A parsed guard. It is plain data, so it can be sent to a worker thread.
  */
 export type KeywordGuard = {
@@ -245,11 +252,39 @@ A keyword with a guard is written as { keyword: "00", after: "[A-Za-z0-9_-]{40,}
     if (typeof after !== "string") {
         return fail("`after` should be a string.");
     }
+    let guard: KeywordGuard;
     try {
-        return { keyword, after, guard: parseKeywordGuard(after) };
+        guard = parseKeywordGuard(after);
     } catch (error) {
         return fail(`\`after\`: ${error instanceof Error ? error.message : String(error)}`, error);
     }
+    if (keyword.length + guard.min < MIN_KEYWORD_LENGTH) {
+        return fail(
+            `The keyword and the characters of its guard should be ${MIN_KEYWORD_LENGTH} or more characters together.`,
+        );
+    }
+    return { keyword, after, guard };
+};
+/**
+ * A keyword whose guard was taken off, for the check of guards in `@secretlint/core/testing`.
+ * That check runs a pattern without its guards, so this keyword can be shorter than MIN_KEYWORD_LENGTH.
+ * It is not for rules: a rule writes a string or `{ keyword, after }`.
+ */
+export class KeywordWithoutGuard {
+    readonly keyword: string;
+    constructor(keyword: string) {
+        this.keyword = keyword;
+    }
+}
+/**
+ * The error message for a keyword that is a string and too short, or undefined if its length is supported
+ */
+export const messageOfShortKeyword = (keyword: string): string | undefined => {
+    if (keyword.length >= MIN_KEYWORD_LENGTH) {
+        return undefined;
+    }
+    return `The keyword ${JSON.stringify(keyword)} is too short: a keyword without a guard should have ${MIN_KEYWORD_LENGTH} or more characters, because a shorter one is found in almost every file.
+Write the characters that follow it as a guard, such as { keyword: "00", after: "[A-Za-z0-9_-]{40,}" }.`;
 };
 
 /**

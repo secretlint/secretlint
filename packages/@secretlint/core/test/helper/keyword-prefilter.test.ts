@@ -107,10 +107,9 @@ describe("keyword-prefilter", () => {
         const count = findCandidateWords(prefilter, words, 0, words.length - 1, candidates);
         assert.deepStrictEqual([...candidates.subarray(0, count)], [10]);
     });
-    it("is not created for a keyword that can be at almost any place", () => {
-        assert.strictEqual(createKeywordPrefilter(["ghp_", "a"], []), undefined);
-        assert.ok(createKeywordPrefilter(["ab"], []));
-        assert.ok(createKeywordPrefilter(["a"], [parseKeywordGuard("[a-z]{20,}")]));
-        assertSameAsText(createScan(["a", "ghp_"], []), "a ghp_ ".repeat(20));
+    it("finds a keyword that is shorter than 4 characters", () => {
+        const guard = parseKeywordGuard("[a-z]{2,}");
+        const scan = createScan(["a", "key", "ghp_"], [guard, undefined, undefined]);
+        assertSameAsText(scan, "a abc ghp_ key a1 ".repeat(20));
     });
 });

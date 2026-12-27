@@ -179,7 +179,6 @@ In these cases the bytes are read in order from the start.
 | Case | Reason |
 | --- | --- |
 | Until the thread has read 8 MiB in total | For a small lint, creating the tables takes longer than what they save |
-| There is a keyword of one character without a guard | Almost every place would be a candidate |
 | The bytes do not start at a multiple of 4 bytes in memory, such as after a byte order mark | 4 bytes can not be read at once |
 | The CPU is big-endian | The characters are in the opposite order when 4 bytes are read at once |
 

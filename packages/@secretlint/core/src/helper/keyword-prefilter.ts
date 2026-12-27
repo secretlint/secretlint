@@ -48,11 +48,6 @@ const FOLDED_BYTES = Array.from({ length: 256 }, (_, byte) => byte).filter((byte
 const HASH_BITS = 17;
 const HASH_SHIFT = 32 - HASH_BITS;
 const HASH_MULTIPLIER = 0x9e3779b1;
-/**
- * A keyword that can start with more combinations of 4 bytes than this makes almost any place a candidate.
- * It is a keyword of 1 character without a guard
- */
-const MAX_START_COUNT = 20_000;
 
 const isLittleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
@@ -125,8 +120,7 @@ const hashOf = (word: number): number => Math.imul(word, HASH_MULTIPLIER) >>> HA
 
 /**
  * Create the tables for the keywords. The keywords are ASCII, in any case.
- * It returns undefined if the tables can not narrow down the places: a keyword is too short,
- * or the platform is big-endian, where the bytes of a word are in the other order.
+ * It returns undefined if the platform is big-endian, where the bytes of a word are in the other order.
  */
 export const createKeywordPrefilter = (
     keywords: readonly string[],
@@ -167,9 +161,6 @@ export const createKeywordPrefilter = (
             readonly number[],
             readonly number[],
         ];
-        if (set0.length * set1.length * set2.length * set3.length > MAX_START_COUNT) {
-            return undefined;
-        }
         for (const byte0 of set0) {
             for (const byte1 of set1) {
                 for (const byte2 of set2) {

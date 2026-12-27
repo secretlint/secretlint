@@ -183,10 +183,11 @@ describe("user-defined patterns of @secretlint/secretlint-rule-pattern", () => {
         assert.throws(() => view({ keyword: "00", after: "[a-z]{8}" }), /Pattern "bad" has a keyword.*Write `\{8,\}`/s);
         assert.throws(() => view({ keyword: "00" }), /Pattern "bad" has a keyword.*`after` is required/s);
         assert.throws(() => view({ keyword: "00", after: "[a-z]{8,}", caseSensitive: true }), /unknown properties/);
+        assert.throws(() => view("00"), /Pattern "bad" has a keyword[^]+"00" is too short/);
         assert.throws(() => view(null), /Pattern "bad" has a keyword that is not a non-empty ASCII string/);
     });
     it("throws for a keyword that is not a non-empty ASCII string", () => {
-        for (const keywords of [[""], ["パスワード"], "password"]) {
+        for (const keywords of [[""], ["パスワード"], ["pa"], "password"]) {
             assert.throws(
                 () =>
                     textView({ patterns: [{ name: "bad", patterns: ["/password/"], keywords: keywords as string[] }] }),

@@ -8,10 +8,7 @@
  * Google Code Search (https://swtch.com/~rsc/regexp/regexp4.html) and `regex_syntax::hir::literal` of Rust.
  */
 
-/**
- * A keyword shorter than this is not used, because it is found in most files and makes the scan report many positions.
- */
-const MIN_KEYWORD_LENGTH = 3;
+import { MIN_KEYWORD_LENGTH } from "./keyword-guard.js";
 
 /**
  * A set of keywords: the content contains at least one of them.
