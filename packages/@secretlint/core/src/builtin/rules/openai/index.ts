@@ -29,6 +29,9 @@ export const creator: SecretLintRuleCreator<Options> = {
     },
     patterns: [
         {
+            // This pattern has no `(?<!...)` / `(?!...)` boundaries on purpose, unlike the other rules.
+            // `T3BlbkFJ` at a fixed position already prevents accidental matches, and boundaries miss real keys,
+            // such as `\nsk-...` in a JSON string, `openai_sk-...`, and `<!--sk-proj-...-->`.
             pattern:
                 /sk-(?:proj|svcacct|admin)-(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})T3BlbkFJ(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})\b|sk-[a-zA-Z0-9]{20}T3BlbkFJ[a-zA-Z0-9]{20}/g,
             keywords: ["T3BlbkFJ"],
