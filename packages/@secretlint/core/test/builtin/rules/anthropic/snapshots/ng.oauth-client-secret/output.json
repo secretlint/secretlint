@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.oauth-client-secret/input.txt",
+    "messages": [
+        {
+            "message": "found Anthropic OAuth client secret: sk-ant-ocs01-PtYgjmUhBel31iEl2hpChYgCfrL1spNxnyVmihA-2O76UMFxFkM-R5Kjp1vRt_1fjORS-6ilI8ihN5KXSc7Tvo-hBKqFYAA",
+            "range": [
+                30,
+                138
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-anthropic",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 30
+                },
+                "end": {
+                    "line": 1,
+                    "column": 138
+                }
+            },
+            "severity": "error",
+            "messageId": "ANTHROPIC_OAUTH_CLIENT_SECRET",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/anthropic.md#ANTHROPIC_OAUTH_CLIENT_SECRET",
+            "data": {
+                "SECRET": "sk-ant-ocs01-PtYgjmUhBel31iEl2hpChYgCfrL1spNxnyVmihA-2O76UMFxFkM-R5Kjp1vRt_1fjORS-6ilI8ihN5KXSc7Tvo-hBKqFYAA"
+            }
+        }
+    ],
+    "sourceContent": "ANTHROPIC_OAUTH_CLIENT_SECRET=sk-ant-ocs01-PtYgjmUhBel31iEl2hpChYgCfrL1spNxnyVmihA-2O76UMFxFkM-R5Kjp1vRt_1fjORS-6ilI8ihN5KXSc7Tvo-hBKqFYAA\n",
+    "sourceContentType": "text"
+}

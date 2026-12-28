@@ -14,6 +14,10 @@ export const messages = {
         en: (props: { TOKEN: string }) => `found Anthropic OAuth token: ${props.TOKEN}`,
         ja: (props: { TOKEN: string }) => `AnthropicのOAuthトークン: ${props.TOKEN} がみつかりました`,
     },
+    ANTHROPIC_OAUTH_CLIENT_SECRET: {
+        en: (props: { SECRET: string }) => `found Anthropic OAuth client secret: ${props.SECRET}`,
+        ja: (props: { SECRET: string }) => `AnthropicのOAuthクライアントシークレット: ${props.SECRET} がみつかりました`,
+    },
 };
 
 export type Options = {
@@ -98,6 +102,25 @@ export const creator: SecretLintRuleCreator<Options> = {
                 const t = context.createTranslator(messages);
                 context.report({
                     message: t("ANTHROPIC_OAUTH_TOKEN", { TOKEN: match.text }),
+                    range: match.range,
+                });
+            },
+        },
+        {
+            // Anthropic OAuth client secrets: "sk-ant-ocs01-" + 93 base64url characters + "AA".
+            // The official document does not have the format. It was checked with a revoked secret that the Claude Console created.
+            // GitHub secret scanning supports it (anthropic_oauth_client_secret).
+            // https://platform.claude.com/docs/en/manage-claude/oauth-apps/sign-in-with-claude-setup
+            pattern: /(?<!\p{L})sk-ant-ocs\d{2}-[A-Za-z0-9_-]{90,128}AA(?![A-Za-z0-9_-])/gu,
+            keywords: ["sk-ant-ocs"],
+            scope: "line",
+            report(match, context) {
+                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("ANTHROPIC_OAUTH_CLIENT_SECRET", { SECRET: match.text }),
                     range: match.range,
                 });
             },

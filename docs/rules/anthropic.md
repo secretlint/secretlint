@@ -43,6 +43,12 @@ Anthropic OAuth token is detected. An access token starts with `sk-ant-oat01-`, 
 
 - [Workload identity federation reference | Claude Docs](https://platform.claude.com/docs/en/manage-claude/wif-reference)
 
+### ANTHROPIC_OAUTH_CLIENT_SECRET
+
+Anthropic OAuth client secret is detected. The secret is `sk-ant-ocs01-` and 95 characters that end with `AA`.
+
+- [Set up and publish your sign-in app | Claude Docs](https://platform.claude.com/docs/en/manage-claude/oauth-apps/sign-in-with-claude-setup)
+
 ## Options
 
 - `allows: string[]`
