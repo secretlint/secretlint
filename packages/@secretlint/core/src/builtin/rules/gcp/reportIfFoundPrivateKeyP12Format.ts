@@ -1,4 +1,4 @@
-import type { messages, Options } from "./index.js";
+import type { messages, NormalizedOptions } from "./index.js";
 import { matchPatterns } from "@textlint/regexp-string-matcher";
 import type { SecretLintRuleContext, SecretLintRuleMessageTranslate, SecretLintSourceCode } from "@secretlint/types";
 import { verifyPkcs12Mac } from "./pkcs12Mac.js";
@@ -15,7 +15,7 @@ export async function reportIfFoundPrivateKeyP12Format({
     t,
 }: {
     source: SecretLintSourceCode;
-    options: Required<Options>;
+    options: NormalizedOptions;
     context: SecretLintRuleContext;
     t: SecretLintRuleMessageTranslate<typeof messages>;
 }) {
@@ -26,9 +26,9 @@ export async function reportIfFoundPrivateKeyP12Format({
     if (pfxBytes === undefined) {
         return;
     }
-    // p12 is binary, so allows matches against the file name
+    // p12 is binary, so allowFileNames and allows match against the file name
     const fileName = source.filePath ? basename(source.filePath) : "";
-    if (matchPatterns(fileName, options.allows).length > 0) {
+    if (options.isAllowedFileName(fileName) || matchPatterns(fileName, options.allows).length > 0) {
         return;
     }
     try {
