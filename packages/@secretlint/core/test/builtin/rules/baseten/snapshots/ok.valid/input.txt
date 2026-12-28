@@ -1,0 +1,7 @@
+b10_
+BASETEN_API_KEY=b10_xxxxxxxx
+b10_routing_config
+b10_abcd1234.ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef01
+b10_AyHNfPFG.EA6ijpURoWBncZObrRZxpIi8biLnpkv
+xb10_AyHNfPFG.EA6ijpURoWBncZObrRZxpIi8biLnpkvb
+b10_AyHNfPFG.EA6ijpURoWBncZObrRZxpIi8biLnpkvbZ

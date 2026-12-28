@@ -1,0 +1,7 @@
+gd_pat_
+GODADDY_PAT=gd_pat_...
+gd_pat_abc123_1234abcd
+gd_pat_meteor_race(float speed)
+gd_pat_CQVWPjejcNiJjYgnJlrLcrYCQrkW6UZbqCrDTmoSjsv_5046419
+xgd_pat_CQVWPjejcNiJjYgnJlrLcrYCQrkW6UZbqCrDTmoSjsv_50464198
+gd_pat_CQVWPjejcNiJjYgnJlrLcrYCQrkW6UZbqCrDTmoSjsv_504641980
