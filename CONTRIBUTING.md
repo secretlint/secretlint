@@ -64,31 +64,23 @@ After getting your clone, you can start playing with secretlint.
     $ cd YOUR_FORKED_REPOSITORY
     ```
 
-2. Install dependencies and build packages:
+2. Install dependencies:
 
     ```sh
     $ pnpm install
     ```
 
-3. Run build:
+3. Build the packages:
 
     ```sh
     $ pnpm run build
     ```
 
-Under the hood, secretlint uses Turborepo to manage multiple packages:
-
-- `packages/*`
-- `packages/@secretlint/*`
-- `examples/*`
-
-If you are new to Lerna, it seems to add another layer of complexity but it's simpler than you think; you can edit codes, run tests, commit changes, etc. as usual in most cases.
-
-Note that `pnpm install` also builds a codebase, you can manually build by running `pnpm run build`.
+Secretlint uses pnpm workspaces to manage the packages listed in [pnpm-workspace.yaml](./pnpm-workspace.yaml). Turborepo runs the build and test tasks across these packages.
 
 ### Creating a Branch for Your Work
 
-Before adding changes to your clone, please create a new branch (typically called _feature branch_). Changes made to feature branch don't affect or corrupt `master` branch so you will feel safe. In Git, creating a branch is easy and fast:
+Create a feature branch from `main` before making changes:
 
 ```sh
 $ git checkout -b your-new-feature
@@ -255,7 +247,7 @@ Once a pull request has been created, it will initiate continuous integration bu
 
 ### Merging
 
-After all participants on pull request are satisfied to the changes, we will merge your code into the secretlint master branch. Yay!
+Once everyone reviewing the pull request is satisfied with the changes, we will merge your code into `main`.
 
 ## Add New Rule
 
