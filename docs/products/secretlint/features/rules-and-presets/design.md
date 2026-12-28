@@ -81,6 +81,34 @@ The strings are the second type parameter of `SecretLintRulePattern`, `SecretLin
 
 `when` is one of the properties of a pattern that the core knows, and the core throws on an unknown property. The runner `@secretlint/core/testing` keeps `when` when it removes the keywords and the scope for its comparison, because the property decides what the rule reports and is not an optimization.
 
+### Options that allow a whole file
+
+A rule with `create()` can report a whole file, so there is no reported value to compare with an option. Such a rule has an option for each thing that it compares, named `allow` and what is compared. The rule compares it by itself, before it calls `context.report()`.
+The GCP rule has two of them, next to its existing `allows`:
+
+```ts
+export type Options = {
+    /** @deprecated Use `allowPrivateKeyIds` or `allowFileNames` */
+    allows?: string[];
+    /** Compared with `private_key_id` of a JSON key */
+    allowPrivateKeyIds?: string[];
+    /** Compared with the file name of a `.p12` key */
+    allowFileNames?: string[];
+};
+```
+
+A file goes through these steps:
+
+1. `create()` makes a regular expression of each item of the two new options with `createRegExp()` of `@textlint/regexp-string-matcher`, which `matchPatterns()` uses. When an option is not an array of strings, or `createRegExp()` throws, `create()` throws an error with the rule id and the name of the option.
+2. For a JSON file, the rule parses the content and checks that it is a service account key, as before. It does not report the key when `private_key_id` is a string and matches `allowPrivateKeyIds`, or when `allows` allows the key as before.
+3. For a `.p12` file, the rule does not report the key when the file name matches `allowFileNames` or `allows`. This is checked before the MAC of the file, so an allowed file costs no calculation.
+
+The options are read in `create()`, outside the `try` around `JSON.parse()`. That `try` ignores every error, because a file that is not JSON is not a key. If an invalid option threw inside it, the key would not be reported.
+The code that compares `allows` does not change.
+
+Both options use RegExp-like strings, so a user of `allows` moves the same string to the new option. The exception is a string for `private_key`, which is replaced with the `private_key_id` of the key.
+The documentation of the rule, `docs/rules/gcp.md`, describes the two options, shows an example of each, and marks `allows` as deprecated.
+
 ### User-defined patterns
 
 `@secretlint/core` reads the options of `@secretlint/secretlint-rule-pattern` as patterns of the lint plan, in the same way as the `patterns` of the other built-in rules.
@@ -330,6 +358,11 @@ Because `--init` writes the recommended preset without the preset package, the d
 - **Entropy of the value:** The core could drop a value whose characters have a low entropy. It was not chosen: a limit that drops a word is near the entropy of a short real value, and a user can not see from a value why it is not reported.
 - **One package per rule, with the rules bundled into the presets:** This was the design before the change. Each new rule needed a new npm package, and publishing it took the manual steps of trusted publishing described above.
 - **One separate package for the built-in rules:** The rules and their tests would be in a package next to `@secretlint/core`, as Biome keeps its rules in a crate separate from its engine. It was not chosen, because the rules and the engine must have the same version. `@secretlint/core` runs the `patterns` that the rules declare, and a new rule on an older engine is not supported, so a separate package could be installed in a version that does not match `@secretlint/core`. With one package, the rules always come with the engine that runs them, and only one package has to be published and installed. The rules, the engine, and the tests are in one package, as oxlint and ESLint do.
+- **One option `allows` for the GCP rule, as before:** One string is compared with the ID, the private key, or the file name, depending on the file. It was not chosen by the maintainer: the name does not say what is compared.
+- **Only `allowFileNames` for both kinds of keys:** One option would be enough. It was not chosen, because the file name stays the same when the content is replaced with a new key, and the new key would not be reported.
+- **`allowPrivateKeys` for `private_key`:** It would keep every use of `allows`. It was not chosen by the maintainer: the user would write a private key in the configuration file, and `private_key_id` names the same key.
+- **Exact strings for `allowFileNames`:** `allowFileNames` of `@secretlint/secretlint-rule-no-dotenv` compares the whole file name, so the same name would work in the same way in both rules, and `key.p12` would not allow `my-key.p12`. It is not chosen in this design, because a regular expression in `allows`, such as `/^test-.*\.p12$/`, could not be moved to it.
+- **A warning when `allows` of the GCP rule is set:** The user would notice the deprecation without reading the documentation. It was not chosen, because the option keeps working, and a warning would appear in every run of a correct configuration.
 - **A function `enabled(options)` on a pattern:** The pattern would have a function that returns whether it is enabled. It can express any condition, but it was not chosen. A rule states what it finds as data and `@secretlint/core` runs it, and a function hides from the core which option it reads. Each rule would also write its own condition, so the same value of an option, such as the string `"true"`, could enable a pattern in one rule and not in another. With `when`, the condition is in one place in the core, the name is checked by the type, and the data can be listed or passed to another thread.
 - **Two properties, `enabledByOption` and `disabledByOption`:** Each would have the name of an option. It was not chosen, because a pair of properties for one condition grows with each new kind of condition, and a pattern could have both. One condition with `!` writes both, as the `when` clause of VS Code and CEL do.
 - **The name of the option without `options.`:** `when: "enableIDScanRule"` is shorter. It was not chosen, because a bare name can only mean an option of the rule. With the prefix, a condition on another value can be added later with another prefix, and the existing conditions keep their meaning.

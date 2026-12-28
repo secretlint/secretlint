@@ -105,6 +105,48 @@ Scenario: When a rule is listed both in a preset and on its own, loading fails
 - When: The developer runs Secretlint.
 - Then: Secretlint stops with an error that says `@secretlint/secretlint-rule-aws` is already registered, and no file is linted.
 
+### Allow one known service account key
+
+As a developer, I want to allow one GCP service account key that I know is safe to keep in the repository, such as a disabled key in a test, so that Secretlint still reports a new key of the same service account.
+
+**Acceptance criteria:**
+
+Scenario: When the ID of a JSON key is allowed, the key is not reported
+
+- Given: The GCP rule has `"options": { "allowPrivateKeyIds": ["<the private_key_id of the key>"] }`.
+- When: The developer lints the JSON file of the key.
+- Then: The result has no message of the GCP rule.
+
+Scenario: When the file of an allowed key gets a new key, the new key is reported
+
+- Given: The GCP rule allows the `private_key_id` of the old key, and the JSON file now has a new key of the same service account under the same file name.
+- When: The developer lints the file.
+- Then: The result has the message `PrivateKeyJSON`.
+
+Scenario: When `allowPrivateKeyIds` has another value of the JSON file, the key is reported
+
+- Given: `allowPrivateKeyIds` has the `client_email` or the `private_key` of the key, and not its `private_key_id`.
+- When: The developer lints the JSON file of the key.
+- Then: The result has the message `PrivateKeyJSON`.
+
+Scenario: When the file name of a `.p12` key is allowed, the key is not reported
+
+- Given: The GCP rule has `"options": { "allowFileNames": ["/^test-key\\.p12$/"] }`.
+- When: The developer lints the service account key `test-key.p12`.
+- Then: The result has no message of the GCP rule.
+
+Scenario: When the file name of a JSON key is allowed, the key is still reported
+
+- Given: The GCP rule has `"options": { "allowFileNames": ["test-key.json"] }`.
+- When: The developer lints the service account key `test-key.json`.
+- Then: The result has the message `PrivateKeyJSON`.
+
+Scenario: When a configuration uses `allows` of the GCP rule, it keeps working
+
+- Given: `allows` of the GCP rule has the `private_key_id` or the `private_key` of a JSON key, or the file name of a `.p12` key.
+- When: The developer updates Secretlint without changing the configuration, and lints the file of the key.
+- Then: The result has no message of the GCP rule, as before.
+
 ### Turn on a part of a rule with an option
 
 As a developer, I want a part of a rule that is off by default to cost nothing until I turn it on with an option, so that a check that I do not use does not make the lint slower.
@@ -367,6 +409,23 @@ Secretlint reads the option and decides whether the pattern is a part of the lin
 - The option must be a boolean option of the rule. In TypeScript, a name that is not a boolean option of the rule is a type error.
 - The condition is a small subset of an expression language such as CEL: a reference to an option, and `!`. Other operators, such as `&&`, `||`, and `==`, are not supported. If one is needed, it is added to the condition, and a Secretlint that does not know it stops with an error instead of reading the condition in another way.
 
+##### Allowing a service account key
+
+The GCP rule reports a whole file, not a value in it. So the user states what identifies the key, and each option has the name of what it is compared with.
+
+| Option | File | Compared with |
+| --- | --- | --- |
+| `allowPrivateKeyIds` | JSON key | `private_key_id` |
+| `allowFileNames` | `.p12` key | The file name, without the directories |
+
+- Each option is a list of RegExp-like strings, as `allows` is. A string that is not a regular expression matches a part of the value: `key.p12` also allows `my-key.p12`. To allow only one file, the user writes `/^key\.p12$/`.
+- A key is not reported when one item of its option matches. An option for the other kind of file has no effect on it.
+- `allowPrivateKeyIds` is needed because `private_key_id` is the value in the JSON that differs for each key and is not a secret. Google Cloud shows it as the key ID in [the list of the keys](https://docs.cloud.google.com/iam/docs/keys-list-get), so it can be written in a configuration file. `client_email` stays the same for every key of a service account, and a file name stays the same when the content is replaced with a new key. Allowing one of them would hide the new key.
+- `private_key` is not compared by the new options. The key can be named by its `private_key_id`, and the user does not have to write a private key in the configuration file.
+- The rule does not read an ID from a `.p12` file, so its file name is the only thing to compare. A new key under an allowed file name is not reported.
+- `allows` of the GCP rule keeps its meaning: it is compared with `private_key_id` and `private_key` of a JSON key, and with the file name of a `.p12` key. When it is set together with the new options, a key is not reported if one of them allows it.
+- The documentation of the rule says that `allows` is deprecated, and which option replaces it. Secretlint does not show a warning for it.
+
 ##### User-defined patterns
 
 `@secretlint/secretlint-rule-pattern` reports the matches of the patterns that the configuration file defines in its options.
@@ -437,6 +496,10 @@ When the condition of a pattern is not a string, or is a string other than `opti
 ##### The value of the option of a condition is not a boolean
 
 When the value of the option that a condition names is set and is not `true` or `false`, such as the string `"true"`, Secretlint stops with an error that names the rule and the option, and no file is linted. Secretlint does not read another value as `true` or `false`.
+
+##### An option that allows a service account key is not valid
+
+When `allowPrivateKeyIds` or `allowFileNames` is not a list of strings, or has an empty string or an invalid regular expression, Secretlint stops with an error that names the GCP rule and the option when it runs the rule. It does not treat the key as allowed, so a mistake in the option does not hide a key.
 
 ##### A keyword of a user-defined pattern is not valid
 
@@ -562,6 +625,8 @@ None. Rules read file content, and the reported values can be secrets; masking t
 ## Security considerations
 
 The provided rules read only the content that Secretlint passes to them, and do not use the network.
+
+An option that allows a value does not need the secret itself in the configuration file, when the secret has an ID that is not a secret, as a GCP service account key has.
 
 ## Open questions
 
