@@ -4,19 +4,19 @@
         {
             "message": "found Azure Client Secret: ahDzWAqqBHgpAeUBUULuU0gA4p09rt0WDAsUOmFg",
             "range": [
-                4,
-                44
+                26,
+                66
             ],
             "type": "message",
             "ruleId": "@secretlint/secretlint-rule-azure",
             "loc": {
                 "start": {
                     "line": 1,
-                    "column": 4
+                    "column": 26
                 },
                 "end": {
                     "line": 1,
-                    "column": 44
+                    "column": 66
                 }
             },
             "severity": "error",
