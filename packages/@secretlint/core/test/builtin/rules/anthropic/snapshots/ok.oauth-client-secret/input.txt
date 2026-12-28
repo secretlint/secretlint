@@ -1,0 +1,3 @@
+sk-ant-ocs01-
+ANTHROPIC_OAUTH_CLIENT_SECRET=sk-ant-ocs01-your-secret
+sk-ant-ocs01-Y-kv5ZJr3J1TWDtkwtDDb_xHKas1VOqg6YYZYn9Z

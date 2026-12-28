@@ -135,6 +135,8 @@ import { creator as ruleBitbucketDataCenter } from "./rules/bitbucket-data-cente
 import { creator as ruleEasypost } from "./rules/easypost/index.js";
 import { creator as ruleSamsara } from "./rules/samsara/index.js";
 import { creator as ruleUnkey } from "./rules/unkey/index.js";
+import { creator as ruleBaseten } from "./rules/baseten/index.js";
+import { creator as ruleGodaddy } from "./rules/godaddy/index.js";
 import { creator as ruleFilterComments } from "./rules/filter-comments/index.js";
 import { creator as ruleAzure } from "./rules/azure/index.js";
 import { creator as rulePattern } from "./rules/pattern/index.js";
@@ -290,6 +292,8 @@ export const builtinRules: readonly SecretLintRuleCreator<unknown>[] = [
     ruleEasypost,
     ruleSamsara,
     ruleUnkey,
+    ruleBaseten,
+    ruleGodaddy,
 ];
 
 /**
@@ -396,6 +400,8 @@ const canaryOnlyRules: readonly SecretLintRuleCreator<unknown>[] = [
     ruleEasypost,
     ruleSamsara,
     ruleUnkey,
+    ruleBaseten,
+    ruleGodaddy,
 ];
 
 /**

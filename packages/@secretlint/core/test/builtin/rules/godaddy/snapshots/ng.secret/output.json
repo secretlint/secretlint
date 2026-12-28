@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found GoDaddy personal access token: gd_pat_CQVWPjejcNiJjYgnJlrLcrYCQrkW6UZbqCrDTmoSjsv_50464198",
+            "range": [
+                12,
+                71
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-godaddy",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 12
+                },
+                "end": {
+                    "line": 1,
+                    "column": 71
+                }
+            },
+            "severity": "error",
+            "messageId": "GODADDY_PERSONAL_ACCESS_TOKEN",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/godaddy.md#GODADDY_PERSONAL_ACCESS_TOKEN",
+            "data": {
+                "TOKEN": "gd_pat_CQVWPjejcNiJjYgnJlrLcrYCQrkW6UZbqCrDTmoSjsv_50464198"
+            }
+        }
+    ],
+    "sourceContent": "GODADDY_PAT=gd_pat_CQVWPjejcNiJjYgnJlrLcrYCQrkW6UZbqCrDTmoSjsv_50464198\n",
+    "sourceContentType": "text"
+}

@@ -598,6 +598,8 @@ These rules are in [@secretlint/secretlint-rule-preset-canary](./docs/rules/pres
 - [@secretlint/secretlint-rule-easypost](./docs/rules/easypost.md)
 - [@secretlint/secretlint-rule-samsara](./docs/rules/samsara.md)
 - [@secretlint/secretlint-rule-unkey](./docs/rules/unkey.md)
+- [@secretlint/secretlint-rule-baseten](./docs/rules/baseten.md)
+- [@secretlint/secretlint-rule-godaddy](./docs/rules/godaddy.md)
 
 These rules are not in a preset. They run only when the configuration file lists their rule id.
 

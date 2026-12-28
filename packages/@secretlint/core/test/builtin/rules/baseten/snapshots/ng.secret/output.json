@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.secret/input.txt",
+    "messages": [
+        {
+            "message": "found Baseten API key: b10_AyHNfPFG.EA6ijpURoWBncZObrRZxpIi8biLnpkvb",
+            "range": [
+                16,
+                61
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-baseten",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 16
+                },
+                "end": {
+                    "line": 1,
+                    "column": 61
+                }
+            },
+            "severity": "error",
+            "messageId": "BASETEN_API_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/baseten.md#BASETEN_API_KEY",
+            "data": {
+                "TOKEN": "b10_AyHNfPFG.EA6ijpURoWBncZObrRZxpIi8biLnpkvb"
+            }
+        }
+    ],
+    "sourceContent": "BASETEN_API_KEY=b10_AyHNfPFG.EA6ijpURoWBncZObrRZxpIi8biLnpkvb\n",
+    "sourceContentType": "text"
+}
