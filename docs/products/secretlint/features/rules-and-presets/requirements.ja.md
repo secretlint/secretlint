@@ -131,8 +131,20 @@ Scenario: `allowPrivateKeyIds`にJSONのほかの値を書いても、キーは�
 
 Scenario: `.p12`のキーのファイル名を許可すると、そのキーは報告されない
 
-- Given: GCPルールに`"options": { "allowFileNames": ["/^test-key\\.p12$/"] }`がある。
+- Given: GCPルールに`"options": { "allowFileNames": ["test-key.p12"] }`がある。
 - When: 開発者が、サービスアカウントキー`test-key.p12`をlintする。
+- Then: 結果にGCPルールのメッセージはない。
+
+Scenario: ファイル名の一部だけが同じとき、キーは報告される
+
+- Given: GCPルールに`"options": { "allowFileNames": ["key.p12"] }`がある。
+- When: 開発者が、サービスアカウントキー`my-key.p12`をlintする。
+- Then: 結果に`PrivateKeyP12`のメッセージがある。
+
+Scenario: 正規表現が`.p12`のキーのファイル名に一致すると、そのキーは報告されない
+
+- Given: GCPルールに`"options": { "allowFileNames": ["/^test-.*\\.p12$/"] }`がある。
+- When: 開発者が、サービスアカウントキー`test-a.p12`と`test-b.p12`をlintする。
 - Then: 結果にGCPルールのメッセージはない。
 
 Scenario: JSONのキーのファイル名を許可しても、キーは報告される
@@ -418,7 +430,8 @@ GCPルールは、ファイルの中の値ではなく、ファイル全体を�
 | `allowPrivateKeyIds` | JSONのキー | `private_key_id` |
 | `allowFileNames` | `.p12`のキー | ディレクトリを除いたファイル名 |
 
-- どちらも、`allows`と同じくRegExp-like Stringのリストです。正規表現ではない文字列は、値の一部に一致すれば許可します。たとえば`key.p12`と書くと、`my-key.p12`も許可します。1つのファイルだけを許可するには、`/^key\.p12$/`と書きます。
+- どちらも文字列のリストです。普通の文字列は、大文字と小文字を区別して、値の全体と比べます。たとえば`key.p12`と書いても、`my-key.p12`は許可しません。`/^test-.*\.p12$/`のように`/…/`の形で書いた文字列は正規表現として扱い、一致した値を許可します。後ろにフラグも付けられます。
+- `allows`では、正規表現ではない文字列が値の一部にも一致します。新しいオプションでは、書いたものより広く許可しないように、完全一致にします。
 - 対応するオプションの項目が1つでも一致すれば、キーを報告しません。もう一方の種類のファイルのためのオプションは影響しません。
 - `allowPrivateKeyIds`が必要なのは、JSONの中でキーごとに異なり、秘密ではない値が`private_key_id`だからです。Google Cloudは、この値をキーIDとして[キーの一覧](https://docs.cloud.google.com/iam/docs/keys-list-get)に表示します。そのため、設定ファイルに書けます。`client_email`は、同じサービスアカウントのどのキーでも同じです。ファイル名も、中身を新しいキーに置き換えたときに変わりません。これらで許可すると、新しいキーを見逃します。
 - 新しいオプションは`private_key`とは比べません。キーは`private_key_id`で指定できるので、設定ファイルに秘密鍵を書かずに済みます。

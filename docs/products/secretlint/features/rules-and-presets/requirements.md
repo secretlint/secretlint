@@ -131,8 +131,20 @@ Scenario: When `allowPrivateKeyIds` has another value of the JSON file, the key 
 
 Scenario: When the file name of a `.p12` key is allowed, the key is not reported
 
-- Given: The GCP rule has `"options": { "allowFileNames": ["/^test-key\\.p12$/"] }`.
+- Given: The GCP rule has `"options": { "allowFileNames": ["test-key.p12"] }`.
 - When: The developer lints the service account key `test-key.p12`.
+- Then: The result has no message of the GCP rule.
+
+Scenario: When only a part of the file name is the same, the key is reported
+
+- Given: The GCP rule has `"options": { "allowFileNames": ["key.p12"] }`.
+- When: The developer lints the service account key `my-key.p12`.
+- Then: The result has the message `PrivateKeyP12`.
+
+Scenario: When a regular expression matches the file name of a `.p12` key, the key is not reported
+
+- Given: The GCP rule has `"options": { "allowFileNames": ["/^test-.*\\.p12$/"] }`.
+- When: The developer lints the service account keys `test-a.p12` and `test-b.p12`.
 - Then: The result has no message of the GCP rule.
 
 Scenario: When the file name of a JSON key is allowed, the key is still reported
@@ -418,7 +430,8 @@ The GCP rule reports a whole file, not a value in it. So the user states what id
 | `allowPrivateKeyIds` | JSON key | `private_key_id` |
 | `allowFileNames` | `.p12` key | The file name, without the directories |
 
-- Each option is a list of RegExp-like strings, as `allows` is. A string that is not a regular expression matches a part of the value: `key.p12` also allows `my-key.p12`. To allow only one file, the user writes `/^key\.p12$/`.
+- Each option is a list of strings. A string is compared with the whole value, with the case: `key.p12` does not allow `my-key.p12`. A string in the form `/…/`, with optional flags after it, is a regular expression, and it allows a value that it matches: `/^test-.*\.p12$/`.
+- This differs from `allows`, where a string that is not a regular expression also matches a part of the value. An option that names what it allows does not allow more than what is written.
 - A key is not reported when one item of its option matches. An option for the other kind of file has no effect on it.
 - `allowPrivateKeyIds` is needed because `private_key_id` is the value in the JSON that differs for each key and is not a secret. Google Cloud shows it as the key ID in [the list of the keys](https://docs.cloud.google.com/iam/docs/keys-list-get), so it can be written in a configuration file. `client_email` stays the same for every key of a service account, and a file name stays the same when the content is replaced with a new key. Allowing one of them would hide the new key.
 - `private_key` is not compared by the new options. The key can be named by its `private_key_id`, and the user does not have to write a private key in the configuration file.
