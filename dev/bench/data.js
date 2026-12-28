@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798361178076,
+  "lastUpdate": 1798427132786,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -64942,6 +64942,44 @@ window.BENCHMARK_DATA = {
             "range": "±0.85%",
             "unit": "ops/sec",
             "extra": "14 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "arukimedesu1166777@gmail.com",
+            "name": "Noritaka Kobayashi",
+            "username": "noritaka1166"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9f746583fac22cf4c22ae04317617dda3f549cd4",
+          "message": "docs(contributing): update build instructions and default branch name (#1918)\n\n## Summary\n\nUpdate `CONTRIBUTING.md` to reflect the current development workflow.\n\n- Replace outdated Lerna references with pnpm workspaces and Turborepo.\n- Clarify that `pnpm install` installs dependencies and `pnpm run build`\nbuilds the packages.\n- Link to `pnpm-workspace.yaml` instead of maintaining a separate list\nof workspace packages.\n- Update the default branch name from `master` to `main`.",
+          "timestamp": "2026-12-28T12:04:17+09:00",
+          "tree_id": "34e34d0f351646c779766828494202dc4396070b",
+          "url": "https://github.com/secretlint/secretlint/commit/9f746583fac22cf4c22ae04317617dda3f549cd4"
+        },
+        "date": 1798427129224,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 6.73,
+            "range": "±0.73%",
+            "unit": "ops/sec",
+            "extra": "21 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 6.12,
+            "range": "±0.49%",
+            "unit": "ops/sec",
+            "extra": "20 samples"
           }
         ]
       }
