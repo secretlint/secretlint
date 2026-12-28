@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798427132786,
+  "lastUpdate": 1798461273504,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -64978,6 +64978,44 @@ window.BENCHMARK_DATA = {
             "name": "run secretlint for js-primer",
             "value": 6.12,
             "range": "±0.49%",
+            "unit": "ops/sec",
+            "extra": "20 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "azu@users.noreply.github.com",
+            "name": "azu",
+            "username": "azu"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5c5a62f6961b7f15b10933a6baae980fc6a6680a",
+          "message": "feat(core): detect Baseten API keys, GoDaddy personal access tokens, and Anthropic OAuth client secrets (#1919)\n\n<!-- claude-projects-attribution: {\"github_login\":\"azu\"} -->\n_Requested by **azu** · [project\nthread](https://claude.ai/code/project/chan_01ChfsKF1sN6vYsJMPZ7PuDt?thread=cmsg_01ChfsKF1sN6vYsJMPZ7PuDtXVsxSSYxkKfhzsma6DJQBk)_\n\nThis adds two rules to the canary preset, and a new format to the\nexisting `anthropic` rule, for detectors that GitHub secret scanning\nadded on\n[2026-12-23](https://blog.github.com/changelog/2026-12-23-secret-scanning-adds-crowdstrike-and-godaddy-detectors/)\nand\n[2026-12-26](https://blog.github.com/changelog/2026-12-26-secret-scanning-adds-anthropic-and-baseten-detectors/).\n\n| Rule | Format | Source |\n| --- | --- | --- |\n| `@secretlint/secretlint-rule-baseten` | `b10_` + 8 alphanumeric + `.`\n+ 32 alphanumeric | The [official\ndocument](https://docs.baseten.co/organization/api-keys) has this\nregular expression |\n| `@secretlint/secretlint-rule-godaddy` | `gd_pat_` + 43 characters +\n`_` + 8 hexadecimal | The [official\nCLI](https://github.com/godaddy/cli/blob/1ebf6966dbdaed13e989c13d195a843d8c2df688/rust/src/pat/mod.rs)\nhas the prefix only. The rest comes from one value in a public\nrepository |\n| `@secretlint/secretlint-rule-anthropic` (recommended preset) |\n`sk-ant-ocs01-` + 93 characters + `AA` | OAuth client secret. The\n[official\ndocument](https://platform.claude.com/docs/en/manage-claude/oauth-apps/sign-in-with-claude-setup)\ndoes not have the format. It was checked with a revoked secret that the\nClaude Console created |\n\n## Notes on the formats\n\n- **Baseten**: the example in the API reference has 34 characters after\nthe dot, but it is a placeholder in alphabetical order. The regular\nexpression and the example of the\n[announcement](https://www.baseten.co/resources/changelog/upcoming-change-to-baseten-api-key-format/)\nboth have 32. Keys created before the prefix was introduced are not\ndetected.\n- **Anthropic OAuth client secret**: an app sends it for client\nauthentication, in place of a signed JWT. The length and the last `AA`\nare the same as the ones of the other Anthropic keys. It has its own\nmessage id, `ANTHROPIC_OAUTH_CLIENT_SECRET`. The recommended preset\nreports it from now on.\n- **GoDaddy**: the length depends on one real value. Its last 8\ncharacters equal the CRC32 of the characters before the last `_`, so the\nstructure is not a coincidence. The CLI says that it does not assume a\nshape after the prefix, so GoDaddy can change it. The rule does not\nverify the checksum.\n\n## Not added\n\nThese do not meet [the conditions for a built-in rule](``\nhttps://github.com/secretlint/secretlint/blob/HEAD/docs/products/secretlint/features/rules-and-presets/requirements.md#which-secrets-a-built-in-rule-detects).\n``\n\n| Detector | Reason |\n| --- | --- |\n| LogicMonitor SCIM token | The official document only tells how to\ncreate it |\n| Stone Pagamentos API key | The document has only `sk_xxxxxx`, without\na length, and does not say that it is the key of the detector |\n| CrowdStrike Falcon token | The token that GitHub means is not public.\nThe API client secret is 40 alphanumeric characters without a prefix |\n| CrowdStrike CID | It is a customer identifier of 32 hexadecimal\ncharacters and a checksum, without a prefix |\n\nConfluent (2026-12-22), and the Anthropic OAuth access and refresh\ntokens, are already detected.\n\n## Verification\n\nThe run time and the checks of the 340 repositories and the small and\nmedium sets were done before the Anthropic format was added. The 300\nrepositories were checked again after it.\n\n- `@secretlint/core` tests, type-aware oxlint, `sdev lint`, and\nsecretlint itself pass.\n- `pnpm run compare --set repositories` (300 repositories, 478,694\nfiles): +9 findings, all in the Baseten test data of TruffleHog.\n- Up to 340 more repositories (some large ones were skipped) that\nmention Baseten or GoDaddy (636,009 files): only the test data of secret\nscanners, and the GoDaddy value above.\n- `pnpm run compare --set small,medium`: no change in findings and\npattern work.\n\nRun time with the canary preset (Node.js 22.24, 4 vCPU, median):\n\n| | Base | Head |\n| --- | ---: | ---: |\n| 1 file | 139 ms | 134 ms |\n| facebook/react | 279 ms | 283 ms |\n\nhttps://claude.ai/code/session_01TSdrAHbai8w1Zj3MKsWDpz\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n\n---------\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+          "timestamp": "2026-12-28T12:33:44Z",
+          "tree_id": "a73a116c0fbcf492e9256fb5d94843d33b986475",
+          "url": "https://github.com/secretlint/secretlint/commit/5c5a62f6961b7f15b10933a6baae980fc6a6680a"
+        },
+        "date": 1798461269919,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 6.87,
+            "range": "±3.59%",
+            "unit": "ops/sec",
+            "extra": "22 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 6.2,
+            "range": "±1.37%",
             "unit": "ops/sec",
             "extra": "20 samples"
           }
