@@ -48,8 +48,9 @@ const reportAzureTenantId = ({
     );
     const results = source.content.matchAll(pattern);
     for (const result of results) {
-        const index = result.index || 0;
         const match = result[1] || "";
+        // The match starts at the variable name, but the range is only the value
+        const index = (result.index || 0) + result[0].lastIndexOf(match);
         const range = [index, index + match.length] as const;
         const allowedResults = matchPatterns(match, options.allows);
         if (allowedResults.length > 0) {
@@ -81,8 +82,9 @@ const reportAzureClientId = ({
     );
     const results = source.content.matchAll(pattern);
     for (const result of results) {
-        const index = result.index || 0;
         const match = result[1] || "";
+        // The match starts at the variable name, but the range is only the value
+        const index = (result.index || 0) + result[0].lastIndexOf(match);
         const range = [index, index + match.length] as const;
         const allowedResults = matchPatterns(match, options.allows);
         if (allowedResults.length > 0) {
@@ -115,8 +117,9 @@ const reportAzureClientSecret = ({
 
     const results = source.content.matchAll(pattern);
     for (const result of results) {
-        const index = result.index || 0;
         const match = result[1] || "";
+        // The match starts at the variable name, but the range is only the value
+        const index = (result.index || 0) + result[0].lastIndexOf(match);
         const range = [index, index + match.length] as const;
         const allowedResults = matchPatterns(match, options.allows);
         if (allowedResults.length > 0) {
