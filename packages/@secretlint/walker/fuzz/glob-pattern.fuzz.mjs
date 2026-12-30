@@ -33,10 +33,8 @@ export function fuzz(data) {
     const [pattern = "", ...targets] = data.toString("utf8").split("\n");
     const withDot = compile(pattern, true);
     const withoutDot = compile(pattern, false);
-    if (withDot === null || withoutDot === null) {
-        if (withDot !== withoutDot) fail("the pattern is over a limit only with one value of `dot`", pattern, "");
-        return;
-    }
+    // The number of states depends on `dot`, so a pattern can be over a limit with only one of the values
+    if (withDot === null || withoutDot === null) return;
     const matchesWithDot = compileGlobPattern(pattern, { dot: true });
     for (const raw of targets) {
         // A path that the walker tests has no empty name
