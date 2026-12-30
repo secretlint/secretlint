@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798462032871,
+  "lastUpdate": 1798596289512,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -65094,6 +65094,44 @@ window.BENCHMARK_DATA = {
             "range": "±1.34%",
             "unit": "ops/sec",
             "extra": "17 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "azu@users.noreply.github.com",
+            "name": "azu",
+            "username": "azu"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "16b5eb7fa76598184e1d46a33514692d0d6bb9e6",
+          "message": "test(walker): add the inputs of known glob vulnerabilities and property tests (#1923)\n\n<!-- claude-projects-attribution: {\"github_login\":\"azu\"} -->\n_Requested by **azu** · [project\nthread](https://claude.ai/code/project/chan_01ChfsKF1sN6vYsJMPZ7PuDt?thread=cmsg_01ChfsKF1sN6vYsJMPZ7PuDt4H5sBmNU7uEYVjZCuFmYrT)_\n\n## Summary\n\n`@secretlint/walker` has its own glob and gitignore matchers, so the\nadvisories of other glob libraries do not reach it through a dependency.\nThis pull request checks that the same bugs are not in the walker, and\nadds the tests that keep it so.\n\n- **Known vulnerabilities**: the inputs of 38 published advisories are\nnow test cases. None of them reproduces.\n- **Property tests** with\n[fast-check](https://github.com/dubzzz/fast-check): 15 properties of the\nglob patterns, the ignore rules, and the walk.\n- **Two small fixes** for what the check found (see below).\n\n## Advisories that were checked\n\nThe list comes from [OSV](https://osv.dev/) for each package.\n`test/known-vulnerabilities.test.ts` has the id of the advisory in the\nname of each case.\n\n| Package | Advisories | Kind | Result in the walker |\n| --- | --- | --- | --- |\n| minimatch | CVE-2026-26996, CVE-2026-27903, CVE-2026-27904,\nCVE-2022-3517, CVE-2016-10540 | Exponential time of a match or of a\nclass that is not closed | Linear: the pattern is an automaton, not a\nregular expression |\n| minimatch | CVE-2026-118764, CVE-2026-140008, CVE-2026-162207 | Time\nand size of a compile | Fast, or `PATTERN_TOO_COMPLEX` |\n| minimatch | CVE-2026-140007, CVE-2026-141514 | Cache of matchers\nshared by all callers | No such cache. Options on a prototype are not\nread |\n| minimatch | CVE-2026-140006 (`escape()`) | Text that should be literal\nis read as a pattern | No `escape()`. Names of directories with glob\ncharacters are tested with the walk |\n| glob | CVE-2026-144291, CVE-2026-137196 | The directory is pasted into\na pattern; `ignore` has no limits | The directory is never a part of a\npattern. An exclusion has the limits of a pattern |\n| glob | CVE-2026-118773, CVE-2025-64756 | `AbortSignal` is not\nfollowed; the CLI runs a command | Not applicable: no signal option and\nno command |\n| brace-expansion, @isaacs/brace-expansion | CVE-2017-18077,\nCVE-2025-5889, CVE-2026-33750, CVE-2026-45149, CVE-2026-25547,\nCVE-2026-13149, CVE-2026-14257, CVE-2026-69152, CVE-2026-102276,\nCVE-2026-102277, CVE-2026-102278 | Time, memory, and stack of brace\nexpansion | Fast, or `TOO_MANY_BRACE_EXPANSIONS` / `BRACES_TOO_DEEP`\nbefore anything large is built |\n| picomatch | CVE-2026-33671, CVE-2026-33672 | Exponential time of\n`+(a\\|aa)`; `[[:constructor:]]` | Linear. Only the POSIX names are\nclasses |\n| micromatch, braces, glob-parent | CVE-2024-4067, CVE-2024-4068,\nCVE-2018-1109, CVE-2020-28469, CVE-2021-35065 | Braces without a pair,\n`{` before many `/` | Fast |\n| wcmatch (Python) | CVE-2026-132276, CVE-2026-141598 | A usual pattern\nand a long name that the writer of the files chose | Linear, for globs\nand for ignore rules |\n| Go `path/filepath`, `io/fs` | CVE-2022-30632, CVE-2022-30630 | Stack\nexhaustion for many separators | No recursion for a path or a pattern |\n| Ruby `File.fnmatch` | CVE-2019-15845 | A name is compared only up to\nU+0000 | A name is compared as a whole. U+0000 in a glob is\n`CONTROL_CHARACTER` |\n\nPackages with no advisory in OSV: fast-glob, tinyglobby, globby, ignore,\nanymatch, chokidar, readdirp.\n\n## What the check found\n\n- With `followSymlinks: true` (the default of the walker; the secretlint\nCLI passes `false`), a symbolic link that points at itself made the walk\nthrow `ELOOP`. It is now skipped, like a link to nothing.\n- A path with U+0000 in `patterns` made the walk throw a `TypeError` of\n`node:fs`. No file can have such a path, so it now selects nothing.\n\nKnown and unchanged:\n\n- The time of a glob match is at most (states of the pattern) × (length\nof the path), as the Design says. A pattern of 4,000 characters against\na name of 4,000 characters takes about 0.4 seconds. The pattern is the\nuser's own argument.\n- A pattern that starts with `!` is an exclusion, also `!(a)/b`.\n\n## Fuzzing was tried and is not in this pull request\n\nTwo targets were run with\n[Jazzer.js](https://github.com/CodeIntelligenceTesting/jazzer.js)\n(coverage-guided) for 240 seconds each: 94,083 runs of the glob patterns\nand 1,636,539 runs of the ignore rules found no bug. The targets checked\nthe properties that `test/properties.test.ts` checks in `pnpm test`, and\nJazzer.js adds 70 packages to the lockfile, so the targets and the\nworkflow were removed again (the commits are in the history of this pull\nrequest).\n\n## Test plan\n\n- `pnpm test` in `packages/@secretlint/walker`: 31 files, 272 tests pass\n- The property tests with 40 times more inputs (`PROPERTY_RUNS=40`):\npass\n- `pnpm run lint:code`, `pnpm run format:check`, `./bin/sdev lint`: pass\n\nhttps://claude.ai/code/session_01TSdrAEoP2XmVoUsC8LghSY\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n\n---------\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+          "timestamp": "2026-12-30T11:03:44+09:00",
+          "tree_id": "7a3f89f151c1343ef436e1f48b2f11b16f6170b5",
+          "url": "https://github.com/secretlint/secretlint/commit/16b5eb7fa76598184e1d46a33514692d0d6bb9e6"
+        },
+        "date": 1798596285418,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 3.97,
+            "range": "±2.22%",
+            "unit": "ops/sec",
+            "extra": "14 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 3.68,
+            "range": "±0.68%",
+            "unit": "ops/sec",
+            "extra": "14 samples"
           }
         ]
       }
