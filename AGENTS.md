@@ -46,7 +46,7 @@ pnpm catalog (`pnpm-workspace.yaml` with `strictCatalog: true`) manages shared d
 - **Build**: `pnpm run build` (uses Turborepo)
 - **Test**: `pnpm test` (all packages) or `cd packages/PACKAGE && pnpm test` (single package)
 - **Update snapshots**: `UPDATE_SNAPSHOT=1 pnpm test`
-- **Format**: `pnpm format` (Prettier)
+- **Format**: `pnpm format` (oxfmt)
 - **Lint**: `pnpm lint` (runs secretlint itself)
 - **CI check**: `pnpm run ci` (build + test + lint)
 - **Browser test**: `pnpm turbo run build --filter=@secretlint/e2e-browser... && cd e2e/core-browser && pnpm exec playwright install chromium && pnpm run test:browser` (bundles `@secretlint/core` + the recommend preset without Node.js polyfills and runs them in Chromium)
@@ -81,7 +81,7 @@ examples/                  # Example projects
 
 - **Language**: TypeScript (strict mode)
 - **Module system**: ESM (`"type": "module"`)
-- **Formatter**: Prettier (printWidth: 120, tabWidth: 4, singleQuote: false, trailingComma: none)
+- **Formatter**: oxfmt (printWidth: 120, tabWidth: 4, singleQuote: false, trailingComma: all)
 - **Test framework**: vitest for `@secretlint/core` (including the built-in rules) and `@secretlint/node`; Node.js native `test` module + `@secretlint/tester` for the rules outside core
 - **Single package test**: `pnpm test --filter="@secretlint/core"`; one built-in rule: `cd packages/@secretlint/core && npx vitest run test/builtin/rules.test.ts -t "secretlint-rule-<name>"`
 - **Commit messages**: Angular Convention (`type(component): description`)
@@ -240,7 +240,7 @@ Check every item of [Rules for a rule](#rules-for-a-rule), and:
 2. The snapshot directory has `ng.*` cases (secrets found) and `ok.*` cases (no message), including strings that look like the secret but are not
 3. Snapshots are generated with `cd packages/@secretlint/core && npm run updateSnapshot`, and each `output.json` is read, not only generated
 4. `docs/rules/<name>.md` documents its purpose, the detected formats, and the options
-5. Prettier formatting (printWidth: 120, tabWidth: 4)
+5. oxfmt formatting (printWidth: 120, tabWidth: 4)
 
 ### Bug Fixer
 
@@ -253,7 +253,7 @@ Check every item of [Rules for a rule](#rules-for-a-rule), and:
 
 - Do NOT manually modify `version` fields in `package.json` files; versioning is handled by CI
 - Releases use OIDC trusted publishing (no npm tokens)
-- Pre-commit hooks run Prettier via `lint-staged`
+- Pre-commit hooks run oxfmt and oxlint via `lint-staged`
 - The project uses its own tool (`secretlint`) to lint itself
 
 <!-- sdev:begin -->
