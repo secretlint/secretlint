@@ -59,7 +59,8 @@ const lintFileOrText = async ({
         const assertOutputFileIsSelected = (selectedFilePaths: string[]) => {
             const { outputFilePath, cwd, noGlob, filePathOrGlobList } = cliOptions;
             if (noGlob || outputFilePath === undefined) return;
-            const outputPath = path.resolve(cwd, outputFilePath);
+            // The file of `--output` is written from the directory of the process, and the arguments are read from `cwd`
+            const outputPath = path.resolve(outputFilePath);
             const isOutputFile = (filePath: string) => path.resolve(cwd, filePath) === outputPath;
             const argument = findPathsReadAsGlobs(filePathOrGlobList, cwd).find(isOutputFile);
             if (argument === undefined || selectedFilePaths.some(isOutputFile)) return;

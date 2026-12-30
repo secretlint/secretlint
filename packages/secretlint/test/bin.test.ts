@@ -141,6 +141,14 @@ describe("secretlint bin", () => {
             assert.strictEqual(exitCode, 2);
             assert.match(stderr, /--no-glob/);
             assert.strictEqual(fs.readFileSync(filePath, "utf-8"), content);
+            // --output is a path from the directory of the process, also with --cwd
+            const withCwd = await runBin(
+                ["--cwd=notes", "[id].txt", "--format=mask-result", "--output=notes/[id].txt"],
+                temporaryDirectory,
+            );
+            assert.strictEqual(withCwd.exitCode, 2);
+            assert.match(withCwd.stderr, /--no-glob/);
+            assert.strictEqual(fs.readFileSync(filePath, "utf-8"), content);
             // with --no-glob the argument is the path
             const noGlob = await runBin(["--no-glob", ...args], temporaryDirectory);
             assert.strictEqual(noGlob.exitCode, 0, noGlob.stderr);
