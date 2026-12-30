@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import { createEngine, type SecretLintEngineOptions, type SecretLintEngineResult } from "@secretlint/node";
 import { lintAndMaskFiles } from "./masked-content.js";
 import { findPathsReadAsGlobs, searchFiles, searchFilesIterable } from "./search.js";
@@ -52,6 +53,22 @@ const lintFileOrText = async ({
                     "Pass --no-glob to read every argument as a path.",
             );
         };
+        // Masking in place: `secretlint "notes/[id].txt" --format=mask-result --output="notes/[id].txt"`.
+        // The argument is a glob pattern, and it can select another file such as `notes/i.txt`.
+        // Then the file of `--output` would be replaced by the content of that other file, so nothing is written
+        const assertOutputFileIsSelected = (selectedFilePaths: string[]) => {
+            const { outputFilePath, cwd, noGlob, filePathOrGlobList } = cliOptions;
+            if (noGlob || outputFilePath === undefined) return;
+            const outputPath = path.resolve(cwd, outputFilePath);
+            const isOutputFile = (filePath: string) => path.resolve(cwd, filePath) === outputPath;
+            const argument = findPathsReadAsGlobs(filePathOrGlobList, cwd).find(isOutputFile);
+            if (argument === undefined || selectedFilePaths.some(isOutputFile)) return;
+            throw new Error(
+                `--format=mask-result: The argument ${JSON.stringify(argument)} is the file of --output, but it is read ` +
+                    "as a glob pattern because it has glob characters, and the pattern does not select that file. " +
+                    "Nothing is written. Pass --no-glob to read every argument as a path.",
+            );
+        };
         secretLintProfiler.mark({ type: "secretlint>search-files::start" });
         // `output` is a string, so it can not keep the bytes of a file that is not valid UTF-8.
         // The file of `--output` can be the linted file, so write the masked bytes to it
@@ -59,6 +76,7 @@ const lintFileOrText = async ({
             const { ok, items } = await searchFiles(cliOptions.filePathOrGlobList, searchOptions);
             secretLintProfiler.mark({ type: "secretlint>search-files::end" });
             assertFound(ok);
+            assertOutputFileIsSelected(items);
             return lintAndMaskFiles(items, () => engine.executeOnFiles({ filePathList: items }));
         }
         // The engine starts to read the files while they are searched
