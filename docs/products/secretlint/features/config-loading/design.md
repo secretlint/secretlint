@@ -60,7 +60,7 @@ For each rule entry, the loader takes the creator from the first of these that a
 
 1. `testReplaceDefinitions`: a list of `{ id, rule }` that a caller passes to replace a rule id with a creator. `@secretlint/tester` uses it so that a test runs the rule under development instead of an installed package.
 2. The built-in table of `@secretlint/core`. `resolveBuiltinRule()` first imports `@secretlint/core/builtin/recommend` with `await import()`, and calls `getRecommendedRule()` with the id, and then with `createFullPackageName("secretlint-rule-", id)`. When both return `undefined`, it imports `@secretlint/core/builtin`, which has all built-in rules, and calls `getBuiltinRule()` in the same way. So a configuration that has only the recommended preset or its rules does not load the files of the other rules.
-3. The npm package of the rule id. `SecretLintModuleResolver.resolveRulePackageName()` makes the full package name with `createFullPackageName("secretlint-rule-", id)`, and tries it and then the id itself with `tryResolve()` of `@secretlint/resolver`. `dynamicImport()` of `@secretlint/resolver` imports the module, and the loader takes its `creator` export.
+3. The npm package of the rule id. `SecretLintModuleResolver.resolveRulePackageName()` throws when `isPathLikeRuleId()` is true for the id, before the resolver and its hooks run. Otherwise it makes the full package name with `createFullPackageName("secretlint-rule-", id)`, and tries it and then the id itself with `tryResolve()` of `@secretlint/resolver`. `dynamicImport()` of `@secretlint/resolver` imports the module, and the loader takes its `creator` export.
 
 A creator with `meta.type: "preset"` becomes a preset entry with the `rules` of its descriptor entry. Other creators become rule entries with `options`, `severity`, `disabled`, and `allowMessageIds`.
 The `id` of the descriptor entry is copied to the result, which is why the messages keep the id written in the configuration file.
@@ -132,6 +132,7 @@ None. Packages are imported with the permissions of the process.
 ## Security considerations
 
 Importing a package runs its code, so the loader imports only the package names that the configuration file lists.
+`require.resolve()` also accepts an absolute path, and it resolves `name/../../file.js` to a file outside of `node_modules` even if `name` does not exist. `isPathLikeRuleId()` rejects both before `require.resolve()` is called. The check is in the loader and not in `tryResolve()`, because the formatter also uses `tryResolve()`, and `--format` accepts a path.
 
 ## Deployment notes
 

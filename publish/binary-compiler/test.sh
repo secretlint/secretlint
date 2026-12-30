@@ -209,6 +209,21 @@ for config in config.json config.cjs config.ts; do
     fi
 done
 echo "✅ Rules in node_modules check passed"
+
+# Verify that a config can not name a file as a rule. Bun resolves "./rule.cjs" from the current directory
+echo 'console.log("RULE FILE IS LOADED");' > rule.cjs
+for id in ./rule.cjs name/../../rule.cjs; do
+    set +e
+    PATH_ID_OUTPUT=$(../secretlint --secretlintrcJSON "{ \"rules\": [{ \"id\": \"$id\" }] }" input.txt 2>&1)
+    PATH_ID_STATUS=$?
+    set -e
+    if [ "$PATH_ID_STATUS" -eq 0 ] || grep -q "RULE FILE IS LOADED" <<<"$PATH_ID_OUTPUT" || ! grep -q "should be a package name" <<<"$PATH_ID_OUTPUT"; then
+        echo "❌ The path $id should be rejected as a rule id (status: $PATH_ID_STATUS)"
+        echo "$PATH_ID_OUTPUT"
+        exit 1
+    fi
+done
+echo "✅ Path as a rule id check passed"
 cd ..
 rm -rf plugins
 
