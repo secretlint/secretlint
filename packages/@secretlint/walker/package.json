@@ -43,7 +43,6 @@
     "scripts": {
         "build": "tsc --build",
         "clean": "tsc --build --clean",
-        "fuzz": "node fuzz/run.mjs",
         "prepublishOnly": "npm run clean && npm run build",
         "prepublish": "npm run --if-present build",
         "test": "vitest run",
@@ -51,7 +50,6 @@
         "watch": "tsc --build --watch"
     },
     "devDependencies": {
-        "@jazzer.js/core": "catalog:",
         "@types/node": "catalog:",
         "fast-check": "catalog:",
         "minimatch": "catalog:",

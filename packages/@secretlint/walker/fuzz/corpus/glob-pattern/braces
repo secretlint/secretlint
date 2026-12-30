@@ -1,4 +1,0 @@
-{src,test}/**/*.{js,ts}
-src/a.js
-test/b/c.ts
-lib/a.js

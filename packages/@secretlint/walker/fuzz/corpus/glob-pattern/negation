@@ -1,4 +1,0 @@
-**/!(*.min).js
-a/b.js
-a/b.min.js
-.a/b.js

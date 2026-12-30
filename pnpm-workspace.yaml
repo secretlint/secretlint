@@ -6,7 +6,6 @@ packages:
   - e2e/*
 
 catalog:
-  "@jazzer.js/core": "^4.0.0"
   "@playwright/test": "^1.65.0"
   "@rollup/plugin-commonjs": "^29.0.3"
   "@rollup/plugin-node-resolve": "^16.0.3"

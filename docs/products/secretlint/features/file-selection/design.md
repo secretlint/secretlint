@@ -115,11 +115,10 @@ The matcher is written from the manual and from the observed results of Git. It 
 
 ### Tests for inputs that nobody wrote by hand
 
-The patterns, the ignore files and the names of the files can come from someone else, such as the writer of a pull request. Three kinds of tests look for an input that takes long, throws, or gives a wrong result:
+The patterns, the ignore files and the names of the files can come from someone else, such as the writer of a pull request. Two kinds of tests look for an input that takes long, throws, or gives a wrong result:
 
 - **Known vulnerabilities:** `test/known-vulnerabilities.test.ts` runs the inputs of the published advisories of other glob libraries (minimatch, glob, brace-expansion, picomatch, micromatch, braces, glob-parent, and the same kinds of bugs in wcmatch, Go and Ruby). Each case has the id of its advisory, so the list can be compared with the advisories when new ones are published. A case that was a denial of service passes when the result comes within a time limit.
 - **Properties:** `test/properties.test.ts` checks, with inputs that fast-check generates, what must be true for every input. Examples: any text is a pattern or a `GlobPatternError`; a pattern with braces matches what one of its expanded patterns matches; reading a path in parts gives the result of testing the whole path; testing an entry of a directory gives the result of testing its path; a walk of a generated tree selects the files that the matchers select. When a property fails, fast-check prints the smallest input that it found.
-- **Fuzzing:** the targets in `fuzz/` are run by Jazzer.js, which changes the inputs in the ways that reach new code. They check a part of the same properties and a time limit for each input. They are not a part of `pnpm test`, because a run has no fixed end: `.github/workflows/fuzz.yml` runs them for a short time for a pull request that changes the walker, and for longer every week.
 
 ### Speed
 
