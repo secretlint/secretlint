@@ -645,6 +645,12 @@ Secretlint still finds the rule packages of your project when you run `node_modu
 
 [`extendNodePath: false`](https://pnpm.io/settings/node-modules) in the settings of pnpm is not supported, because Secretlint then cannot know where your project is.
 
+In a workspace, a rule package of a member is not found when [`hoistPattern`](https://pnpm.io/settings/node-modules) excludes it, because pnpm shows only the root of the workspace. In this case, start the file through the link in the member:
+
+```
+node node_modules/secretlint/bin/secretlint.js "**/*"
+```
+
 #### pnpm with `--global`
 
 pnpm 11 and later put [each global package in its own directory](https://pnpm.io/global-packages).
