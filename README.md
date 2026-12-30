@@ -670,16 +670,6 @@ Install the rule packages together with Secretlint, using the `with` option (mis
 "npm:secretlint" = { version = "15.5.0", with = ["@secretlint/secretlint-rule-no-dotenv@15.5.0"] }
 ```
 
-With an older mise, pass the rule packages to npm with `npm_args`:
-
-```toml
-[settings]
-npm.package_manager = "npm"
-
-[tools]
-"npm:secretlint" = { version = "15.5.0", npm_args = "@secretlint/secretlint-rule-no-dotenv@15.5.0" }
-```
-
 ## Custom Rules
 
 You can create own secretlint rule.
