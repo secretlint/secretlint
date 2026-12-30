@@ -1,6 +1,6 @@
 // LICENSE : MIT
 import * as path from "node:path";
-import { createFullPackageName } from "./package-name-util.js";
+import { createFullPackageName, isPathLikeRuleId } from "./package-name-util.js";
 import debug0 from "debug";
 
 const debug = debug0("@secretlint/config-loader");
@@ -60,6 +60,14 @@ export class SecretLintModuleResolver {
      * @returns {string} return path to module
      */
     resolveRulePackageName(packageName: string): string {
+        // The configuration can be a file of a repository that the user does not trust,
+        // so it can not name a file to run. It can only name a package that the user installed
+        if (isPathLikeRuleId(packageName)) {
+            throw new Error(`The id of a rule should be a package name, but "${packageName}" is a path or a URL.
+
+To use a rule in your repository, make it a package (for example, a package of a workspace), install it, and set its package name to the id.
+`);
+        }
         const baseDir = this.baseDirectory;
         const fullPackageName = createFullPackageName("secretlint-rule-", packageName);
         // <rule-name> or secretlint-rule-<rule-name>

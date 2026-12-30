@@ -13,16 +13,17 @@ JavaScript and TypeScript configuration files are loaded with `require()` of Nod
 
 ```json
 {
-  "rules": [
-    {
-      "id": "@secretlint/secretlint-rule-preset-recommend"
-    }
-  ]
+    "rules": [
+        {
+            "id": "@secretlint/secretlint-rule-preset-recommend"
+        }
+    ]
 }
 ```
 
 The `id` property is the name of secretlint rule package.
 For example, if you want to use `@secretlint/secretlint-rule-example`, please set `{ "id": "@secretlint/secretlint-rule-example" }` in `rules`.
+The `id` can not be a path of a file. To use a rule in your repository, make it a package (for example, a package of a workspace), and install it.
 
 Secretlint does not have built-in rule.
 You want to add some rule, and You should **install** the package and **add** the rule to `.secretlintrc` file.
@@ -41,16 +42,14 @@ This `allows` option define a list of [RegExp-like String](https://github.com/te
 
 ```json
 {
-  "rules": [
-    {
-      "id": "@secretlint/secretlint-rule-example",
-      "options": {
-        "allows": [
-          "/dummy_secret/i"
-        ]
-      }
-    }
-  ]
+    "rules": [
+        {
+            "id": "@secretlint/secretlint-rule-example",
+            "options": {
+                "allows": ["/dummy_secret/i"]
+            }
+        }
+    ]
 }
 ```
 
@@ -60,25 +59,24 @@ For example, an option for `@secretlint/secretlint-rule-preset-recommend > @secr
 
 ```json5
 {
-  "rules": [
-    {
-      "id": "@secretlint/secretlint-rule-preset-recommend",
-      "rules": [
+    rules: [
         {
-          "id": "@secretlint/secretlint-rule-aws",
-            "options": {
-              "allows": [
-	            // it will be ignored
-                "xxxx-xxxx-xxxx-xxxx-xxxx"
-              ]
-            }
-        }
-      ]
-    }
-  ]
+            id: "@secretlint/secretlint-rule-preset-recommend",
+            rules: [
+                {
+                    id: "@secretlint/secretlint-rule-aws",
+                    options: {
+                        allows: [
+                            // it will be ignored
+                            "xxxx-xxxx-xxxx-xxxx-xxxx",
+                        ],
+                    },
+                },
+            ],
+        },
+    ],
 }
 ```
-
 
 ### `allowMessageIds`
 
@@ -99,12 +97,12 @@ If you want to ignore this error, please use `allowMessageIds`.
 
 ```json
 {
-  "rules": [
-    {
-      "id": "@secretlint/secretlint-rule-example",
-      "allowMessageIds": ["EXAMPLE_MESSAGE"]
-    }
-  ]
+    "rules": [
+        {
+            "id": "@secretlint/secretlint-rule-example",
+            "allowMessageIds": ["EXAMPLE_MESSAGE"]
+        }
+    ]
 }
 ```
 
@@ -114,17 +112,17 @@ For example, If you want to ignore "AWSAccountID" and "AWSAccessKeyID" of "@secr
 
 ```json5
 {
-  "rules": [
-    {
-      "id": "@secretlint/secretlint-rule-preset-recommend",
-      "rules": [
+    rules: [
         {
-          "id": "@secretlint/secretlint-rule-aws",
-          "allowMessageIds": ["AWSAccountID", "AWSAccessKeyID"]
-        }
-      ]
-    }
-  ]
+            id: "@secretlint/secretlint-rule-preset-recommend",
+            rules: [
+                {
+                    id: "@secretlint/secretlint-rule-aws",
+                    allowMessageIds: ["AWSAccountID", "AWSAccessKeyID"],
+                },
+            ],
+        },
+    ],
 }
 ```
 
@@ -183,16 +181,16 @@ dist/
 
 `secretlint "**/*"` gives these results:
 
-| File | Result |
-| --- | --- |
-| `README.md` | Linted |
-| `key.pem` | Ignored by `*.pem` in `.secretlintignore`. `!key.pem` in `.gitignore` does not include it again, because `!` works only within the same kind of ignore file |
-| `dist/app.js` | Ignored by `dist/` in `.gitignore` |
-| `fixtures/a.txt` | Ignored by `/fixtures/` in `.secretlintignore` |
-| `docs/fixtures/b.txt` | Linted: `/fixtures/` is matched from the directory of `.secretlintignore`, so it is only the top `fixtures/` |
-| `docs/key.pem` | Ignored by `*.pem` in `.secretlintignore` |
-| `docs/keep.pem` | Linted: `!keep.pem` in `docs/.secretlintignore` includes it again |
-| `docs/api/token.txt` | Ignored by `/api/` in `docs/.secretlintignore` (matched from `docs/`) |
+| File                  | Result                                                                                                                                                      |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `README.md`           | Linted                                                                                                                                                      |
+| `key.pem`             | Ignored by `*.pem` in `.secretlintignore`. `!key.pem` in `.gitignore` does not include it again, because `!` works only within the same kind of ignore file |
+| `dist/app.js`         | Ignored by `dist/` in `.gitignore`                                                                                                                          |
+| `fixtures/a.txt`      | Ignored by `/fixtures/` in `.secretlintignore`                                                                                                              |
+| `docs/fixtures/b.txt` | Linted: `/fixtures/` is matched from the directory of `.secretlintignore`, so it is only the top `fixtures/`                                                |
+| `docs/key.pem`        | Ignored by `*.pem` in `.secretlintignore`                                                                                                                   |
+| `docs/keep.pem`       | Linted: `!keep.pem` in `docs/.secretlintignore` includes it again                                                                                           |
+| `docs/api/token.txt`  | Ignored by `/api/` in `docs/.secretlintignore` (matched from `docs/`)                                                                                       |
 
 To lint the files that `.gitignore` ignores, pass `--no-gitignore`.
 A file that is ignored is not linted even if you give its path to Secretlint.
@@ -238,10 +236,10 @@ LANGFUSE_SECRET_KEY=sk-lf-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 
 These values are dummy values:
 
-| Value | Example |
-| --- | --- |
-| One character, repeated | `glpat-xxxxxxxxxxxxxxxxxxxx` |
-| Digits or letters in order | `glpat-0123456789abcdefghij` |
+| Value                                     | Example                      |
+| ----------------------------------------- | ---------------------------- |
+| One character, repeated                   | `glpat-xxxxxxxxxxxxxxxxxxxx` |
+| Digits or letters in order                | `glpat-0123456789abcdefghij` |
 | Letters in order, in upper and lower case | `glpat-aBcDeFgHiJkLmNoPqRsT` |
 
 A value is a dummy value when both of these are true:
@@ -269,11 +267,11 @@ To use it without the preset, add it to `.secretlintrc.json`:
 
 ```json
 {
-  "rules": [
-    {
-      "id": "@secretlint/secretlint-rule-filter-comments"
-    }
-  ]
+    "rules": [
+        {
+            "id": "@secretlint/secretlint-rule-filter-comments"
+        }
+    ]
 }
 ```
 
@@ -282,11 +280,11 @@ If you have used [@secretlint/secretlint-rule-preset-recommend](./rules/preset-r
 
 ```json
 {
-  "rules": [
-    {
-      "id": "@secretlint/secretlint-rule-preset-recommend"
-    }
-  ]
+    "rules": [
+        {
+            "id": "@secretlint/secretlint-rule-preset-recommend"
+        }
+    ]
 }
 ```
 
@@ -297,7 +295,7 @@ If you have used [@secretlint/secretlint-rule-preset-recommend](./rules/preset-r
 - `secretlint-disable-line`: ignore current line
 - `secretlint-disable-next-line`: ignore next line
 
-###  `secretlint-disable` examples
+### `secretlint-disable` examples
 
 To temporarily disable rule warnings in your file, use block comments in the following format:
 

@@ -116,7 +116,7 @@ The binary contains `@secretlint/secretlint-formatter-sarif` in the version of t
 ##### Other packages
 
 Custom rules, such as `@secretlint/secretlint-rule-no-dotenv` and third-party rules, are not in the binary.
-The binary loads them from `node_modules`, in the same way as the rules that a configuration names by a path. It loads custom formatters in the same way.
+The binary loads them from `node_modules`. It loads custom formatters in the same way.
 
 ##### Speed
 
@@ -149,9 +149,9 @@ None.
 ## External service dependencies
 
 - **GitHub Releases**
-  - **Related user stories:** Lint without Node.js
-  - **Reason for dependency:** The binaries are downloaded from the release page of the repository.
-  - **Contractual and usage decisions:** Public releases of an open source repository, free of charge.
+    - **Related user stories:** Lint without Node.js
+    - **Reason for dependency:** The binaries are downloaded from the release page of the repository.
+    - **Contractual and usage decisions:** Public releases of an open source repository, free of charge.
 
 ## Security considerations
 
