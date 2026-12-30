@@ -663,7 +663,14 @@ pnpm add --global secretlint,@secretlint/secretlint-rule-no-dotenv
 #### mise
 
 [The npm backend of mise](https://mise.jdx.dev/dev-tools/backends/npm.html) installs each tool in its own place.
-Install the rule packages together with Secretlint, using `npm_args`:
+Install the rule packages together with Secretlint, using the `with` option (mise 2026.12.22 or later):
+
+```toml
+[tools]
+"npm:secretlint" = { version = "15.5.0", with = ["@secretlint/secretlint-rule-no-dotenv@15.5.0"] }
+```
+
+With an older mise, pass the rule packages to npm with `npm_args`:
 
 ```toml
 [settings]
