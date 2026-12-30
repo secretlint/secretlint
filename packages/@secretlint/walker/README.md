@@ -70,10 +70,13 @@ Ignore rules are written one on each line, and they mean what they mean in Git.
 Each entry of `patterns` is read in this order:
 
 1. With `noGlob: true`, every entry is a path.
-2. An entry that is the path of an existing file or directory is that path, even when its name has `[`, `{`, `(`, or `?`, such as `app/[param]/page.tsx`. A directory selects all files in it.
-3. Any other entry is a glob pattern.
+2. An entry that starts with `!` is an exclusion.
+3. An entry with a glob character (`*`, `?`, `[`, `]`, `{`, `}`, or `(` after `@`, `+`, or `!`) is a glob pattern.
+4. Any other entry is a path. A directory selects all files in it.
 
-An entry that starts with `!`, and that is not an existing path, is an exclusion: the rest of it is a glob pattern from `cwd`, and the files that it matches are left out, for every other entry (`["src", "test/**", "!**/*.css"]`). When all glob patterns are exclusions, all other files are selected. Only a `!` at the start of an entry is an exclusion: in `src/!(main).ts` it is a part of the [syntax](#syntax).
+Only the text of an entry decides, not the files that exist: `app/[param]/page.tsx` is a glob pattern also when a file of that name exists, and it does not match that file. Use `noGlob` for a path with a glob character. If the files could decide, a file with the name of a glob pattern, such as `*` in a directory `**`, would make `**/*` select only that file.
+
+An entry that starts with `!` is an exclusion: the rest of it is a glob pattern from `cwd`, and the files that it matches are left out, for every other entry (`["src", "test/**", "!**/*.css"]`). When all glob patterns are exclusions, all other files are selected. Only a `!` at the start of an entry is an exclusion: in `src/!(main).ts` it is a part of the [syntax](#syntax).
 
 The walker walks from the directory that a glob pattern names before its first glob character: `src/**/*.ts` walks only `src`. Braces are expanded before that, so `{src,test}/**/*.ts` walks only `src` and `test`.
 
@@ -90,7 +93,7 @@ This package does not depend on minimatch or on `path.matchesGlob()`: it has its
 
 A pattern is read in these steps:
 
-1. `\` is replaced with `/`. `\` is a path separator on every platform, not an escape character, so a pattern made with `path.join()` on Windows works. A special character can not be escaped: pass a path that exists, or use `noGlob`.
+1. `\` is replaced with `/`. `\` is a path separator on every platform, not an escape character, so a pattern made with `path.join()` on Windows works. A special character can not be escaped: use `noGlob`.
 2. Braces are expanded into a list of patterns, before anything else is read. A path matches if one of the patterns matches.
 3. Each pattern is split into segments at `/`. Separators in a row are one separator, and `name/..` is removed.
 4. Each segment of the pattern is matched with one segment of the path. `**` as a whole segment matches any number of segments.

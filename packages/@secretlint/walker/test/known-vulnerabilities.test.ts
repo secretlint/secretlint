@@ -405,6 +405,34 @@ describe("known vulnerabilities of glob libraries", () => {
             },
         );
 
+        // Not an advisory of another library: when a path that exists was read as a path before it was read
+        // as a glob, the writer of the files could make a glob select one file and nothing else.
+        itOnPosix("a file with the name of a glob pattern does not change what the pattern selects", () => {
+            const select = (files: Record<string, string>, patterns: string[]): string[] => {
+                return walkFrom(createTree(files), { patterns });
+            };
+            expect(select({ "**/*": "", "src/secret.js": "", "a.js": "" }, ["**/*"])).toEqual([
+                "**/*",
+                "a.js",
+                "src/secret.js",
+            ]);
+            expect(select({ "*.js": "", "secret.js": "" }, ["*.js"])).toEqual(["*.js", "secret.js"]);
+            expect(select({ "src/{a,b}.js": "", "src/a.js": "", "src/b.js": "" }, ["src/{a,b}.js"])).toEqual([
+                "src/a.js",
+                "src/b.js",
+            ]);
+            expect(select({ "src/[ab].js": "", "src/a.js": "" }, ["src/[ab].js"])).toEqual(["src/a.js"]);
+            // Only exclusions: all other files are selected
+            // The file with the name of the exclusion is in a directory `fixtures` too
+            expect(
+                select({ "!**/fixtures/**": "", "src/secret.js": "", "fixtures/a": "" }, ["!**/fixtures/**"]),
+            ).toEqual(["src/secret.js"]);
+            expect(select({ "!secret.js": "", "secret.js": "", "a.js": "" }, ["!secret.js"])).toEqual([
+                "!secret.js",
+                "a.js",
+            ]);
+        });
+
         it("GHSA-qxr8-q827-836c (CVE-2026-137196, glob): an exclusion has the limits of a pattern", () => {
             const root = createTree({ "a.js": "" });
             for (const pattern of ["!{1..5000}.js", `!${repeat("{a,b}", 800)}`, `!${repeat("a", 5000)}*`]) {

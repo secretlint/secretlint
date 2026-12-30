@@ -103,6 +103,26 @@ const isExistingPathInSkippedDirectory = (pattern: string, cwd: string): boolean
     }
 };
 
+// The characters that make an argument a glob pattern for the walker, and `!` that makes it an exclusion
+const GLOB_CHARACTERS = /[*?[\]{}]|[@+!]\(|^!/;
+
+/**
+ * The arguments that are read as glob patterns because of their characters, and that are also the paths of
+ * existing files or directories. When no file is found, the error names them, because the user probably
+ * meant the paths: `app/[id]/page.tsx` is a glob pattern that does not match the file of that name.
+ */
+export const findPathsReadAsGlobs = (patterns: readonly string[], cwd: string): string[] => {
+    return patterns.filter((pattern) => {
+        if (!GLOB_CHARACTERS.test(pattern.replaceAll("\\", "/"))) return false;
+        try {
+            lstatSync(path.resolve(cwd, pattern));
+            return true;
+        } catch {
+            return false;
+        }
+    });
+};
+
 /**
  * Search files matching the given patterns under `options.cwd`.
  * Always skips SKIP_DIRECTORY_NAMES and SKIP_FILE_NAMES. When `respectGitignore` is true
@@ -112,9 +132,9 @@ const isExistingPathInSkippedDirectory = (pattern: string, cwd: string): boolean
  * gitleaks, and ripgrep. A symlink passed explicitly as a pattern is
  * still resolved and scanned.
  *
- * Patterns are interpreted as globs by default. To pass a literal path —
- * for example a file whose name contains glob special characters such as
- * `[`, `(`, `{`, or `?` — set `noGlob: true` (CLI: `--no-glob`).
+ * A pattern with a glob character (`*`, `?`, `[`, `]`, `{`, `}`, or `(` after `@`, `+`, `!`) is a glob pattern,
+ * also when a file of that name exists: only the text of a pattern decides.
+ * To pass the path of a file whose name has such a character, set `noGlob: true` (CLI: `--no-glob`).
  *
  * `items` finds the files while it is iterated, so the caller can start to use them during the search.
  * It can be iterated once. An error of the search after the first file is thrown from the iteration.

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { createEngine, type SecretLintEngineOptions, type SecretLintEngineResult } from "@secretlint/node";
 import { lintAndMaskFiles } from "./masked-content.js";
-import { searchFiles, searchFilesIterable } from "./search.js";
+import { findPathsReadAsGlobs, searchFiles, searchFilesIterable } from "./search.js";
 import { secretLintProfiler } from "@secretlint/profiler";
 
 /**
@@ -42,9 +42,15 @@ const lintFileOrText = async ({
             respectGitignore: cliOptions.respectGitignore,
         };
         const assertFound = (ok: boolean) => {
-            if (!ok) {
-                throw new Error("Not found target files");
-            }
+            if (ok) return;
+            // An argument with glob characters is always a glob pattern, so the file of that name is not selected
+            const paths = cliOptions.noGlob ? [] : findPathsReadAsGlobs(cliOptions.filePathOrGlobList, cliOptions.cwd);
+            if (paths.length === 0) throw new Error("Not found target files");
+            throw new Error(
+                "Not found target files. These arguments are paths that exist, but they are read as glob patterns " +
+                    `because they have glob characters: ${paths.map((item) => JSON.stringify(item)).join(", ")}. ` +
+                    "Pass --no-glob to read every argument as a path.",
+            );
         };
         secretLintProfiler.mark({ type: "secretlint>search-files::start" });
         // `output` is a string, so it can not keep the bytes of a file that is not valid UTF-8.

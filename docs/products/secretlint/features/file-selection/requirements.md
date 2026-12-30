@@ -52,11 +52,23 @@ Scenario: When a glob has only wildcards, dotfiles are linted too
 - When: The developer runs `secretlint "**/*"`.
 - Then: All three files are linted.
 
-Scenario: When a path with glob characters exists, it is linted as a path
+Scenario: When a path with glob characters is given with `--no-glob`, it is linted as a path
 
 - Given: A repository has `app/[param]/page.tsx`.
-- When: The developer runs `secretlint "app/[param]/page.tsx"`.
+- When: The developer runs `secretlint --no-glob "app/[param]/page.tsx"`.
 - Then: `app/[param]/page.tsx` is linted.
+
+Scenario: When a file has the name of a glob, the glob still chooses all files that it matches
+
+- Given: A repository has a directory `**` with a file `*`, and `src/secret.js`.
+- When: The developer runs `secretlint "**/*"`.
+- Then: `src/secret.js` and the file `*` are linted.
+
+Scenario: When a path with glob characters is given without `--no-glob` and no file matches, the error names `--no-glob`
+
+- Given: A repository has `app/[param]/page.tsx`, and no file matches the glob `app/[param]/page.tsx`.
+- When: The developer runs `secretlint "app/[param]/page.tsx"`.
+- Then: The command fails, and the message says that the argument is an existing path that is read as a glob, and names `--no-glob`.
 
 Scenario: When a file has a long name, the match of a glob does not take long
 
@@ -223,10 +235,11 @@ None for this part of the feature.
 Each argument is read in this order:
 
 1. With `--no-glob`, every argument is a path.
-2. An argument that is the path of an existing file or directory is that path, even when its name has glob characters such as `[` or `(`. A directory chooses all files in it.
-3. Any other argument is a glob.
+2. An argument that starts with `!` is an exclusion.
+3. An argument with a glob character (`*`, `?`, `[`, `]`, `{`, `}`, or `(` after `@`, `+`, or `!`) is a glob.
+4. Any other argument is a path. A directory chooses all files in it.
 
-An argument can not say by itself whether it is a path or a glob: `app/(group)/page.tsx` and `[abc].ts` are valid as both. So the file system decides, and `--no-glob` is for a path that does not exist yet. The syntax of a glob has no way to write "these characters are a name", and it does not need one because of this order.
+Only the text of an argument decides, never the files that exist. The names of the files can come from someone else than the person who runs the command, such as the writer of a pull request. If an existing path were read as a path first, a file with the name of a glob (a file `*` in a directory `**`) would make `secretlint "**/*"` lint that file only, and the secrets in all other files would not be found. So `[abc].ts` is a glob also when a file `[abc].ts` exists, and it does not match that file. The syntax of a glob has no way to write "these characters are a name": `--no-glob` is the way to give such a path. When no file is found and an argument that was read as a glob is an existing path, the error says so and names `--no-glob`.
 
 An argument is a path as on any command line: a relative one is from the working directory, and one that starts with `/` (or `C:/`) is from the root of the file system, so `/*.md` chooses the `.md` files in `/`. A leading `/` of an ignore rule means something else: it anchors the rule to the directory of its ignore file, as in Git (see [Ignore files by rules](#ignore-files-by-rules)). An argument is typed into a shell, and an ignore rule is a line of a `.gitignore`, so each follows the meaning of its own place.
 

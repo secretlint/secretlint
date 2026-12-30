@@ -29,17 +29,14 @@ describe("walk - noGlob mode", () => {
     });
 });
 
-describe("walk - stat-then-fallback for literal paths", () => {
-    it("treats an existing file with bracket characters as literal without --no-glob", async () => {
+describe("walk - only the text of a pattern decides whether it is a path or a glob", () => {
+    it("reads a pattern with bracket characters as a glob, also when a file of that name exists", async () => {
         const target = path.join(fixtureDir, "[param]/b.ts");
-        const results = await walk({
-            cwd: fixtureDir,
-            patterns: [target],
-        });
-        expect(results).toEqual([toPosix(target)]);
+        expect(await walk({ cwd: fixtureDir, patterns: [target] })).toEqual([]);
+        expect(await walk({ cwd: fixtureDir, patterns: [target], noGlob: true })).toEqual([toPosix(target)]);
     });
 
-    it("treats an existing file with parenthesis characters as literal without --no-glob", async () => {
+    it("reads a pattern with parenthesis characters as a path: `(` alone is not a glob character", async () => {
         const target = path.join(fixtureDir, "(group)/a.ts");
         const results = await walk({
             cwd: fixtureDir,
@@ -48,11 +45,8 @@ describe("walk - stat-then-fallback for literal paths", () => {
         expect(results).toEqual([toPosix(target)]);
     });
 
-    it("falls back to glob matching when the pattern does not exist on disk", async () => {
-        // No file `[abc].ts` exists, so the pattern is treated as a glob.
-        // It still uses gitignore-style character classes — `[abc].ts` is a
-        // single-letter class and should NOT match `b.ts` because the file
-        // sits inside a `[param]/` subdirectory, not at the root.
+    it("reads `[abc].ts` as a class", async () => {
+        // `[abc]` is one of the characters a, b, c. `b.ts` is in the directory `[param]/`, not in `cwd`.
         const results = await walk({
             cwd: fixtureDir,
             patterns: ["[abc].ts"],
@@ -68,10 +62,14 @@ describe("walk - stat-then-fallback for literal paths", () => {
         expect(rel(await walk({ cwd: fixtureDir, patterns: ["**/(group)/*.ts"] }))).toEqual(["(group)/a.ts"]);
     });
 
-    it("selects the files of a directory such as [param] when the path exists", async () => {
+    it("selects the files of a directory such as [param] only with noGlob", async () => {
         const rel = (paths: string[]) => paths.map((p) => path.relative(fixtureDir, p).replaceAll("\\", "/")).sort();
-        expect(rel(await walk({ cwd: fixtureDir, patterns: ["[param]"] }))).toEqual(["[param]/b.ts"]);
-        expect(rel(await walk({ cwd: fixtureDir, patterns: ["[param]/b.ts"] }))).toEqual(["[param]/b.ts"]);
+        expect(rel(await walk({ cwd: fixtureDir, patterns: ["[param]"] }))).toEqual([]);
+        expect(rel(await walk({ cwd: fixtureDir, patterns: ["[param]/b.ts"] }))).toEqual([]);
+        expect(rel(await walk({ cwd: fixtureDir, patterns: ["[param]"], noGlob: true }))).toEqual(["[param]/b.ts"]);
+        expect(rel(await walk({ cwd: fixtureDir, patterns: ["[param]/b.ts"], noGlob: true }))).toEqual([
+            "[param]/b.ts",
+        ]);
     });
 
     it("reads a group such as `@(a|b)` as a glob, though it has no `*`, `?`, `[` or `{`", async () => {
