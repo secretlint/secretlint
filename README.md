@@ -649,6 +649,15 @@ pnpm exec secretlint "**/*"
 
 `npx secretlint`, `npm run`, and `node_modules/.bin/secretlint` do not find the rule packages.
 
+#### pnpm with `--global`
+
+pnpm 11 and later put [each global package in its own directory](https://pnpm.io/global-packages).
+Join the names with a comma to install Secretlint and the rule packages together:
+
+```
+pnpm add --global secretlint,@secretlint/secretlint-rule-no-dotenv
+```
+
 #### mise
 
 [The npm backend of mise](https://mise.jdx.dev/dev-tools/backends/npm.html) installs each tool in its own place.

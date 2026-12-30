@@ -1,5 +1,6 @@
 import assert from "node:assert";
 import {
+    registerFallbackResolveHook,
     registerResolveHook,
     registerImportHook,
     dynamicImport,
@@ -50,6 +51,27 @@ describe("@secretlint/resolver", () => {
                 parentModule: "formatter",
             });
             assert.ok(!result);
+        });
+        describe("with a fallback hook", () => {
+            const context: ResolverContext = { parentImportMeta: import.meta, parentModule: "formatter" };
+            it("should call the hook only when the package is not found", () => {
+                const calls: string[] = [];
+                registerFallbackResolveHook((specifier) => {
+                    calls.push(specifier);
+                    return { url: "/path/to/fallback.js" };
+                });
+                assert.strictEqual(tryResolve("my-module", context), myModuleURL);
+                assert.ok(tryResolve("vitest", context));
+                assert.deepStrictEqual(calls, []);
+                assert.strictEqual(tryResolve("other-module", context), "/path/to/fallback.js");
+                assert.deepStrictEqual(calls, ["other-module"]);
+            });
+            it("should return undefined when the hook throws", () => {
+                registerFallbackResolveHook(() => {
+                    throw new Error("not found");
+                });
+                assert.strictEqual(tryResolve("other-module", context), undefined);
+            });
         });
     });
     describe("dynamicImport", () => {

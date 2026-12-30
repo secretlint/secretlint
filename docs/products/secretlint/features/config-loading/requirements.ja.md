@@ -146,6 +146,18 @@ Scenario: サードパーティのルールは、インストールすればパ�
 - When: 開発者がファイルをlintする。
 - Then: `secretlint-rule-example`のルールが動く。
 
+Scenario: Secretlintとルールを一緒にインストールすると、パッケージマネージャーがSecretlintのファイルを別の場所に置いていても、ルールが使われる
+
+- Given: `pnpm add --global secretlint,secretlint-rule-example`を実行済みで、設定ファイルに`{ "id": "secretlint-rule-example" }`がある。
+- When: 開発者が`secretlint`コマンドを実行する。
+- Then: `secretlint-rule-example`のルールが動く。
+
+Scenario: ルールがプロジェクトにだけあるとき、グローバルにインストールしたSecretlintはそのルールを実行しない
+
+- Given: Secretlintはnpmでグローバルにインストールされていて、設定ファイルのルールのパッケージは、カレントディレクトリの`node_modules`にある。
+- When: 開発者が`secretlint`コマンドを実行する。
+- Then: ルールが見つからないというエラーでSecretlintが止まり、プロジェクトのルールは実行されない。
+
 Scenario: ルールIDがファイルのパスのとき、そのファイルは実行されない
 
 - Given: リポジトリに`rule.js`があり、設定ファイルのルールIDに、そのファイルの絶対パスか、`./rule.js`や`name/../../rule.js`のようなパスが書かれている。
@@ -251,6 +263,8 @@ Secretlintは指定されたパスを示すエラーで止まり、ファイル�
 ##### パッケージを探す場所
 
 パッケージは、Secretlintがインストールされている場所から、Node.jsの`require.resolve`と同じ方法で探します。
+そこで見つからないとき、`secretlint`コマンドは、利用者が起動したコマンドの場所(シンボリックリンクを解決する前の場所)からも探します。パッケージマネージャーがSecretlintのファイルを別の場所に置き、ルールのパッケージの隣にリンクを作る場合に、この2つの場所は異なります。
+npmパッケージは、カレントディレクトリや設定ファイルのディレクトリからは探しません。
 設定の読み込みを使うプログラムは、別の`node_modules`ディレクトリを指定できます。
 また、プログラムはNode.jsより先にパッケージ名を解決・importするフックを登録できます。単一実行ファイルは、組み込みのフォーマッターのためにこのフックを使います。
 
