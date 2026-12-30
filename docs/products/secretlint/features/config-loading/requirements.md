@@ -152,6 +152,12 @@ Scenario: When Secretlint and a rule are installed together, the rule is used ev
 - When: The developer runs the `secretlint` command.
 - Then: The rule of `secretlint-rule-example` runs.
 
+Scenario: When pnpm keeps the files of Secretlint outside the project, a rule installed in the project is used
+
+- Given: The project uses the global virtual store of pnpm, Secretlint and `secretlint-rule-example` are installed in the project, and the configuration file has `{ "id": "secretlint-rule-example" }`.
+- When: The developer runs `npx secretlint`, or a Git hook runs `node_modules/.bin/secretlint`.
+- Then: The rule of `secretlint-rule-example` runs.
+
 Scenario: When only the project has the rule, a globally installed Secretlint does not run it
 
 - Given: Secretlint is installed globally with npm, and `node_modules` of the current directory has the rule package of the configuration file.
@@ -264,6 +270,7 @@ A rule id cannot be a path or a URL. To use a rule in the repository, the user m
 
 Packages are found in the same way as Node.js `require.resolve`, from the location where Secretlint is installed.
 When a package is not found there, the `secretlint` command also looks from the location of the command that the user started, before symbolic links are resolved. The two locations are different when a package manager keeps the files of Secretlint in another place and puts a link next to the rule packages.
+When pnpm keeps the files in its global virtual store, the command that pnpm creates in `node_modules/.bin` starts the file in the store, so the location of the command does not show the project. In this case the `secretlint` command looks from the directories in the `NODE_PATH` environment variable, which that command sets. It uses a directory only when the `secretlint` package found from it is the running Secretlint.
 The npm package does not look from the current directory or the directory of the configuration file.
 A program that uses the configuration loader can give another `node_modules` directory.
 A program can also register hooks that resolve and import a package name before Node.js does. The single-executable binary uses them for its built-in formatter.

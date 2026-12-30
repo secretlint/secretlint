@@ -11,7 +11,7 @@
 // Entry Point
 try {
     const { registerCommandResolver } = await import("../module/command-resolver.js");
-    registerCommandResolver(process.argv[1]);
+    registerCommandResolver(process.argv[1], process.env.NODE_PATH);
     // if imported code is syntax error, throw error -> exit 2
     const { run, cli } = await import("../module/cli.js");
     const { exitStatus, stderr, stdout } = await run(cli.input, cli.flags);

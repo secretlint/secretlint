@@ -73,6 +73,8 @@ This lets a bundled program, such as the single-executable binary, provide packa
 
 `registerFallbackResolveHook()` registers a hook that runs only when the resolve hooks and `require.resolve()` do not find the package.
 `bin/secretlint.js` uses it through `registerCommandResolver()`, which resolves the package from `process.argv[1]`. Node.js keeps the path of the link in it, while `require.resolve()` of `@secretlint/resolver` starts from the real path of its file.
+The command in `node_modules/.bin` of pnpm starts the file in the global virtual store, so `process.argv[1]` has no link to the project. It adds `<project>/node_modules/.pnpm/node_modules` to `NODE_PATH`, and the package search of Node.js goes up from there to `<project>/node_modules`. `registerCommandResolver()` therefore also resolves from each directory in `NODE_PATH`.
+`NODE_PATH` can also have a directory that is not related to the running Secretlint. A directory is used only when `secretlint/package.json` resolved from it has the same real path as the one of the running Secretlint.
 Only the command registers it. A program that uses the API has its own file in `process.argv[1]`.
 
 #### Failures

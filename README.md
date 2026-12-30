@@ -638,16 +638,12 @@ Install both in your project:
 npm install --save-dev secretlint @secretlint/secretlint-rule-no-dotenv
 ```
 
-#### pnpm with `enableGlobalVirtualStore`
+#### pnpm with the global virtual store
 
-[The global virtual store](https://pnpm.io/global-virtual-store) puts the files of Secretlint outside your project.
-Run Secretlint with `pnpm exec` or from a script with `pnpm run`:
+[The global virtual store](https://pnpm.io/global-virtual-store) (`virtualStoreType: global`, or `enableGlobalVirtualStore: true` in older versions) puts the files of Secretlint outside your project.
+Secretlint still finds the rule packages of your project when you run `node_modules/.bin/secretlint`, for example with `npx secretlint`, `pnpm exec secretlint`, or a Git hook.
 
-```
-pnpm exec secretlint "**/*"
-```
-
-`npx secretlint`, `npm run`, and `node_modules/.bin/secretlint` do not find the rule packages.
+[`extendNodePath: false`](https://pnpm.io/settings/node-modules) in the settings of pnpm is not supported, because Secretlint then cannot know where your project is.
 
 #### pnpm with `--global`
 

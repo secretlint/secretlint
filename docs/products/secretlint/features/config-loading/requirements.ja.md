@@ -152,6 +152,12 @@ Scenario: Secretlintとルールを一緒にインストールすると、パッ
 - When: 開発者が`secretlint`コマンドを実行する。
 - Then: `secretlint-rule-example`のルールが動く。
 
+Scenario: pnpmがSecretlintのファイルをプロジェクトの外に置いていても、プロジェクトにインストールしたルールが使われる
+
+- Given: プロジェクトはpnpmのグローバル仮想ストアを使い、Secretlintと`secretlint-rule-example`をプロジェクトにインストールしていて、設定ファイルに`{ "id": "secretlint-rule-example" }`がある。
+- When: 開発者が`npx secretlint`を実行する。または、Gitフックが`node_modules/.bin/secretlint`を実行する。
+- Then: `secretlint-rule-example`のルールが動く。
+
 Scenario: ルールがプロジェクトにだけあるとき、グローバルにインストールしたSecretlintはそのルールを実行しない
 
 - Given: Secretlintはnpmでグローバルにインストールされていて、設定ファイルのルールのパッケージは、カレントディレクトリの`node_modules`にある。
@@ -264,6 +270,7 @@ Secretlintは指定されたパスを示すエラーで止まり、ファイル�
 
 パッケージは、Secretlintがインストールされている場所から、Node.jsの`require.resolve`と同じ方法で探します。
 そこで見つからないとき、`secretlint`コマンドは、利用者が起動したコマンドの場所(シンボリックリンクを解決する前の場所)からも探します。パッケージマネージャーがSecretlintのファイルを別の場所に置き、ルールのパッケージの隣にリンクを作る場合に、この2つの場所は異なります。
+pnpmがファイルをグローバル仮想ストアに置く場合、pnpmが`node_modules/.bin`に作るコマンドはストアにあるファイルを起動するため、コマンドの場所からはプロジェクトが分かりません。このとき`secretlint`コマンドは、pnpmのコマンドが設定する環境変数`NODE_PATH`のディレクトリからも探します。使うのは、そのディレクトリから見つかる`secretlint`パッケージが、実行中のSecretlintと同じ場合だけです。
 npmパッケージは、カレントディレクトリや設定ファイルのディレクトリからは探しません。
 設定の読み込みを使うプログラムは、別の`node_modules`ディレクトリを指定できます。
 また、プログラムはNode.jsより先にパッケージ名を解決・importするフックを登録できます。単一実行ファイルは、組み込みのフォーマッターのためにこのフックを使います。

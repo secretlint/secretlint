@@ -73,6 +73,8 @@ resolveフックはパッケージ名に対して決まったURLを返すこと�
 
 `registerFallbackResolveHook()`は、resolveフックと`require.resolve()`のどちらでもパッケージが見つからないときだけ実行するフックを登録します。
 `bin/secretlint.js`は`registerCommandResolver()`を通してこれを使い、`process.argv[1]`からパッケージを解決します。Node.jsは`process.argv[1]`にリンクのパスを残しますが、`@secretlint/resolver`の`require.resolve()`は自分のファイルの実際のパスから探します。
+pnpmの`node_modules/.bin`のコマンドは、グローバル仮想ストアにあるファイルを起動するので、`process.argv[1]`にはプロジェクトへのリンクが残りません。一方で、`NODE_PATH`に`<プロジェクト>/node_modules/.pnpm/node_modules`を加えます。Node.jsはパッケージを親のディレクトリへ順に探すので、ここから`<プロジェクト>/node_modules`が見つかります。そのため`registerCommandResolver()`は、`NODE_PATH`の各ディレクトリからも解決します。
+`NODE_PATH`には、実行中のSecretlintと関係のないディレクトリが入っていることもあります。使うのは、そのディレクトリから解決した`secretlint/package.json`の実際のパスが、実行中のSecretlintのものと同じ場合だけです。
 登録するのはコマンドだけです。APIを使うプログラムでは、`process.argv[1]`はそのプログラム自身のファイルです。
 
 #### 失敗
