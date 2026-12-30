@@ -178,7 +178,7 @@ For more details, please see [publish/binary-compiler](./publish/binary-compiler
 
 ## Configuration
 
-Secretlint has a configuration file `.secretlintrc.{json,yml,js}`.
+Secretlint has a configuration file `.secretlintrc.{json,yml,yaml,js,cjs,ts}`.
 Secretlint looks for it from the current directory up to the root. When none is found, Secretlint uses the recommended rules (`@secretlint/secretlint-rule-preset-recommend`).
 `--secretlintrc <path>` names exactly one file: it is not looked for in the parent directories.
 
