@@ -84,7 +84,7 @@ npx secretlint --init
 
 :memo: Secretlint accepts file paths and [glob patterns](#glob-patterns). Wrap a glob pattern in double quotes, so that your shell does not expand it.
 
-It is also possible to install Secretlint globally using `npm install --global`. But, We do not recommend it, some rules may be broken globally.
+It is also possible to install Secretlint globally using `npm install --global`, but we do not recommend it. When you use [rule packages](#rule-packages), install them in the same place as Secretlint. For more details, see [Where to install rule packages](#where-to-install-rule-packages).
 
 ### Using Single-Executable Binary
 
@@ -621,6 +621,46 @@ Secretlint also publishes these rules as npm packages. Install a package to use 
 - [@secretlint/secretlint-rule-no-k8s-kind-secret](./packages/@secretlint/secretlint-rule-no-k8s-kind-secret)
 - [@secretlint/secretlint-rule-no-homedir](./packages/@secretlint/secretlint-rule-no-homedir)
 - [@secretlint/secretlint-rule-no-dotenv](./packages/%40secretlint/secretlint-rule-no-dotenv)
+
+### Where to install rule packages
+
+When you install Secretlint as an npm package, it looks for rule packages and formatter packages from the place where Secretlint itself is installed.
+It does not look for them from the current directory or the directory of the configuration file, so install them in the same place as Secretlint.
+The [built-in rules](#built-in-rules) are a part of Secretlint, and they work in any place.
+
+The following examples use `@secretlint/secretlint-rule-no-dotenv`.
+
+#### npm and pnpm
+
+Install both in your project:
+
+```
+npm install --save-dev secretlint @secretlint/secretlint-rule-no-dotenv
+```
+
+#### pnpm with `enableGlobalVirtualStore`
+
+[The global virtual store](https://pnpm.io/global-virtual-store) puts the files of Secretlint outside your project.
+Run Secretlint with `pnpm exec` or from a script with `pnpm run`:
+
+```
+pnpm exec secretlint "**/*"
+```
+
+`npx secretlint`, `npm run`, and `node_modules/.bin/secretlint` do not find the rule packages.
+
+#### mise
+
+[The npm backend of mise](https://mise.jdx.dev/dev-tools/backends/npm.html) installs each tool in its own place.
+Install the rule packages together with Secretlint, using `npm_args`:
+
+```toml
+[settings]
+npm.package_manager = "npm"
+
+[tools]
+"npm:secretlint" = { version = "15.5.0", npm_args = "@secretlint/secretlint-rule-no-dotenv@15.5.0" }
+```
 
 ## Custom Rules
 
