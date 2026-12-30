@@ -51,6 +51,7 @@
     },
     "devDependencies": {
         "@types/node": "catalog:",
+        "fast-check": "catalog:",
         "minimatch": "catalog:",
         "typescript": "catalog:",
         "vitest": "catalog:"

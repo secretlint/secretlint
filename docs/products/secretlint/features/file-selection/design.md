@@ -113,6 +113,13 @@ The matcher is written from the manual and from the observed results of Git. It 
 - `test/git-compat/generate-fixtures.mjs` runs `git check-ignore --no-index -v -n` for many rule sets and paths in temporary repositories, and saves the results to `test/git-compat/git-check-ignore.json`. `test/gitignore.test.ts` checks that the matcher gives the same result for every pair, with and without `ignoreCase`. The test does not need Git, and the file is created again when the matcher gets new syntax or Git changes.
 - `test/walk-git-compat.test.ts` creates random trees with `.gitignore` files in several directories and checks that `walkSync()` returns the files of `git ls-files --others --exclude-standard`. It is skipped where Git is not installed.
 
+### Tests for inputs that nobody wrote by hand
+
+The patterns, the ignore files and the names of the files can come from someone else, such as the writer of a pull request. Two kinds of tests look for an input that takes long, throws, or gives a wrong result:
+
+- **Known vulnerabilities:** `test/known-vulnerabilities.test.ts` runs the inputs of the published advisories of other glob libraries (minimatch, glob, brace-expansion, picomatch, micromatch, braces, glob-parent, and the same kinds of bugs in wcmatch, Go and Ruby). Each case has the id of its advisory, so the list can be compared with the advisories when new ones are published. A case that was a denial of service passes when the result comes within a time limit.
+- **Properties:** `test/properties.test.ts` checks, with inputs that fast-check generates, what must be true for every input. Examples: any text is a pattern or a `GlobPatternError`; a pattern with braces matches what one of its expanded patterns matches; reading a path in parts gives the result of testing the whole path; testing an entry of a directory gives the result of testing its path; a walk of a generated tree selects the files that the matchers select. When a property fails, fast-check prints the smallest input that it found.
+
 ### Speed
 
 Most rules are a name (`node_modules`), an extension (`*.log`), or a path without wildcards.

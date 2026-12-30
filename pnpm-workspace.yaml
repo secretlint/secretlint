@@ -19,6 +19,7 @@ catalog:
   "benchmark": "^2.1.4"
   "debug": "^4.4.3"
   "escape-string-regexp": "^5.0.0"
+  "fast-check": "^5.0.1"
   "js-yaml": "^5.5.0"
   "lint-staged": "^16.4.0"
   "minimatch": "10.2.6"

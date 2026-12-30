@@ -113,6 +113,13 @@ Gitのマニュアルは細部をfnmatch(3)に任せており、ライブラリ�
 - `test/git-compat/generate-fixtures.mjs`は、一時的なリポジトリで多数のルールの組とパスに対して`git check-ignore --no-index -v -n`を実行し、結果を`test/git-compat/git-check-ignore.json`に保存します。`test/gitignore.test.ts`は、`ignoreCase`のありとなしの両方で、すべての組について照合の結果が同じであることを確かめます。このテストにGitは要りません。照合に新しい書式を足したときや、Gitが変わったときに、ファイルを作り直します。
 - `test/walk-git-compat.test.ts`は、複数のディレクトリに`.gitignore`を置いたランダムなツリーを作り、`walkSync()`が`git ls-files --others --exclude-standard`と同じファイルを返すことを確かめます。Gitが入っていない環境ではスキップします。
 
+### 人が手で書かない入力のテスト
+
+パターン、無視ファイル、ファイルの名前は、プルリクエストを書いた人など、他の人から来ることがあります。2種類のテストで、時間がかかる入力、エラーになる入力、結果が誤る入力を探します。
+
+- **既知の脆弱性:** `test/known-vulnerabilities.test.ts`は、他のglobライブラリ（minimatch、glob、brace-expansion、picomatch、micromatch、braces、glob-parent、および同じ種類のバグがあったwcmatch、Go、Ruby）の公開されたアドバイザリの入力を実行します。それぞれのケースにアドバイザリのIDを付けているので、新しいアドバイザリが公開されたときに一覧と突き合わせられます。サービス拒否だったケースは、制限時間内に結果が返れば合格です。
+- **プロパティ:** `test/properties.test.ts`は、fast-checkが生成する入力で、どの入力でも成り立つべきことを確かめます。例: どんな文字列もパターンになるか`GlobPatternError`になる。波括弧のあるパターンは、展開されたパターンのどれかがマッチするものにマッチする。パスを部分ごとに読んだ結果は、パス全体をテストした結果と同じになる。ディレクトリのエントリーをテストした結果は、そのパスをテストした結果と同じになる。生成したツリーのウォークは、照合が選ぶファイルを選ぶ。プロパティが失敗すると、fast-checkは見つけた中で最も小さい入力を表示します。
+
 ### 速さ
 
 ほとんどのルールは、名前（`node_modules`）、拡張子（`*.log`）、ワイルドカードのないパスのどれかです。

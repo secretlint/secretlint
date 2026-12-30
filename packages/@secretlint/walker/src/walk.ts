@@ -514,8 +514,9 @@ const resolveEntryKind = (
     try {
         info = statSync(full);
     } catch (error) {
+        // A link to nothing (ENOENT), to a place that can not be read (EACCES), or to itself (ELOOP) is not an entry
         const code = (error as NodeJS.ErrnoException).code;
-        if (code === "ENOENT" || code === "EACCES") return null;
+        if (code === "ENOENT" || code === "EACCES" || code === "ELOOP") return null;
         throw error;
     }
     if (info.isDirectory()) return ENTRY_SYMLINK_DIR;
@@ -652,8 +653,9 @@ const handleStaticPath = (options: {
     try {
         info = statSync(absPath);
     } catch (error) {
+        // ELOOP: a link to itself. ERR_INVALID_ARG_VALUE: a path with U+0000, which no file can have.
         const code = (error as NodeJS.ErrnoException).code;
-        if (code === "ENOENT" || code === "EACCES") return [];
+        if (code === "ENOENT" || code === "EACCES" || code === "ELOOP" || code === "ERR_INVALID_ARG_VALUE") return [];
         throw error;
     }
     if (info.isDirectory()) {
