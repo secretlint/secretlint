@@ -1,0 +1,5 @@
+src/a.log
+*.log
+!important.log
+node_modules
+/dist

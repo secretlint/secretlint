@@ -1,0 +1,5 @@
+packages/a/lib/x.js
+packages/*/lib
+test/**/fixtures
+**/tmp/**
+build/Release
