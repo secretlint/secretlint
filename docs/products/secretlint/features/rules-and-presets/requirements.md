@@ -422,7 +422,7 @@ The links of the versions released before this change point to the READMEs of th
 
 The checks of a pull request include a check of the links to the files of the repository. It fails when a link points to a file that does not exist.
 
-- It checks the URLs `https://github.com/secretlint/secretlint/{blob,tree,raw}/{master,HEAD}/<path>` and `https://raw.githubusercontent.com/secretlint/secretlint/{master,HEAD}/<path>` in the text files of the repository, such as Markdown, code, and `package.json`. These URLs are the ones that reach users in packages and messages.
+- It checks the URLs `https://github.com/secretlint/secretlint/{blob,tree,raw}/{main,master,HEAD}/<path>` and `https://raw.githubusercontent.com/secretlint/secretlint/{main,master,HEAD}/<path>` in the text files of the repository, such as Markdown, code, and `package.json`. These URLs are the ones that reach users in packages and messages.
 - It checks the relative links of the Markdown files, outside code.
 - It does not use the network, so it gives the same result on every machine, and a site that is down does not make it fail.
 - It does not check the part after `#`, links to other sites, the change logs, the snapshots and fixtures of the tests, archived packages, and the files of other projects that the benchmark uses.
