@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798598829100,
+  "lastUpdate": 1798677497925,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -65170,6 +65170,44 @@ window.BENCHMARK_DATA = {
             "range": "±1.43%",
             "unit": "ops/sec",
             "extra": "14 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "arukimedesu1166777@gmail.com",
+            "name": "Noritaka Kobayashi",
+            "username": "noritaka1166"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ebb302640b17d5ca9bfd5398592be717e03138d0",
+          "message": "fix(scripts): check repository links to main branch (#1930)\n\n## Summary\n\nUpdate the repository link checker to include URLs pointing to the\n`main` branch. Links using `master` and `HEAD` remain supported.\n\nUpdate the English and Japanese requirements and design documents to\nreflect the supported branches.",
+          "timestamp": "2026-12-31T09:37:13+09:00",
+          "tree_id": "42a71aba81263e4fdf1d6391ba98534f464758ac",
+          "url": "https://github.com/secretlint/secretlint/commit/ebb302640b17d5ca9bfd5398592be717e03138d0"
+        },
+        "date": 1798677493721,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 4.49,
+            "range": "±0.51%",
+            "unit": "ops/sec",
+            "extra": "16 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 4.03,
+            "range": "±0.51%",
+            "unit": "ops/sec",
+            "extra": "15 samples"
           }
         ]
       }
