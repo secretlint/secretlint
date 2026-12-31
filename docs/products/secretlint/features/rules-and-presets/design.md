@@ -259,7 +259,7 @@ The page is in `docs/`, with the other documents for users, and not next to the 
 `scripts/check-links.mts` checks the links to the files of the repository. It is TypeScript that Node.js runs by stripping the types, and it uses only the modules of Node.js, so it needs no install and no build. `pnpm run check-links` runs it, and the job `links` of the workflow `test` runs it on each pull request.
 
 1. It lists the files with `git ls-files`, and keeps the text files (`.md`, `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`, `.json`, `.yml`, `.yaml`) that are not excluded: `CHANGELOG.md`, `snapshots/` and `test/fixtures/`, `archieves/`, `node_modules/`, and `examples/benchmark/targets/`.
-2. In each file, it finds the URLs `github.com/secretlint/secretlint/{blob,tree,raw}/{master,HEAD}/<path>` and `raw.githubusercontent.com/secretlint/secretlint/{master,HEAD}/<path>`, decodes `<path>`, and checks that the path exists in the working tree.
+2. In each file, it finds the URLs `github.com/secretlint/secretlint/{blob,tree,raw}/{main,master,HEAD}/<path>` and `raw.githubusercontent.com/secretlint/secretlint/{main,master,HEAD}/<path>`, decodes `<path>`, and checks that the path exists in the working tree.
 3. In each Markdown file, it removes the code blocks and the inline code, finds the links `[text](path)` that are not URLs or anchors, and checks that the path exists relative to the file, or to the root when the path starts with `/`.
 4. It skips a path with a placeholder of a template (`{{` or `<`), and the part after `#` or `?`.
 5. It prints each link that points to a missing path, as `file:line: link -> path`, and exits with 1.

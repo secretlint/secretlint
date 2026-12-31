@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Check that links into this repository point to files that exist.
 //
-// - Absolute links: https://github.com/secretlint/secretlint/{blob,tree,raw}/{master,HEAD}/<path>
-//   and https://raw.githubusercontent.com/secretlint/secretlint/{master,HEAD}/<path>
+// - Absolute links: https://github.com/secretlint/secretlint/{blob,tree,raw}/{main,master,HEAD}/<path>
+//   and https://raw.githubusercontent.com/secretlint/secretlint/{main,master,HEAD}/<path>
 //   in any tracked text file (docs, sources, package.json, ...).
 //   These URLs are shipped in npm packages (e.g. rule `docs.url`), so deleting or moving
 //   the target breaks every released version that contains the URL.
@@ -29,7 +29,7 @@ const IGNORED: RegExp[] = [
 const TEXT_EXTENSIONS = new Set([".md", ".ts", ".mts", ".cts", ".js", ".mjs", ".cjs", ".json", ".yml", ".yaml"]);
 
 const ABSOLUTE_LINK =
-    /https:\/\/(?:github\.com\/secretlint\/secretlint\/(?:blob|tree|raw)|raw\.githubusercontent\.com\/secretlint\/secretlint)\/(?:master|HEAD)\/([^\s"'`)>\]#?]*)/g;
+    /https:\/\/(?:github\.com\/secretlint\/secretlint\/(?:blob|tree|raw)|raw\.githubusercontent\.com\/secretlint\/secretlint)\/(?:main|master|HEAD)\/([^\s"'`)>\]#?]*)/g;
 const MARKDOWN_LINK = /\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g;
 
 const files = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
