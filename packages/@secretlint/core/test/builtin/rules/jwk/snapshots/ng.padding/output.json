@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.padding/input.txt",
+    "messages": [
+        {
+            "message": "found JWK private key: {\"kty\":\"EC\",\"x\":\"U2PX97GOjJUJ6UW4HN1mhrEW3nnRW1YdBwRtIRCyaXA=\",\"y\":\"ZB4W-MZIpqmKn56u4kxQwKfRe_H_XePHGMfcsAizUTI=\",\"crv\":\"P-256\",\"d\":\"SzQEGUvKHpCSmUqrlpn5sdfo9Z761xP7qKZu36lV7II=\"}",
+            "range": [
+                0,
+                179
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-jwk",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 0
+                },
+                "end": {
+                    "line": 1,
+                    "column": 179
+                }
+            },
+            "severity": "error",
+            "messageId": "JWK_PRIVATE_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/jwk.md#JWK_PRIVATE_KEY",
+            "data": {
+                "KEY": "{\"kty\":\"EC\",\"x\":\"U2PX97GOjJUJ6UW4HN1mhrEW3nnRW1YdBwRtIRCyaXA=\",\"y\":\"ZB4W-MZIpqmKn56u4kxQwKfRe_H_XePHGMfcsAizUTI=\",\"crv\":\"P-256\",\"d\":\"SzQEGUvKHpCSmUqrlpn5sdfo9Z761xP7qKZu36lV7II=\"}"
+            }
+        }
+    ],
+    "sourceContent": "{\"kty\":\"EC\",\"x\":\"U2PX97GOjJUJ6UW4HN1mhrEW3nnRW1YdBwRtIRCyaXA=\",\"y\":\"ZB4W-MZIpqmKn56u4kxQwKfRe_H_XePHGMfcsAizUTI=\",\"crv\":\"P-256\",\"d\":\"SzQEGUvKHpCSmUqrlpn5sdfo9Z761xP7qKZu36lV7II=\"}\n",
+    "sourceContentType": "text"
+}

@@ -1,0 +1,5 @@
+{
+  "kty": "oct",
+  "alg": "HS256",
+  "k": "5i7UHdLFh6sU_PBan86I4RNmj8ji_oh2okHEwM0I92g"
+}

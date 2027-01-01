@@ -552,6 +552,7 @@ These rules are in [@secretlint/secretlint-rule-preset-canary](./docs/rules/pres
 - [@secretlint/secretlint-rule-flutterwave](./docs/rules/flutterwave.md)
 - [@secretlint/secretlint-rule-gitbook](./docs/rules/gitbook.md)
 - [@secretlint/secretlint-rule-jfrog](./docs/rules/jfrog.md)
+- [@secretlint/secretlint-rule-jwk](./docs/rules/jwk.md)
 - [@secretlint/secretlint-rule-loops](./docs/rules/loops.md)
 - [@secretlint/secretlint-rule-portainer](./docs/rules/portainer.md)
 - [@secretlint/secretlint-rule-thunderstore](./docs/rules/thunderstore.md)
