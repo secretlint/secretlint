@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798677497925,
+  "lastUpdate": 1798847298111,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -65208,6 +65208,44 @@ window.BENCHMARK_DATA = {
             "range": "±0.51%",
             "unit": "ops/sec",
             "extra": "15 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "azu@users.noreply.github.com",
+            "name": "azu",
+            "username": "azu"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d705fde4049bd3c37cedd76f2f3a3cb34b561fda",
+          "message": "feat(core): add a rule for JWKs with a private key to the canary preset (#1932)\n\n<!-- claude-projects-attribution: {\"github_login\":\"azu\"} -->\n_Requested by **azu** · [project\nthread](https://claude.ai/code/project/chan_01ChfsKF1sN6vYsJMPZ7PuDt?thread=cmsg_01ChfsKF1sN6vYsJMPZ7PuDtLhsFRuCzTBv1scfALpJMYo)_\n\nThis adds `@secretlint/secretlint-rule-jwk` to the canary preset. It\nreports a private key written as a [JSON Web\nKey](https://www.rfc-editor.org/rfc/rfc7517.html). The `privatekey` rule\nonly knows the PEM format (`-----BEGIN PRIVATE KEY-----`), so the same\nkey in a JWK was not detected until now. The recommended preset does not\nchange.\n\n```json5\n{ \"kty\": \"EC\", \"crv\": \"P-256\", \"x\": \"…\", \"y\": \"…\", \"d\": \"…\" } // reported: \"d\" is the private key\n{ \"kty\": \"EC\", \"crv\": \"P-256\", \"x\": \"…\", \"y\": \"…\" }           // not reported: public key\n```\n\n## What is reported\n\nAn object that has `kty` and the private member of that key type, with\nthe length that the RFC defines:\n\n| `kty` | Private member | Length (base64url) | Source |\n| --- | --- | --- | --- |\n| `EC` | `d` | the size of the curve (43, 64, 88) | [RFC\n7518](https://www.rfc-editor.org/rfc/rfc7518.html#section-6.2.2.1) |\n| `OKP` | `d` | the size of the curve (43, 75, 76) | [RFC\n8037](https://www.rfc-editor.org/rfc/rfc8037.html#section-2) |\n| `RSA` | `d` | 160 to 2800 | [RFC\n7518](https://www.rfc-editor.org/rfc/rfc7518.html#section-6.3.2.1) |\n| `AKP` (ML-DSA) | `priv` | 43 | [RFC\n9964](https://www.rfc-editor.org/rfc/rfc9964.html#section-4) |\n\n- The members can be in any order, on one line or on many lines. A JWK\nSet, a JSON string with escaped quotes, and an object of JavaScript or\nPython work too.\n- The whole object is the range of the report, not only `d`. An RSA key\nalso has `p`, `q`, and others, and the private key can be calculated\nfrom them, so `--format=mask-result` has to mask them too. It also lets\n`allows` select a test key by its `kid`.\n\n## A JWK in base64\n\nA JWK is often put in an environment variable as one line of base64url,\nfor example in [Connect2id\nServer](https://connect2id.com/products/server/docs/config/jwk-set). A\npublic key has the same form (`did:jwk:eyJ…`), so the text is decoded,\nand it is reported only if it has a private key.\n\n```\n\"kty\" in base64, by its position:  Imt0eS | JrdHki | ia3R5I   <- the keywords\n        -> decode -> find a private JWK (the table above) -> report the base64 text\n```\n\nThese keywords select the base64 of an object with `kty` for any order\nof the members. They do not use `eyJ`, which every JWT has, so an\nordinary JWT is not decoded.\n\n## What is not reported\n\n- A symmetric key (`\"kty\": \"oct\"`). It is a secret too, but it is not a\nprivate key, so it is left out of this PR.\n- A JWK with a nested object or with `{` or `}` in a value, and a JWK\nwritten in YAML or TOML without braces.\n- Base64 that is split into lines.\n\n## Verification\n\n- 1,675 public files found with GitHub code search for JWKs: 466\nreports. Node.js imported 438 of them as a private key, and for `EC` and\n`OKP` the public key matched. I looked at why the other 28 failed: the\nerrors are RSA keys with only some of their members, curves that Node.js\ndoes not support (BLS12-381), `=` padding, and keys whose public part\ndoes not match (test vectors and an example). I found no report of\nsomething that is not written as a private JWK. Many of the reported\nkeys are for tests, and they are in the correct format.\n- In the same files, 19 values that look like a private member were not\nreported: nested or split objects, YAML, TOML, other syntaxes, and wrong\nlengths.\n- 289 public files found with GitHub code search for JWKs in base64: all\n33 private ones are reported, and none of the 658 public ones is. An\nindependent script decoded them to compare.\n- The regular expressions take linear time on adversarial input: 23 ms\nor less for 2 MB.\n- Peak memory on the Linux kernel (Node.js, median of 5 runs): 182 MB on\nmain and in this PR.\n- Tests of all packages, type-aware oxlint, the link check, and\nsecretlint itself pass.\n- `pnpm run compare --set small,medium`: no change in findings (0) and\npattern runs (0).\n\nThe new keyword `kty` is short, so it has a guard: a quote, a colon, or\na space has to follow it. The guard has no line feed, because secretlint\nscans files over 512 KB in parts only if no keyword and no guard of any\nrule has one. An earlier commit of this PR had it, and the peak memory\non the Linux kernel went from 182 MB to 357 MB. Now it is the same as on\nmain, and a test checks this for all canary rules. The guard was met 0\ntimes in facebook/react.\n\nhttps://claude.ai/code/session_01TSdrAFyN5wmThv5teuzxzf\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n\n---------\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+          "timestamp": "2027-01-01T23:47:02Z",
+          "tree_id": "3432f589210939d7f36023c942598b2e4272ee26",
+          "url": "https://github.com/secretlint/secretlint/commit/d705fde4049bd3c37cedd76f2f3a3cb34b561fda"
+        },
+        "date": 1798847295267,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 6.73,
+            "range": "±0.76%",
+            "unit": "ops/sec",
+            "extra": "21 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 6.08,
+            "range": "±0.50%",
+            "unit": "ops/sec",
+            "extra": "20 samples"
           }
         ]
       }
