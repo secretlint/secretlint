@@ -1,5 +1,6 @@
 import type { SecretLintRuleCreator } from "@secretlint/types";
 import { matchPatterns } from "@textlint/regexp-string-matcher";
+import { isDummyValue } from "../../../helper/dummy-value.js";
 
 export const messages = {
     JWK_PRIVATE_KEY: {
@@ -55,6 +56,37 @@ const isPrivateMember = (kty: string, name: string, length: number): boolean => 
     }
 };
 
+/**
+ * The base64 or base64url of a JSON object that has "kty", such as `eyJrdHkiOi...`.
+ *
+ * - The first character of a JSON object is `{`, so the first character of its base64 is `e`.
+ * - `"kty"` becomes one of three texts, because base64 encodes 3 bytes at a time and the name can start at any of them.
+ *   These texts do not include the characters that depend on the bytes before and after the name.
+ */
+const BASE64_JWK_PATTERN =
+    /(?<![A-Za-z0-9+/_-])(?=[A-Za-z0-9+/_-]{0,32768}?(?:Imt0eS|JrdHki|ia3R5I))e[A-Za-z0-9+/_-]{99,32767}(?![A-Za-z0-9+/_-])/g;
+
+/**
+ * Decode base64 or base64url. Each character of the result is a byte, and a JWK has only ASCII characters in the parts
+ * that this rule reads.
+ */
+const decodeBase64 = (text: string): string => {
+    // One character left over can not be a byte, and atob() throws an error for it
+    const length = text.length % 4 === 1 ? text.length - 1 : text.length;
+    return atob(text.slice(0, length).replaceAll("-", "+").replaceAll("_", "/"));
+};
+
+/**
+ * Return the objects in the text that are a JWK with a private key
+ */
+const findPrivateKeys = (text: string): string[] => {
+    return [...text.matchAll(JWK_PRIVATE_KEY_PATTERN)]
+        .filter(({ groups: { kty = "", name = "", secret = "" } = {} }) => {
+            return isPrivateMember(kty, name, secret.length) && !isDummyValue(secret);
+        })
+        .map((match) => match[0]);
+};
+
 export const creator: SecretLintRuleCreator<Options> = {
     messages,
     meta: {
@@ -80,6 +112,28 @@ export const creator: SecretLintRuleCreator<Options> = {
                     return;
                 }
                 if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("JWK_PRIVATE_KEY", { KEY: match.text }),
+                    range: match.range,
+                });
+            },
+        },
+        {
+            // A public key has the same form, such as `did:jwk:eyJ...`, so the text is decoded to find the private member
+            pattern: BASE64_JWK_PATTERN,
+            keywords: ["Imt0eS", "JrdHki", "ia3R5I"],
+            scope: "line",
+            report(match, context) {
+                const allows = context.options.allows ?? [];
+                const privateKeys = findPrivateKeys(decodeBase64(match.text));
+                // `allows` is compared with the decoded objects too, so that it can have the `kid` of a key for tests
+                if (privateKeys.every((privateKey) => matchPatterns(privateKey, allows).length > 0)) {
+                    return;
+                }
+                if (matchPatterns(match.text, allows).length > 0) {
                     return;
                 }
                 const t = context.createTranslator(messages);

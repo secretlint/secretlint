@@ -33,6 +33,8 @@ A JWK that has a private key is detected. The whole object is reported, because 
 
 The members can be in any order. A key in a JWK Set (`{ "keys": [...] }`), with the padding `=`, in a JSON string with escaped quotes, and in an object of JavaScript or Python is detected too.
 
+A JWK or a JWK Set that is encoded to base64 or base64url in one line (`eyJrdHki...`) is decoded, and it is reported only if it has a private key. A public key such as `did:jwk:eyJrdHki...` is not reported.
+
 This rule does not report:
 
 - A JWK that has only a public key, which has no private member
@@ -49,7 +51,7 @@ This rule does not report:
 
 - `allows: string[]`
     - Allows a list of [RegExp-like String](https://github.com/textlint/regexp-string-matcher#regexp-like-string)
-    - It is compared with the whole object, so a key for tests can be allowed by its `kid`:
+    - It is compared with the whole object, also when the JWK is encoded to base64, so a key for tests can be allowed by its `kid`:
 
 ```json
 {
