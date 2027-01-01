@@ -14,15 +14,16 @@ The parent Product is [Secretlint](../../product.md).
 
 ### Scope
 
-- Whether each of the two kinds is reported by default
-- The values that no rule for credentials in a specific context reports
+- The criteria that divide secrets into three by the basis of the decision, and the default of each kind
+- The kinds of credentials in a specific context that are reported, and the values that none of the rules for them reports
 - The rule that reports generic keys, and how to enable it
 - How to suppress a false positive of a generic key
 
 ### Out of scope
 
-- Secrets whose format alone tells their kind, such as API keys with a prefix and private keys in the PEM format. [Rules and presets](../rules-and-presets/requirements.md) covers them.
-- The options of each rule and the list of the notations it detects. The documentation of each rule covers them.
+- Detection of secrets with a distinct format, such as API keys with a prefix, private keys in the PEM format, and JWKs with a private key. The classification table lists them, but [Rules and presets](../rules-and-presets/requirements.md) covers the conditions of their detection.
+- Detection of JWTs, because tokens that can be public and tokens that are secret can not be told apart.
+- The options of each rule and the detailed conditions of each notation. The documentation of each rule covers them.
 - Patterns that users define themselves. `@secretlint/secretlint-rule-pattern` detects them, and [Rules and presets](../rules-and-presets/requirements.md) covers it.
 - Checking whether a found value still works. Secretlint does not send a found value over the network.
 
