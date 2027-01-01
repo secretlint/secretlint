@@ -29,7 +29,7 @@ export type Options = {
  * - base64url of a JWK has no padding, but some tools write it, so `=` is accepted after the value.
  */
 const JWK_PRIVATE_KEY_PATTERN =
-    /\{(?=[^{}]{0,16384}\})(?=[^{}]*?(?<=(?<q1>["'])|[ \t\r\n{,])kty\\{0,7}\k<q1>[ \t\r\n]{0,16}:[ \t\r\n]{0,16}\\{0,7}["'](?<kty>EC|OKP|RSA|AKP)\\{0,7}["'])[^{}]*?(?<=(?<q2>["'])|[ \t\r\n{,])(?<name>d|priv)\\{0,7}\k<q2>[ \t\r\n]{0,16}:[ \t\r\n]{0,16}\\{0,7}["'](?<secret>[A-Za-z0-9_-]{43,2800})={0,2}\\{0,7}["'][^{}]*\}/g;
+    /\{(?=[^{}]{0,16384}\})(?=[^{}]*?(?<=(?<q1>["'])|[ \t\r\n{,])kty\\{0,7}\k<q1>[ \t]{0,16}:[ \t]{0,16}\\{0,7}["'](?<kty>EC|OKP|RSA|AKP)\\{0,7}["'])[^{}]*?(?<=(?<q2>["'])|[ \t\r\n{,])(?<name>d|priv)\\{0,7}\k<q2>[ \t\r\n]{0,16}:[ \t\r\n]{0,16}\\{0,7}["'](?<secret>[A-Za-z0-9_-]{43,2800})={0,2}\\{0,7}["'][^{}]*\}/g;
 
 /**
  * The length of the private member in base64url without the padding
@@ -64,7 +64,7 @@ const isPrivateMember = (kty: string, name: string, length: number): boolean => 
  *   These texts do not include the characters that depend on the bytes before and after the name.
  */
 const BASE64_JWK_PATTERN =
-    /(?<![A-Za-z0-9+/_-])(?=[A-Za-z0-9+/_-]*?(?:Imt0eS|JrdHki|ia3R5I))[A-Za-z0-9+/_-]{100,1048576}(?![A-Za-z0-9+/_-])/g;
+    /(?<![A-Za-z0-9+/_-])(?=[A-Za-z0-9+/_-]{0,1048576}?(?:Imt0eS|JrdHki|ia3R5I))[A-Za-z0-9+/_-]{100,1048576}(?![A-Za-z0-9+/_-])/g;
 
 /**
  * Decode base64 or base64url. Each character of the result is a byte, and a JWK has only ASCII characters in the parts
@@ -103,7 +103,8 @@ export const creator: SecretLintRuleCreator<Options> = {
             // The whole object is reported, because an RSA key has other private members (p, q, dp, dq, qi) too
             pattern: JWK_PRIVATE_KEY_PATTERN,
             // `kty":"`, `kty: "`, `kty\":\"`
-            keywords: [{ keyword: "kty", after: "[\"' \t\r\n:\\\\]{2,}" }],
+            // The guard has no line feed: with it, secretlint can not scan any large file in parts
+            keywords: [{ keyword: "kty", after: "[\"' \t:\\\\]{2,}" }],
             // A JWK often has multiple lines
             scope: "file",
             report(match, context) {
