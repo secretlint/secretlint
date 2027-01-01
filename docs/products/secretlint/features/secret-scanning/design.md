@@ -380,7 +380,7 @@ The result does not have the positions of the keywords. A position has a number 
 The scanner can also scan a source in parts, so that the caller does not need the whole source in memory.
 Each part ends after a line feed, and the caller passes where the part starts in the source as `offset`, because only the part at the offset 0 can start with a byte order mark.
 A keyword, its guard, and the line that a pattern is tested on are then always inside one part, so no rule runs for the source if `runsRules` is false for every part.
-If a keyword or the characters of a guard include a line feed, a keyword with its guard can go over the end of a part. So the scanner has `partOverlap`: the length of the longest such keyword with its guard, without its last byte. The next part starts this number of bytes or more before the end of the last part, at the start of a line, so a keyword is always whole in one part, and so is the line that has it. `partOverlap` is 0 if nothing includes a line feed. So a line feed in a keyword of one rule does not make the caller read every large source as a whole.
+If a keyword or the characters of a guard include a line feed, a keyword with its guard can go over the end of a part. So the scanner has `partOverlap`: the length of the longest such keyword with its guard, without its last byte. The caller also scans this number of bytes before and after the end of each part together, so every keyword is whole in one scan. The line of a keyword can be cut there, so the caller scans the whole source if these few bytes have any keyword. `partOverlap` is 0 if nothing includes a line feed. So a line feed in a keyword of one rule does not make the caller read every large source as a whole.
 
 A match of a pattern that runs on the whole content can go over the end of a part, and `^` and `$` mean something else in a part. So the scanner tests such a pattern only if the caller tells with `isWhole: true` that the bytes are the whole source.
 Without it, `runsRules` is true if the part has a keyword of such a pattern. The caller then reads the whole source and scans it with `isWhole: true`. The default is the one that never misses a match.
@@ -428,7 +428,7 @@ If the search fails, the lint fails with the error of the search, and nothing is
 | File | What is read |
 | --- | --- |
 | Up to 512KB | The whole file, into a buffer that the thread reuses |
-| Larger, and text | Parts of 512KB, which are scanned for the keywords one by one. A part ends after its last line feed, and the rest is moved to the start of the next part. If `partOverlap` is not 0, the last lines of the part are moved too |
+| Larger, and text | Parts of 512KB, which are scanned for the keywords one by one. A part ends after its last line feed, and the rest is moved to the start of the next part. If `partOverlap` is not 0, the last bytes of the part are moved too, and scanned together with the first bytes of the next part |
 | Larger, and binary | The first part, which tells that the file is binary |
 
 A large text file is read again as a whole, into memory that is not kept, only if a rule runs for one of its parts or if a line is too long for a part. This is rare, so the second read costs little.
@@ -647,7 +647,7 @@ A rule returns handlers, and the `file(source)` handler receives the source code
 `createKeywordScanner(plan)` returns a scanner, and `scanner.scan(bytes)` returns a `KeywordScanResult`: the id of the plan, the keywords that were found, `hasKeyword`, `lineMatched`, and `runsRules`.
 `createKeywordScanner(plan, { profile: true })` also counts the tests of lines for each pattern, and `scanner.lineTests()` returns them.
 `scanner.scan(bytes, { isWhole: true })` also tests the patterns that run on the whole content.
-`scanner.scan(bytes, { offset })` scans a part of a source that starts at the offset, and `scanner.scansInParts` tells whether a source can be scanned in parts. `scanner.partOverlap` is the number of bytes by which the parts have to overlap.
+`scanner.scan(bytes, { offset })` scans a part of a source that starts at the offset, and `scanner.scansInParts` tells whether a source can be scanned in parts. `scanner.partOverlap` is the number of bytes before and after the end of a part that have to be scanned together.
 `getKeywordScanPlan({ config, locale?, contentType? })` of `@secretlint/core` returns the `KeywordScanPlan` for a configuration, or `undefined` when no rule has keywords.
 The plan and the result are plain data and typed arrays, so they can be sent to another thread. `getKeywordScanTables(plan)` returns the tables for the scanners of other threads. `createKeywordScanner()` does not create tables if it gets them.
 `lintSource({ source, options, keywordScanResult })` uses the result as written in "The scan as a step of its own".

@@ -26,10 +26,11 @@ export type Options = {
  * - The quotes can be escaped (a JWK in a string of JSON), single (Python), or missing in the names (JavaScript).
  * - A name is complete: it is between quotes, or it has no quotes (`\k<q1>` is empty then) and comes after a space,
  *   `{`, or `,`. So `d` is not found in the name `https://example.org/d`.
+ * - JSON allows line feeds before and after a colon.
  * - base64url of a JWK has no padding, but some tools write it, so `=` is accepted after the value.
  */
 const JWK_PRIVATE_KEY_PATTERN =
-    /\{(?=[^{}]{0,16384}\})(?=[^{}]*?(?<=(?<q1>["'])|[ \t\r\n{,])kty\\{0,7}\k<q1>[ \t]{0,16}:[ \t]{0,16}\\{0,7}["'](?<kty>EC|OKP|RSA|AKP)\\{0,7}["'])[^{}]*?(?<=(?<q2>["'])|[ \t\r\n{,])(?<name>d|priv)\\{0,7}\k<q2>[ \t\r\n]{0,16}:[ \t\r\n]{0,16}\\{0,7}["'](?<secret>[A-Za-z0-9_-]{43,2800})={0,2}\\{0,7}["'][^{}]*\}/g;
+    /\{(?=[^{}]{0,16384}\})(?=[^{}]*?(?<=(?<q1>["'])|[ \t\r\n{,])kty\\{0,7}\k<q1>[ \t\r\n]{0,64}:[ \t\r\n]{0,64}\\{0,7}["'](?<kty>EC|OKP|RSA|AKP)\\{0,7}["'])[^{}]*?(?<=(?<q2>["'])|[ \t\r\n{,])(?<name>d|priv)\\{0,7}\k<q2>[ \t\r\n]{0,64}:[ \t\r\n]{0,64}\\{0,7}["'](?<secret>[A-Za-z0-9_-]{43,2800})={0,2}\\{0,7}["'][^{}]*\}/g;
 
 /**
  * The length of the private member in base64url without the padding
@@ -102,9 +103,8 @@ export const creator: SecretLintRuleCreator<Options> = {
         {
             // The whole object is reported, because an RSA key has other private members (p, q, dp, dq, qi) too
             pattern: JWK_PRIVATE_KEY_PATTERN,
-            // `kty":"`, `kty: "`, `kty\":\"`
-            // The guard has no line feed: with it, secretlint can not scan any large file in parts
-            keywords: [{ keyword: "kty", after: "[\"' \t:\\\\]{2,}" }],
+            // `kty":"`, `kty: "`, `kty\":\"`, and a line feed before or after the colon
+            keywords: [{ keyword: "kty", after: "[\"' \t\r\n:\\\\]{2,}" }],
             // A JWK often has multiple lines
             scope: "file",
             report(match, context) {

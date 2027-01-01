@@ -87,7 +87,7 @@ describe("builtin", () => {
         }
     });
     it("lets a large file be scanned in parts, so that it is not read as a whole", () => {
-        // One rule whose keyword or guard has a line feed turns it off for all rules
+        // One rule with a pattern without keywords turns it off for all rules
         for (const rule of canaryRules) {
             const plan = getKeywordScanPlan({ config: { rules: [{ id: rule.meta.id, rule }] } });
             if (plan !== undefined) {
