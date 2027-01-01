@@ -251,6 +251,10 @@ A value is reported only when both the name and the value meet the conditions.
 - `secretlint --init` writes the generic key rule to the configuration file it creates, together with the preset. A person who creates a configuration file is going to keep using Secretlint in development, so they can look at the reports and act on them.
 - Existing configuration files are not changed. The migration guide and the documentation of the rule tell how to enable it.
 
+##### Severity
+
+The severity is `error`, because with `warning` the command does not fail and the report is easy to miss. When the false positives turn out to be too many for `error`, the rule is not added, instead of being lowered to `warning`.
+
 ##### Speed
 
 The lint does not get slower while the generic key rule is disabled. The time that it adds when it is enabled is checked with [Change comparison](../change-comparison/requirements.md).
@@ -291,7 +295,6 @@ None. The decision uses only the content of the file.
 The maintainer decides all of them. Until then, the interim treatment applies.
 
 - **Whether `--init` enables the rule:** When users have to write the rule id themselves, only those who know the rule use it. In the interim, `--init` writes it. This is revisited after the false positives are measured.
-- **Severity:** `error` stops a commit, and `warning` is easy to miss because the command does not fail. In the interim, it is `error`. This is revisited after the false positives are measured.
 - **Target of the false positives:** It is decided after a prototype is measured on public repositories.
 - **Rule id:** In the interim, it is `@secretlint/secretlint-rule-generic-key`. It is hard to change after it is published, so it is decided before the release.
 - **`Authorization: Basic` header:** It is a credential in a specific context. In the interim, it is not reported. Whether to add it is decided after its false positives are measured.
