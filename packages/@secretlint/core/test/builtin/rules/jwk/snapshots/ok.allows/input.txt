@@ -1,0 +1,8 @@
+{
+  "kid": "test-key",
+  "kty": "EC",
+  "x": "AnnkFIYI7mC-cb40O2TJdcOcrWgBVbAiUQwreuWHMPI",
+  "y": "pZ0-kdu2azrapKSYPzHX-YEh9PavqRTpRkj-DJKwLkw",
+  "crv": "P-256",
+  "d": "qoVmccyUJAbPfM8SyRA3Z7iBGjH04ikf_Y1bc7krJDI"
+}
