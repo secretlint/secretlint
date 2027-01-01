@@ -179,7 +179,7 @@ export type KeywordScanner = {
      *
      * If `scansInParts` is true, the bytes can be a part of a source, so that the caller does not need
      * the whole source in memory. Each part starts at the start of a line,
-     * and ends after a line feed or at the end of the source. The parts overlap by `partOverlap` bytes or more.
+     * and ends after a line feed or at the end of the source. See `partOverlap` for a keyword that goes over the end.
      * No rule runs for the source if `runsRules` is false for all parts.
      * Pass where the part starts in the source as `offset`: only the bytes at the offset 0, which is the default,
      * can start with a byte order mark.
@@ -196,9 +196,11 @@ export type KeywordScanner = {
      */
     readonly scansInParts: boolean;
     /**
-     * A part has to start this number of bytes or more before the end of the last part.
+     * The number of bytes of a keyword with its guard that can be on one side of the end of a part.
      * It is 0 if no keyword and no guard can include a line feed, because a part never cuts a line.
-     * Otherwise, a keyword with its guard can go over the end of a part, and the next part has to have all of it.
+     * Otherwise, also scan this number of bytes before and after the end of each part together.
+     * A rule may run for the source if they have a keyword (`hasKeyword`): the line of the keyword can be cut there,
+     * so `runsRules` is not enough.
      */
     readonly partOverlap: number;
     /**

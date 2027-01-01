@@ -254,11 +254,15 @@ describe("parallel keyword scan", () => {
             } as SecretLintConfigDescriptor;
             const readSync = vi.spyOn(fs, "readSync");
             const isNotHanded = async (content: string) => {
+                readSync.mockClear();
                 assert.strictEqual(await scanContent(content, false, configDescriptor), FileScanState.NoMessages);
+                // The file is not read into a buffer of its size
+                assert.ok(readSync.mock.calls.length > 0);
+                assert.ok(readSync.mock.calls.every(([, buffer]) => buffer.byteLength <= FILE_PART_SIZE));
             };
             await isNotHanded(filler(FILE_PART_SIZE * 3));
-            // The file is not read into a buffer of its size
-            assert.ok(readSync.mock.calls.every(([, buffer]) => buffer.byteLength <= FILE_PART_SIZE));
+            // A part has only one whole line
+            await isNotHanded(`${"y".repeat(300 * 1024)}\n`.repeat(10));
             // The start of the keyword is at the end of a part, without the rest of it
             await isNotHanded(`${filler(FILE_PART_SIZE - 50)}id: BEGIN\n${filler(FILE_PART_SIZE)}`);
             const secret = "id: BEGIN\nSECRET";
@@ -270,7 +274,7 @@ describe("parallel keyword scan", () => {
                     `offset ${offset}`,
                 );
             }
-            // The overlap has the first line of the part, so the next part can not start after it
+            // The part has one line, and the keyword goes over its end
             const longLine = "y".repeat(FILE_PART_SIZE - 10);
             await isNotHanded(`${longLine}\n${filler(FILE_PART_SIZE)}`);
             assert.strictEqual(
