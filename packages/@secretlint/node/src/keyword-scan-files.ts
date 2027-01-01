@@ -401,7 +401,8 @@ export const createClaimedFileReader = ({
     let part: Buffer | undefined;
     /**
      * Scan a large file in parts. A part ends after its last line feed, so that no line is cut,
-     * and the rest of it is moved to the start of the next part.
+     * and the rest of it is moved to the start of the next part. If a keyword can go over a line feed,
+     * the last lines of the part are moved too, so that the next part has the whole keyword.
      * It returns "whole" if the whole file has to be read. The position of the file does not change
      */
     const scanInParts = (fd: number, filePath: string): "no-messages" | "binary" | "whole" => {
@@ -434,9 +435,16 @@ export const createClaimedFileReader = ({
                 timer?.addBytes(offset + length);
                 return "no-messages";
             }
-            const restLength = length - end;
-            part.copyWithin(0, end, length);
-            offset += end;
+            // The start of the line that has the first byte of the overlap. It is `end` without an overlap
+            const overlapStart = end - getScanner().partOverlap;
+            const nextStart = overlapStart > 0 ? part.lastIndexOf(LINE_FEED, overlapStart - 1) + 1 : 0;
+            if (nextStart === 0) {
+                // The next part would start at the same place
+                return "whole";
+            }
+            const restLength = length - nextStart;
+            part.copyWithin(0, nextStart, length);
+            offset += nextStart;
             length = fillBuffer(fd, part, restLength, offset + restLength);
         }
     };

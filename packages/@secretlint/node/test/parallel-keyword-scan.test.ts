@@ -6,6 +6,7 @@ import { Worker } from "node:worker_threads";
 import { getKeywordScanPlan } from "@secretlint/core";
 import { getKeywordScanTables } from "@secretlint/core/keyword-scan";
 import { loadPackagesFromConfigDescriptor } from "@secretlint/config-loader";
+import type { SecretLintConfigDescriptor } from "@secretlint/types";
 import { createEngine } from "../src/index.js";
 import {
     createSharedFileList,
@@ -43,8 +44,8 @@ const createFiles = (): { dir: string; filePathList: string[]; secretIndexes: nu
     }
     return { dir, filePathList, secretIndexes };
 };
-const loadPlan = async () => {
-    const { config } = await loadPackagesFromConfigDescriptor({ configDescriptor: configFileJSON });
+const loadPlan = async (configDescriptor: SecretLintConfigDescriptor = configFileJSON) => {
+    const { config } = await loadPackagesFromConfigDescriptor({ configDescriptor });
     const plan = getKeywordScanPlan({ config });
     assert.ok(plan);
     return plan;
@@ -211,8 +212,12 @@ describe("parallel keyword scan", () => {
     describe("a large file", () => {
         const line = `${"x".repeat(98)}\n`;
         const filler = (size: number) => line.repeat(Math.ceil(size / line.length)).slice(0, size - 1) + "\n";
-        const scanContent = async (content: string | Buffer, alwaysRunsRules = false) => {
-            const plan = await loadPlan();
+        const scanContent = async (
+            content: string | Buffer,
+            alwaysRunsRules = false,
+            configDescriptor?: SecretLintConfigDescriptor,
+        ) => {
+            const plan = await loadPlan(configDescriptor);
             const filePath = path.join(files.dir, "large.txt");
             fs.writeFileSync(filePath, content);
             const { handed, states } = scan({ alwaysRunsRules, filePathList: [filePath] }, plan);
@@ -234,6 +239,44 @@ describe("parallel keyword scan", () => {
                     `offset ${offset}`,
                 );
             }
+        });
+        it.each([
+            { name: "a keyword", keywords: ["BEGIN\nSECRET"] },
+            { name: "a guard", keywords: [{ keyword: "BEGIN", after: "[A-Z\n]{7,}" }] },
+        ])("should be scanned in parts if $name has a line feed", async ({ keywords }) => {
+            const configDescriptor = {
+                rules: [
+                    {
+                        id: "@secretlint/secretlint-rule-pattern",
+                        options: { patterns: [{ name: "lines", pattern: "/id: BEGIN\\nSECRET/", keywords }] },
+                    },
+                ],
+            } as SecretLintConfigDescriptor;
+            const readSync = vi.spyOn(fs, "readSync");
+            const isNotHanded = async (content: string) => {
+                assert.strictEqual(await scanContent(content, false, configDescriptor), FileScanState.NoMessages);
+            };
+            await isNotHanded(filler(FILE_PART_SIZE * 3));
+            // The file is not read into a buffer of its size
+            assert.ok(readSync.mock.calls.every(([, buffer]) => buffer.byteLength <= FILE_PART_SIZE));
+            // The start of the keyword is at the end of a part, without the rest of it
+            await isNotHanded(`${filler(FILE_PART_SIZE - 50)}id: BEGIN\n${filler(FILE_PART_SIZE)}`);
+            const secret = "id: BEGIN\nSECRET";
+            for (let offset = -secret.length - 1; offset <= 1; offset++) {
+                const before = `${filler(FILE_PART_SIZE - 50)}${"y".repeat(50 + offset)}`;
+                assert.strictEqual(
+                    await scanContent(`${before}${secret}\n${filler(FILE_PART_SIZE)}`, false, configDescriptor),
+                    FileScanState.Handed,
+                    `offset ${offset}`,
+                );
+            }
+            // The overlap has the first line of the part, so the next part can not start after it
+            const longLine = "y".repeat(FILE_PART_SIZE - 10);
+            await isNotHanded(`${longLine}\n${filler(FILE_PART_SIZE)}`);
+            assert.strictEqual(
+                await scanContent(`${longLine}${secret}\n${filler(FILE_PART_SIZE)}`, false, configDescriptor),
+                FileScanState.Handed,
+            );
         });
         it("should be handed if the keyword is in the last line without a line feed", async () => {
             const content = `${filler(FILE_PART_SIZE * 2)}THIS IS SECRET`;
