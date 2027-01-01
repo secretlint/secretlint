@@ -37,7 +37,7 @@ This rule does not report:
 
 - A JWK that has only a public key, which has no private member
 - A symmetric key (`"kty": "oct"`)
-- A JWK that has a nested object
+- A JWK that has a nested object, or a value with `{` or `}`
 
 **NG** examples (`****` is the rest of the value):
 

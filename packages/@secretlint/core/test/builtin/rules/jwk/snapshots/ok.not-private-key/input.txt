@@ -12,3 +12,5 @@
 {"d":"nTns-Mt4qfdoe5Y6uED8s1SQUP7dfRwTSHjenF_E6rk"}
 [{"kty":"EC","x":"vEWBt8pCui57HaylStZakeYi9TsV3oXDVTBTZCBTevo","y":"AEBl6MR8B746RPio-6l0dnN6ALa4KZSFjfy_JtDScTI","crv":"P-256"},{"d":"lSGnLKZSMWWAYeHRsCZLOtv9qzs5D9BrObinj9yYKrw"}]
 {"jwk":{"kty":"EC","x":"vEWBt8pCui57HaylStZakeYi9TsV3oXDVTBTZCBTevo","y":"AEBl6MR8B746RPio-6l0dnN6ALa4KZSFjfy_JtDScTI","crv":"P-256"},"d":"1Rs0MbUR0hMNHn9hdR12fUcPBuadsFsQ3swHvAC6Sdc"}
+{"kty":"EC","x":"vEWBt8pCui57HaylStZakeYi9TsV3oXDVTBTZCBTevo","y":"AEBl6MR8B746RPio-6l0dnN6ALa4KZSFjfy_JtDScTI","crv":"P-256","https://example.org/d":"P5aOoI07S1h2ZtEpfGCsiEkwesC051HV_FgU9oQVCJU"}
+{"kty":"EC","x":"vEWBt8pCui57HaylStZakeYi9TsV3oXDVTBTZCBTevo","y":"AEBl6MR8B746RPio-6l0dnN6ALa4KZSFjfy_JtDScTI","crv":"P-256","x d":"y_OYRlzCBQglmVwE07rjT1lY6DLZtwjIylsl4wB3kwQ"}

@@ -23,10 +23,12 @@ export type Options = {
  *   Each `{` reads only until the next brace, and the rest does not fail after the private member is found,
  *   so the time is linear in the size of the content.
  * - The quotes can be escaped (a JWK in a string of JSON), single (Python), or missing in the names (JavaScript).
+ * - A name is complete: it is between quotes, or it has no quotes (`\k<q1>` is empty then) and comes after a space,
+ *   `{`, or `,`. So `d` is not found in the name `https://example.org/d`.
  * - base64url of a JWK has no padding, but some tools write it, so `=` is accepted after the value.
  */
 const JWK_PRIVATE_KEY_PATTERN =
-    /\{(?=[^{}]{0,16384}\})(?=[^{}]*?(?<![A-Za-z0-9_$-])kty\\{0,7}["']?[ \t\r\n]{0,16}:[ \t\r\n]{0,16}\\{0,7}["'](?<kty>EC|OKP|RSA|AKP)\\{0,7}["'])[^{}]*?(?<![A-Za-z0-9_$-])(?<name>d|priv)\\{0,7}["']?[ \t\r\n]{0,16}:[ \t\r\n]{0,16}\\{0,7}["'](?<secret>[A-Za-z0-9_-]{43,2800})={0,2}\\{0,7}["'][^{}]*\}/g;
+    /\{(?=[^{}]{0,16384}\})(?=[^{}]*?(?<=(?<q1>["'])|[ \t\r\n{,])kty\\{0,7}\k<q1>[ \t\r\n]{0,16}:[ \t\r\n]{0,16}\\{0,7}["'](?<kty>EC|OKP|RSA|AKP)\\{0,7}["'])[^{}]*?(?<=(?<q2>["'])|[ \t\r\n{,])(?<name>d|priv)\\{0,7}\k<q2>[ \t\r\n]{0,16}:[ \t\r\n]{0,16}\\{0,7}["'](?<secret>[A-Za-z0-9_-]{43,2800})={0,2}\\{0,7}["'][^{}]*\}/g;
 
 /**
  * The length of the private member in base64url without the padding
