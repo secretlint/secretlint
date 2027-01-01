@@ -296,4 +296,4 @@ The maintainer decides all of them. Until then, the interim treatment applies.
 
 - **Whether `--init` enables the rule:** When users have to write the rule id themselves, only those who know the rule use it. In the interim, `--init` writes it. This is revisited after the false positives are measured.
 - **Target of the false positives:** It is decided after a prototype is measured on public repositories.
-- **`Authorization: Basic` header:** It is a credential in a specific context. In the interim, it is not reported. Whether to add it is decided after its false positives are measured.
+- **`Authorization: Basic` header:** It is a credential in a specific context. In the interim, it is not reported. If it is added, only a value written directly is reported, and a value built from variables is not. Unlike a URL, the host may not be near the value, so values for examples and tests can not be excluded by their host. Whether to add it is decided after its false positives are measured.
