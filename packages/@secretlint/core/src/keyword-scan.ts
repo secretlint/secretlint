@@ -178,7 +178,8 @@ export type KeywordScanner = {
      * The byte order mark is not scanned.
      *
      * If `scansInParts` is true, the bytes can be a part of a source, so that the caller does not need
-     * the whole source in memory. Each part ends after a line feed or at the end of the source.
+     * the whole source in memory. Each part starts at the start of a line,
+     * and ends after a line feed or at the end of the source. The parts overlap by `partOverlap` bytes or more.
      * No rule runs for the source if `runsRules` is false for all parts.
      * Pass where the part starts in the source as `offset`: only the bytes at the offset 0, which is the default,
      * can start with a byte order mark.
@@ -191,10 +192,15 @@ export type KeywordScanner = {
     /**
      * true if it is useful to scan the parts of a source: the parts have the same keywords as the whole source,
      * and a part can tell that no rule runs.
-     * It is false if a keyword, or the characters of a guard, can include a line feed,
-     * or if a pattern without keywords has to be tested on the whole content.
+     * It is false if a pattern without keywords has to be tested on the whole content.
      */
     readonly scansInParts: boolean;
+    /**
+     * A part has to start this number of bytes or more before the end of the last part.
+     * It is 0 if no keyword and no guard can include a line feed, because a part never cuts a line.
+     * Otherwise, a keyword with its guard can go over the end of a part, and the next part has to have all of it.
+     */
+    readonly partOverlap: number;
     /**
      * The tests of lines that the scanner did for each pattern, if it was created with `profile: true`.
      * A test of the whole content is counted as one test.
@@ -216,6 +222,21 @@ export type KeywordScanGuardCount = { id: string; found: number; met: number };
 // A plan that was sent as JSON has `null` for a keyword without a guard
 const guardsOfPlan = (plan: KeywordScanPlan): (KeywordGuard | undefined)[] => {
     return plan.keywords.map((_, index) => plan.guards?.[index] ?? undefined);
+};
+/**
+ * Return how many bytes of a keyword with its guard can be before a line feed cuts it: all but the last one
+ * of the longest keyword that has a line feed, in it or in the characters of its guard
+ */
+const getPartOverlap = (keywords: readonly string[], guards: readonly (KeywordGuard | undefined)[]): number => {
+    const encoder = new TextEncoder();
+    return keywords.reduce((overlap, keyword, index) => {
+        const guard = guards[index];
+        if (!keyword.includes("\n") && !guard?.chars.includes("\n")) {
+            return overlap;
+        }
+        // The characters of a guard are ASCII, so each one is a byte
+        return Math.max(overlap, encoder.encode(keyword).length + (guard?.min ?? 0) - 1);
+    }, 0);
 };
 /**
  * Return the tables for the scanners of other threads. Send them to a thread together with the plan.
@@ -299,10 +320,8 @@ export const createKeywordScanner = (
         linePatternsOfKeyword: groupPatternsByKeyword(plan.keywords.length, linePatterns),
     };
     return {
-        scansInParts:
-            !contentPatterns.some((pattern) => pattern.keywordIndexes === undefined) &&
-            !plan.keywords.some((keyword) => keyword.includes("\n")) &&
-            !guards.some((guard) => guard?.chars.includes("\n")),
+        scansInParts: !contentPatterns.some((pattern) => pattern.keywordIndexes === undefined),
+        partOverlap: getPartOverlap(plan.keywords, guards),
         scan(bytes, { offset = 0, isWhole = false } = {}) {
             const contentStart = offset === 0 && hasUtf8BOM(bytes) ? 3 : 0;
             const hits = matcher.scan(bytes, contentStart);
