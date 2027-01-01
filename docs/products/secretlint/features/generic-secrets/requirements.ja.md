@@ -172,7 +172,7 @@ Scenario: テスト用のディレクトリにキーが書かれている場合�
 | 秘密鍵を含むJWK | 固有の形式 | [ルールとルールプリセット](../rules-and-presets/requirements.ja.md)に従い、canaryプリセットから始める |
 | ベーシック認証のURL | 特定のコンテキスト | 報告する |
 | MongoDB、MySQL、PostgreSQLの接続URL | 特定のコンテキスト | 報告する |
-| Redis、AMQP、SQL Serverの接続URL | 特定のコンテキスト | 未決定 |
+| Redis、AMQP、SQL Serverの接続URL | 特定のコンテキスト | 報告する |
 | `Server=...;Password=...`のような、URLではない接続文字列 | 特定のコンテキスト | 未決定 |
 | `Authorization: Basic`ヘッダー | 特定のコンテキスト | 未決定 |
 | 汎用キー。`API_TOKEN`のような名前に書かれたランダムな値 | 汎用的な形式 | 報告しない。利用者が有効にする |
@@ -207,6 +207,10 @@ Scenario: テスト用のディレクトリにキーが書かれている場合�
 - 例のために予約されたドメイン。`example.com`など。
 - 変数の参照と、置き換えるための仮の値。`${PASSWORD}`、`<password>`など。
 - ユーザー名とパスワードが同じ値。
+
+##### 対象の接続URL
+
+Redis、AMQP、SQL Serverの接続URLは、MongoDB、MySQL、PostgreSQLの接続URLと同じ扱いにする。パスワードを書く位置が同じだからである。公開リポジトリで誤検知を確かめてから追加する。
 
 ##### パスワードに使える文字
 
@@ -286,4 +290,4 @@ Scenario: テスト用のディレクトリにキーが書かれている場合�
 - **重大度:** `error`だとコミットが止まり、`warning`だとコマンドが失敗しないので見落としやすい。暫定では`error`にする。誤検知の数を測ったあとで見直す。
 - **誤検知の目標値:** 試作を公開リポジトリで測ってから決める。
 - **ルールID:** 暫定では`@secretlint/secretlint-rule-generic-key`とする。公開した後は変えにくいので、リリースの前に決める。
-- **対象を増やすか:** RedisやAMQP、SQL Serverの接続URL、`Server=...;Password=...`のようなURLではない接続文字列、`Authorization: Basic`ヘッダーも、特定のコンテキストの認証情報である。暫定では報告しない。誤検知を測ってから、1つずつ追加を判断する。
+- **対象を増やすか:** `Server=...;Password=...`のようなURLではない接続文字列、`Authorization: Basic`ヘッダーも、特定のコンテキストの認証情報である。暫定では報告しない。誤検知を測ってから、1つずつ追加を判断する。

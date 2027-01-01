@@ -172,7 +172,7 @@ Scenario: When a key is written in a directory for tests, it is also reported
 | JWK with a private key | Distinct format | Starts in the canary preset, as [Rules and presets](../rules-and-presets/requirements.md) says |
 | Basic authentication URL | Specific context | Reported |
 | Connection URL of MongoDB, MySQL, and PostgreSQL | Specific context | Reported |
-| Connection URL of Redis, AMQP, and SQL Server | Specific context | Undecided |
+| Connection URL of Redis, AMQP, and SQL Server | Specific context | Reported |
 | Connection string that is not a URL, such as `Server=...;Password=...` | Specific context | Undecided |
 | `Authorization: Basic` header | Specific context | Undecided |
 | Generic key: a random value under a name such as `API_TOKEN` | Generic format | Not reported. The user enables it |
@@ -207,6 +207,10 @@ The rules for credentials in a specific context use the same criteria in every n
 - Domains reserved for examples, such as `example.com`.
 - References to variables and values to be replaced, such as `${PASSWORD}` and `<password>`.
 - A password that is the same as the user name.
+
+##### Connection URLs
+
+The connection URLs of Redis, AMQP, and SQL Server are treated in the same way as those of MongoDB, MySQL, and PostgreSQL, because the password is in the same position. They are added after the false positives are checked on public repositories.
 
 ##### Characters of a password
 
@@ -286,4 +290,4 @@ The maintainer decides all of them. Until then, the interim treatment applies.
 - **Severity:** `error` stops a commit, and `warning` is easy to miss because the command does not fail. In the interim, it is `error`. This is revisited after the false positives are measured.
 - **Target of the false positives:** It is decided after a prototype is measured on public repositories.
 - **Rule id:** In the interim, it is `@secretlint/secretlint-rule-generic-key`. It is hard to change after it is published, so it is decided before the release.
-- **More notations:** The connection URLs of Redis, AMQP, and SQL Server, connection strings that are not URLs such as `Server=...;Password=...`, and the `Authorization: Basic` header are also credentials in a specific context. In the interim, they are not reported. Each one is decided after its false positives are measured.
+- **More notations:** Connection strings that are not URLs such as `Server=...;Password=...` and the `Authorization: Basic` header are also credentials in a specific context. In the interim, they are not reported. Each one is decided after its false positives are measured.
