@@ -176,7 +176,7 @@ Scenario: When a key is written in a directory for tests, it is also reported
 | Connection string that is not a URL, such as `Server=...;Password=...` | Specific context | Undecided |
 | `Authorization: Basic` header | Specific context | Undecided |
 | Generic key: a random value under a name such as `API_TOKEN` | Generic format | Not reported. The user enables it |
-| JWT | Generic format | Undecided |
+| JWT | Generic format | Not reported |
 | JWKS with only public keys | Made to be public | Not reported |
 
 An undecided kind is not reported until it is decided. See [Open questions](#open-questions).
@@ -234,6 +234,7 @@ A value is reported only when both the name and the value meet the conditions.
 - An expression that reads the value from an environment variable or another source
 - A placeholder, and a value made of words
 - A value under a name that means a public value, such as `PUBLIC_KEY`
+- A JWT. Tokens that can be public and tokens that are secret have the same form, and many are expired, so a report does not help the user decide what to do.
 - A value that another rule reports. A message of a rule that knows the kind of the secret makes it easier for the user to decide what to do next.
 
 ##### How to enable the rule
@@ -285,5 +286,4 @@ The maintainer decides all of them. Until then, the interim treatment applies.
 - **Severity:** `error` stops a commit, and `warning` is easy to miss because the command does not fail. In the interim, it is `error`. This is revisited after the false positives are measured.
 - **Target of the false positives:** It is decided after a prototype is measured on public repositories.
 - **Rule id:** In the interim, it is `@secretlint/secretlint-rule-generic-key`. It is hard to change after it is published, so it is decided before the release.
-- **JWT:** Tokens that can be public and tokens that are secret have the same form. In the interim, a JWT is not reported even under a name that means a secret. Whether the generic key rule includes it or another rule has it is decided together with the false positives.
 - **More notations:** The connection URLs of Redis, AMQP, and SQL Server, connection strings that are not URLs such as `Server=...;Password=...`, and the `Authorization: Basic` header are also credentials in a specific context. In the interim, they are not reported. Each one is decided after its false positives are measured.
