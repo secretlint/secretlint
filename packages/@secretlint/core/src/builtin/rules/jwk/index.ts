@@ -57,14 +57,14 @@ const isPrivateMember = (kty: string, name: string, length: number): boolean => 
 };
 
 /**
- * The base64 or base64url of a JSON object that has "kty", such as `eyJrdHkiOi...`.
+ * The base64 or base64url of a text that has "kty", such as `eyJrdHkiOi...`.
  *
- * - The first character of a JSON object is `{`, so the first character of its base64 is `e`.
+ * - A match starts only at the start of the base64, so the time is linear in the size of the content.
  * - `"kty"` becomes one of three texts, because base64 encodes 3 bytes at a time and the name can start at any of them.
  *   These texts do not include the characters that depend on the bytes before and after the name.
  */
 const BASE64_JWK_PATTERN =
-    /(?<![A-Za-z0-9+/_-])(?=[A-Za-z0-9+/_-]{0,32768}?(?:Imt0eS|JrdHki|ia3R5I))e[A-Za-z0-9+/_-]{99,32767}(?![A-Za-z0-9+/_-])/g;
+    /(?<![A-Za-z0-9+/_-])(?=[A-Za-z0-9+/_-]*?(?:Imt0eS|JrdHki|ia3R5I))[A-Za-z0-9+/_-]{100,1048576}(?![A-Za-z0-9+/_-])/g;
 
 /**
  * Decode base64 or base64url. Each character of the result is a byte, and a JWK has only ASCII characters in the parts
