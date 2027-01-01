@@ -159,6 +159,26 @@ Scenario: When a key is written in a directory for tests, it is also reported
 | Notation in which the value is written | Basic authentication URL, database connection URL | Reported, except for harmless values |
 | Name and randomness of the value | Random string assigned to `API_TOKEN` | Not reported. The user enables it |
 
+##### Classification of each kind
+
+| Kind | Basis of the decision | Default |
+| --- | --- | --- |
+| API key with a prefix | Format of the value | Reported |
+| Private key in the PEM format | Format of the value | Reported |
+| JWK with a private key | Format of the value | Starts in the canary preset, as [Rules and presets](../rules-and-presets/requirements.md) says |
+| Basic authentication URL | Notation in which the value is written | Reported |
+| Connection URL of MongoDB, MySQL, and PostgreSQL | Notation in which the value is written | Reported |
+| Connection URL of Redis, AMQP, and SQL Server | Notation in which the value is written | Undecided |
+| Connection string that is not a URL, such as `Server=...;Password=...` | Notation in which the value is written | Undecided |
+| `Authorization: Basic` header | Notation in which the value is written | Undecided |
+| Random value under a name such as `API_TOKEN` | Name and randomness of the value | Not reported. The user enables it |
+| JWT | Undecided | Undecided |
+| JWKS with only public keys | Made to be public | Not reported |
+
+An undecided kind is not reported until it is decided. See [Open questions](#open-questions).
+
+##### Why a guess is not reported by default
+
 Only secrets that cause almost no false positives without any configuration are reported by default. With a guess from the name of a variable and the randomness of the value, real keys and false positives can not be fully separated.
 
 ##### Presets
@@ -262,4 +282,4 @@ The maintainer decides all of them. Until then, the interim treatment applies.
 - **Target of the false positives:** It is decided after a prototype is measured on public repositories.
 - **Rule id:** In the interim, it is `@secretlint/secretlint-rule-generic-key`. It is hard to change after it is published, so it is decided before the release. `generic-key` looks like a name for all generic secrets, so a name for only this kind, such as `hardcoded-secret`, is also a candidate.
 - **JWT:** Tokens that can be public and tokens that are secret have the same form. In the interim, a JWT is not reported even under a name that means a secret. Whether the name-based rule includes it or another rule has it is decided together with the false positives.
-- **More notations:** The connection URLs of Redis and AMQP, connection strings that are not URLs such as `Server=...;Password=...`, and the `Authorization: Basic` header also have a field for credentials. In the interim, they are not reported. Each one is decided after its false positives are measured.
+- **More notations:** The connection URLs of Redis, AMQP, and SQL Server, connection strings that are not URLs such as `Server=...;Password=...`, and the `Authorization: Basic` header also have a field for credentials. In the interim, they are not reported. Each one is decided after its false positives are measured.
