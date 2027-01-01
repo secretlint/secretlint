@@ -173,7 +173,7 @@ Scenario: When a key is written in a directory for tests, it is also reported
 | Basic authentication URL | Specific context | Reported |
 | Connection URL of MongoDB, MySQL, and PostgreSQL | Specific context | Reported |
 | Connection URL of Redis, AMQP, and SQL Server | Specific context | Reported |
-| Connection string that is not a URL, such as `Server=...;Password=...` | Specific context | Undecided |
+| Database connection string that is not a URL, such as `Server=...;Password=...` | Specific context | Reported |
 | `Authorization: Basic` header | Specific context | Undecided |
 | Generic key: a random value under a name such as `API_TOKEN` | Generic format | Not reported. The user enables it |
 | JWT | Generic format | Not reported |
@@ -208,9 +208,13 @@ The rules for credentials in a specific context use the same criteria in every n
 - References to variables and values to be replaced, such as `${PASSWORD}` and `<password>`.
 - A password that is the same as the user name.
 
-##### Connection URLs
+##### Connection URLs and connection strings
 
-The connection URLs of Redis, AMQP, and SQL Server are treated in the same way as those of MongoDB, MySQL, and PostgreSQL, because the password is in the same position. They are added after the false positives are checked on public repositories.
+The connection URLs of Redis, AMQP, and SQL Server are treated in the same way as those of MongoDB, MySQL, and PostgreSQL, because the password is in the same position.
+
+A database connection string that is not a URL, such as `Server=...;Password=...`, is also treated in the same way. `Password=` alone is not enough: it is reported only when it is written together with the item for the server.
+
+Both are added after the false positives are checked on public repositories.
 
 ##### Characters of a password
 
@@ -290,4 +294,4 @@ The maintainer decides all of them. Until then, the interim treatment applies.
 - **Severity:** `error` stops a commit, and `warning` is easy to miss because the command does not fail. In the interim, it is `error`. This is revisited after the false positives are measured.
 - **Target of the false positives:** It is decided after a prototype is measured on public repositories.
 - **Rule id:** In the interim, it is `@secretlint/secretlint-rule-generic-key`. It is hard to change after it is published, so it is decided before the release.
-- **More notations:** Connection strings that are not URLs such as `Server=...;Password=...` and the `Authorization: Basic` header are also credentials in a specific context. In the interim, they are not reported. Each one is decided after its false positives are measured.
+- **`Authorization: Basic` header:** It is a credential in a specific context. In the interim, it is not reported. Whether to add it is decided after its false positives are measured.
