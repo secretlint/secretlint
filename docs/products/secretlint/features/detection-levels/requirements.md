@@ -1,27 +1,29 @@
-# Generic secret detection
+# Detection levels
 
 [日本語](requirements.ja.md)
 
 ## About this document
 
-Generic secret detection reports secrets that have no distinct format, such as a fixed prefix.
-The value alone does not tell that it is a secret, so these secrets are divided into two kinds by what gives the clue, and each kind is either reported by default or not.
+Detection levels divide what Secretlint detects into three, by what tells that a value is a secret.
+The higher the number of the level is, the less certain the decision is, and the more likely false positives are. The level decides whether a secret is reported by default.
 
-- **Credentials in a specific context:** The value is written in a place that is defined to hold a secret. An example is the password of `https://<user>:<password>@<host>`.
-- **Generic keys:** The value itself looks like a secret in a generic way, such as a random string. Hashes and other values look the same, so the name of the variable or the key that has the value is also a clue. An example is a long random hexadecimal number written to a variable named `QUEENBEE_API_TOKEN`.
+- **Level 1, distinct format:** The value itself tells for certain that it is a secret of the kind. An example is an API key with a fixed prefix.
+- **Level 2, specific context:** The value is written in a place that is defined to hold a secret. An example is the password of `https://<user>:<password>@<host>`.
+- **Level 3, generic format:** The value itself looks like a secret in a generic way, such as a random string. Hashes and other values look the same, so the name of the variable or the key that has the value is also a clue. An example is a long random hexadecimal number written to a variable named `QUEENBEE_API_TOKEN`. Such a value is called a generic key.
 
 The parent Product is [Secretlint](../../product.md).
 
 ### Scope
 
-- The criteria that divide secrets into three by the basis of the decision, and the default of each kind
-- The kinds of credentials in a specific context that are reported, and the values that none of the rules for them reports
+- The criteria of the three levels, and the default of each level
+- The level of each kind of secret
+- The kinds of level 2 that are reported, and the values that none of the rules for them reports
 - The rule that reports generic keys, and how to enable it
 - How to suppress a false positive of a generic key
 
 ### Out of scope
 
-- Detection of secrets with a distinct format, such as API keys with a prefix, private keys in the PEM format, and JWKs with a private key. The classification table lists them, but [Rules and presets](../rules-and-presets/requirements.md) covers the conditions of their detection.
+- The conditions of detection in level 1. [Rules and presets](../rules-and-presets/requirements.md) covers the conditions to add a rule for each service, and the presets.
 - Detection of JWTs, because tokens that can be public and tokens that are secret can not be told apart.
 - The options of each rule and the detailed conditions of each notation. The documentation of each rule covers them.
 - Patterns that users define themselves. `@secretlint/secretlint-rule-pattern` detects them, and [Rules and presets](../rules-and-presets/requirements.md) covers it.
@@ -142,9 +144,9 @@ Scenario: When a key is written in a directory for tests, it is also reported
 
 ## Functional requirements
 
-### What is reported by default
+### Levels and their default
 
-**Overview:** Secrets are divided by what the decision is based on, and this decides whether they are reported by default.
+**Overview:** Secrets are divided into three levels by what the decision is based on, and the level decides whether they are reported by default.
 
 **Input:** The content of a file and the configuration file.
 
@@ -152,33 +154,29 @@ Scenario: When a key is written in a directory for tests, it is also reported
 
 #### Applicable conditions
 
-##### Basis of the decision and default
+##### Default of each level
 
-- **Distinct format:** The value itself tells for certain that it is a secret of the kind.
-- **Specific context:** The value is written in a place that is defined to hold a secret.
-- **Generic format:** The value itself looks like a secret in a generic way.
-
-| Basis of the decision | Example | Default |
+| Level | Example | Default |
 | --- | --- | --- |
-| Distinct format | API key with a prefix, private key in the PEM format | Reported |
-| Specific context | Basic authentication URL, database connection URL | Reported, except for harmless values |
-| Generic format | Generic key, such as a random string assigned to `API_TOKEN` | Not reported. The user enables it |
+| 1 Distinct format | API key with a prefix, private key in the PEM format | Reported |
+| 2 Specific context | Basic authentication URL, database connection URL | Reported, except for harmless values |
+| 3 Generic format | Generic key, such as a random string assigned to `API_TOKEN` | Not reported. The user enables it |
 
-##### Classification of each kind
+##### Level of each kind
 
-| Kind | Basis of the decision | Default |
+| Kind | Level | Default |
 | --- | --- | --- |
-| API key with a prefix | Distinct format | Reported |
-| Private key in the PEM format | Distinct format | Reported |
-| JWK with a private key | Distinct format | Starts in the canary preset, as [Rules and presets](../rules-and-presets/requirements.md) says |
-| Basic authentication URL | Specific context | Reported |
-| Connection URL of MongoDB, MySQL, and PostgreSQL | Specific context | Reported |
-| Connection URL of Redis, AMQP, and SQL Server | Specific context | Reported |
-| Database connection string that is not a URL, such as `Server=...;Password=...` | Specific context | Reported |
-| `Authorization: Basic` header | Specific context | Undecided |
-| Generic key: a random value under a name such as `API_TOKEN` | Generic format | Not reported. The user enables it |
-| JWT | Generic format | Not reported |
-| JWKS with only public keys | Made to be public | Not reported |
+| API key with a prefix | 1 Distinct format | Reported |
+| Private key in the PEM format | 1 Distinct format | Reported |
+| JWK with a private key | 1 Distinct format | Starts in the canary preset, as [Rules and presets](../rules-and-presets/requirements.md) says |
+| Basic authentication URL | 2 Specific context | Reported |
+| Connection URL of MongoDB, MySQL, and PostgreSQL | 2 Specific context | Reported |
+| Connection URL of Redis, AMQP, and SQL Server | 2 Specific context | Reported |
+| Database connection string that is not a URL, such as `Server=...;Password=...` | 2 Specific context | Reported |
+| `Authorization: Basic` header | 2 Specific context | Undecided |
+| Generic key: a random value under a name such as `API_TOKEN` | 3 Generic format | Not reported. The user enables it |
+| JWT | 3 Generic format | Not reported |
+| JWKS with only public keys | None, because it is made to be public | Not reported |
 
 An undecided kind is not reported until it is decided. See [Open questions](#open-questions).
 
@@ -190,7 +188,7 @@ Only secrets that cause almost no false positives without any configuration are 
 
 The generic key rule is in neither the recommended preset nor the canary preset. The canary preset is for trying the rules that go into the recommended preset next, and the generic key rule is not planned to go there.
 
-### Detection of credentials in a specific context
+### Level 2: Detection in a specific context
 
 **Overview:** Report a value written in the position of the password, such as in a URL or a connection string.
 
@@ -202,7 +200,7 @@ The generic key rule is in neither the recommended preset nor the canary preset.
 
 ##### Common exclusions
 
-The rules for credentials in a specific context use the same criteria in every notation, and do not report these values. If the criteria were different for each notation, the same value would be reported in one and not in another, and users could not explain why.
+The rules of level 2 use the same criteria in every notation, and do not report these values. If the criteria were different for each notation, the same value would be reported in one and not in another, and users could not explain why.
 
 - Hosts that are used only inside the machine or the network of containers, such as `localhost`, `127.0.0.1`, and the service names of Docker Compose.
 - Domains reserved for examples, such as `example.com`.
@@ -221,7 +219,7 @@ Both are added after the false positives are checked on public repositories.
 
 Every character that the notation allows in a password is supported, including symbols. A password is not missed only because it has a symbol.
 
-### Detection of generic keys
+### Level 3: Detection of a generic format
 
 **Overview:** Report a value that looks random and is written to a name that means a secret.
 
@@ -297,4 +295,4 @@ The maintainer decides all of them. Until then, the interim treatment applies.
 
 - **Whether `--init` enables the rule:** When users have to write the rule id themselves, only those who know the rule use it. In the interim, `--init` writes it. This is revisited after the false positives are measured.
 - **Target of the false positives:** It is decided after a prototype is measured on public repositories.
-- **`Authorization: Basic` header:** It is a credential in a specific context. In the interim, it is not reported. If it is added, only a value written directly is reported, and a value built from variables is not. Unlike a URL, the host may not be near the value, so values for examples and tests can not be excluded by their host. Whether to add it is decided after its false positives are measured.
+- **`Authorization: Basic` header:** It is in level 2. In the interim, it is not reported. If it is added, only a value written directly is reported, and a value built from variables is not. Unlike a URL, the host may not be near the value, so values for examples and tests can not be excluded by their host. Whether to add it is decided after its false positives are measured.

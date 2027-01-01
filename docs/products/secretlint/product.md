@@ -116,7 +116,7 @@ GitHub secret scanning works on the GitHub side, after a commit is made or pushe
 | Configuration loading | Find and validate the configuration file and decide the rules, options, severities, and allowed messages | [Requirements](features/config-loading/requirements.md) |
 | Configuration creation | Create a `.secretlintrc.json` with `--init` | Not written |
 | Rules and rule presets | Detect each kind of secret with the built-in rules, and group them into the recommended and canary presets | [Requirements](features/rules-and-presets/requirements.md) |
-| Generic secret detection | Report secrets without a distinct format: credentials in a specific context, such as passwords in URLs, by default, and generic keys when the user enables the rule | [Requirements](features/generic-secrets/requirements.md) |
+| Detection levels | Divide what is detected into three levels, which are distinct format, specific context, and generic format, and decide by the level whether it is reported by default | [Requirements](features/detection-levels/requirements.md) |
 | Ignoring by comment | Suppress reports in a range of a file with disable comments | Not written |
 | Secret masking in results | Mask secret values in reported messages by default | Not written |
 | Result output | Show results with a chosen formatter, write them to a file, and set the exit status | [Requirements](features/result-output/requirements.md) |

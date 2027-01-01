@@ -116,7 +116,7 @@ GitHubのsecret scanningはコミットやpushの後にGitHub側で動きます�
 | 設定の読み込み | 設定ファイルを探して検証し、ルール、オプション、重大度、許可するメッセージを決める | [Requirements](features/config-loading/requirements.ja.md) |
 | 設定ファイルの作成 | `--init`で`.secretlintrc.json`を作る | 未作成 |
 | ルールとルールプリセット | 秘密情報の種類ごとに組み込みルールで検出し、ルールをrecommendとcanaryのプリセットにまとめる | [Requirements](features/rules-and-presets/requirements.ja.md) |
-| 汎用的な秘密情報の検出 | 固有の形式を持たない秘密情報を報告する。URLのパスワードのような特定のコンテキストの認証情報は既定で、汎用キーは利用者がルールを有効にしたときに報告する | [Requirements](features/generic-secrets/requirements.ja.md) |
+| 検知レベル | 検知するものを、固有の形式、特定のコンテキスト、汎用的な形式の3つのレベルに分け、既定で報告するかどうかをレベルで決める | [Requirements](features/detection-levels/requirements.ja.md) |
 | コメントによる無視 | 無効化コメントで、ファイルの範囲の報告を抑える | 未作成 |
 | 結果の秘密情報のマスク | 報告するメッセージの秘密情報の値を既定で伏せる | 未作成 |
 | 結果の出力 | 選んだフォーマッターで結果を表示し、ファイルへ書き出し、終了ステータスを決める | [Requirements](features/result-output/requirements.ja.md) |
