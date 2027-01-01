@@ -247,7 +247,7 @@ A value is reported only when both the name and the value meet the conditions.
 
 ##### How to enable the rule
 
-- The rule is enabled by writing its rule id in the configuration file.
+- The rule is enabled by writing its rule id, `@secretlint/secretlint-rule-generic-key`, in the configuration file.
 - `secretlint --init` writes the generic key rule to the configuration file it creates, together with the preset. A person who creates a configuration file is going to keep using Secretlint in development, so they can look at the reports and act on them.
 - Existing configuration files are not changed. The migration guide and the documentation of the rule tell how to enable it.
 
@@ -296,5 +296,4 @@ The maintainer decides all of them. Until then, the interim treatment applies.
 
 - **Whether `--init` enables the rule:** When users have to write the rule id themselves, only those who know the rule use it. In the interim, `--init` writes it. This is revisited after the false positives are measured.
 - **Target of the false positives:** It is decided after a prototype is measured on public repositories.
-- **Rule id:** In the interim, it is `@secretlint/secretlint-rule-generic-key`. It is hard to change after it is published, so it is decided before the release.
 - **`Authorization: Basic` header:** It is a credential in a specific context. In the interim, it is not reported. Whether to add it is decided after its false positives are measured.

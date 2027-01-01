@@ -247,7 +247,7 @@ Redis、AMQP、SQL Serverの接続URLは、MongoDB、MySQL、PostgreSQLの接続
 
 ##### 有効にする方法
 
-- 設定ファイルにルールIDを書くと有効になる。
+- 設定ファイルにルールID`@secretlint/secretlint-rule-generic-key`を書くと有効になる。
 - `secretlint --init`は、作る設定ファイルに、プリセットと一緒に汎用キーのルールを書く。設定ファイルを作る人は、これからSecretlintを開発で使い続ける人なので、報告を見て対処できる。
 - 前からある設定ファイルは変えない。移行ガイドと、ルールのドキュメントで、有効にする方法を案内する。
 
@@ -296,5 +296,4 @@ Redis、AMQP、SQL Serverの接続URLは、MongoDB、MySQL、PostgreSQLの接続
 
 - **`--init`で有効にするか:** ルールIDを自分で書くだけの方法では、知っている人しか使わない。暫定では`--init`が書く。誤検知の数を測ったあとで見直す。
 - **誤検知の目標値:** 試作を公開リポジトリで測ってから決める。
-- **ルールID:** 暫定では`@secretlint/secretlint-rule-generic-key`とする。公開した後は変えにくいので、リリースの前に決める。
 - **`Authorization: Basic`ヘッダー:** 特定のコンテキストの認証情報である。暫定では報告しない。誤検知を測ってから、追加を判断する。
