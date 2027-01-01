@@ -7,8 +7,8 @@
 Generic secret detection reports secrets that have no distinct format, such as a fixed prefix.
 The value alone does not tell that it is a secret, so these secrets are divided into two kinds by what gives the clue, and each kind is either reported by default or not.
 
-- **Credentials in a specific context:** The value is written where the position of credentials is fixed, such as in a URL or a connection string. An example is the password of `https://<user>:<password>@<host>`.
-- **Generic keys:** The value has a generic format such as a random string, and the name of the variable or the key that has the value suggests that it is a secret. An example is a long random hexadecimal number written to a variable named `QUEENBEE_API_TOKEN`.
+- **Credentials in a specific context:** The value is written in a place that is defined to hold a secret. An example is the password of `https://<user>:<password>@<host>`.
+- **Generic keys:** The value itself looks like a secret in a generic way, such as a random string. Hashes and other values look the same, so the name of the variable or the key that has the value is also a clue. An example is a long random hexadecimal number written to a variable named `QUEENBEE_API_TOKEN`.
 
 The parent Product is [Secretlint](../../product.md).
 
@@ -153,6 +153,10 @@ Scenario: When a key is written in a directory for tests, it is also reported
 
 ##### Basis of the decision and default
 
+- **Distinct format:** The value itself tells for certain that it is a secret of the kind.
+- **Specific context:** The value is written in a place that is defined to hold a secret.
+- **Generic format:** The value itself looks like a secret in a generic way.
+
 | Basis of the decision | Example | Default |
 | --- | --- | --- |
 | Distinct format | API key with a prefix, private key in the PEM format | Reported |
@@ -172,7 +176,7 @@ Scenario: When a key is written in a directory for tests, it is also reported
 | Connection string that is not a URL, such as `Server=...;Password=...` | Specific context | Undecided |
 | `Authorization: Basic` header | Specific context | Undecided |
 | Generic key: a random value under a name such as `API_TOKEN` | Generic format | Not reported. The user enables it |
-| JWT | Undecided | Undecided |
+| JWT | Generic format | Undecided |
 | JWKS with only public keys | Made to be public | Not reported |
 
 An undecided kind is not reported until it is decided. See [Open questions](#open-questions).
