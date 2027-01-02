@@ -21,6 +21,13 @@ export type SecretLintFormatterOptions = {
      * It is `undefined` if the caller does not provide the content.
      */
     getSource?: SecretLintFormatterGetSource;
+    /**
+     * If it is `false`, show the secrets in the lines of the linted source as they are.
+     * The messages are already masked by the lint, and this option does not change them.
+     * A formatter that outputs the content from `getSource` masks the ranges of the messages unless it is `false`.
+     * Default: true
+     */
+    maskSecrets?: boolean;
 };
 export type SecretLintFormatter = (
     results: SecretLintCoreResult[],

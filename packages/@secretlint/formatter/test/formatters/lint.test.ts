@@ -117,7 +117,7 @@ describe("lint formatters", () => {
                 message: "[ID] found secret",
                 line,
                 column,
-                range: [0, 1] as const,
+                range: [0, 0] as const,
                 loc: { start: { line, column }, end: { line, column: column + 1 } },
                 severity,
             };
@@ -177,6 +177,34 @@ describe("lint formatters", () => {
             const getSource = () => "SECRET";
             const output = prettyError([{ filePath, messages: [message(1, 2, 2)] }], { getSource });
             assert.ok(output.startsWith(`${ESC}[90mrule: ${ESC}[31m[ID] found secret${ESC}[0m\n`));
+        });
+        describe("when the lines have secrets", () => {
+            const source = "a = SECRET1\r\nb = SECRET2\r\n日本 = 秘密\r\nend\r\n";
+            const messageOf = (line: number, column: number, secret: string) => {
+                const start = source.indexOf(secret);
+                return { ...message(line, column, 2), range: [start, start + secret.length] as const };
+            };
+            const getSource = () => source;
+            const format = (messages: LintResult["messages"], maskSecrets?: boolean) => {
+                return prettyError([{ filePath: "a.txt", messages }], { color: false, getSource, maskSecrets });
+            };
+            it("masks the secrets of all messages of the file by default, and keeps the other text", () => {
+                const output = format([
+                    messageOf(1, 4, "SECRET1"),
+                    messageOf(2, 4, "SECRET2"),
+                    messageOf(3, 5, "秘密"),
+                ]);
+                assert.ok(output.includes("    1. a = *******\n    2. b = *******\n    3. 日本 = **\n"), output);
+                assert.ok(!/SECRET|秘密/.test(output), output);
+            });
+            it("keeps the line breaks of a secret that has many lines", () => {
+                const output = format([messageOf(1, 4, "SECRET1\r\nb = SECRET2")]);
+                assert.ok(output.includes("    0. \n    1. a = *******\n    2. ***********\n"), output);
+            });
+            it("does not mask the lines if maskSecrets is false", () => {
+                const output = format([messageOf(2, 4, "SECRET2")], false);
+                assert.ok(output.includes("    1. a = SECRET1\n    2. b = SECRET2\n"), output);
+            });
         });
         it("outputs the message without the lines if the content is not available", () => {
             // This file exists, but the formatter does not read it

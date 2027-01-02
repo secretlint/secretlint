@@ -69,6 +69,13 @@ export interface SecretLintFormatterConfig {
      * For example, "mask-result" and "pretty-error" formatters use it.
      */
     getSource?: SecretLintFormatterGetSource;
+    /**
+     * If it is `false`, show the secrets in the lines of the linted source as they are.
+     * The messages are already masked by the lint, and this option does not change them.
+     * A formatter that outputs the content from `getSource` masks the ranges of the messages unless it is `false`.
+     * Default: true
+     */
+    maskSecrets?: boolean;
 }
 
 /**

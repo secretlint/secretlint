@@ -309,6 +309,7 @@ const executeOnContent = async ({
         color: options.color ?? true,
         formatterName: options.formatter,
         terminalLink: options.terminalLink ?? false,
+        maskSecrets: options.maskSecrets ?? true,
         getSource: (sourceFilePath) => (sourceFilePath === filePath ? content : undefined),
     });
     const output = formatter.format([...configResults, result]);
@@ -639,6 +640,7 @@ const executeOnFiles = async ({
         color: options.color ?? true,
         formatterName: options.formatter,
         terminalLink: options.terminalLink ?? false,
+        maskSecrets: options.maskSecrets ?? true,
         getSource: (filePath) => contents.get(filePath),
     });
     const output = formatter.format([...configResults, ...results]);

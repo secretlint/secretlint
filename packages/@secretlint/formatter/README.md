@@ -7,7 +7,7 @@ A formatter collection for Secretlint.
 | Name           | Description                                                                                                                                         |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `stylish`      | Human-readable format. The default formatter of `secretlint` command                                                                                |
-| `pretty-error` | Human-readable format with the line of the source                                                                                                   |
+| `pretty-error` | Human-readable format with the lines of the source. The secrets in the lines are masked                                                             |
 | `table`        | Table format                                                                                                                                        |
 | `compact`      | A message per line                                                                                                                                  |
 | `unix`         | A message per line, like the output of compilers                                                                                                    |
@@ -66,6 +66,10 @@ export default (results, { getSource }) => {
 `pretty-error` outputs the message without the lines of the source in this case. No formatter reads the file by itself.
 `secretlint` command keeps the content of the files that have messages.
 It keeps the content of all files only for `mask-result` formatter.
+
+The content is not masked.
+The second argument also has `maskSecrets`, which is `false` if the user disables the masking of secrets.
+Unless it is `false`, a formatter that outputs the content should mask the `range` of each message, for example with `applyMask(content, result.messages)` of `@secretlint/core`.
 
 ## Changelog
 

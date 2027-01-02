@@ -72,12 +72,14 @@ describe("pretty-error formatter", () => {
         const getSource = (sourceFilePath: string) => contents.get(sourceFilePath);
         const results = createResults();
         results[0].filePath = filePath;
-        const formatter = await loadFormatter({ color: false, formatterName: "pretty-error", getSource });
+        // Show the lines without the mask to check the control characters in them
+        const config = { formatterName: "pretty-error", getSource, maskSecrets: false };
+        const formatter = await loadFormatter({ ...config, color: false });
         const output = formatter.format(results);
         assert.ok(!hasControlCharacter(output), JSON.stringify(output));
         assert.ok(output.includes("evil.txt"), output);
         assert.ok(output.includes("THIS IS SECRET SOURCE"), output);
-        const colorFormatter = await loadFormatter({ color: true, formatterName: "pretty-error", getSource });
+        const colorFormatter = await loadFormatter({ ...config, color: true });
         const colorOutput = colorFormatter.format(results);
         assert.ok(colorOutput.includes(`${ESC}[31m`), JSON.stringify(colorOutput));
         assert.ok(!hasControlCharacter(stripVTControlCharacters(colorOutput)), JSON.stringify(colorOutput));

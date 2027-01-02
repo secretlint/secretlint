@@ -64,6 +64,8 @@ STDINの内容では、`getSource`は指定されたファイル名に対して�
 `executeOnFiles`の呼び出しはそれぞれ自分のバッファを持つので、同時に動く呼び出しが互いのファイルを置き換えることはない。
 
 `pretty-error`は、メッセージの前後の行を表示する。その行は`getSource`から得るので、STDINの内容でも、表示する行は常にlintした行である。
+行を切り出す前に、そのファイルのすべてのメッセージの範囲を、コアの`applyMask`でマスクする。メッセージの前後の行に、別のメッセージの秘密情報があることがあるためである。範囲の中の改行は残すので、秘密鍵のように複数行の秘密情報でも、行番号は変わらない。
+フォーマッターのオプションの`maskSecrets`が`false`の場合はマスクしない。エンジンは、`--no-maskSecrets`のときに`false`を渡す。
 内容が取得できない場合は、行を示さずにメッセージを表示する。
 
 ### ルールのテストのスナップショット
@@ -99,7 +101,7 @@ sequenceDiagram
         Core-->>Engine: lint result
         Engine->>Engine: keep the content if the result has messages
     end
-    Engine->>Formatter: loadFormatter(name, color, terminalLink, getSource)
+    Engine->>Formatter: loadFormatter(name, color, terminalLink, getSource, maskSecrets)
     Engine->>Formatter: format(all lint results)
     Formatter->>Engine: getSource(file path)
     Engine-->>Formatter: kept content or undefined
@@ -126,15 +128,16 @@ lintの結果（`SecretLintCoreResult`）は次のプロパティを持つ。
 ### フォーマッター
 
 フォーマッターは、lintの結果の一覧とフォーマッターのオプションを受け取り、出力のテキストを返す関数である。
-フォーマッターのオプションは、ANSIカラーを使うかどうかを示す`color`と、`getSource`を持つ。
+フォーマッターのオプションは、ANSIカラーを使うかどうかを示す`color`、`getSource`、`maskSecrets`を持つ。
+`maskSecrets`は、内容を出力するフォーマッターが、その中のメッセージの範囲をマスクするかどうかを示す。フォーマッターは、値がない場合を`true`と同じに扱う。
 `getSource(filePath)`は、lintしたファイルの内容を文字列で返し、内容が取得できない場合は`undefined`を返す。呼び出し側がすでに内容をメモリに持っているので、同期の関数である。
 フォーマッターの呼び出し側が渡さない場合、`getSource`自体がないことがある。フォーマッターは、関数がない場合を、内容が取得できない場合と同じに扱う。
 利用者が追加するフォーマッターは、この関数をモジュールのdefault exportにする。
 
 ### `loadFormatter`
 
-`@secretlint/formatter`の`loadFormatter`は、フォーマッター名、`color`、`terminalLink`、`getSource`を受け取り、`format(results)`を持つオブジェクトを返す。
-`getSource`は、フォーマッターのオプションとしてフォーマッターに渡す。
+`@secretlint/formatter`の`loadFormatter`は、フォーマッター名、`color`、`terminalLink`、`getSource`、`maskSecrets`を受け取り、`format(results)`を持つオブジェクトを返す。
+`getSource`と`maskSecrets`は、フォーマッターのオプションとしてフォーマッターに渡す。
 フォーマッターが見つからない場合はrejectする。
 
 ### エンジン
@@ -166,7 +169,7 @@ lintの結果は、1回の実行の間だけメモリ上にある。
 [ターミナル向けの出力](#ターミナル向けの出力)で説明した制御文字の除去により、ファイル名やメッセージがターミナルの行を隠したり、タイトルを変えたり、リンクを偽装したりすることを防ぐ。
 メッセージ中の秘密情報の値のマスクは、結果がフォーマッターに届く前に行うので、どのフォーマッターも既定でマスク済みのメッセージを受け取る。
 `getSource`が返す内容はマスクされない。lintの結果はそれを持たないので、`json`のように`getSource`を呼ばないフォーマッターは内容を出力できない。
-`pretty-error`は、メッセージの行とその前後の行を、内容にあるまま出力する。
+`pretty-error`と`mask-result`は内容を出力し、メッセージの範囲を自分でマスクする。
 
 ## デプロイに関する特記事項
 

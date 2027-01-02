@@ -47,5 +47,10 @@ export type LintFormatterOptions = {
      * Get the content of the linted source by `filePath` of the result
      */
     getSource?: SecretLintFormatterGetSource;
+    /**
+     * If it is `false`, the secrets in the lines of the source are not masked.
+     * Default: true
+     */
+    maskSecrets?: boolean;
 };
 export type LintFormatter = (results: LintResult[], options: LintFormatterOptions) => string;

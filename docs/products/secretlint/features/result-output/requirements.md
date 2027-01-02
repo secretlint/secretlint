@@ -57,6 +57,12 @@ Scenario: When a file name has terminal control characters, the output does not 
 - When: The developer runs `secretlint` for the file with a formatter for people, such as `stylish`.
 - Then: The output shows the file name without the control characters, and the terminal title does not change.
 
+Scenario: When the formatter shows the lines of the file, the secrets in the lines are masked
+
+- Given: A file has a line with two secrets that enabled rules report, and the line also has other text.
+- When: The developer runs `secretlint` for the file with `--format=pretty-error`.
+- Then: The output shows the line with both secret values replaced by `*`, and the other text of the line as it is. With `--no-maskSecrets`, the output shows the line as it is in the file.
+
 ### Read results from a program
 
 As a CI and repository maintainer or an AI agent, I want the results as JSON so that a program can read them.
@@ -166,7 +172,7 @@ None. No metric is defined for this feature.
 
 `--format` accepts a path of a file, or a name of an installed package.
 A package name can be the full name, or the name without the prefix `secretlint-formatter-`.
-A formatter receives the list of results, the color setting, and a way to get the content of a linted file by its file path. It returns the text to output.
+A formatter receives the list of results, the color setting, whether to mask secrets, and a way to get the content of a linted file by its file path. It returns the text to output.
 The results do not have the content of the files.
 
 ##### The content of a linted file
@@ -175,6 +181,12 @@ A formatter can get the content of a text file that has at least one message, an
 The content is the content that was linted. Secretlint does not read the file again for the formatter.
 The content of a text file without messages, the content of a binary file, and the content for the configuration file are not available.
 The [mask-result formatter](../mask-result-formatter/requirements.md) is the exception: it gets the content of every linted text file.
+
+##### Lines of a linted file in the output
+
+`pretty-error` shows the line of each message and the lines before and after it.
+In these lines, the values that the messages of the file report are masked by default, even if they are values of other messages than the shown one. `--no-maskSecrets` disables the masking.
+When the content is not available, `pretty-error` shows the message without the lines.
 
 ##### Output for a terminal
 
@@ -273,7 +285,8 @@ None. The output is created on the machine that runs Secretlint.
 
 The output can be shown in terminals, CI logs, and the input of AI agents, so it should not expose secrets.
 Secret values in messages are masked by default.
-The content of a linted file is not masked, so no formatter that comes with Secretlint outputs it, except `mask-result`, which masks it.
+The content that a formatter gets is not masked. Of the formatters that come with Secretlint, only `mask-result` and `pretty-error` output it, and they mask the values that the messages report. `pretty-error` does not mask them with `--no-maskSecrets`.
+A secret that no message reports, such as one that the configuration allows, is not masked in the lines that `pretty-error` shows.
 A formatter that a user adds and that outputs the content exposes the secrets of the file.
 File paths and messages come from linted files, so the output for a terminal must not let them control the terminal.
 

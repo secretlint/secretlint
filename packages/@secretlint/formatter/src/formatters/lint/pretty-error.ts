@@ -5,6 +5,7 @@
  * Author : azer
  */
 import { stripVTControlCharacters, styleText } from "node:util";
+import { applyMask } from "@secretlint/core";
 import { sanitizeTerminalOutput } from "../../sanitize-terminal-output.js";
 import { stringWidth } from "../../helper/string-width.js";
 import type { LintFormatter, LintMessage } from "./types.js";
@@ -19,6 +20,15 @@ function pluralize(word: string, count: number): string {
 }
 
 type CodeLine = { line: number; code?: string; col?: number; failed?: boolean };
+
+/**
+ * Mask the ranges of the messages, and keep the line breaks: a range can have many lines, such as a private key
+ */
+function maskLines(code: string, messages: LintMessage[]): string {
+    const masked = applyMask(code, messages);
+    // The mask has the same length as the code, so a line break is at the same index
+    return code.replace(/[^\r\n]+/g, (line, index: number) => masked.slice(index, index + line.length));
+}
 
 /**
  * Get the line of the message, the previous line and the next line
@@ -111,7 +121,10 @@ const formatter: LintFormatter = (results, options) => {
             return;
         }
         // The result does not have the content. If it is not available, the message is shown without the lines
-        const code = options.getSource?.(result.filePath);
+        const source = options.getSource?.(result.filePath);
+        // Mask all messages of the file, because the lines around a message can have another secret
+        const code =
+            source === undefined || options.maskSecrets === false ? source : maskLines(source, result.messages);
         total += messages.length;
         messages.forEach(function (message) {
             if (message.severity === 2) {
