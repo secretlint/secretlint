@@ -39,6 +39,18 @@ Scenario: カレントディレクトリに設定ファイルがあると、そ�
 - When: 開発者が`secretlint "**/*"`を実行する。
 - Then: `.secretlintrc.json`のルールが動く。
 
+Scenario: カレントディレクトリに`.secretlintrc.jsonc`があると、それを使う
+
+- Given: カレントディレクトリに、コメントと末尾のカンマのある`.secretlintrc.jsonc`があり、`.secretlintrc.json`はない。
+- When: 開発者が`secretlint "**/*"`を実行する。
+- Then: `.secretlintrc.jsonc`のルールが動く。`.secretlintrc.jsonc`自体はlintされない。
+
+Scenario: `.secretlintrc.json`と`.secretlintrc.jsonc`の両方があると、`.secretlintrc.json`を使う
+
+- Given: カレントディレクトリに`.secretlintrc.json`と`.secretlintrc.jsonc`がある。
+- When: 開発者が`secretlint "**/*"`を実行する。
+- Then: `.secretlintrc.json`のルールが動き、`.secretlintrc.jsonc`は読まれない。
+
 Scenario: 親ディレクトリに設定ファイルがあると、それを使う
 
 - Given: リポジトリのルートディレクトリにだけ`.secretlintrc.json`があり、開発者はサブディレクトリにいる。
@@ -184,13 +196,14 @@ Scenario: ルールのパッケージがインストールされていないと�
 
 Secretlintはカレントディレクトリで次のものをこの順に探し、最初に読めたものを使います。
 
-1. `.secretlintrc.json`、`.secretlintrc.yaml`、`.secretlintrc.yml`、`.secretlintrc.js`、`.secretlintrc.cjs`、`.secretlintrc.ts`
+1. `.secretlintrc.json`、`.secretlintrc.jsonc`、`.secretlintrc.yaml`、`.secretlintrc.yml`、`.secretlintrc.js`、`.secretlintrc.cjs`、`.secretlintrc.ts`
 2. `.secretlintrc`（JSON、YAML、JavaScriptとして読む）
 3. `package.json`の`secretlint`フィールド
 
 どれも見つからなければ、親ディレクトリで同じように探し、ファイルシステムのルートまで続けます。
 別々のディレクトリの設定はマージしません。
 
+`.secretlintrc.json`と`.secretlintrc.jsonc`は、どちらもコメントと末尾のカンマを書けるJSONとして、同じように読みます。`.secretlintrc.jsonc`を探すのは、`.json`ファイルのコメントをエラーと表示するエディタが多いためです。
 `.secretlintrc.js`は、Node.jsのほかの`.js`ファイルと同じく、最も近い`package.json`の`type`フィールドに従ってCommonJSかES Modulesとして読みます。`.secretlintrc.cjs`は常にCommonJSで、`.secretlintrc.ts`はNode.jsが型を取り除いて実行できるTypeScriptです。
 `.secretlintrc.cjs`を探すのは、`"type": "module"`のパッケージにあるCommonJSの設定を読み飛ばさないためです。設定ファイルを読み飛ばすと、Secretlintは代わりに既定の設定で動くため、読み飛ばしたことに気づけません。
 

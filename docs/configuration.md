@@ -3,11 +3,14 @@
 ## .secretlintrc file
 
 `.secretlintrc.json` is configuration file on secretlint.
-Also, secretlint support `.secretlintrc.{yml,yaml,js,cjs,ts}` file.
+Also, secretlint support `.secretlintrc.{jsonc,yaml,yml,js,cjs,ts}` file.
 
+- `.secretlintrc.jsonc` is JSON with comments and trailing commas. `.secretlintrc.json` can have them too, but editors often report them as errors in a `.json` file
 - `.secretlintrc.js` is CommonJS or ES Modules, following the `type` field of the nearest `package.json`
 - `.secretlintrc.cjs` is CommonJS
 - `.secretlintrc.ts` is TypeScript that Node.js can run by removing its types (`export default { rules: [...] }`)
+
+When one directory has more than one of them, Secretlint uses the first one in this order: `.json`, `.jsonc`, `.yaml`, `.yml`, `.js`, `.cjs`, `.ts`.
 
 JavaScript and TypeScript configuration files are loaded with `require()` of Node.js, so they can not use top-level `await`, also in the modules they import.
 
@@ -200,7 +203,7 @@ A file that is ignored is not linted even if you give its path to Secretlint.
 Secretlint always ignores these files and directories:
 
 - `.git` and `node_modules` directories, at any depth. They are skipped also when a glob or a path goes outside the working directory, such as `../shared/**/*`, and a file in them is not linted even if you give its path
-- The configuration files: `.secretlintrc`, and `.secretlintrc.json`, `.yaml`, `.yml`, `.js`, `.cjs`, and `.ts`
+- The configuration files: `.secretlintrc`, and `.secretlintrc.json`, `.jsonc`, `.yaml`, `.yml`, `.js`, `.cjs`, and `.ts`
 - `.secretlintignore` files
 
 These are names, not rules: they are skipped wherever they are, also outside the working directory.
