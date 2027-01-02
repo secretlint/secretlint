@@ -24,7 +24,7 @@ The parent Product is [Secretlint](../../product.md).
 ### Out of scope
 
 - The conditions of detection in level 1. [Rules and presets](../rules-and-presets/requirements.md) covers the conditions to add a rule for each service, and the presets.
-- Detection of JWTs, because tokens that can be public and tokens that are secret can not be told apart.
+- Detection of JWTs and the `Authorization: Basic` header. The functional requirements have the reasons.
 - The options of each rule and the detailed conditions of each notation. The documentation of each rule covers them.
 - Patterns that users define themselves. `@secretlint/secretlint-rule-pattern` detects them, and [Rules and presets](../rules-and-presets/requirements.md) covers it.
 - Checking whether a found value still works. Secretlint does not send a found value over the network.
@@ -138,8 +138,8 @@ Scenario: When a key is written in a directory for tests, it is also reported
 ### False positives of the generic key rule
 
 - **Current value:** None, because the rule is new.
-- **Target value:** Undecided. See [Open questions](#open-questions). The target of the recommended preset does not apply.
-- **Measurement method:** Lint public repositories and count the reports of values that are not secrets.
+- **Target value:** At least 99% of the reports are secrets. The same target applies when `--init` enables the rule.
+- **Measurement method:** Lint public repositories and count the reports of values that are not secrets. A value written for tests in the same form as a real key is not a false positive.
 - **Measurement period:** Before the rule is released, and when the conditions that the rule uses change.
 
 ## Functional requirements
@@ -173,12 +173,10 @@ Scenario: When a key is written in a directory for tests, it is also reported
 | Connection URL of MongoDB, MySQL, and PostgreSQL | 2 Specific context | Reported |
 | Connection URL of Redis, AMQP, and SQL Server | 2 Specific context | Reported |
 | Database connection string that is not a URL, such as `Server=...;Password=...` | 2 Specific context | Reported |
-| `Authorization: Basic` header | 2 Specific context | Undecided |
+| `Authorization: Basic` header | 2 Specific context | Not reported |
 | Generic key: a random value under a name such as `API_TOKEN` | 3 Generic format | Not reported. The user enables it |
 | JWT | 3 Generic format | Not reported |
 | JWKS with only public keys | None, because it is made to be public | Not reported |
-
-An undecided kind is not reported until it is decided. See [Open questions](#open-questions).
 
 ##### Why a guess is not reported by default
 
@@ -213,7 +211,11 @@ The connection URLs of Redis, AMQP, and SQL Server are treated in the same way a
 
 A database connection string that is not a URL, such as `Server=...;Password=...`, is also treated in the same way. `Password=` alone is not enough: it is reported only when it is written together with the item for the server.
 
-Both are added after the false positives are checked on public repositories.
+Both are added after the false positives are checked on public repositories. They are reported by default, so the target for false positives of the recommended preset applies.
+
+##### Contexts that are not reported
+
+The `Authorization: Basic` header is a place for credentials, but it is not reported. The value is usually built from variables, and we expect that it is rarely written directly. Also, unlike a URL, the host may not be near the value, so values for examples and tests can not be excluded by their host.
 
 ##### Characters of a password
 
@@ -252,7 +254,7 @@ A value is reported only when both the name and the value meet the conditions.
 
 ##### Severity
 
-The severity is `error`, because with `warning` the command does not fail and the report is easy to miss. When the false positives turn out to be too many for `error`, the rule is not added, instead of being lowered to `warning`.
+The severity is `error`, because with `warning` the command does not fail and the report is easy to miss. When the rule can not meet the [target for false positives](#false-positives-of-the-generic-key-rule), it is not added, instead of being lowered to `warning`.
 
 ##### Speed
 
@@ -291,8 +293,4 @@ None. The decision uses only the content of the file.
 
 ## Open questions
 
-The maintainer decides all of them. Until then, the interim treatment applies.
-
-- **Whether `--init` enables the rule:** When users have to write the rule id themselves, only those who know the rule use it, so the direction is that `--init` writes it. This is revisited only when the measurement shows too many false positives.
-- **Target of the false positives:** It is decided after a prototype is measured on public repositories.
-- **`Authorization: Basic` header:** It is in level 2. In the interim, it is not reported. If it is added, only a value written directly is reported, and a value built from variables is not. Unlike a URL, the host may not be near the value, so values for examples and tests can not be excluded by their host. Whether to add it is decided after its false positives are measured.
+None.

@@ -207,8 +207,8 @@ The option gives the configuration as a JSON string. No file is looked for, and 
 ##### Default configuration
 
 When no option gives a configuration and the search finds nothing up to the root, Secretlint uses the default configuration: the recommend preset `@secretlint/secretlint-rule-preset-recommend` with its default options.
-It is the same configuration that `secretlint --init` writes, so creating the file with `--init` does not change the results.
-Secretlint writes no notice about the default configuration, like other linters that run default rules. The output is the same as with the file that `--init` writes. The `--debug` log says that the default configuration is used.
+The configuration that `secretlint --init` writes has the generic key rule in addition (see [Detection levels](../detection-levels/requirements.md)), so generic keys are also reported after the file is created with `--init`.
+Secretlint writes no notice about the default configuration, like other linters that run default rules. The `--debug` log says that the default configuration is used.
 The same applies to every distribution that uses the Node.js engine: the npm package, the Docker image, and the single-executable binary.
 
 The reason for the default is that the recommend preset is part of Secretlint itself, not a separate package to install, and it is designed to report far fewer false positives than secret scanners in general.

@@ -32,7 +32,7 @@ Scenario: When the binary creates a configuration, it lists the built-in rules
 
 - Given: A directory without a configuration file, and the binary for the platform.
 - When: The maintainer runs `secretlint --init`.
-- Then: `.secretlintrc.json` is created with `@secretlint/secretlint-rule-preset-recommend` and `@secretlint/secretlint-rule-pattern`, and the command prints the path of the file.
+- Then: `.secretlintrc.json` is created with `@secretlint/secretlint-rule-preset-recommend`, `@secretlint/secretlint-rule-pattern`, and `@secretlint/secretlint-rule-generic-key`, and the command prints the path of the file.
 
 Scenario: When a configuration file already exists, `--init` does not overwrite it
 

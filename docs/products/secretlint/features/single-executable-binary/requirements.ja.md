@@ -32,7 +32,7 @@ Scenario: 実行ファイルで設定ファイルを作ると、組み込みル�
 
 - Given: 設定ファイルのないディレクトリと、そのプラットフォーム向けの実行ファイルがある。
 - When: 管理者が`secretlint --init`を実行する。
-- Then: `@secretlint/secretlint-rule-preset-recommend`と`@secretlint/secretlint-rule-pattern`を含む`.secretlintrc.json`が作られ、コマンドはそのファイルのパスを表示する。
+- Then: `@secretlint/secretlint-rule-preset-recommend`、`@secretlint/secretlint-rule-pattern`、`@secretlint/secretlint-rule-generic-key`を含む`.secretlintrc.json`が作られ、コマンドはそのファイルのパスを表示する。
 
 Scenario: 設定ファイルがすでにあると、`--init`は上書きしない
 
