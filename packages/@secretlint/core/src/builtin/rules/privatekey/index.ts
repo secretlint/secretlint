@@ -41,7 +41,7 @@ const PEM_CONTENT_PATTERN =
 
 /**
  * Check if the Base64 content is a whole DER private key of less than 130 bytes.
- * The keys of Ed25519, Ed448, X25519, X448, and small EC curves such as P-256 are so short.
+ * The keys of Ed25519, Ed448, X25519, X448, small EC curves such as P-256, and ML-DSA with only the seed are so short.
  *
  * The first bytes are:
  * - 0x30 <length>: SEQUENCE. The length is one byte below 0x80, so the Base64 does not start with "MI"

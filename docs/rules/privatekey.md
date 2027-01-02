@@ -34,7 +34,7 @@ Private keys in the PEM format that are not encrypted, including the ones in a J
 
 | Header | Keys |
 | --- | --- |
-| `-----BEGIN PRIVATE KEY-----` | PKCS#8: RSA, EC, Ed25519, Ed448, X25519, X448, and others |
+| `-----BEGIN PRIVATE KEY-----` | PKCS#8: RSA, EC, Ed25519, Ed448, X25519, X448, ML-DSA, and others |
 | `-----BEGIN EC PRIVATE KEY-----` | EC keys of every curve, such as P-256, P-384, and secp256k1 |
 | `-----BEGIN RSA PRIVATE KEY-----`, `-----BEGIN DSA PRIVATE KEY-----` | RSA and DSA |
 | `-----BEGIN OPENSSH PRIVATE KEY-----` | Keys of `ssh-keygen` |
@@ -55,3 +55,4 @@ Private keys in the PEM format that are not encrypted, including the ones in a J
 - [RFC 5958: Asymmetric Key Packages](https://datatracker.ietf.org/doc/html/rfc5958)
 - [RFC 7468: Textual Encodings of PKIX, PKCS, and CMS Structures](https://datatracker.ietf.org/doc/html/rfc7468)
 - [RFC 8410: Algorithm Identifiers for Ed25519, Ed448, X25519, and X448](https://datatracker.ietf.org/doc/html/rfc8410)
+- [RFC 9881: Algorithm Identifiers for ML-DSA](https://datatracker.ietf.org/doc/html/rfc9881)
