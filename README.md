@@ -410,6 +410,12 @@ Matching does not use a regular expression, so a pattern such as `*a*a*a*a*b` do
 Braces are supported in these patterns because they are written side by side on one command line, where `{a,b}` is a useful short form.
 The ignore files (`.gitignore` and `.secretlintignore`) do not support braces, as in Git: write one rule on each line instead.
 
+### Binary files and text encodings
+
+Like Git, Secretlint treats a file that has a NUL byte in its first 8,000 bytes as binary, whatever its extension is. Almost all rules check only text, so they skip a binary file without a message. An exception is a GCP service account key in a `.p12` file.
+
+Any other file is text and is read as UTF-8. A UTF-16 file is read as text only if it starts with a byte order mark (BOM). Secretlint does not guess other encodings, so convert a UTF-16 file without a BOM to UTF-8 to check it.
+
 ### Ignoring by comment
 
 [@secretlint/secretlint-rule-filter-comments](./docs/rules/filter-comments.md) supports ignoring comment like `secretlint-disable`.
