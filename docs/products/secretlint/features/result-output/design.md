@@ -70,8 +70,8 @@ When the content is not available or empty, it shows the message without the lin
 
 ### Snapshots of rule tests
 
-The snapshot of a rule test (`@secretlint/tester`) is a lint result saved as JSON, and it has had `sourceContent` to show what the ranges point to.
-The tester adds `sourceContent` to the snapshot from the source that it linted, so existing snapshots of rules stay valid without the property in the lint result.
+The snapshot of a rule test (`@secretlint/tester`) is a lint result saved as JSON, so it does not have the content of the source either.
+The input file is next to the snapshot, and it shows what the ranges point to.
 
 ### Output for a terminal
 
@@ -176,6 +176,9 @@ The content from `getSource` is not masked. The lint result does not have it, so
 Removing `sourceContent` from the lint result and from the JSON output is a breaking change, so it is released in a major version.
 A formatter that reads `result.sourceContent` changes to `getSource(result.filePath)`.
 A program that reads `sourceContent` from the JSON output reads the file by `filePath` instead.
+
+Removing `sourceContent` from the snapshots of rule tests is also a breaking change for the authors of rules, so it is released in a later major version.
+They run their tests with `UPDATE_SNAPSHOT=1` once, and only the `sourceContent` lines are removed from `output.json`.
 
 ## Alternatives considered
 

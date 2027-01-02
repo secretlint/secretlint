@@ -27,6 +27,5 @@
             }
         }
     ],
-    "sourceContent": "password = foo-bar-baz\napikey = foo-bar-baz\n",
     "sourceContentType": "text"
 }

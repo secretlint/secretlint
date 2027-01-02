@@ -452,6 +452,5 @@
             }
         }
     ],
-    "sourceContent": "OAUTH_SECRET=gloas-3d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e0\nDEPLOY_TOKEN=gldt-Dfq653uv7dGs6r9N0Utp\nRUNNER=glrt-Dfq653uv7dGs6r9N0Utp\nRUNNER_TYPE=glrt-t1_Dfq653uv7dGs6r9N0Utp\nRUNNER_REGISTERED=glrtr-Dfq653uv7dGs6r9N0Utp\nRUNNER_ROUTABLE=glrt-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3h.01.0z3t0i5r6\nRUNNER_ROUTABLE_OLD=glrt-t3_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3h.0z3t0i5r6\nCI_JOB_TOKEN=glcbt-64_Dfq653uv7dGs6r9N0Utp\nTRIGGER=glptt-3d8ad72471ce1b68b5025facf94693e03d8ad724\nTRIGGER_SHORT=glptt-Dfq653uv7dGs6r9N0Utp\nhttps://gitlab.example.com/group.atom?feed_token=glft-Dfq653uv7dGs6r9N0Utp\nhttps://gitlab.example.com/group.atom?feed_token=glft-3d8ad72471ce1b68b5025facf94693e03d8ad72471ce1b68b5025facf94693e0-123\nMAIL=incoming+glimt-3t0i5r68rlki9nioz9c29re0f@example.com\nKAS=glagent-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXGaoRuJEr\nKAS_ROUTABLE=glagent-Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3h.01.0z3t0i5r6\nSCIM=glsoat-Dfq653uv7dGs6r9N0Utp\nFLAGS=glffct-Dfq653uv7dGs6r9N0Utp\nINSTANCE_PREFIX=example-gldt-Dfq653uv7dGs6r9N0Utp\n",
     "sourceContentType": "text"
 }

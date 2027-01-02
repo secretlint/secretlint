@@ -27,6 +27,5 @@
             }
         }
     ],
-    "sourceContent": "password = MySecretPass123!\napikey = sk_test_abcd1234efgh5678\ntoken = ghp_1234567890abcdefghij1234567890abcdef",
     "sourceContentType": "text"
 }

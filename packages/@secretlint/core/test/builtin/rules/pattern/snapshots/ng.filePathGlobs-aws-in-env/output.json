@@ -52,6 +52,5 @@
             }
         }
     ],
-    "sourceContent": "aws_access_key_id=AKIAIOSFODNN7EXAMPLE\naws_secret_access_key=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\nDATABASE_URL=postgres://user:pass@localhost/db",
     "sourceContentType": "text"
 }

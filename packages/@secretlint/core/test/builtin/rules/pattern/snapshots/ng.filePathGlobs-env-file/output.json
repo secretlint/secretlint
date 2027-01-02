@@ -27,6 +27,5 @@
             }
         }
     ],
-    "sourceContent": "DATABASE_URL=postgres://user:pass@localhost/db\nAPI_KEY=secret123",
     "sourceContentType": "text"
 }

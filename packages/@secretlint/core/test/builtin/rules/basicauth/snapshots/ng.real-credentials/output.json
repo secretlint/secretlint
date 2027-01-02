@@ -77,6 +77,5 @@
             }
         }
     ],
-    "sourceContent": "# Real credentials that SHOULD be detected\n\n# Complex passwords with good entropy\nconst PROD_API = \"https://apiuser:r3alP4ssw0rd@api.production.com/v2\";\nconst SERVICE_URL = \"https://svcaccount:myC0mpl3xP@ss@service.internal.com\";\nconst SECURE_FTP = \"ftps://deployment:s3cur3K3y2024@files.company.com/uploads\";\n\n# Realistic usernames and passwords\nconst DB_BACKUP = \"https://backup-user:BackupK3y987@backup.example.com\";\nconst MONITORING = \"https://monitor:m0n1t0r!ng@metrics.company.com/api\";",
     "sourceContentType": "text"
 }

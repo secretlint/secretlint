@@ -1,6 +1,5 @@
 {
     "filePath": "[SNAPSHOT]/ok.truncated-ec/input.pem",
     "messages": [],
-    "sourceContent": "-----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIYourPrivateKeyGoesHereYourPrivateKeyGoesHereYourPrivateKeyGoesHere\n-----END EC PRIVATE KEY-----\n",
     "sourceContentType": "text"
 }

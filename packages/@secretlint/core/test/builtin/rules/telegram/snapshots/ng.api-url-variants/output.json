@@ -52,6 +52,5 @@
             }
         }
     ],
-    "sourceContent": "https://API.Telegram.org:443/bot123456789:APcuVZviGOwd8i3hALBCMkzpNZsStjZuQW3/getMe\nhttp://localhost:8081/file/bot123456789:APcuVZviGOwd8i3hALBCMkzpNZsStjZuQW3/photos/file_0.jpg\n",
     "sourceContentType": "text"
 }

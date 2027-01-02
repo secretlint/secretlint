@@ -52,6 +52,5 @@
             }
         }
     ],
-    "sourceContent": "// secretlint-disable @secretlint/secretlint-rule-secret-alphabet\n\nTHIS IS SECRET A\n\n// secretlint-disable @secretlint/secretlint-rule-secret-number\n\nTHIS IS SECRET 1\n\n// secretlint-enable\n\nTHIS IS SECRET B\nTHIS IS SECRET 2\n",
     "sourceContentType": "text"
 }

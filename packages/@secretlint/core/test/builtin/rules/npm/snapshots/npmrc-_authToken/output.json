@@ -27,6 +27,5 @@
             }
         }
     ],
-    "sourceContent": "//npm.pkg.github.com/:_authToken=111111GRo5pcEOyWejJKR8UZ2SVmzQiCsmobv\n@example:registry=\"https://npm.pkg.github.com\"\n",
     "sourceContentType": "text"
 }

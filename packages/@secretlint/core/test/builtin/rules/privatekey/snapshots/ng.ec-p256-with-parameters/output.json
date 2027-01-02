@@ -27,6 +27,5 @@
             }
         }
     ],
-    "sourceContent": "-----BEGIN EC PARAMETERS-----\nBggqhkjOPQMBBw==\n-----END EC PARAMETERS-----\n-----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIF9YDRPtKjD+agSo2bXwDSpdExgP3K4spjraTLk/6XDKoAoGCCqGSM49\nAwEHoUQDQgAEvTKBCd76sb3sNV7sSP8nabkwK9a+GEZpCKn3cwKdk0QA6IpN5WFB\nd5kzj+OThJyfesCFZm3ZymF3j1zWi2VB5w==\n-----END EC PRIVATE KEY-----\n",
     "sourceContentType": "text"
 }

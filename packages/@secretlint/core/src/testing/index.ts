@@ -563,12 +563,7 @@ export const createSnapshotTestCases = (options: SnapshotOptions): SnapshotTestC
                             "The result with `patterns` and `meta.keywords` should be the same as the result of the whole content without them. Check keywords and scope of the rule.",
                         );
                     }
-                    // The result does not have the content of the source.
-                    // The snapshot has it as `sourceContent` to show what the ranges of the messages point to.
-                    const snapshotResult = {
-                        ...(isText ? textResult : bytesResult),
-                        sourceContent: textSource.contentType === "text" ? textSource.content : undefined,
-                    };
+                    const snapshotResult = isText ? textResult : bytesResult;
                     const expectedFilePath = path.join(testCaseDir, "output.json");
                     if (!fs.existsSync(expectedFilePath) || updateSnapshot) {
                         fs.writeFileSync(
