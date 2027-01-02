@@ -27,6 +27,5 @@
             }
         }
     ],
-    "sourceContent": "# Hugging Face User Access Tokens that should be detected\nhf_token = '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'\n",
     "sourceContentType": "text"
 }

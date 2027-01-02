@@ -27,6 +27,5 @@
             }
         }
     ],
-    "sourceContent": "# HTTPS basic auth should still be detected\nconst API_URL = \"https://user:secret123@api.example.com/endpoint\";",
     "sourceContentType": "text"
 }

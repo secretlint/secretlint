@@ -27,6 +27,5 @@
             }
         }
     ],
-    "sourceContent": "apiVersion: v1\nkind: Service\n﻿---\napiVersion: v1\nkind: Secret\nstringData:\n  a: b\n﻿---\napiVersion: v1\nkind: Service\n",
     "sourceContentType": "text"
 }

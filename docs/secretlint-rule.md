@@ -223,7 +223,6 @@ The `output.json` for `ng.secret/input.txt` is following json.
 ```json
 {
     "filePath": "[SNAPSHOT]/ng.secret/input.txt",
-    "sourceContent": "THIS IS SECRET.",
     "sourceContentType": "text",
     "messages": [
         {

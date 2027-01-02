@@ -70,8 +70,8 @@ STDINの内容では、`getSource`は指定されたファイル名に対して�
 
 ### ルールのテストのスナップショット
 
-ルールのテスト（`@secretlint/tester`）のスナップショットは、lintの結果をJSONで保存したもので、範囲が指すものを示すために`sourceContent`を持ってきた。
-testerは、lintしたソースから`sourceContent`をスナップショットに足す。そのため、lintの結果にこのプロパティがなくても、既存のルールのスナップショットは有効なままである。
+ルールのテスト（`@secretlint/tester`）のスナップショットは、lintの結果をJSONで保存したものなので、lintの結果と同じく、ソースの内容を持たない。
+範囲が指すものは、スナップショットと同じディレクトリの入力ファイルで確かめられる。
 
 ### ターミナル向けの出力
 
@@ -176,6 +176,9 @@ lintの結果は、1回の実行の間だけメモリ上にある。
 lintの結果とJSON出力から`sourceContent`をなくすことは破壊的変更なので、メジャーバージョンでリリースする。
 `result.sourceContent`を読むフォーマッターは、`getSource(result.filePath)`に変える。
 JSON出力から`sourceContent`を読むプログラムは、代わりに`filePath`からファイルを読む。
+
+ルールのテストのスナップショットから`sourceContent`をなくすことも、ルールの作者にとって破壊的変更なので、後のメジャーバージョンでリリースする。
+作者は`UPDATE_SNAPSHOT=1`でテストを1回実行する。`output.json`から消えるのは`sourceContent`の行だけである。
 
 ## 検討した代替手段
 

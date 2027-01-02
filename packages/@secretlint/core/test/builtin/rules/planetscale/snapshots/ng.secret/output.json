@@ -102,6 +102,5 @@
             }
         }
     ],
-    "sourceContent": "PLANETSCALE_SERVICE_TOKEN=pscale_tkn_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG\nmysql://user:pscale_pw_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG@aws.connect.psdb.cloud/db\n\"pscale_oauth_DfjF9HXC8WLGvLXtMue1cxJ3--EvaMy-krc6VSARDxy\"\nThe token is pscale_tkn_Dfq653uv7dGs6r9N0UtpRnMUPtQAbe5FXWUKLY3hHXG.\n",
     "sourceContentType": "text"
 }

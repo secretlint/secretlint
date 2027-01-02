@@ -1,6 +1,5 @@
 {
     "filePath": "[SNAPSHOT]/ok.allows/input.txt",
     "messages": [],
-    "sourceContent": "{\n  \"kid\": \"test-key\",\n  \"kty\": \"EC\",\n  \"x\": \"AnnkFIYI7mC-cb40O2TJdcOcrWgBVbAiUQwreuWHMPI\",\n  \"y\": \"pZ0-kdu2azrapKSYPzHX-YEh9PavqRTpRkj-DJKwLkw\",\n  \"crv\": \"P-256\",\n  \"d\": \"qoVmccyUJAbPfM8SyRA3Z7iBGjH04ikf_Y1bc7krJDI\"\n}\n",
     "sourceContentType": "text"
 }

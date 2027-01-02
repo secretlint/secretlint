@@ -77,6 +77,5 @@
             }
         }
     ],
-    "sourceContent": "# Cloudflare API tokens that should be detected\n\n# Account API Token (cfat_)\nCLOUDFLARE_API_TOKEN=cfat_gWnHbJtRyXmHuZkGvRhSmZsKnWaIlSgLxKxWlEkP4c313c5c\n\n# User API Token (cfut_)\ncfut_gWnHbJtRyXmHuZkGvRhSmZsKnWaIlSgLxKxWlEkP4c313c5c\n\n# Global API Key (cfk_)\ncfk_gWnHbJtRyXmHuZkGvRhSmZsKnWaIlSgLxKxWlEkP4c313c5c\n",
     "sourceContentType": "text"
 }

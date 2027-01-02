@@ -52,6 +52,5 @@
             }
         }
     ],
-    "sourceContent": "apiVersion: v1\nkind: Service\nmetadata:\n  name: first\n---\n# The comment is a part of the Secret\napiVersion: v1\nkind: Secret\nmetadata:\n  name: secret-1\nstringData:\n  note: |\n    first line\n    --- not a marker\n---\napiVersion: v1\nkind: Secret\nmetadata:\n  name: secret-2\n...\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: last\n",
     "sourceContentType": "text"
 }

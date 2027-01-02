@@ -102,6 +102,5 @@
             }
         }
     ],
-    "sourceContent": "# Stripe API keys that should be detected\n# Source: https://docs.stripe.com/keys\n\n# Live Secret Key\nSTRIPE_SECRET_KEY=sk_live_R3KgOH6yqunL9coK6SJlvRV2\n\n# Test Secret Key\nsk_test_ynJ0AjmMyAdGPO2yaOdhMwdU\n\n# Live Restricted Key\nrk_live_Bpghs8jlSg5Nb8DScK3Od93z\n\n# Test Restricted Key\nrk_test_wjbxV6VvKVGyGPkTVn6DPHEO\n",
     "sourceContentType": "text"
 }
