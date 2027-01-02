@@ -168,7 +168,7 @@ Scenario: テスト用のディレクトリにキーが書かれている場合�
 | --- | --- | --- |
 | 接頭辞のあるAPIキー | 1 固有の形式 | 報告する |
 | PEM形式の秘密鍵 | 1 固有の形式 | 報告する |
-| 秘密鍵を含むJWK | 1 固有の形式 | [ルールとルールプリセット](../rules-and-presets/requirements.ja.md)に従い、canaryプリセットから始める |
+| 秘密鍵を含むJWK | 1 固有の形式 | 報告する |
 | ベーシック認証のURL | 2 特定のコンテキスト | 報告する |
 | MongoDB、MySQL、PostgreSQLの接続URL | 2 特定のコンテキスト | 報告する |
 | Redis、AMQP、SQL Serverの接続URL | 2 特定のコンテキスト | 報告する |

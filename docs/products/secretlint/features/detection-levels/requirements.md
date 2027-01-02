@@ -168,7 +168,7 @@ Scenario: When a key is written in a directory for tests, it is also reported
 | --- | --- | --- |
 | API key with a prefix | 1 Distinct format | Reported |
 | Private key in the PEM format | 1 Distinct format | Reported |
-| JWK with a private key | 1 Distinct format | Starts in the canary preset, as [Rules and presets](../rules-and-presets/requirements.md) says |
+| JWK with a private key | 1 Distinct format | Reported |
 | Basic authentication URL | 2 Specific context | Reported |
 | Connection URL of MongoDB, MySQL, and PostgreSQL | 2 Specific context | Reported |
 | Connection URL of Redis, AMQP, and SQL Server | 2 Specific context | Reported |
