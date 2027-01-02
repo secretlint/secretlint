@@ -224,6 +224,19 @@ describe("compileGlobPattern", () => {
             check("!(a)b", { ab: false, aab: true, cb: true, b: true });
         });
 
+        it.each(["!(a)+()", "!(a)*()", "!(a)?()", "!(a)@()", "!(a)+(|)", "!(a)!(b)*()", "!(|a)@()", "*(!(a)+()|b)"])(
+            "a group without content after `!(...)` has the same results as in Node.js: %s",
+            (pattern) => {
+                const targets = ["a", "b", "ab", "a|b", ".a", "@", "b@", "+()", "b+()", "a@()", "b()", "a/b"];
+                for (const dot of [false, true]) {
+                    const matcher = compileGlobPattern(pattern, { dot });
+                    const reference = referenceOf(pattern, dot);
+                    for (const target of targets) {
+                        expect(matcher(target), `${target} (dot: ${dot})`).toBe(reference(target));
+                    }
+                }
+            },
+        );
         it("groups can be in groups", () => {
             check("@(a|+(b|c))", { a: true, bcb: true, d: false });
             check("!(@(a|b)c)", { ac: false, bc: false, cc: true });
