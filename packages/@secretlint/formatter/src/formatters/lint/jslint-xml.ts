@@ -16,7 +16,7 @@ const formatter: LintFormatter = (results) => {
     results.forEach(function (result) {
         const messages = result.messages;
 
-        output += `<file name="${result.filePath}">`;
+        output += `<file name="${escapeHtml(result.filePath)}">`;
 
         messages.forEach(function (message) {
             output +=

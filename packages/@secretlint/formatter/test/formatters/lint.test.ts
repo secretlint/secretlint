@@ -77,6 +77,22 @@ describe("lint formatters", () => {
         });
     });
 
+    describe("file path with XML special characters", () => {
+        const specialPathResults: LintResult[] = [
+            { filePath: `/path/to/<a> & "b" 'c'.txt`, messages: results[2].messages },
+        ];
+        for (const formatterName of ["junit", "jslint-xml"]) {
+            it(`${formatterName} escapes the file path`, () => {
+                const output = formatters[formatterName](specialPathResults, {});
+                assert.ok(output.includes(' name="/path/to/&lt;a&gt; &amp; &quot;b&quot; &#39;c&#39;.txt">'), output);
+            });
+        }
+        it("checkstyle escapes the file path", () => {
+            const output = checkstyle(specialPathResults);
+            assert.ok(output.includes(' name="/path/to/&lt;a&gt; &amp; &quot;b&quot; &apos;c&apos;.txt">'), output);
+        });
+    });
+
     describe("one message", () => {
         const oneMessageResults: LintResult[] = [{ filePath: "/path/to/file.txt", messages: [results[2].messages[0]] }];
         it("uses the singular form", () => {
