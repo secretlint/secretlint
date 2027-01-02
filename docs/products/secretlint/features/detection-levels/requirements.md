@@ -293,6 +293,6 @@ None. The decision uses only the content of the file.
 
 The maintainer decides all of them. Until then, the interim treatment applies.
 
-- **Whether `--init` enables the rule:** When users have to write the rule id themselves, only those who know the rule use it. In the interim, `--init` writes it. This is revisited after the false positives are measured.
+- **Whether `--init` enables the rule:** When users have to write the rule id themselves, only those who know the rule use it, so the direction is that `--init` writes it. This is revisited only when the measurement shows too many false positives.
 - **Target of the false positives:** It is decided after a prototype is measured on public repositories.
 - **`Authorization: Basic` header:** It is in level 2. In the interim, it is not reported. If it is added, only a value written directly is reported, and a value built from variables is not. Unlike a URL, the host may not be near the value, so values for examples and tests can not be excluded by their host. Whether to add it is decided after its false positives are measured.
