@@ -174,29 +174,10 @@ Array of pattern configurations. Each pattern can have:
 
 - `name: string` - Name of the pattern (required)
 - `patterns?: string[]` - Array of RegExp-like strings to match against file content
-- `pattern?: string` - **[DEPRECATED]** Single RegExp-like string to match against file content (use `patterns` instead)
 - `filePathGlobs?: string[]` - Array of glob patterns to match against file paths
 - `keywords?: (string | { keyword: string; after: string })[]` - Keywords for pre-filtering. See [Using keywords](#using-keywords)
 - `allows?: string[]` - Per-pattern allow list of [RegExp-like String](https://github.com/textlint/regexp-string-matcher#regexp-like-string), applied in addition to the global `allows`
 
-### Deprecated options
+### Removed options
 
-The `pattern` field (singular) is still supported but deprecated. Use `patterns` array instead:
-
-```json
-{
-  "rules": [
-    {
-      "id": "@secretlint/secretlint-rule-pattern",
-      "options": {
-        "patterns": [
-          {
-            "name": "password",
-            "pattern": "/password\\s*=\\s*(?<password>[\\w\\d!@#$%^&(){}\\[\\]:\";'<>,.?\/~`_+-=|]{1,256})\\b.*/"
-          }
-        ]
-      }
-    }
-  ]
-}
-```
+The `pattern` field (singular) was removed. Secretlint stops with an error when an entry has it. Use the `patterns` array instead: change `"pattern": "..."` to `"patterns": ["..."]`.

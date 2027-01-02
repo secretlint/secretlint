@@ -218,6 +218,19 @@ describe("user-defined patterns of @secretlint/secretlint-rule-pattern", () => {
     it("throws for an entry without patterns and filePathGlobs", () => {
         assert.throws(() => textView({ patterns: [{ name: "empty" }] }), /must have either/);
     });
+    it("throws for an entry with the removed `pattern`, and tells to use `patterns`", () => {
+        const entries = [
+            { name: "old", pattern: "/password=\\w+/" },
+            { name: "old", pattern: "/password=\\w+/", patterns: ["/password=\\w+/"] },
+            { name: "old", pattern: "/password=\\w+/", filePathGlobs: ["**/.env"] },
+        ];
+        for (const entry of entries) {
+            assert.throws(
+                () => textView({ patterns: [entry] }),
+                /Pattern "old" has "pattern", which is not supported\. Use "patterns" instead/,
+            );
+        }
+    });
     it("lets the keyword scan of a worker skip files without keywords, unless a path pattern is enabled", () => {
         assert.strictEqual(textView().keywordScanPlan?.requiresKeyword, true);
         const withKeywords = textView({ patterns: [{ name: "password", patterns: ["/password=\\w+/"] }] });

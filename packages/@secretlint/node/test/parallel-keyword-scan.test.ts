@@ -297,7 +297,7 @@ describe("parallel keyword scan", () => {
                 rules: [
                     {
                         id: "@secretlint/secretlint-rule-pattern",
-                        options: { patterns: [{ name: "lines", pattern: "/id: BEGIN\\nSECRET/", keywords }] },
+                        options: { patterns: [{ name: "lines", patterns: ["/id: BEGIN\\nSECRET/"], keywords }] },
                     },
                 ],
             } as SecretLintConfigDescriptor;

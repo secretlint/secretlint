@@ -10,12 +10,12 @@ export const additionalRules: Record<string, SecretLintCoreConfig["rules"]> = {
         {
             id: "@secretlint/secretlint-rule-secret-number",
             rule: patternRule,
-            options: { patterns: [{ name: "secret-number", pattern: "/SECRET \\d+/" }] },
+            options: { patterns: [{ name: "secret-number", patterns: ["/SECRET \\d+/"] }] },
         },
         {
             id: "@secretlint/secretlint-rule-secret-alphabet",
             rule: patternRule,
-            options: { patterns: [{ name: "secret-alphabet", pattern: "/SECRET [a-zA-Z]/" }] },
+            options: { patterns: [{ name: "secret-alphabet", patterns: ["/SECRET [a-zA-Z]/"] }] },
         },
     ],
 };

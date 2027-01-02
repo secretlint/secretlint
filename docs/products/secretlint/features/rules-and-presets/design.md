@@ -86,14 +86,14 @@ The strings are the second type parameter of `SecretLintRulePattern`, `SecretLin
 `@secretlint/core` reads the options of `@secretlint/secretlint-rule-pattern` as patterns of the lint plan, in the same way as the `patterns` of the other built-in rules.
 The creator of the rule has `patterns: []` and no `create()`. When the core makes the plan, it finds the rule by the creator object, not by the id, and compiles each entry of `options.patterns` with `compileUserPatterns()` of `src/builtin/rules/pattern/user-patterns.ts`:
 
-- Each RegExp-like string of `patterns` (or `pattern`) becomes a plan pattern. The string becomes a RegExp with `createRegExp()` of `@textlint/regexp-string-matcher`, which `matchPatterns()` used before, so a pattern matches the same text: `/source/flags` becomes `new RegExp(source, flags + "ug")`, and another string is escaped.
+- Each RegExp-like string of `patterns` becomes a plan pattern. The string becomes a RegExp with `createRegExp()` of `@textlint/regexp-string-matcher`, which `matchPatterns()` used before, so a pattern matches the same text: `/source/flags` becomes `new RegExp(source, flags + "ug")`, and another string is escaped.
 - The keywords of a plan pattern are `keywords` of the entry when it has them. Otherwise they are the result of `extractKeywords(regex)` of `src/helper/extract-keywords.ts`, or none. `keywords: []` means none: the pattern runs on every file, which is a way out when a found keyword is wrong.
 - The scope is `line` when the keywords come from `extractKeywords()` and `matchesInLine(regex)` of `src/helper/matches-in-line.ts` is true. Then only the lines with a keyword are checked, also on worker threads. `matchesInLine()` reads the regular expression and is true only if no part of it can match a line feed and it has no `^` or `$` for the whole content. It is false for a syntax that it does not know, because a wrong `line` would miss a match. In every other case the scope is `file`. A keyword that the user wrote can be on another line than the match, so its scope is `file`.
 - `report()` of a plan pattern checks the global `allows` and the `allows` of the entry, and reports the message `PATTERN` with the name of the entry, as the rule does today.
 - `filePathGlobs` becomes a condition on the file path of a plan pattern. The core checks it before it runs the pattern, and a pattern whose glob does not match does not run, even when its keywords are found. A path is matched by `picomatch` in the same way as today.
 - An entry with only `filePathGlobs` becomes a path pattern: when the path matches, it reports the file name with the range of the whole content. A path pattern does not need keywords, and the plan keeps the path patterns apart, so a file that matches no keyword and no path pattern runs no rule. The keyword scan of a worker thread does not check the path, so `requiresKeyword` of the keyword scan plan is false while a path pattern is enabled, and the workers hand every file to the main thread.
 - When `options.patterns` is missing or empty, the plan has no pattern of the rule. So `secretlint --init`, which writes the rule without options, adds nothing to the lint.
-- The checks of the options (both `patterns` and `pattern`, an entry without `patterns`, `pattern`, and `filePathGlobs`, and an invalid `keywords`) throw when the plan is made, before any file is linted.
+- The checks of the options (an entry with the removed `pattern`, an entry without `patterns` and `filePathGlobs`, and an invalid `keywords`) throw when the plan is made, before any file is linted.
 
 The plan is made once for a configuration, so each string is parsed and each keyword is found once, not for each file.
 The profile id of a plan pattern is `@secretlint/secretlint-rule-pattern#<index> <name>`, with ` (no keywords)` after the name when the pattern runs on every file.
@@ -322,6 +322,7 @@ The packages of the same names are removed in the next major release, which is a
 After the release, the maintainer deprecates the packages on npm (`npm deprecate`) with a message that the rule is built into Secretlint and the package can be removed. Deprecation can not be done before the release, because the last published versions are still the ones that users install.
 When the default branch is renamed, the triggers of the workflows that name `master` change in the same pull request.
 Because `--init` writes the recommended preset without the preset package, the documentation tells users to install only `secretlint`.
+Removing `pattern` of the entries of `@secretlint/secretlint-rule-pattern` is a breaking change, so it is released in a major version. Secretlint stops with an error that tells to change `"pattern": "..."` to `"patterns": ["..."]`.
 
 ## Alternatives considered
 

@@ -58,10 +58,6 @@ export const messages = {
 export type PatternType = {
     name: string;
     patterns?: string[];
-    /**
-     * @deprecated Use patterns instead
-     */
-    pattern?: string;
     filePathGlobs?: string[];
     allows?: string[];
     /**
@@ -97,16 +93,6 @@ export type UserPattern = {
      * true if the entry has only `filePathGlobs`: it reports the file without matching the content.
      */
     pathOnly: boolean;
-};
-
-const collectPatternStrings = (entry: PatternType): string[] => {
-    if (entry.patterns && entry.patterns.length > 0) {
-        return entry.patterns;
-    }
-    if (entry.pattern) {
-        return [entry.pattern];
-    }
-    return [];
 };
 
 /**
@@ -156,17 +142,17 @@ A keyword is a non-empty string without U+FFFD and lone surrogates, or a keyword
 };
 
 const assertEntry = (entry: PatternType): void => {
-    if (entry.patterns && entry.patterns.length > 0 && entry.pattern) {
+    // `pattern` was removed in favor of `patterns`. Without this error, an entry with `filePathGlobs` and `pattern`
+    // would report every file of the globs
+    if ("pattern" in entry) {
         throw new Error(
-            `Pattern "${entry.name}" cannot have both "patterns" and "pattern" specified. Use "patterns" array instead.`,
+            `Pattern "${entry.name}" has "pattern", which is not supported. Use "patterns" instead: change "pattern": "..." to "patterns": ["..."].`,
         );
     }
-    const hasPatterns = (entry.patterns && entry.patterns.length > 0) || entry.pattern;
+    const hasPatterns = entry.patterns && entry.patterns.length > 0;
     const hasFilePathGlobs = entry.filePathGlobs && entry.filePathGlobs.length > 0;
     if (!hasPatterns && !hasFilePathGlobs) {
-        throw new Error(
-            `Pattern "${entry.name}" must have either "patterns", "pattern" (deprecated), or "filePathGlobs" specified`,
-        );
+        throw new Error(`Pattern "${entry.name}" must have either "patterns" or "filePathGlobs" specified`);
     }
 };
 
@@ -186,7 +172,7 @@ export const compileUserPatterns = (options: Options): UserPattern[] => {
         const filePathFilter = filePathGlobs
             ? (filePath: string | undefined) => !filePath || matchFilePathGlobs(filePath, filePathGlobs)
             : undefined;
-        const patternStrings = collectPatternStrings(entry);
+        const patternStrings = entry.patterns ?? [];
         if (patternStrings.length === 0) {
             // Only `filePathGlobs`: report the file itself
             return [
