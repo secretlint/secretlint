@@ -52,8 +52,12 @@ const PEM_CONTENT_PATTERN =
  * It rejects a placeholder that only starts like a key.
  */
 function isShortDerPrivateKey(base64Content: string): boolean {
-    // 8 chars of Base64 = 6 bytes
-    const header = atob(base64Content.slice(0, 8));
+    // 8 chars of Base64 without padding = 6 bytes. atob() throws if a placeholder has fewer chars
+    const headerBase64 = /^[A-Za-z0-9+/]{8}/.exec(base64Content)?.[0];
+    if (headerBase64 === undefined) {
+        return false;
+    }
+    const header = atob(headerBase64);
     const [sequence, length, integer, integerLength, version, next] = Array.from(header, (c) => c.charCodeAt(0));
     if (sequence !== 0x30 || length >= 0x80 || integer !== 0x02 || integerLength !== 0x01) {
         return false;
