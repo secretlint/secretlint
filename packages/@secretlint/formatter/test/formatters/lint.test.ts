@@ -206,13 +206,14 @@ describe("lint formatters", () => {
                 assert.ok(output.includes("    1. a = SECRET1\n    2. b = SECRET2\n"), output);
             });
         });
-        it("outputs the message without the lines if the content is not available", () => {
+        it("outputs the message without the lines if the content is not available or empty", () => {
             // This file exists, but the formatter does not read it
             const filePath = fileURLToPath(import.meta.url);
             const expected = `rule: [ID] found secret\n${filePath}:1:2\n\n✖ 1 problem (1 error)\n`;
             const results = [{ filePath, messages: [message(1, 2, 2)] }];
             assert.strictEqual(prettyError(results, { color: false }), expected);
             assert.strictEqual(prettyError(results, { color: false, getSource: () => undefined }), expected);
+            assert.strictEqual(prettyError(results, { color: false, getSource: () => "" }), expected);
         });
         it("outputs nothing if the results have no message", () => {
             const filePath = "no-message.txt";

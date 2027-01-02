@@ -66,7 +66,7 @@ Each call of `executeOnFiles` has its own buffer, so calls that run at the same 
 `pretty-error` shows the lines around a message. It gets them from `getSource`, so the lines are always the lines that were linted, also for the STDIN content.
 Before it cuts the lines, it masks the ranges of all messages of the file with `applyMask` of the core, because a line around a message can have the secret of another message. It keeps the line breaks in a range, so the line numbers stay the same for a secret with many lines, such as a private key.
 It does not mask them when `maskSecrets` of the formatter options is `false`, which the engine passes for `--no-maskSecrets`.
-When the content is not available, it shows the message without the lines.
+When the content is not available or empty, it shows the message without the lines.
 
 ### Snapshots of rule tests
 

@@ -186,7 +186,7 @@ The [mask-result formatter](../mask-result-formatter/requirements.md) is the exc
 
 `pretty-error` shows the line of each message and the lines before and after it.
 In these lines, the values that the messages of the file report are masked by default, even if they are values of other messages than the shown one. `--no-maskSecrets` disables the masking.
-When the content is not available, `pretty-error` shows the message without the lines.
+When the content is not available or empty, `pretty-error` shows the message without the lines.
 
 ##### Output for a terminal
 

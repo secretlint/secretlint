@@ -77,15 +77,13 @@ function showColumn(codes: CodeLine[], ch: string): string {
     return result + ch;
 }
 
-function prettyError(code: string | undefined, filePath: string, message: LintMessage): string | undefined {
+function prettyError(code: string | undefined, filePath: string, message: LintMessage): string {
     const heading =
         `${GREY}${message.ruleId}: ${RED}${message.message}${RESET}\n` +
         `${GREY}${sanitizeTerminalOutput(filePath)}:${message.line}:${message.column}${RESET}\n`;
-    if (code === undefined) {
-        return heading;
-    }
+    // The content is not available, or it is empty: a rule can report a file by its name
     if (!code) {
-        return;
+        return heading;
     }
     const parsed = failingCode(code, message);
     const previousLineNo = String(parsed[0].line);
@@ -134,10 +132,7 @@ const formatter: LintFormatter = (results, options) => {
             } else {
                 warnings++;
             }
-            const r = prettyError(code, result.filePath, message);
-            if (r) {
-                output += `${r}\n`;
-            }
+            output += `${prettyError(code, result.filePath, message)}\n`;
         });
     });
 
