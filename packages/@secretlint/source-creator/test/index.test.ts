@@ -1,10 +1,19 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert";
-import { createFileSourceReader, createLazyRawSource, createRawSource, detectContentType } from "../src/index.js";
+import {
+    createFileSourceReader,
+    createLazyRawSource,
+    createRawSource,
+    detectContentType,
+    toUtf8Bytes,
+} from "../src/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const utf16le = (content: string) => Buffer.from(content, "utf16le");
+const utf16be = (content: string) => utf16le(content).swap16();
 const fixturesDir = path.join(__dirname, "snapshots");
 const createSnapshotReplacer = () => {
     return (key: string, value: any) => {
@@ -59,12 +68,53 @@ describe("detectContentType", () => {
         assert.strictEqual(detectContentType("no-extension", Buffer.from("日本語")), "text");
         assert.strictEqual(detectContentType("empty.png", Buffer.alloc(0)), "text");
     });
-    it("is binary if the content has a NUL byte, whatever the extension is", () => {
-        assert.strictEqual(detectContentType("a.png", Buffer.from("a\0b")), "binary");
-        assert.strictEqual(detectContentType("a.txt", Buffer.from("a\0b")), "binary");
-        assert.strictEqual(detectContentType("no-extension", Buffer.from("\0")), "binary");
-        // Secretlint reads text only as UTF-8
-        assert.strictEqual(detectContentType("utf16.txt", Buffer.from("\ufefftext", "utf16le")), "binary");
+    it("is binary if the content has a NUL byte and another control character, and is not valid UTF-8", () => {
+        // The signature, and the chunk that has a width and a height of 16
+        const pngStart = Buffer.concat([
+            Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]),
+            Buffer.from("IHDR"),
+            Buffer.from([0, 0, 0, 0x10, 0, 0, 0, 0x10]),
+        ]);
+        assert.strictEqual(detectContentType("a.png", pngStart), "binary");
+        assert.strictEqual(detectContentType("a.txt", pngStart), "binary");
+        assert.strictEqual(detectContentType("no-extension", pngStart), "binary");
+    });
+    it("is text if the content has a NUL byte but is valid UTF-8", () => {
+        assert.strictEqual(detectContentType("server-key.pem", Buffer.from("-----END KEY-----\n\0")), "text");
+        assert.strictEqual(detectContentType("key.ts", Buffer.from("const key = `${a}\0${b}`; // 日本語")), "text");
+        // PowerShell 5.1 appends UTF-16 with `>>`
+        const appended = Buffer.concat([Buffer.from("A=1\r\n"), utf16le("B=2\r\n")]);
+        assert.strictEqual(detectContentType(".env", appended), "text");
+    });
+    it("is text if the content has a NUL byte and is not valid UTF-8, but has no other control character", () => {
+        // "あ" in Shift_JIS, and the control characters that text can have
+        const text = Buffer.from([0x82, 0xa0, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x1a, 0x1b, 0x7f]);
+        assert.strictEqual(detectContentType("sjis.txt", Buffer.concat([text, Buffer.from([0])])), "text");
+        for (const control of [0x01, 0x06, 0x10, 0x19, 0x1c, 0x1f]) {
+            const content = Buffer.concat([text, Buffer.from([0, control])]);
+            assert.strictEqual(detectContentType("a.txt", content), "binary");
+            // All conditions are necessary
+            assert.strictEqual(detectContentType("a.txt", Buffer.concat([text, Buffer.from([control])])), "text");
+            assert.strictEqual(detectContentType("a.txt", Buffer.from([0x61, 0, control])), "text");
+        }
+    });
+    it("is text if the content is UTF-16 with a byte order mark", () => {
+        assert.strictEqual(detectContentType("le.txt", utf16le("\ufefftext")), "text");
+        assert.strictEqual(detectContentType("be.txt", utf16be("\ufefftext")), "text");
+        // The bytes 00 00 in "aĀ" in little endian are halves of 2 characters, not a NUL character
+        assert.strictEqual(detectContentType("le.txt", utf16le("\ufeffa\u0100")), "text");
+        assert.strictEqual(detectContentType("bom-only.txt", utf16le("\ufeff")), "text");
+    });
+    it("does not guess UTF-16 without a byte order mark", () => {
+        // ASCII characters in UTF-16 are also valid UTF-8 with NUL bytes
+        assert.strictEqual(detectContentType("le.txt", utf16le("text")), "text");
+        assert.strictEqual(detectContentType("be.txt", utf16be("text")), "text");
+    });
+    it("is binary if the content has a NUL character after the byte order mark of UTF-16", () => {
+        assert.strictEqual(detectContentType("le.txt", utf16le("\ufeffa\0b")), "binary");
+        assert.strictEqual(detectContentType("be.txt", utf16be("\ufeffa\0b")), "binary");
+        const utf32le = Buffer.from([0xff, 0xfe, 0, 0, 0x61, 0, 0, 0]);
+        assert.strictEqual(detectContentType("utf32le.txt", utf32le), "binary");
     });
     it("is text if the content is not valid UTF-8 but has no NUL byte", () => {
         // "あ" in Shift_JIS
@@ -72,10 +122,75 @@ describe("detectContentType", () => {
     });
     it("checks only the first 8000 bytes", () => {
         const content = Buffer.alloc(8001, "a");
+        content[0] = 0xff;
+        content[1] = 0x01;
         content[8000] = 0;
         assert.strictEqual(detectContentType("a.txt", content), "text");
         content[7999] = 0;
         assert.strictEqual(detectContentType("a.txt", content), "binary");
+    });
+    it("is text if the end of the checked bytes divides a character", () => {
+        for (const character of ["é", "あ", "😀"]) {
+            for (let bytesBefore = 1; bytesBefore < Buffer.byteLength(character); bytesBefore++) {
+                const start = Buffer.alloc(8000 - bytesBefore, "a");
+                start[0] = 0;
+                start[1] = 0x01;
+                const content = Buffer.concat([start, Buffer.from(character)]);
+                assert.strictEqual(detectContentType("a.txt", content), "text");
+                // The same bytes are not valid at the end of a file
+                assert.strictEqual(detectContentType("a.txt", content.subarray(0, 8000)), "binary");
+            }
+        }
+    });
+});
+
+describe("toUtf8Bytes", () => {
+    it("converts only UTF-16 with a byte order mark, and does not change the input", () => {
+        const text = "\ufeffA=1\r\n秘密 😀\n";
+        for (const encode of [utf16le, utf16be]) {
+            const input = encode(text);
+            assert.strictEqual(toUtf8Bytes(input).toString(), text);
+            assert.deepStrictEqual(input, encode(text));
+        }
+        const others = [Buffer.from(text), Buffer.from([0x82, 0xa0]), utf16le("text"), Buffer.alloc(0)];
+        others.forEach((bytes) => assert.strictEqual(toUtf8Bytes(bytes), bytes));
+    });
+    it("does not divide a surrogate pair of a large content", () => {
+        // One of them has a pair over the end of each part of the conversion
+        for (const before of ["", "a"]) {
+            const text = `\ufeff${before}${"😀".repeat(200 * 1024)}`;
+            assert.ok(toUtf8Bytes(utf16le(text)).equals(Buffer.from(text)));
+            assert.ok(toUtf8Bytes(utf16be(text)).equals(Buffer.from(text)));
+        }
+    });
+    it("keeps the number of code units with a lone surrogate, and ignores half of a character at the end", () => {
+        const input = Buffer.concat([utf16le("\ufeffa\ud83db"), Buffer.from([0x63])]);
+        assert.strictEqual(toUtf8Bytes(input).toString(), "\ufeffa\ufffdb");
+    });
+});
+
+describe("a source of a file in UTF-16", () => {
+    it("has the content and the bytes in UTF-8", async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-utf16-"));
+        try {
+            const text = "\ufeffTOKEN=秘密\n";
+            for (const encode of [utf16le, utf16be]) {
+                const filePath = path.join(dir, ".env");
+                fs.writeFileSync(filePath, encode(text));
+                const sources = [
+                    await createRawSource(filePath),
+                    createFileSourceReader()(filePath),
+                    createLazyRawSource(filePath, "text", assert.fail),
+                ];
+                for (const source of sources) {
+                    assert.strictEqual(source.contentType, "text");
+                    assert.deepStrictEqual(Buffer.from(source.contentBytes as Uint8Array), Buffer.from(text));
+                    assert.strictEqual(source.content, text);
+                }
+            }
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 });
 

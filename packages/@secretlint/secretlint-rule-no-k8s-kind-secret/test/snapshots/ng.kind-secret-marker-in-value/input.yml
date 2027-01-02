@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Secret
+stringData:
+  a: "first --- second"
+  b: |
+    third ---
+    fourth
+---
+apiVersion: v1
+kind: Service

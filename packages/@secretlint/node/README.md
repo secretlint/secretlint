@@ -39,7 +39,7 @@ console.log(result.output);
 process.exitCode = result.ok ? 0 : 1;
 ```
 
-`maskSecrets: true` hides detected secret values in lint messages.
+`maskSecrets: true` hides detected secret values in the output.
 
 `profile: true` enables the profiler of [`@secretlint/profiler`](../profiler). The profiler is disabled by default because profiling costs performance.
 

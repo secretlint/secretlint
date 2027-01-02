@@ -1,0 +1,6 @@
+{
+    "filePath": "[SNAPSHOT]/ok.public-key-ed25519/input.pem",
+    "messages": [],
+    "sourceContent": "-----BEGIN PRIVATE KEY-----\nMCowBQYDK2VwAyEA5XNKRMc/yaQHTrM9kvuMG6norhWHDBDSZ5ISuzUqGgc=\n-----END PRIVATE KEY-----\n",
+    "sourceContentType": "text"
+}

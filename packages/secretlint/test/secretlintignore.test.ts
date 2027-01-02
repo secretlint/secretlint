@@ -179,7 +179,7 @@ describe("searchFiles - ignoreFilePath", () => {
 describe("searchFiles - .git, node_modules, and the config files", () => {
     let root: string;
     beforeAll(async () => {
-        // root/app (cwd), root/shared/{src/a.txt,node_modules/dep/b.txt,.git/c.txt,.secretlintrc.json,.secretlintignore}
+        // root/app (cwd), root/shared/{src/a.txt,node_modules/dep/b.txt,.git/c.txt,.secretlintrc.json,.secretlintrc.jsonc,.secretlintignore}
         root = await mkdtemp(path.join(os.tmpdir(), "secretlint-skip-directories-"));
         for (const file of [
             "app/x.txt",
@@ -187,6 +187,7 @@ describe("searchFiles - .git, node_modules, and the config files", () => {
             "shared/node_modules/dep/b.txt",
             "shared/.git/c.txt",
             "shared/.secretlintrc.json",
+            "shared/.secretlintrc.jsonc",
             "shared/.secretlintignore",
             "shared/.secretlintignore.bak",
         ]) {

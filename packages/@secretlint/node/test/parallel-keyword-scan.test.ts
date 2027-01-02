@@ -44,6 +44,10 @@ const createFiles = (): { dir: string; filePathList: string[]; secretIndexes: nu
     }
     return { dir, filePathList, secretIndexes };
 };
+/**
+ * Content of a binary file: it has a NUL byte and another control character, and is not valid UTF-8
+ */
+const createBinary = (content: string): Buffer => Buffer.concat([Buffer.from([0xff, 0, 0x01]), Buffer.from(content)]);
 const loadPlan = async (configDescriptor: SecretLintConfigDescriptor = configFileJSON) => {
     const { config } = await loadPackagesFromConfigDescriptor({ configDescriptor });
     const plan = getKeywordScanPlan({ config });
@@ -155,9 +159,10 @@ describe("parallel keyword scan", () => {
         );
         assert.strictEqual(stages.open.count, filePathList.length);
         assert.ok(stages.scan.count > FILE_COUNT);
-        // The thread is always in one stage
+        // The thread is always in one stage, and the stages start and end with the thread.
+        // So the times are equal however slow the machine is, except for the rounding of the sum
         const total = Object.values(stages).reduce((sum, stage) => sum + stage.duration, 0);
-        assert.ok(Math.abs(total - done.duration) < 5, `${total} should be close to ${done.duration}`);
+        assert.ok(Math.abs(total - done.duration) < 0.001, `${total} should be close to ${done.duration}`);
     });
     it("should hand all files if a rule without patterns and keywords runs", async () => {
         const plan = await loadPlan();
@@ -186,10 +191,9 @@ describe("parallel keyword scan", () => {
     it("should not hand a binary file, and tell that it is binary", async () => {
         const plan = await loadPlan();
         const binaryFilePath = path.join(files.dir, "secret.png");
-        // A NUL byte makes the file binary
-        fs.writeFileSync(binaryFilePath, "THIS IS SECRET\0");
+        fs.writeFileSync(binaryFilePath, createBinary("THIS IS SECRET"));
         const largeFilePath = path.join(files.dir, "large.png");
-        fs.writeFileSync(largeFilePath, `\0${"THIS IS SECRET\n".repeat(FILE_PART_SIZE / 10)}`);
+        fs.writeFileSync(largeFilePath, createBinary("THIS IS SECRET\n".repeat(FILE_PART_SIZE / 10)));
         for (const alwaysRunsRules of [false, true]) {
             const { handed, states } = scan({ alwaysRunsRules, filePathList: [binaryFilePath, largeFilePath] }, plan);
             assert.strictEqual(handed.length, 0);
@@ -208,6 +212,51 @@ describe("parallel keyword scan", () => {
         const filePathList = ["/tmp/\uD800.txt", files.filePathList[0] as string];
         const { states } = scan({ alwaysRunsRules: false, filePathList }, plan);
         assert.deepStrictEqual([...states], [FileScanState.NotScanned, FileScanState.Handed]);
+    });
+    it("should have the same results for UTF-16 with a byte order mark as for UTF-8, with and without workers", async () => {
+        const plan = await loadPlan();
+        const filler = `${"x".repeat(98)}\n`.repeat(Math.ceil((FILE_PART_SIZE * 3) / 99));
+        const small = "\ufeffあ😀\r\nTHIS IS SECRET\r\n";
+        const contents = [
+            small,
+            `${small}${filler}`,
+            `\ufeff${filler}${small.slice(1)}`,
+            "\ufeffnothing",
+            `\ufeff${filler}`,
+        ];
+        const write = (name: string, encode: (content: string) => Buffer) => {
+            return contents.map((content, index) => {
+                const filePath = path.join(files.dir, `${name}-${index}.txt`);
+                fs.writeFileSync(filePath, encode(content));
+                return filePath;
+            });
+        };
+        const utf8 = write("utf8", (content) => Buffer.from(content));
+        const littleEndian = write("le", (content) => Buffer.from(content, "utf16le"));
+        const bigEndian = write("be", (content) => Buffer.from(content, "utf16le").swap16());
+        const { Handed, NoMessages } = FileScanState;
+        for (const filePathList of [utf8, littleEndian, bigEndian]) {
+            const { handed, states } = scan({ alwaysRunsRules: false, filePathList }, plan);
+            assert.deepStrictEqual([...states], [Handed, Handed, Handed, NoMessages, NoMessages]);
+            handed.forEach(({ batch, file }) => {
+                assert.ok(contentOf(batch, file) === contents[file.fileIndex]);
+            });
+        }
+        vi.spyOn(os, "availableParallelism").mockReturnValue(1);
+        for (const formatter of ["json", "mask-result"]) {
+            const engine = await createEngine({ color: false, configFileJSON, formatter });
+            const execute = async (filePathList: string[]) => {
+                const { results } = await engine.executeOnFiles({ filePathList });
+                return results.map(({ sourceContentType, messages }) => ({ sourceContentType, messages }));
+            };
+            const expected = await execute(utf8);
+            assert.deepStrictEqual(
+                expected.map(({ messages }) => messages.length),
+                [1, 1, 1, 0, 0],
+            );
+            assert.deepStrictEqual(await execute(littleEndian), expected);
+            assert.deepStrictEqual(await execute(bigEndian), expected);
+        }
     });
     describe("a large file", () => {
         const line = `${"x".repeat(98)}\n`;
@@ -297,7 +346,7 @@ describe("parallel keyword scan", () => {
         it("should read a binary file as a whole only if a rule reads its content", async () => {
             const filePathList = ["large.png", "large.p12"].map((name) => {
                 const filePath = path.join(files.dir, name);
-                fs.writeFileSync(filePath, `\0${filler(FILE_PART_SIZE)}`);
+                fs.writeFileSync(filePath, createBinary(filler(FILE_PART_SIZE)));
                 return filePath;
             });
             const readFileSync = vi.spyOn(fs, "readFileSync");
@@ -323,7 +372,7 @@ describe("parallel keyword scan", () => {
         });
         it("should report a binary file that a rule fails to read, and lint the other files", async () => {
             const binaryFilePath = path.join(files.dir, "large.json");
-            fs.writeFileSync(binaryFilePath, `\0${filler(FILE_PART_SIZE)}`);
+            fs.writeFileSync(binaryFilePath, createBinary(filler(FILE_PART_SIZE)));
             const readFileSync = fs.readFileSync;
             vi.spyOn(fs, "readFileSync").mockImplementation(((filePath: string, ...args: []) => {
                 if (filePath === binaryFilePath) {
@@ -349,7 +398,7 @@ describe("parallel keyword scan", () => {
             const contents = {
                 "none.txt": filler(FILE_PART_SIZE * 2),
                 "secret.txt": `${filler(FILE_PART_SIZE)}THIS IS SECRET\n${filler(FILE_PART_SIZE)}`,
-                "binary.bin": `\0${filler(FILE_PART_SIZE)}THIS IS SECRET\n`,
+                "binary.bin": createBinary(`${filler(FILE_PART_SIZE)}THIS IS SECRET\n`),
             };
             const filePathList = Object.entries(contents).map(([name, content]) => {
                 const filePath = path.join(files.dir, name);

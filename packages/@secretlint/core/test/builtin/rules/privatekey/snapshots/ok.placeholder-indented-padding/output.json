@@ -1,0 +1,6 @@
+{
+    "filePath": "[SNAPSHOT]/ok.placeholder-indented-padding/input.yml",
+    "messages": [],
+    "sourceContent": "key: |\n            -----BEGIN PRIVATE KEY-----\n            du\n            mm\n            y===\n            -----END PRIVATE KEY-----\n",
+    "sourceContentType": "text"
+}

@@ -178,7 +178,7 @@ For more details, please see [publish/binary-compiler](./publish/binary-compiler
 
 ## Configuration
 
-Secretlint has a configuration file `.secretlintrc.{json,yml,js}`.
+Secretlint has a configuration file `.secretlintrc.{json,jsonc,yaml,yml,js,cjs,ts}`.
 Secretlint looks for it from the current directory up to the root. When none is found, Secretlint uses the recommended rules (`@secretlint/secretlint-rule-preset-recommend`).
 `--secretlintrc <path>` names exactly one file: it is not looked for in the parent directories.
 
@@ -410,6 +410,12 @@ Matching does not use a regular expression, so a pattern such as `*a*a*a*a*b` do
 Braces are supported in these patterns because they are written side by side on one command line, where `{a,b}` is a useful short form.
 The ignore files (`.gitignore` and `.secretlintignore`) do not support braces, as in Git: write one rule on each line instead.
 
+### Binary files and text encodings
+
+Secretlint decides whether a file is text or binary from its first 8,000 bytes, whatever its extension is. A file is binary only if it has a NUL byte there, is not valid UTF-8, and has another control character that text does not have. Most rules check only text, so they skip a binary file without a message.
+
+Any other file is text and is read as UTF-8. A UTF-16 file is read as UTF-16 only if it starts with a byte order mark (BOM). Secretlint does not guess other encodings, so convert a UTF-16 file without a BOM to UTF-8 to check it.
+
 ### Ignoring by comment
 
 [@secretlint/secretlint-rule-filter-comments](./docs/rules/filter-comments.md) supports ignoring comment like `secretlint-disable`.
@@ -426,9 +432,9 @@ For more details, please see [Configuring Secretlint](./docs/configuration.md).
 
 ## Use Cases
 
-### Mask secrets in lint error message (Default behavior)
+### Mask secrets in the output (Default behavior)
 
-Secretlint masks secrets in lint error messages by default. This is useful to prevent accidental secret exposure in CI logs, terminal output, or when using AI agent tools.
+Secretlint masks the secrets that it finds in the output of all built-in formatters by default. This is useful to prevent accidental secret exposure in CI logs, terminal output, or when using AI agent tools.
 
 ```bash
 # Secrets are masked by default

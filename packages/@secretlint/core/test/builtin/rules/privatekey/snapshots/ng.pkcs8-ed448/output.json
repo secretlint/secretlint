@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.pkcs8-ed448/input.pem",
+    "messages": [
+        {
+            "message": "found private key: -----BEGIN PRIVATE KEY-----\nMEcCAQAwBQYDK2VxBDsEOfjNE6cxWvDQTVvbyV3kqDIz6k1iPjHZPI/uKe+LYTE4\niCs2WEGFNoTsW0ibQQMRs/AqHQFprf/b6w==\n-----END PRIVATE KEY-----",
+            "range": [
+                0,
+                155
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-privatekey",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 0
+                },
+                "end": {
+                    "line": 4,
+                    "column": 25
+                }
+            },
+            "severity": "error",
+            "messageId": "PrivateKey",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/privatekey.md#PrivateKey",
+            "data": {
+                "KEY": "-----BEGIN PRIVATE KEY-----\nMEcCAQAwBQYDK2VxBDsEOfjNE6cxWvDQTVvbyV3kqDIz6k1iPjHZPI/uKe+LYTE4\niCs2WEGFNoTsW0ibQQMRs/AqHQFprf/b6w==\n-----END PRIVATE KEY-----"
+            }
+        }
+    ],
+    "sourceContent": "-----BEGIN PRIVATE KEY-----\nMEcCAQAwBQYDK2VxBDsEOfjNE6cxWvDQTVvbyV3kqDIz6k1iPjHZPI/uKe+LYTE4\niCs2WEGFNoTsW0ibQQMRs/AqHQFprf/b6w==\n-----END PRIVATE KEY-----\n",
+    "sourceContentType": "text"
+}

@@ -1,0 +1,6 @@
+{
+    "filePath": "[SNAPSHOT]/ok.truncated-ed25519/input.pem",
+    "messages": [],
+    "sourceContent": "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIYourPrivateKeyGoesHereYourPrivateKey\n-----END PRIVATE KEY-----\n",
+    "sourceContentType": "text"
+}

@@ -74,10 +74,67 @@ It reads each file into one buffer that is shared by all files, decides the cont
 The buffer has a file only until the next file is read, so the engine lints one file at a time and waits for the result before it reads the next file.
 `lintSource()` waits for the rules that return a promise before it returns, so the bytes stay valid for the whole lint of the file.
 
-The content type of a file comes from its bytes, in the same way as Git: a file that has a NUL byte in its first 8000 bytes is `binary`, and any other file is `text`.
+The content type of a file comes from its first 8000 bytes: a file is `binary` only if these bytes have a NUL byte, are not valid UTF-8, and have a control character that text does not have. Any other file is `text`.
+Each condition alone can be true for text, so a file is `binary` only when all of them agree.
+
+The content type is decided in this order.
+
+```mermaid
+sequenceDiagram
+    participant Engine as Engine
+    participant Creator as source-creator
+    participant File as File
+    Engine->>Creator: Create a source
+    Creator->>File: Read
+    File-->>Creator: Bytes
+    Creator->>Creator: Look at the first 2 bytes
+    alt The bytes start with the byte order mark of UTF-16
+        Creator->>Creator: Search the first 8000 bytes for a NUL character of 2 bytes
+        alt There is a NUL character
+            Creator-->>Engine: binary
+        else There is no NUL character
+            Creator->>Creator: Convert the bytes to UTF-8
+            Creator-->>Engine: text
+        end
+    else There is no byte order mark of UTF-16
+        Creator->>Creator: Search the first 8000 bytes for a NUL byte
+        opt There is a NUL byte
+            Creator->>Creator: Check that the bytes are valid UTF-8
+            opt The bytes are not valid UTF-8
+                Creator->>Creator: Search for a control character that text does not have
+            end
+        end
+        alt All three conditions are true
+            Creator-->>Engine: binary
+        else Otherwise
+            Creator-->>Engine: text
+        end
+    end
+```
+
+The control characters are the bytes that both the `file` command and the MIME Sniffing Standard treat as not text. A byte on which the two differ does not make a file `binary`.
+
+| Bytes | [`file` command](https://github.com/file/file/blob/master/src/encoding.c) | [MIME Sniffing Standard](https://mimesniff.spec.whatwg.org/#binary-data-byte) | Counts for `binary` |
+| --- | --- | --- | --- |
+| 0x01-0x06 | Not text | Not text | Yes |
+| 0x07 (BEL), 0x08 (BS), 0x0B (VT), 0x0E (SO), 0x0F (SI), 0x1A (SUB) | Text | Not text | No |
+| 0x09 (TAB), 0x0A (LF), 0x0C (FF), 0x0D (CR), 0x1B (ESC) | Text | Text | No |
+| 0x10-0x19 | Not text | Not text | Yes |
+| 0x1C-0x1F | Not text | Not text | Yes |
+| 0x7F (DEL) | Not text | Text | No |
+
+The NUL byte (0x00) is checked separately, as the first condition.
+If the end of the 8000 bytes divides a character, the part of that character is not checked.
+Most text files have no NUL byte, so the other two checks do not run for them.
 The check reads a fixed number of bytes, so its cost does not grow with the file, and it needs no list of file extensions.
 The file name is not used. The extension is only a name, so it can not tell whether the content can be read as text.
+A file that starts with the byte order mark of UTF-16 (`FF FE` or `FE FF`) is checked in the same number of bytes, but for a NUL character of 2 bytes at the place of a character. A file in UTF-32 little endian starts with `FF FE 00 00`, so it has a NUL character right after the mark and stays `binary` without a check of its own.
 A file is not required to be valid UTF-8 to be `text`. A source file in an encoding such as Shift_JIS can have a token in ASCII, and the rules for text find it.
+
+A text file in UTF-16 is converted to UTF-8 right after it is read, with its byte order mark, and the rest of the lint gets only the converted bytes.
+So the keyword scan, the check of the lines, and the rules have one encoding for text, and a file that is not in UTF-16 only costs a look at its first 2 bytes.
+The file is converted in parts, because a large file can be longer than the longest string of the runtime.
+The number of UTF-16 code units of the content stays the same as in the file: a lone surrogate becomes U+FFFD, which is also one code unit. So the range of a message points to the same place in the original file.
 
 The `mask-result` formatter needs the content of every file, so for it the engine reads each file into its own buffer with `createRawSource()` and passes that source to the core, with its bytes.
 When the reader throws an error of the file system, the engine does not lint the file and creates its result by itself: the content type `unknown` and one message of the rule id `secretlint`, the message ID `UNREADABLE_FILE`, and the severity `error`, in the same form as the messages about the configuration file. The message has the code of the error, such as `EACCES`.
@@ -429,6 +486,7 @@ If the search fails, the lint fails with the error of the search, and nothing is
 | --- | --- |
 | Up to 512KB | The whole file, into a buffer that the thread reuses |
 | Larger, and text | Parts of 512KB, which are scanned for the keywords one by one. A part ends after its last line feed, and the rest is moved to the start of the next part. If `partOverlap` is not 0, the last bytes of the part are moved too, and scanned together with the first bytes of the next part |
+| Larger, and text in UTF-16 | The whole file, into memory that is not kept. The scan in parts reads UTF-8, and a large file in UTF-16 is rare |
 | Larger, and binary | The first part, which tells that the file is binary |
 
 A large text file is read again as a whole, into memory that is not kept, only if a rule runs for one of its parts or if a line is too long for a part. This is rare, so the second read costs little.
@@ -640,6 +698,7 @@ A rule returns handlers, and the `file(source)` handler receives the source code
 ### `@secretlint/source-creator`
 
 `createRawSource(filePath)` reads a file into its own buffer. `createFileSourceReader()` returns a reader that reads files into one shared buffer; `contentBytes` of a source is `undefined` after the reader reads the next file, and reading `content` for the first time after that throws.
+These sources have the bytes in UTF-8 for a text file in UTF-16. `toUtf8Bytes(bytes)` is the conversion, and it returns the given bytes for any other file. The reader of the worker threads uses the same function.
 `createLazyRawSource(filePath, contentType, onReadError)` returns a source that reads the file once, when `content` or `contentBytes` is read first. If the read fails, the content is empty and `onReadError` gets the error, and the engine reports the file as unreadable after the lint. The source does not throw, because a rule could catch the error and nobody would know that the file was not checked.
 
 ### `@secretlint/core/keyword-scan`
@@ -827,6 +886,32 @@ It was not chosen because an extension can be wrong, the lists need updates, and
 
 A file that is not valid UTF-8 would be binary.
 It was not chosen because the rules for text would then not run for a source file in an encoding such as Shift_JIS or Latin-1, and a secret in ASCII in it would be missed. It also has to read the whole file.
+
+### Treat every file with a NUL byte as binary
+
+This is the check that Git has, and it needs only one search for a byte.
+It was not chosen because text with a NUL byte exists, and a secret in it would be missed without a message. Examples are the private keys that MySQL generates, which end with a NUL byte, source code with a NUL byte in a string, and a file to which Windows PowerShell 5.1 appended UTF-16 with `>>`.
+Some binary files, such as a tar archive of text, become `text` in return. This costs little, because the rules look for distinct formats.
+
+### Let a user choose the content type
+
+An option or a setting would tell that a file is text or binary, as `.gitattributes` of Git does.
+It was not chosen because a binary file is skipped without a message, so a user does not know when the option is needed. Reading a file as text in doubt needs no option.
+
+### List the signatures of binary formats
+
+A file would be binary if it starts with the signature of a known format, such as ELF or PNG.
+It was not chosen because the list needs updates, and a format that is not in the list would be text.
+
+### Scan the bytes of UTF-16 without converting them
+
+The keyword matcher would read two bytes for a character, or have tables for UTF-16.
+It was not chosen because every part that reads bytes, such as the prefilter, the guards, and the rules, would need a second form for a rare kind of file.
+
+### Guess UTF-16 without a byte order mark
+
+A text in ASCII has a NUL byte in every second byte in UTF-16, so the encoding could be guessed from it.
+It was not chosen because the Product does not guess an encoding. A guess can be wrong, and it is not clear which encodings would be next.
 
 ## Open questions
 

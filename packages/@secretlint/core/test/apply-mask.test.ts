@@ -127,4 +127,37 @@ describe("applyMask", () => {
         const view = new TextEncoder().encode("xxあSECRETxx").subarray(2, 11);
         assert.strictEqual(new TextDecoder().decode(applyMask(view, [{ range: [1, 7] }])), "あ******");
     });
+    it("keeps the encoding of UTF-16 bytes with a byte order mark", () => {
+        const littleEndian = (content: string) => Buffer.from(content, "utf16le");
+        const bigEndian = (content: string) => littleEndian(content).swap16();
+        // Half of a character at the end
+        const rest = Buffer.from([0x61]);
+        for (const encode of [littleEndian, bigEndian]) {
+            const bytes = Buffer.concat([encode("\ufeff😀\ud83d SECRET 秘密。"), rest]);
+            const input = Buffer.from(bytes);
+            // The ranges in the decoded content without the byte order mark
+            const masked = applyMask(bytes, [{ range: [11, 13] }, { range: [4, 10] }]);
+            const expected = Buffer.concat([encode("\ufeff😀\ud83d ****** **。"), rest]);
+            assert.deepStrictEqual(Buffer.from(masked), expected);
+            assert.deepStrictEqual(bytes, input);
+            const maskedAll = Buffer.from(applyMask(bytes, [{ range: [0, 100] }]));
+            assert.deepStrictEqual(maskedAll, Buffer.concat([encode(`\ufeff${"*".repeat(14)}`), rest]));
+        }
+    });
+    it("masks the whole surrogate pair in UTF-16 if the range has half of it, as in UTF-8", () => {
+        const content = "\ufeffa😀😀b";
+        for (const [range, expected] of [
+            [[2, 3], "\ufeffa**😀b"],
+            [[3, 4], "\ufeffa😀**b"],
+            [[2, 4], "\ufeffa****b"],
+            [[1, 3], "\ufeffa**😀b"],
+        ] as const) {
+            const littleEndian = Buffer.from(content, "utf16le");
+            const masked = Buffer.from(applyMask(littleEndian, [{ range }]));
+            assert.strictEqual(masked.toString("utf16le"), expected);
+            const maskedBigEndian = applyMask(Buffer.from(littleEndian).swap16(), [{ range }]);
+            assert.deepStrictEqual(Buffer.from(maskedBigEndian).swap16(), masked);
+            assert.strictEqual(Buffer.from(applyMask(Buffer.from(content), [{ range }])).toString(), expected);
+        }
+    });
 });

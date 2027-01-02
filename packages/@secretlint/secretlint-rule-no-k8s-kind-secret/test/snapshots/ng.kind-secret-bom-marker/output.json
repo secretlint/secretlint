@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.kind-secret-bom-marker/input.yml",
+    "messages": [
+        {
+            "message": "disallow to use Kind: Secret in manifest: input.yml",
+            "range": [
+                34,
+                80
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-no-k8s-kind-secret",
+            "loc": {
+                "start": {
+                    "line": 4,
+                    "column": 0
+                },
+                "end": {
+                    "line": 7,
+                    "column": 6
+                }
+            },
+            "severity": "error",
+            "messageId": "disallowToUseKindSecret",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/master/packages/%40secretlint/secretlint-rule-no-k8s-kind-secret/README.md#disallowToUseKindSecret",
+            "data": {
+                "FILE_NAME": "input.yml"
+            }
+        }
+    ],
+    "sourceContent": "apiVersion: v1\nkind: Service\n﻿---\napiVersion: v1\nkind: Secret\nstringData:\n  a: b\n﻿---\napiVersion: v1\nkind: Service\n",
+    "sourceContentType": "text"
+}

@@ -42,6 +42,8 @@ The output of the formatter is a string, and the decoding has lost the bytes tha
 A range of a message has indexes in the decoded string. `applyMask` divides the bytes into valid characters and runs of invalid bytes, and finds the bytes of a range from the lengths of the decoded parts. It writes one `*` for each index, so the result for valid UTF-8 is the same as the output of the formatter.
 If a range has a part of a run of invalid bytes, the whole run is masked, because masking too much is safer than leaving a part of a secret.
 
+For bytes that start with the byte order mark of UTF-16, `applyMask` writes each `*` in UTF-16. An index in the decoded string is one code unit of 2 bytes there, so the bytes of a range need no search, and the file stays in its encoding. If a range has half of a surrogate pair, the whole pair is masked, so the file stays valid UTF-16.
+
 A range is right only for the content that was linted. The command reads the files before the lint, and compares them with the files after it. If a file is different, it fails and writes nothing.
 
 The STDIN content is a string, so the command writes the output of the formatter for it.

@@ -145,6 +145,39 @@ describe("@secretlint/config-loader", () => {
             fs.rmSync(tmpDir, { recursive: true, force: true });
         });
         const expected = { rules: [{ id: "@secretlint/secretlint-rule-preset-recommend" }] };
+        const jsonc = `{
+    // comment
+    "rules": [
+        { "id": "@secretlint/secretlint-rule-preset-recommend" }, /* trailing comma */
+    ],
+}`;
+        it("should load .secretlintrc.jsonc with comments and trailing commas", async () => {
+            fs.writeFileSync(path.join(tmpDir, ".secretlintrc.jsonc"), jsonc);
+            const result = await loadConfigDescriptor({ cwd: tmpDir });
+            assert.deepStrictEqual(result.configDescriptor, expected);
+            assert.strictEqual(result.configFilePath, path.join(tmpDir, ".secretlintrc.jsonc"));
+            assert.strictEqual(result.isDefault, false);
+        });
+        it("should load .secretlintrc.jsonc of a parent directory", async () => {
+            fs.writeFileSync(path.join(tmpDir, ".secretlintrc.jsonc"), jsonc);
+            const subDir = path.join(tmpDir, "sub");
+            fs.mkdirSync(subDir);
+            const result = await loadConfigDescriptor({ cwd: subDir });
+            assert.strictEqual(result.configFilePath, path.join(tmpDir, ".secretlintrc.jsonc"));
+        });
+        it("should prefer .secretlintrc.json to .secretlintrc.jsonc, and .secretlintrc.jsonc to .secretlintrc.yaml", async () => {
+            fs.writeFileSync(path.join(tmpDir, ".secretlintrc.yaml"), "rules: []\n");
+            fs.writeFileSync(path.join(tmpDir, ".secretlintrc.jsonc"), jsonc);
+            const withoutJson = await loadConfigDescriptor({ cwd: tmpDir });
+            assert.strictEqual(withoutJson.configFilePath, path.join(tmpDir, ".secretlintrc.jsonc"));
+            fs.writeFileSync(path.join(tmpDir, ".secretlintrc.json"), JSON.stringify({ rules: [] }));
+            const withJson = await loadConfigDescriptor({ cwd: tmpDir });
+            assert.strictEqual(withJson.configFilePath, path.join(tmpDir, ".secretlintrc.json"));
+        });
+        it("should throw when .secretlintrc.jsonc is broken", async () => {
+            fs.writeFileSync(path.join(tmpDir, ".secretlintrc.jsonc"), "{");
+            await expect(loadConfig({ cwd: tmpDir })).rejects.toThrow(/Cannot read config file/);
+        });
         it("should load .secretlintrc.js written in CommonJS", async () => {
             fs.writeFileSync(path.join(tmpDir, ".secretlintrc.js"), `module.exports = ${JSON.stringify(expected)};`);
             const result = await loadConfigDescriptor({ cwd: tmpDir });

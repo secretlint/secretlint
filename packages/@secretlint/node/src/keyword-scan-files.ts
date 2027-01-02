@@ -22,7 +22,7 @@ import {
     type KeywordScanResult,
     type KeywordScanTables,
 } from "@secretlint/core/keyword-scan";
-import { detectContentType } from "@secretlint/source-creator";
+import { detectContentType, isUtf16, toUtf8Bytes } from "@secretlint/source-creator";
 
 /**
  * The state of a file in the shared buffer
@@ -311,11 +311,14 @@ export type ThreadStageTimer = {
      */
     addBytes(bytes: number): void;
     /**
-     * The totals until now
+     * The totals until `endTime`, on `performance.now()`. The default is now
      */
-    totals(): { stages: ThreadStageTimes; bytes: number };
+    totals(endTime?: number): { stages: ThreadStageTimes; bytes: number };
 };
-export const createThreadStageTimer = (now: () => number = () => performance.now()): ThreadStageTimer => {
+/**
+ * @param startTime When the thread started, on `performance.now()`. The default is now
+ */
+export const createThreadStageTimer = (startTime: number = performance.now()): ThreadStageTimer => {
     const stages: ThreadStageTimes = {
         open: { count: 0, duration: 0, maxDuration: 0 },
         read: { count: 0, duration: 0, maxDuration: 0 },
@@ -326,9 +329,8 @@ export const createThreadStageTimer = (now: () => number = () => performance.now
     };
     let bytes = 0;
     let current = stages.other;
-    let enteredAt = now();
-    const endCurrent = () => {
-        const time = now();
+    let enteredAt = startTime;
+    const endCurrent = (time: number) => {
         const duration = time - enteredAt;
         current.duration += duration;
         if (duration > current.maxDuration) {
@@ -338,15 +340,15 @@ export const createThreadStageTimer = (now: () => number = () => performance.now
     };
     return {
         enter(stage) {
-            endCurrent();
+            endCurrent(performance.now());
             current = stages[stage];
             current.count++;
         },
         addBytes(length) {
             bytes += length;
         },
-        totals() {
-            endCurrent();
+        totals(endTime = performance.now()) {
+            endCurrent(endTime);
             return { stages, bytes };
         },
     };
@@ -355,7 +357,7 @@ export const createThreadStageTimer = (now: () => number = () => performance.now
 /**
  * What a thread gets when it reads a file that it claimed:
  *
- * - The bytes, if the file is text and a rule may run for it
+ * - The bytes in UTF-8, if the file is text and a rule may run for it
  * - "no-messages", if the file is text and the scan in parts found that no rule runs for it
  * - "binary", if the file is binary. Most rules for binary files check only the file name, so nobody needs the bytes yet
  */
@@ -384,6 +386,7 @@ const fillBuffer = (fd: number, buffer: Buffer, length: number, position: number
  *   the content is available until the next file is read
  * - A larger text file is scanned for the keywords in parts. It is read as a whole, into its own memory,
  *   only if a rule may run for it. So the memory of a thread does not depend on the largest file that it has read
+ * - Text in UTF-16 is converted to UTF-8 into its own memory. A larger file in UTF-16 is rare, so it is read as a whole
  */
 export const createClaimedFileReader = ({
     plan,
@@ -414,7 +417,7 @@ export const createClaimedFileReader = ({
             timer?.addBytes(length);
             return "binary";
         }
-        if (plan.alwaysRunsRules || !getScanner().scansInParts) {
+        if (plan.alwaysRunsRules || !getScanner().scansInParts || isUtf16(part)) {
             return "whole";
         }
         const { partOverlap } = getScanner();
@@ -488,7 +491,7 @@ export const createClaimedFileReader = ({
             }
             const content = buffer.subarray(0, length);
             timer?.addBytes(length);
-            return detectContentType(filePath, content) === "binary" ? "binary" : content;
+            return detectContentType(filePath, content) === "binary" ? "binary" : toUtf8Bytes(content);
         } finally {
             fs.closeSync(fd);
         }
@@ -511,7 +514,7 @@ export const createClaimedFileReader = ({
  */
 export type HandedFiles = {
     /**
-     * The bytes of all files of the batch, one after another
+     * The bytes of all files of the batch in UTF-8, one after another
      */
     bytes: ArrayBuffer;
     files: {
@@ -584,7 +587,8 @@ export const scanFilesInWorker = (
     post: (message: WorkerMessage, transfer: ArrayBuffer[]) => void,
 ): void => {
     const startTime = performance.now();
-    const timer = profile ? createThreadStageTimer() : undefined;
+    // The timer starts and ends at the same times as the duration, so the stages add up to the duration
+    const timer = profile ? createThreadStageTimer(startTime) : undefined;
     const scanner = createKeywordScanner(plan, { profile, tables });
     const { pathOf, states } = openSharedFileList(fileList);
     const state = openSharedScanState(header);
@@ -603,15 +607,16 @@ export const scanFilesInWorker = (
         const fileCount = state.waitForFile(start);
         timer?.enter("other");
         if (start >= fileCount) {
+            const endTime = performance.now();
             post(
                 {
                     type: "done",
                     scannedCount,
-                    duration: performance.now() - startTime,
+                    duration: endTime - startTime,
                     lineTests: scanner.lineTests(),
                     guardCounts: scanner.takeGuardCounts(),
                     startedAt: performance.timeOrigin + startTime,
-                    timer: timer?.totals(),
+                    timer: timer?.totals(endTime),
                 },
                 [],
             );

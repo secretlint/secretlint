@@ -1,6 +1,7 @@
 import assert from "node:assert";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { generateKeyPairSync } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -157,6 +158,48 @@ describe("secretlint bin", () => {
                     createContent("*".repeat(secret.length)),
                 );
             }
+        } finally {
+            fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+        }
+    });
+    it("finds a secret in a UTF-16 file with a byte order mark, and masks it in UTF-16", async () => {
+        const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-bin-utf16-"));
+        try {
+            const secret = "https://user:passw0rdabc@example.com";
+            const createText = (value: string) => `\ufeff# 設定\r\nURL="${value}/"\r\n`;
+            const createContent = (value: string) => Buffer.from(createText(value), "utf16le");
+            const filePath = path.join(temporaryDirectory, ".env");
+            fs.writeFileSync(filePath, createContent(secret));
+            const lint = await runBin([".env", "--format=json"], temporaryDirectory);
+            assert.strictEqual(lint.exitCode, 1, lint.stderr);
+            const [result] = JSON.parse(lint.stdout);
+            assert.strictEqual(result.sourceContentType, "text");
+            assert.strictEqual(result.messages.length, 1);
+            assert.deepStrictEqual(result.messages[0].loc.start, { line: 2, column: 5 });
+            const stdoutMask = await runBin([".env", "--format=mask-result"], temporaryDirectory);
+            // `text()` of runBin drops the byte order mark
+            assert.ok(stdoutMask.stdout.startsWith(createText("*".repeat(secret.length)).slice(1)));
+            const mask = await runBin([".env", "--format=mask-result", "--output=.env"], temporaryDirectory);
+            assert.strictEqual(mask.exitCode, 0, mask.stderr);
+            assert.deepStrictEqual(fs.readFileSync(filePath), createContent("*".repeat(secret.length)));
+        } finally {
+            fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+        }
+    });
+    it("finds a private key in a file that ends with a NUL byte, as MySQL generates it", async () => {
+        const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-bin-nul-"));
+        try {
+            const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+            const pem = privateKey.export({ type: "pkcs1", format: "pem" });
+            fs.writeFileSync(path.join(temporaryDirectory, "server-key.pem"), `${pem}\0`);
+            const { stdout, stderr, exitCode } = await runBin(["server-key.pem", "--format=json"], temporaryDirectory);
+            assert.strictEqual(exitCode, 1, stderr);
+            const [result] = JSON.parse(stdout);
+            assert.strictEqual(result.sourceContentType, "text");
+            assert.deepStrictEqual(
+                result.messages.map((message: { ruleId: string }) => message.ruleId),
+                ["@secretlint/secretlint-rule-privatekey"],
+            );
         } finally {
             fs.rmSync(temporaryDirectory, { recursive: true, force: true });
         }

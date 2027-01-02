@@ -110,6 +110,35 @@ describe("createEngine", () => {
             { filePath: "/path/to/stdin.txt", messageCount: 0, source: "no secret" },
         ]);
     });
+    it("should show the lines of the given content with pretty-error formatter on executeOnContent", async () => {
+        const engine = await createEngine({
+            color: false,
+            cwd: path.join(__dirname, "fixtures/valid-config"),
+            formatter: "pretty-error",
+        });
+        const content = fs.readFileSync(path.join(__dirname, "fixtures/SECRET.txt"), "utf-8");
+        // The file of this path exists and has another content
+        const existingFilePath = path.join(__dirname, "index.test.ts");
+        const result = await engine.executeOnContent({ content: `1st line\n${content}`, filePath: existingFilePath });
+        assert.ok(result.output.includes("    1. 1st line\n    2. "), result.output);
+    });
+    it("should mask the secrets in the lines of pretty-error formatter unless maskSecrets is false", async () => {
+        const secretFilePath = path.join(__dirname, "fixtures/SECRET.txt");
+        const secretLine = fs.readFileSync(secretFilePath, "utf-8").split(/\r?\n/)[0];
+        const format = async (maskSecrets?: boolean) => {
+            const engine = await createEngine({
+                color: false,
+                cwd: path.join(__dirname, "fixtures/valid-config"),
+                formatter: "pretty-error",
+                maskSecrets,
+            });
+            return (await engine.executeOnFiles({ filePathList: [secretFilePath] })).output;
+        };
+        const maskedOutput = await format();
+        assert.match(maskedOutput, / {4}1\. .*\*{3}/);
+        assert.ok(!maskedOutput.includes(secretLine), maskedOutput);
+        assert.ok((await format(false)).includes(`    1. ${secretLine}\n`));
+    });
     it("should lint files in concurrent executeOnFiles calls", async () => {
         const engine = await createEngine({
             color: false,

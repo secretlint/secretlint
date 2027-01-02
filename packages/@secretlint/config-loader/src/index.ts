@@ -338,8 +338,8 @@ export const loadConfigDescriptor = async (
     }
     const results = rcFile<SecretLintConfigDescriptor>("secretlint", {
         cwd: options.cwd,
-        // rc-config-loader v5 does not search `.cjs` by default.
-        // Search it too, so that a `.secretlintrc.cjs` is not silently ignored and replaced by the default config.
+        // rc-config-loader v5 does not search `.jsonc` and `.cjs` by default.
+        // Search them too, so that such a file is not silently ignored and replaced by the default config.
         extensions: CONFIG_FILE_EXTENSIONS,
         packageJSON: {
             fieldName: "secretlint",
@@ -373,6 +373,7 @@ export const loadConfigDescriptor = async (
  */
 const CONFIG_FILE_EXTENSIONS: NonNullable<Parameters<typeof rcFile>[1]>["extensions"] = [
     ".json",
+    ".jsonc",
     ".yaml",
     ".yml",
     ".js",

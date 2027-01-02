@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import fs from "node:fs";
 import path from "node:path";
 import type { SecretLintRawSource } from "@secretlint/types";
@@ -7,14 +8,110 @@ import type { SecretLintRawSource } from "@secretlint/types";
  */
 const CONTENT_TYPE_CHECK_SIZE = 8000;
 /**
- * Detect the content type of a file from its bytes, in the same way as Git:
- * a file that has a NUL byte near the start is binary, and any other file is text.
+ * The control characters that do not appear in text: 0x01-0x06, 0x10-0x19, 0x1C-0x1F
+ * They are the bytes that both the `file` command and the MIME Sniffing Standard treat as not text, except NUL.
+ * A byte on which they differ, such as BEL or DEL, does not make a file binary.
+ *
+ * - https://github.com/file/file/blob/master/src/encoding.c (`text_chars`)
+ * - https://mimesniff.spec.whatwg.org/#binary-data-byte
+ */
+const isBinaryControlCharacter = (byte: number): boolean => {
+    return (byte >= 0x01 && byte <= 0x06) || (byte >= 0x10 && byte <= 0x19) || (byte >= 0x1c && byte <= 0x1f);
+};
+/**
+ * The number of UTF-16 code units that are converted at once
+ */
+const UTF16_CONVERT_UNITS = 64 * 1024;
+/**
+ * Return the encoding that the byte order mark at the start of the bytes tells, if it is UTF-16
+ */
+const detectUtf16 = (content: Buffer): "utf-16le" | "utf-16be" | undefined => {
+    if (content[0] === 0xff && content[1] === 0xfe) {
+        return "utf-16le";
+    }
+    if (content[0] === 0xfe && content[1] === 0xff) {
+        return "utf-16be";
+    }
+    return undefined;
+};
+/**
+ * true if the bytes start with the byte order mark of UTF-16. The bytes can be the first part of a file
+ */
+export const isUtf16 = (content: Buffer): boolean => detectUtf16(content) !== undefined;
+/**
+ * true if the start of a file is valid UTF-8. A character that the end of the checked bytes divides is valid
+ */
+const isStartOfUtf8 = (content: Buffer): boolean => {
+    const head = content.subarray(0, CONTENT_TYPE_CHECK_SIZE);
+    // A character is 4 bytes or less, so at most 3 bytes of a divided character are at the end
+    const maxDividedBytes = content.length > head.length ? 3 : 0;
+    for (let dividedBytes = 0; dividedBytes <= maxDividedBytes; dividedBytes++) {
+        if (isUtf8(head.subarray(0, head.length - dividedBytes))) {
+            return true;
+        }
+    }
+    return false;
+};
+/**
+ * Detect the content type of a file from the bytes near its start:
+ * a file is binary only if it has a NUL byte, is not valid UTF-8, and has another control character that text does
+ * not have. Any other file is text.
+ *
+ * In doubt, a file is text. A secret in a file that is wrongly binary is missed without a message, and a user can not
+ * change the content type. A binary file that is read as text only costs a little time.
+ *
+ * A NUL byte alone does not make a file binary, because text can have it. For example, MySQL writes a NUL byte at the
+ * end of the private keys that it generates, and source code can have a NUL byte in a string.
+ *
+ * A file that starts with the byte order mark of UTF-16 is checked in another way. Half of the bytes of its
+ * ASCII characters are 0, so a NUL character is 2 bytes there. UTF-32LE starts with the same 2 bytes, and it is binary,
+ * because its next 2 bytes are a NUL character.
  *
  * The file name is not used, because an extension does not tell whether the content can be read as text.
- * The bytes do not have to be valid UTF-8: a source file in another encoding can still have a secret in ASCII.
+ * Text without a NUL byte does not have to be valid UTF-8: a source file in another encoding can still have a secret
+ * in ASCII.
  */
 export const detectContentType = (_filePath: string, content: Buffer): SecretLintRawSource["contentType"] => {
-    return content.subarray(0, CONTENT_TYPE_CHECK_SIZE).includes(0) ? "binary" : "text";
+    const head = content.subarray(0, CONTENT_TYPE_CHECK_SIZE);
+    if (!isUtf16(head)) {
+        return head.includes(0) && !isStartOfUtf8(content) && head.some(isBinaryControlCharacter) ? "binary" : "text";
+    }
+    for (let index = 2; index + 1 < head.length; index += 2) {
+        if (head[index] === 0 && head[index + 1] === 0) {
+            return "binary";
+        }
+    }
+    return "text";
+};
+/**
+ * Return the bytes of a text file in UTF-8, which the keyword scan and the rules read.
+ *
+ * Only a file that starts with the byte order mark of UTF-16 is converted, and the result starts with that of UTF-8.
+ * The bytes of any other file are returned as they are: no encoding is guessed.
+ * A lone surrogate becomes U+FFFD, so the content has the same number of UTF-16 code units as the file.
+ */
+export const toUtf8Bytes = (content: Buffer): Buffer => {
+    const encoding = detectUtf16(content);
+    if (encoding === undefined) {
+        return content;
+    }
+    // Convert a part at a time, because a large file can be longer than the longest string
+    const parts: Buffer[] = [];
+    const contentEnd = content.length - (content.length % 2);
+    let start = 0;
+    while (start < contentEnd) {
+        let end = Math.min(start + UTF16_CONVERT_UNITS * 2, contentEnd);
+        const lastUnit = encoding === "utf-16le" ? content.readUInt16LE(end - 2) : content.readUInt16BE(end - 2);
+        if (end < contentEnd && lastUnit >= 0xd800 && lastUnit <= 0xdbff) {
+            // Do not divide a surrogate pair
+            end -= 2;
+        }
+        const part = content.subarray(start, end);
+        // `swap16()` changes the buffer, so copy the part
+        parts.push(Buffer.from((encoding === "utf-16le" ? part : Buffer.from(part).swap16()).toString("utf16le")));
+        start = end;
+    }
+    return Buffer.concat(parts);
 };
 /**
  * Define `contentBytes` of the source as a non-enumerable property.
@@ -65,6 +162,7 @@ export const createRawSource = async (filePath: string): Promise<SecretLintRawSo
 /**
  * Create the source of a file from the bytes that the caller read.
  * The source keeps the bytes, and decodes them lazily when `content` is accessed.
+ * Text in UTF-16 with a byte order mark is converted to UTF-8, and `contentBytes` has the converted bytes.
  */
 export const createRawSourceFromBytes = (
     filePath: string,
@@ -74,7 +172,8 @@ export const createRawSourceFromBytes = (
     const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     // The caller passes the content type if it detected the type from the same bytes
     const contentType = detectedContentType ?? detectContentType(filePath, buffer);
-    return createSourceOfBuffer(filePath, contentType, () => buffer);
+    const contentBytes = contentType === "binary" ? buffer : toUtf8Bytes(buffer);
+    return createSourceOfBuffer(filePath, contentType, () => contentBytes);
 };
 
 /**
@@ -93,7 +192,8 @@ export const createLazyRawSource = (
     return createSourceOfBuffer(filePath, contentType, () => {
         if (buffer === undefined) {
             try {
-                buffer = fs.readFileSync(filePath);
+                const bytes = fs.readFileSync(filePath);
+                buffer = contentType === "binary" ? bytes : toUtf8Bytes(bytes);
             } catch (error) {
                 buffer = Buffer.alloc(0);
                 onReadError(error);
@@ -121,7 +221,7 @@ const MAX_SHARED_BUFFER_SIZE = 16 * 1024 * 1024;
  *
  * The source is for linting a file at a time:
  *
- * - `contentBytes` of the source is the shared buffer. It is available until the reader reads the next file,
+ * - `contentBytes` of the source is the shared buffer, or the converted bytes for text in UTF-16. It is available until the reader reads the next file,
  *   and it is `undefined` after that. `lintSource()` scans it at the start of the call.
  * - `content` of the source decodes the bytes when it is accessed first, and it is cached.
  *   `lintSource()` reads it while linting only if a rule needs the content or the result has messages.
@@ -168,8 +268,9 @@ export const createFileSourceReader = (): FileSourceReader => {
     return (filePath: string): SecretLintRawSource => {
         generation++;
         const sourceGeneration = generation;
-        const bytes = readFile(filePath);
-        const contentType = detectContentType(filePath, bytes);
+        const fileBytes = readFile(filePath);
+        const contentType = detectContentType(filePath, fileBytes);
+        const bytes = contentType === "binary" ? fileBytes : toUtf8Bytes(fileBytes);
         let decodedContent: string | undefined;
         const source: SecretLintRawSource = {
             filePath,

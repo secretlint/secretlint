@@ -18,6 +18,7 @@ const SKIP_DIRECTORY_NAMES = [".git", "node_modules"];
 const SKIP_FILE_NAMES = [
     ".secretlintrc",
     ".secretlintrc.json",
+    ".secretlintrc.jsonc",
     ".secretlintrc.yaml",
     ".secretlintrc.yml",
     ".secretlintrc.js",
