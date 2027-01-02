@@ -1,6 +1,5 @@
 import assert from "node:assert";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { dump } from "js-yaml";
@@ -128,28 +127,21 @@ describe("lint formatters", () => {
     });
 
     describe("pretty-error", () => {
-        let tmpDir: string;
-        beforeAll(() => {
-            tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-formatter-"));
-        });
-        afterAll(() => {
-            fs.rmSync(tmpDir, { recursive: true });
-        });
         const message = (line: number, column: number, severity: number) => {
             return {
                 ruleId: "rule",
                 message: "[ID] found secret",
                 line,
                 column,
-                range: [0, 1] as const,
+                range: [0, 0] as const,
                 loc: { start: { line, column }, end: { line, column: column + 1 } },
                 severity,
             };
         };
         it("outputs the line of the message with the lines around it, and marks the column", () => {
-            const filePath = path.join(tmpDir, "three-lines.txt");
-            fs.writeFileSync(filePath, "first\nkey = SECRET\nthird\n");
-            const output = prettyError([{ filePath, messages: [message(2, 6, 2)] }], { color: false });
+            const filePath = "three-lines.txt";
+            const getSource = () => "first\nkey = SECRET\nthird\n";
+            const output = prettyError([{ filePath, messages: [message(2, 6, 2)] }], { color: false, getSource });
             assert.strictEqual(
                 output,
                 [
@@ -167,9 +159,9 @@ describe("lint formatters", () => {
             );
         });
         it("marks the column by the width of the characters", () => {
-            const filePath = path.join(tmpDir, "fullwidth.txt");
-            fs.writeFileSync(filePath, "日本語 SECRET");
-            const output = prettyError([{ filePath, messages: [message(1, 4, 1)] }], { color: false });
+            const filePath = "fullwidth.txt";
+            const getSource = () => "日本語 SECRET";
+            const output = prettyError([{ filePath, messages: [message(1, 4, 1)] }], { color: false, getSource });
             assert.strictEqual(
                 output,
                 [
@@ -187,25 +179,62 @@ describe("lint formatters", () => {
             );
         });
         it("aligns the line numbers, and counts the messages of each severity", () => {
-            const filePath = path.join(tmpDir, "ten-lines.txt");
-            fs.writeFileSync(filePath, Array.from({ length: 10 }, (_, index) => `line ${index + 1}`).join("\n"));
+            const filePath = "ten-lines.txt";
+            const getSource = () => Array.from({ length: 10 }, (_, index) => `line ${index + 1}`).join("\n");
             const output = prettyError(
                 [{ filePath, messages: [message(10, 2, 2), message(1, 2, 3), message(1, 2, 0)] }],
-                { color: false },
+                { color: false, getSource },
             );
             assert.ok(output.includes("     9. line 9\n    10. line 10\n    11. \n"));
             assert.ok(output.endsWith("✖ 3 problems (1 error, 1 warning, 1 info)\n"));
         });
         it("outputs colors if color is not false", () => {
-            const filePath = path.join(tmpDir, "color.txt");
-            fs.writeFileSync(filePath, "SECRET");
-            const output = prettyError([{ filePath, messages: [message(1, 2, 2)] }], {});
+            const filePath = "color.txt";
+            const getSource = () => "SECRET";
+            const output = prettyError([{ filePath, messages: [message(1, 2, 2)] }], { getSource });
             assert.ok(output.startsWith(`${ESC}[90mrule: ${ESC}[31m[ID] found secret${ESC}[0m\n`));
         });
+        describe("when the lines have secrets", () => {
+            const source = "a = SECRET1\r\nb = SECRET2\r\n日本 = 秘密\r\nend\r\n";
+            const messageOf = (line: number, column: number, secret: string) => {
+                const start = source.indexOf(secret);
+                return { ...message(line, column, 2), range: [start, start + secret.length] as const };
+            };
+            const getSource = () => source;
+            const format = (messages: LintResult["messages"], maskSecrets?: boolean) => {
+                return prettyError([{ filePath: "a.txt", messages }], { color: false, getSource, maskSecrets });
+            };
+            it("masks the secrets of all messages of the file by default, and keeps the other text", () => {
+                const output = format([
+                    messageOf(1, 4, "SECRET1"),
+                    messageOf(2, 4, "SECRET2"),
+                    messageOf(3, 5, "秘密"),
+                ]);
+                assert.ok(output.includes("    1. a = *******\n    2. b = *******\n    3. 日本 = **\n"), output);
+                assert.ok(!/SECRET|秘密/.test(output), output);
+            });
+            it("keeps the line breaks of a secret that has many lines", () => {
+                const output = format([messageOf(1, 4, "SECRET1\r\nb = SECRET2")]);
+                assert.ok(output.includes("    0. \n    1. a = *******\n    2. ***********\n"), output);
+            });
+            it("does not mask the lines if maskSecrets is false", () => {
+                const output = format([messageOf(2, 4, "SECRET2")], false);
+                assert.ok(output.includes("    1. a = SECRET1\n    2. b = SECRET2\n"), output);
+            });
+        });
+        it("outputs the message without the lines if the content is not available or empty", () => {
+            // This file exists, but the formatter does not read it
+            const filePath = fileURLToPath(import.meta.url);
+            const expected = `rule: [ID] found secret\n${filePath}:1:2\n\n✖ 1 problem (1 error)\n`;
+            const results = [{ filePath, messages: [message(1, 2, 2)] }];
+            assert.strictEqual(prettyError(results, { color: false }), expected);
+            assert.strictEqual(prettyError(results, { color: false, getSource: () => undefined }), expected);
+            assert.strictEqual(prettyError(results, { color: false, getSource: () => "" }), expected);
+        });
         it("outputs nothing if the results have no message", () => {
-            const filePath = path.join(tmpDir, "no-message.txt");
-            fs.writeFileSync(filePath, "text");
-            assert.strictEqual(prettyError([{ filePath, messages: [] }], {}), "");
+            const filePath = "no-message.txt";
+            const getSource = () => "text";
+            assert.strictEqual(prettyError([{ filePath, messages: [] }], { getSource }), "");
         });
     });
 });

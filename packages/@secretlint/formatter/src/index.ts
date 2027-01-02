@@ -66,9 +66,16 @@ export interface SecretLintFormatterConfig {
     /**
      * Get the content of the linted source by `filePath` of the result.
      * The results do not have the content, so a formatter that needs the content gets it from this function.
-     * For example, "mask-result" formatter needs it.
+     * For example, "mask-result" and "pretty-error" formatters use it.
      */
     getSource?: SecretLintFormatterGetSource;
+    /**
+     * If it is `false`, show the secrets in the lines of the linted source as they are.
+     * The messages are already masked by the lint, and this option does not change them.
+     * A formatter that outputs the content from `getSource` masks the ranges of the messages unless it is `false`.
+     * Default: true
+     */
+    maskSecrets?: boolean;
 }
 
 /**
@@ -124,7 +131,7 @@ export async function loadFormatter(formatterConfig: SecretLintFormatterConfig) 
      */
     const enableTerminalLink = isHumanReadableFormat && (formatterConfig.terminalLink ?? false);
     /**
-     * pretty-error reads the file by `filePath`, so it needs the original path.
+     * pretty-error gets the content by `filePath`, so it needs the original path.
      * It sanitizes the path when it writes the path.
      */
     const sanitizeFilePath = formatterName !== "pretty-error";

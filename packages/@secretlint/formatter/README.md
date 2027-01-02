@@ -40,6 +40,8 @@ const formatter = await loadFormatter({
     color: true,
     // Optional: return the content of the linted source by `filePath` of the result
     getSource: (filePath) => contents.get(filePath),
+    // Optional: mask the secrets in the content of the source. Default: true
+    maskSecrets: true,
 });
 const output = formatter.format(results);
 ```
@@ -65,6 +67,14 @@ export default (results, { getSource }) => {
 `getSource()` returns `undefined` if the content is not available.
 `secretlint` command keeps the content of the files that have messages.
 It keeps the content of all files only for `mask-result` formatter.
+
+The content is not masked. If your formatter outputs it, mask the secrets with `applyMask()` of `@secretlint/core`, unless `maskSecrets` of the second argument is `false`.
+
+```js
+import { applyMask } from "@secretlint/core";
+
+const output = maskSecrets === false ? content : applyMask(content, result.messages);
+```
 
 ## Changelog
 

@@ -4,8 +4,8 @@
  * Original code is https://github.com/azer/prettify-error
  * Author : azer
  */
-import { readFileSync } from "node:fs";
 import { stripVTControlCharacters, styleText } from "node:util";
+import { applyMask } from "@secretlint/core";
 import { sanitizeTerminalOutput } from "../../sanitize-terminal-output.js";
 import { stringWidth } from "../../helper/string-width.js";
 import type { LintFormatter, LintMessage } from "./types.js";
@@ -20,6 +20,15 @@ function pluralize(word: string, count: number): string {
 }
 
 type CodeLine = { line: number; code?: string; col?: number; failed?: boolean };
+
+/**
+ * Mask the ranges of the messages, and keep the line breaks: a range can have many lines, such as a private key
+ */
+function maskLines(code: string, messages: LintMessage[]): string {
+    const masked = applyMask(code, messages);
+    // The mask has the same length as the code, so a line break is at the same index
+    return code.replace(/[^\r\n]+/g, (line, index: number) => masked.slice(index, index + line.length));
+}
 
 /**
  * Get the line of the message, the previous line and the next line
@@ -68,27 +77,13 @@ function showColumn(codes: CodeLine[], ch: string): string {
     return result + ch;
 }
 
-/**
- * Read the file to show its lines. It returns `undefined` if the file can not be read,
- * because the message can be about that.
- */
-function readCode(filePath: string): string | undefined {
-    try {
-        return readFileSync(filePath, "utf-8");
-    } catch {
-        return;
-    }
-}
-
-function prettyError(code: string | undefined, filePath: string, message: LintMessage): string | undefined {
+function prettyError(code: string | undefined, filePath: string, message: LintMessage): string {
     const heading =
         `${GREY}${message.ruleId}: ${RED}${message.message}${RESET}\n` +
         `${GREY}${sanitizeTerminalOutput(filePath)}:${message.line}:${message.column}${RESET}\n`;
-    if (code === undefined) {
-        return heading;
-    }
+    // The content is not available, or it is empty: a rule can report a file by its name
     if (!code) {
-        return;
+        return heading;
     }
     const parsed = failingCode(code, message);
     const previousLineNo = String(parsed[0].line);
@@ -123,7 +118,11 @@ const formatter: LintFormatter = (results, options) => {
         if (messages.length === 0) {
             return;
         }
-        const code = readCode(result.filePath);
+        // The result does not have the content. If it is not available, the message is shown without the lines
+        const source = options.getSource?.(result.filePath);
+        // Mask all messages of the file, because the lines around a message can have another secret
+        const code =
+            source === undefined || options.maskSecrets === false ? source : maskLines(source, result.messages);
         total += messages.length;
         messages.forEach(function (message) {
             if (message.severity === 2) {
@@ -133,10 +132,7 @@ const formatter: LintFormatter = (results, options) => {
             } else {
                 warnings++;
             }
-            const r = prettyError(code, result.filePath, message);
-            if (r) {
-                output += `${r}\n`;
-            }
+            output += `${prettyError(code, result.filePath, message)}\n`;
         });
     });
 
