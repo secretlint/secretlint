@@ -50,9 +50,16 @@ describe("keyword scan", () => {
             assert.ok(plan);
             return createKeywordScanner(plan);
         };
-        assert.strictEqual(scannerOf(["tok_", { keyword: "key_", after: "[a-z0-9]{4,}" }]).scansInParts, true);
-        assert.strictEqual(scannerOf(["tok_", "a\nb"]).scansInParts, false);
-        assert.strictEqual(scannerOf([{ keyword: "key_", after: "[a-z\n]{4,}" }]).scansInParts, false);
+        const overlapOf = (keywords: Parameters<typeof scannerOf>[0]) => {
+            const scanner = scannerOf(keywords);
+            assert.strictEqual(scanner.scansInParts, true);
+            return scanner.partOverlap;
+        };
+        assert.strictEqual(overlapOf(["tok_", { keyword: "key_", after: "[a-z0-9]{4,}" }]), 0);
+        // All bytes of the keyword and the guard but the last one
+        assert.strictEqual(overlapOf(["a_long_keyword", "a\nb"]), 2);
+        assert.strictEqual(overlapOf(["あ\nい"]), 6);
+        assert.strictEqual(overlapOf(["a\nb", { keyword: "key_", after: "[a-z\n]{4,}" }]), 7);
     });
     it("should return the same result with the tables of another thread", () => {
         const plan = getKeywordScanPlan({ config: tokenConfig });

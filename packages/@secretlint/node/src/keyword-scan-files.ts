@@ -401,7 +401,8 @@ export const createClaimedFileReader = ({
     let part: Buffer | undefined;
     /**
      * Scan a large file in parts. A part ends after its last line feed, so that no line is cut,
-     * and the rest of it is moved to the start of the next part.
+     * and the rest of it is moved to the start of the next part. If a keyword can go over a line feed,
+     * the last bytes of the part are moved too, and they are scanned together with the first bytes of the next part.
      * It returns "whole" if the whole file has to be read. The position of the file does not change
      */
     const scanInParts = (fd: number, filePath: string): "no-messages" | "binary" | "whole" => {
@@ -416,28 +417,38 @@ export const createClaimedFileReader = ({
         if (plan.alwaysRunsRules || !getScanner().scansInParts) {
             return "whole";
         }
+        const { partOverlap } = getScanner();
+        // The bytes before it are the end of the last part, which was scanned
+        let start = 0;
         while (true) {
             // Only the last part is not full
             const isLast = length < part.length;
             const end = isLast ? length : part.lastIndexOf(LINE_FEED, length - 1) + 1;
-            if (end === 0 && !isLast) {
+            if (end <= start && !isLast) {
                 // A line is longer than a part
                 return "whole";
             }
             timer?.enter("scan");
-            const { runsRules } = getScanner().scan(part.subarray(0, end), { offset });
+            // The line of a keyword that goes over the end of the last part is not whole here,
+            // so any keyword in these few bytes is a reason to read the file as a whole
+            const mayRunRules =
+                (start > 0 &&
+                    getScanner().scan(part.subarray(0, Math.min(start + partOverlap, length)), { offset })
+                        .hasKeyword) ||
+                getScanner().scan(part.subarray(start, end), { offset: offset + start }).runsRules;
             timer?.enter("read");
-            if (runsRules) {
+            if (mayRunRules) {
                 return "whole";
             }
             if (isLast) {
                 timer?.addBytes(offset + length);
                 return "no-messages";
             }
-            const restLength = length - end;
-            part.copyWithin(0, end, length);
-            offset += end;
-            length = fillBuffer(fd, part, restLength, offset + restLength);
+            start = Math.min(partOverlap, end);
+            const nextOffset = end - start;
+            part.copyWithin(0, nextOffset, length);
+            offset += nextOffset;
+            length = fillBuffer(fd, part, length - nextOffset, offset + length - nextOffset);
         }
     };
     // The buffer that is reused for the files. It does not grow for a large file

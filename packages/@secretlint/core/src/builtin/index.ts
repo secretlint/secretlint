@@ -89,6 +89,7 @@ import { creator as ruleConfluent } from "./rules/confluent/index.js";
 import { creator as ruleFlutterwave } from "./rules/flutterwave/index.js";
 import { creator as ruleGitbook } from "./rules/gitbook/index.js";
 import { creator as ruleJfrog } from "./rules/jfrog/index.js";
+import { creator as ruleJwk } from "./rules/jwk/index.js";
 import { creator as ruleLoops } from "./rules/loops/index.js";
 import { creator as rulePortainer } from "./rules/portainer/index.js";
 import { creator as ruleThunderstore } from "./rules/thunderstore/index.js";
@@ -246,6 +247,7 @@ export const builtinRules: readonly SecretLintRuleCreator<unknown>[] = [
     ruleFlutterwave,
     ruleGitbook,
     ruleJfrog,
+    ruleJwk,
     ruleLoops,
     rulePortainer,
     ruleThunderstore,
@@ -354,6 +356,7 @@ const canaryOnlyRules: readonly SecretLintRuleCreator<unknown>[] = [
     ruleFlutterwave,
     ruleGitbook,
     ruleJfrog,
+    ruleJwk,
     ruleLoops,
     rulePortainer,
     ruleThunderstore,
