@@ -33,11 +33,11 @@ function reportIfFoundKindSecret({
             if (typeof manifestObject !== "object" || manifestObject === null) {
                 return;
             }
-            if (!("Kind" in manifestObject)) {
+            if (!("kind" in manifestObject)) {
                 return;
             }
-            // Kind: Secret
-            if (manifestObject["Kind"] !== "Secret") {
+            // kind: Secret (the field names of Kubernetes are case-sensitive)
+            if (manifestObject["kind"] !== "Secret") {
                 return;
             }
             context.report({

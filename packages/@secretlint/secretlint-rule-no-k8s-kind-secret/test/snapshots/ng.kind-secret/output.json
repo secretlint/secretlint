@@ -1,6 +1,32 @@
 {
     "filePath": "[SNAPSHOT]/ng.kind-secret/input.yml",
-    "messages": [],
+    "messages": [
+        {
+            "message": "disallow to use Kind: Secret in manifest: input.yml",
+            "range": [
+                0,
+                124
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-no-k8s-kind-secret",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 0
+                },
+                "end": {
+                    "line": 9,
+                    "column": 0
+                }
+            },
+            "severity": "error",
+            "messageId": "disallowToUseKindSecret",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/master/packages/%40secretlint/secretlint-rule-no-k8s-kind-secret/README.md#disallowToUseKindSecret",
+            "data": {
+                "FILE_NAME": "input.yml"
+            }
+        }
+    ],
     "sourceContent": "apiVersion: v1\nkind: Secret\nmetadata:\n  name: mysecret\ntype: Opaque\ndata:\n  username: YWRtaW4=\n  password: MWYyZDFlMmU2N2Rm\n",
     "sourceContentType": "text"
 }
