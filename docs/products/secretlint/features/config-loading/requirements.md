@@ -39,6 +39,18 @@ Scenario: When the current directory has a configuration file, it is used
 - When: The developer runs `secretlint "**/*"`.
 - Then: The rules of `.secretlintrc.json` run.
 
+Scenario: When the current directory has `.secretlintrc.jsonc`, it is used
+
+- Given: The current directory has `.secretlintrc.jsonc` with comments and trailing commas, and no `.secretlintrc.json`.
+- When: The developer runs `secretlint "**/*"`.
+- Then: The rules of `.secretlintrc.jsonc` run, and `.secretlintrc.jsonc` itself is not linted.
+
+Scenario: When a directory has both `.secretlintrc.json` and `.secretlintrc.jsonc`, `.secretlintrc.json` is used
+
+- Given: The current directory has `.secretlintrc.json` and `.secretlintrc.jsonc`.
+- When: The developer runs `secretlint "**/*"`.
+- Then: The rules of `.secretlintrc.json` run, and `.secretlintrc.jsonc` is not read.
+
 Scenario: When a parent directory has the configuration file, it is used
 
 - Given: Only the root directory of the repository has `.secretlintrc.json`, and the developer is in a subdirectory.
@@ -184,13 +196,14 @@ None. This feature is a step of every lint, and no metric has been defined for i
 
 In the current directory, Secretlint looks for these, in this order, and uses the first one that it can read:
 
-1. `.secretlintrc.json`, `.secretlintrc.yaml`, `.secretlintrc.yml`, `.secretlintrc.js`, `.secretlintrc.cjs`, `.secretlintrc.ts`
+1. `.secretlintrc.json`, `.secretlintrc.jsonc`, `.secretlintrc.yaml`, `.secretlintrc.yml`, `.secretlintrc.js`, `.secretlintrc.cjs`, `.secretlintrc.ts`
 2. `.secretlintrc`, read as JSON, YAML, or JavaScript
 3. The `secretlint` field of `package.json`
 
 If none is found, it looks in the parent directory in the same way, up to the root of the file system.
 Configurations of different directories are not merged.
 
+`.secretlintrc.json` and `.secretlintrc.jsonc` are read in the same way, as JSON that can have comments and trailing commas. `.secretlintrc.jsonc` is searched because editors often report comments in a `.json` file as errors.
 `.secretlintrc.js` is read as CommonJS or as ES Modules, following the `type` field of the nearest `package.json`, like other `.js` files of Node.js. `.secretlintrc.cjs` is always CommonJS, and `.secretlintrc.ts` is TypeScript that Node.js can run by removing its types.
 `.secretlintrc.cjs` is searched so that a CommonJS configuration in a package with `"type": "module"` is not skipped. A skipped configuration file would not be noticed, because Secretlint would run with the default configuration instead.
 
