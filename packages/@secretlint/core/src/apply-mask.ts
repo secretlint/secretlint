@@ -123,18 +123,36 @@ const hasUtf16BOM = (bytes: Uint8Array): boolean => {
 };
 
 /**
- * An index in the decoded content is a UTF-16 code unit, so it is always 2 bytes after the byte order mark
+ * An index in the decoded content is a UTF-16 code unit, so it is always 2 bytes after the byte order mark.
+ * If a range has half of a surrogate pair, the whole pair is masked, as `maskBytes()` masks a whole character
  */
 const maskUtf16Bytes = (source: Uint8Array, messages: readonly MaskMessage[]): Uint8Array => {
     // `slice()` of a Buffer does not copy
     const output = new Uint8Array(source);
     const isLittleEndian = source[0] === 0xff;
-    const BOM_SIZE = 2;
+    const BOM_UNITS = 1;
+    const unitLength = Math.floor(source.length / 2);
+    // true if the units before and after the boundary are a surrogate pair
+    const isInPair = (boundary: number): boolean => {
+        if (boundary <= BOM_UNITS || boundary >= unitLength) {
+            return false;
+        }
+        const highByteOffset = isLittleEndian ? 1 : 0;
+        const before = source[(boundary - 1) * 2 + highByteOffset] as number;
+        const after = source[boundary * 2 + highByteOffset] as number;
+        return (before & 0xfc) === 0xd8 && (after & 0xfc) === 0xdc;
+    };
     for (const [rangeStart, rangeEnd] of sortRanges(messages)) {
-        const end = Math.min(BOM_SIZE + rangeEnd * 2, source.length - (source.length % 2));
-        for (let index = BOM_SIZE + Math.max(rangeStart, 0) * 2; index < end; index += 2) {
-            output[index] = isLittleEndian ? ASTERISK : 0;
-            output[index + 1] = isLittleEndian ? 0 : ASTERISK;
+        let start = BOM_UNITS + Math.max(rangeStart, 0);
+        let end = Math.min(BOM_UNITS + rangeEnd, unitLength);
+        if (start >= end) {
+            continue;
+        }
+        start -= isInPair(start) ? 1 : 0;
+        end += isInPair(end) ? 1 : 0;
+        for (let unit = start; unit < end; unit++) {
+            output[unit * 2] = isLittleEndian ? ASTERISK : 0;
+            output[unit * 2 + 1] = isLittleEndian ? 0 : ASTERISK;
         }
     }
     return output;

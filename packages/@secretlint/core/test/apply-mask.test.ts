@@ -144,4 +144,20 @@ describe("applyMask", () => {
             assert.deepStrictEqual(maskedAll, Buffer.concat([encode(`\ufeff${"*".repeat(14)}`), rest]));
         }
     });
+    it("masks the whole surrogate pair in UTF-16 if the range has half of it, as in UTF-8", () => {
+        const content = "\ufeffa😀😀b";
+        for (const [range, expected] of [
+            [[2, 3], "\ufeffa**😀b"],
+            [[3, 4], "\ufeffa😀**b"],
+            [[2, 4], "\ufeffa****b"],
+            [[1, 3], "\ufeffa**😀b"],
+        ] as const) {
+            const littleEndian = Buffer.from(content, "utf16le");
+            const masked = Buffer.from(applyMask(littleEndian, [{ range }]));
+            assert.strictEqual(masked.toString("utf16le"), expected);
+            const maskedBigEndian = applyMask(Buffer.from(littleEndian).swap16(), [{ range }]);
+            assert.deepStrictEqual(Buffer.from(maskedBigEndian).swap16(), masked);
+            assert.strictEqual(Buffer.from(applyMask(Buffer.from(content), [{ range }])).toString(), expected);
+        }
+    });
 });
