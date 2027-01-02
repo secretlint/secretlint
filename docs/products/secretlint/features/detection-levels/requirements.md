@@ -24,7 +24,7 @@ The parent Product is [Secretlint](../../product.md).
 ### Out of scope
 
 - The conditions of detection in level 1. [Rules and presets](../rules-and-presets/requirements.md) covers the conditions to add a rule for each service, and the presets.
-- Detection of JWTs and the `Authorization: Basic` header. The functional requirements have the reasons.
+- Detection of JWTs and the `Authorization` header (`Basic` and `Bearer`). The functional requirements have the reasons.
 - The options of each rule and the detailed conditions of each notation. The documentation of each rule covers them.
 - Patterns that users define themselves. `@secretlint/secretlint-rule-pattern` detects them, and [Rules and presets](../rules-and-presets/requirements.md) covers it.
 - Checking whether a found value still works. Secretlint does not send a found value over the network.
@@ -173,7 +173,7 @@ Scenario: When a key is written in a directory for tests, it is also reported
 | Connection URL of MongoDB, MySQL, and PostgreSQL | 2 Specific context | Reported |
 | Connection URL of Redis, AMQP, and SQL Server | 2 Specific context | Reported |
 | Database connection string that is not a URL, such as `Server=...;Password=...` | 2 Specific context | Reported |
-| `Authorization: Basic` header | 2 Specific context | Not reported |
+| `Authorization` header (`Basic` and `Bearer`) | 2 Specific context | Not reported |
 | Generic key: a random value under a name such as `API_TOKEN` | 3 Generic format | Not reported. The user enables it |
 | JWT | 3 Generic format | Not reported |
 | JWKS with only public keys | None, because it is made to be public | Not reported |
@@ -215,7 +215,7 @@ Both are added after the false positives are checked on public repositories. The
 
 ##### Contexts that are not reported
 
-The `Authorization: Basic` header is a place for credentials, but it is not reported. The value is usually built from variables, and we expect that it is rarely written directly. Also, unlike a URL, the host may not be near the value, so values for examples and tests can not be excluded by their host.
+The `Authorization` header is a place for credentials, both with `Basic` and with `Bearer`, but it is not reported. The value is usually built from variables, and we expect that it is rarely written directly. Also, unlike a URL, the host may not be near the value, so values for examples and tests can not be excluded by their host. When the value after `Bearer` has a distinct format, a rule of level 1 reports it.
 
 ##### Characters of a password
 
