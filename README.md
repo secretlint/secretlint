@@ -429,6 +429,7 @@ For more details, please see [Configuring Secretlint](./docs/configuration.md).
 ### Mask secrets in lint error message (Default behavior)
 
 Secretlint masks secrets in lint error messages by default. This is useful to prevent accidental secret exposure in CI logs, terminal output, or when using AI agent tools.
+The lines of the file that `--format=pretty-error` shows are masked in the same way.
 
 ```bash
 # Secrets are masked by default

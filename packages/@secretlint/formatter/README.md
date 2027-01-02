@@ -40,6 +40,8 @@ const formatter = await loadFormatter({
     color: true,
     // Optional: return the content of the linted source by `filePath` of the result
     getSource: (filePath) => contents.get(filePath),
+    // Optional: `false` shows the secrets in the lines of the source as they are. Default: true
+    maskSecrets: true,
 });
 const output = formatter.format(results);
 ```
