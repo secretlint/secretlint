@@ -108,6 +108,18 @@ Scenario: When `--format` names a formatter that is not built-in, the binary sto
 - When: The maintainer runs the binary with `--format` and the package name or the path of that formatter.
 - Then: The binary stops with an error that names the formatter and lists the built-in formatters. The formatter is not run, and the exit status is 2.
 
+Scenario: When a rule that is not built-in is disabled, the binary still stops
+
+- Given: `.secretlintrc.json` lists a third-party rule with `"disabled": true`.
+- When: The maintainer runs the binary.
+- Then: The binary stops with the same error as for a rule that is not disabled.
+
+Scenario: When the environment or the directory asks the runtime to load a script, the script does not run
+
+- Given: A script file on the disk, and one of these names it: the `BUN_OPTIONS` environment variable with `--preload`, the `NODE_OPTIONS` environment variable with `--require`, or `bunfig.toml` of the current directory.
+- When: The maintainer runs the binary to lint a file.
+- Then: The script does not run.
+
 ### Output SARIF
 
 As a CI and repository maintainer, I want to output SARIF from the binary, so that code scanning tools can read the result.
@@ -171,24 +183,40 @@ The binary is published on the GitHub Releases page for Linux x64 and arm64, Win
 
 The conditions are the same for the binaries of Linux, Windows, and macOS.
 The feature is left out when the binary is built, so the binary has no option that turns the loading of code from the disk on.
+The Docker image has the `secretlint` npm package, not the binary, so these conditions do not apply to it.
 
 ##### Static configuration files
 
-The binary reads static configuration files only: `.secretlintrc.json`, `.secretlintrc.yaml`, `.secretlintrc.yml`, `.secretlintrc` as JSON or YAML, and the `secretlint` field of `package.json`. `--secretlintrc` names one of such files, and `--secretlintrcJSON` gives the configuration as a JSON string.
+The binary reads static configuration files only: `.secretlintrc.json`, `.secretlintrc.yaml`, `.secretlintrc.yml`, `.secretlintrc` as JSON or YAML, and the `secretlint` field of `package.json`. `--secretlintrc` names a file that is read as JSON or YAML, whatever its name is, and `--secretlintrcJSON` gives the configuration as a JSON string.
 The search order and the default configuration are those of [Configuration loading](../config-loading/requirements.md).
 
 ##### Custom rules are not supported
 
-The binary does not support custom rules, which are rules that are not built-in and come as a package. This is a limit of the binary.
+The binary does not support custom rules, which are rules that are not built-in and come as a package. This is a limit of the binary. A preset that is not built-in is a custom rule too.
+The limit is the same for a rule in a configuration file, in the `secretlint` field of `package.json`, and in `--secretlintrcJSON`, and for a rule with `"disabled": true`.
 A rule that can be written as regular expressions is given as data, in the options of `@secretlint/secretlint-rule-pattern`.
 A rule that needs its own code is used with the `secretlint` npm package, which loads the rule packages that are installed together with it.
 This includes the rules of Secretlint that are not built-in: `@secretlint/secretlint-rule-no-dotenv`, `@secretlint/secretlint-rule-no-homedir`, `@secretlint/secretlint-rule-no-k8s-kind-secret`, and `@secretlint/secretlint-rule-secp256k1-privatekey`.
+
+##### Code from a string
+
+The binary does not make code from a string at run time: `eval` and `new Function` are not available in it.
+A regular expression of the configuration is compiled as a regular expression, not as code.
+
+##### What starts code
+
+Only the arguments of the command and a static configuration file decide what the binary does. An environment variable or a file of the current directory does not make the binary load a script.
+
+##### How it is checked
+
+The test of the binary puts a rule package, a formatter, a configuration file in JavaScript, and a preload script on the disk. Each of them writes a file when it runs. The test runs the binary with them and checks that no such file is written.
+The test runs for the binary of every platform that the release publishes.
 
 #### Exceptional behavior
 
 ##### A rule is not built-in
 
-The binary stops before linting, with the exit status 2. The error names the rule id, says that the binary has only the built-in rules, and points to the `secretlint` npm package.
+The binary stops before linting, with the exit status 2. The error names every rule id of the configuration that is not built-in, says that the binary has only the built-in rules, and points to the `secretlint` npm package.
 The binary does not look for the rule in `node_modules`, and does not skip the rule and continue, because the result would then look like a lint with all rules of the configuration.
 
 ##### A configuration file is JavaScript or TypeScript
@@ -232,4 +260,4 @@ A regular expression of the configuration is data, but a slow one can still make
 
 ## Open questions
 
-None.
+- **The macOS binaries and `BUN_BE_BUN`:** The macOS binaries are built in another way than the Linux and Windows binaries, and contain the Bun command. When the person who runs the binary sets the `BUN_BE_BUN` environment variable, the binary works as the `bun` command and can run a script. A linted repository cannot set it. The Design decides between building the macOS binaries like the others and accepting this as a known limit.
