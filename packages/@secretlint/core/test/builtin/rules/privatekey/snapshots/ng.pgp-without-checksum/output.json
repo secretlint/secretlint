@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.pgp-without-checksum/input.asc",
+    "messages": [
+        {
+            "message": "found private key: -----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlFgEaziL2hYJKwYBBAHaRw8BAQdAVMOXZ7YwO1wVmP0UJpjECBlUychJpZ7U44FM\naIvUnkMAAQCLwVVp/aVhly/KqTf2Y04XxcwxEFPxgI5ZImiuVUDetBAYtA5lZDI1\nNTE5QHgudGVzdIiZBBMWCgBBFiEECUnCNB7uikuZNib/b2NC3ymp/MkFAms4i9oC\nGwMFCQWjmoAFCwkIBwICIgIGFQoJCAsCBBYCAwECHgcCF4AACgkQb2NC3ymp/MmR\ncQEA3Hq7gdU1CmvaUfX3jfQiqHK//SaTkSyHWHdnjnrtACgA/R30i0Nz3XxOzV2b\n+TkrveOfmTEqfVz7gh0FdRj3sMMC\n-----END PGP PRIVATE KEY BLOCK-----",
+            "range": [
+                0,
+                428
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-privatekey",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 0
+                },
+                "end": {
+                    "line": 9,
+                    "column": 35
+                }
+            },
+            "severity": "error",
+            "messageId": "PrivateKey",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/privatekey.md#PrivateKey",
+            "data": {
+                "KEY": "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlFgEaziL2hYJKwYBBAHaRw8BAQdAVMOXZ7YwO1wVmP0UJpjECBlUychJpZ7U44FM\naIvUnkMAAQCLwVVp/aVhly/KqTf2Y04XxcwxEFPxgI5ZImiuVUDetBAYtA5lZDI1\nNTE5QHgudGVzdIiZBBMWCgBBFiEECUnCNB7uikuZNib/b2NC3ymp/MkFAms4i9oC\nGwMFCQWjmoAFCwkIBwICIgIGFQoJCAsCBBYCAwECHgcCF4AACgkQb2NC3ymp/MmR\ncQEA3Hq7gdU1CmvaUfX3jfQiqHK//SaTkSyHWHdnjnrtACgA/R30i0Nz3XxOzV2b\n+TkrveOfmTEqfVz7gh0FdRj3sMMC\n-----END PGP PRIVATE KEY BLOCK-----"
+            }
+        }
+    ],
+    "sourceContent": "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlFgEaziL2hYJKwYBBAHaRw8BAQdAVMOXZ7YwO1wVmP0UJpjECBlUychJpZ7U44FM\naIvUnkMAAQCLwVVp/aVhly/KqTf2Y04XxcwxEFPxgI5ZImiuVUDetBAYtA5lZDI1\nNTE5QHgudGVzdIiZBBMWCgBBFiEECUnCNB7uikuZNib/b2NC3ymp/MkFAms4i9oC\nGwMFCQWjmoAFCwkIBwICIgIGFQoJCAsCBBYCAwECHgcCF4AACgkQb2NC3ymp/MmR\ncQEA3Hq7gdU1CmvaUfX3jfQiqHK//SaTkSyHWHdnjnrtACgA/R30i0Nz3XxOzV2b\n+TkrveOfmTEqfVz7gh0FdRj3sMMC\n-----END PGP PRIVATE KEY BLOCK-----\n",
+    "sourceContentType": "text"
+}
