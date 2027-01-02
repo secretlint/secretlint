@@ -138,8 +138,10 @@ Scenario: When a key is written in a directory for tests, it is also reported
 ### False positives of the generic key rule
 
 - **Current value:** None, because the rule is new.
-- **Target value:** At least 99% of the reports are secrets. The same target applies when `--init` enables the rule.
-- **Measurement method:** Lint public repositories and count the reports of values that are not secrets. A value written for tests in the same form as a real key is not a false positive.
+- **Target value:** Both of the following are met. The same targets apply when `--init` enables the rule.
+  - **Share of repositories:** At most 3% of the checked repositories have one or more false positives. This shows how often false positives trouble a person who enables the rule.
+  - **Share of reports:** At most 20% of the reports are false positives. This shows how far the reports can be trusted. 20% is a provisional value.
+- **Measurement method:** Lint public repositories and count the reports of values that are not secrets. The same value in the same repository counts once. A value written for tests in the same form as a real key is not a false positive.
 - **Measurement period:** Before the rule is released, and when the conditions that the rule uses change.
 
 ## Functional requirements
@@ -254,7 +256,7 @@ A value is reported only when both the name and the value meet the conditions.
 
 ##### Severity
 
-The severity is `error`, because with `warning` the command does not fail and the report is easy to miss. When the rule can not meet the [target for false positives](#false-positives-of-the-generic-key-rule), it is not added, instead of being lowered to `warning`.
+The severity is `error`, because with `warning` the command does not fail and the report is easy to miss. When the rule can not meet one of the [targets for false positives](#false-positives-of-the-generic-key-rule), it is not added, instead of being lowered to `warning`.
 
 ##### Speed
 
