@@ -184,10 +184,6 @@ A rule that can be written as regular expressions is given as data, in the optio
 A rule that needs its own code is used with the `secretlint` npm package, which loads the rule packages that are installed together with it.
 This includes the rules of Secretlint that are not built-in: `@secretlint/secretlint-rule-no-dotenv`, `@secretlint/secretlint-rule-no-homedir`, `@secretlint/secretlint-rule-no-k8s-kind-secret`, and `@secretlint/secretlint-rule-secp256k1-privatekey`.
 
-##### Breaking change
-
-These conditions change what the binary does for configurations that worked before, so they are released in a major version, Secretlint 16.
-
 #### Exceptional behavior
 
 ##### A rule is not built-in

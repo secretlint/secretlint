@@ -184,10 +184,6 @@ Scenario: SARIFのフォーマッターを指定すると、実行ファイル�
 独自のコードが必要なルールは、`secretlint`のnpmパッケージで使います。npmパッケージは、一緒にインストールされたルールのパッケージを読み込みます。
 Secretlintのルールのうち組み込みでないものも、これにあたります。`@secretlint/secretlint-rule-no-dotenv`、`@secretlint/secretlint-rule-no-homedir`、`@secretlint/secretlint-rule-no-k8s-kind-secret`、`@secretlint/secretlint-rule-secp256k1-privatekey`です。
 
-##### 破壊的変更
-
-これらの条件は、これまで動いていた設定での実行ファイルの動作を変えます。そのため、メジャーバージョンであるSecretlint 16でリリースします。
-
 #### 例外ケースでの振る舞い
 
 ##### ルールが組み込みでない
