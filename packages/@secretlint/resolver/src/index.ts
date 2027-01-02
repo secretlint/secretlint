@@ -35,6 +35,7 @@ export type ImportHook = (
 
 const resolveHooks: ResolveHook[] = [];
 const importHooks: ImportHook[] = [];
+const fallbackResolveHooks: ResolveHook[] = [];
 /**
  * Register Resolver Hook
  * Hook can return resolved URL
@@ -46,6 +47,26 @@ export const registerResolveHook = (hook: ResolveHook) => {
 };
 
 /**
+ * Register Fallback Resolver Hook
+ * The hook is called only when the package is not found by the resolve hooks and from the place of @secretlint/resolver
+ * if hooks pass through, it should return `undefined` instead of object
+ * @param hook
+ */
+export const registerFallbackResolveHook = (hook: ResolveHook) => {
+    fallbackResolveHooks.push(hook);
+};
+
+const runResolveHooks = (hooks: ResolveHook[], packageName: string, context: ResolverContext): string | undefined => {
+    for (const hook of hooks) {
+        const result = hook(packageName, context);
+        if (result?.url) {
+            return result.url;
+        }
+    }
+    return undefined;
+};
+
+/**
  * Try to resolve package name
  * if `packageName` is found, return resolved absolute path.
  * if `packageName` is not found, return `undefined`
@@ -54,20 +75,19 @@ export const registerResolveHook = (hook: ResolveHook) => {
  */
 export const tryResolve = (packageName: string, context: ResolverContext): string | undefined => {
     try {
-        for (const hook of resolveHooks) {
-            const result = hook(packageName, context);
-            // Skip if hook return undefined from hook
-            if (!result) {
-                continue;
-            }
-            if (result?.url) {
-                return result.url;
-            }
+        const resolvedByHook = runResolveHooks(resolveHooks, packageName, context);
+        if (resolvedByHook) {
+            return resolvedByHook;
         }
 
         // TODO: import.meta.resolve is not supported in Node.js 18
         // We will change to import.meta.resolve(packageName)
         return require.resolve(packageName);
+    } catch {
+        // not found from the place of this package
+    }
+    try {
+        return runResolveHooks(fallbackResolveHooks, packageName, context);
     } catch {
         return undefined;
     }
@@ -123,6 +143,7 @@ export const dynamicImport = async (
 export const clearHooks = () => {
     resolveHooks.length = 0;
     importHooks.length = 0;
+    fallbackResolveHooks.length = 0;
 };
 
 /**

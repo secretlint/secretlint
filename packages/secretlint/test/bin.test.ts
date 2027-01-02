@@ -11,9 +11,10 @@ import { fileURLToPath } from "node:url";
 const packageDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const binPath = path.join(packageDirectory, "bin", "secretlint.js");
 
-const runBin = async (args: string[], cwd: string = packageDirectory) => {
-    const child = spawn(process.execPath, [binPath, ...args], {
+const runBin = async (args: string[], cwd: string = packageDirectory, commandPath: string = binPath, nodePath = "") => {
+    const child = spawn(process.execPath, [commandPath, ...args], {
         cwd,
+        env: { ...process.env, NODE_PATH: nodePath },
         stdio: ["ignore", "pipe", "pipe"],
     });
     const [[exitCode], stdout, stderr] = await Promise.all([
@@ -65,6 +66,85 @@ describe("secretlint bin", () => {
         } finally {
             fs.rmSync(temporaryDirectory, { recursive: true, force: true });
         }
+    });
+    describe("when the package is not in the place of the files of secretlint", () => {
+        // like `pnpm add --global secretlint,<rule>`: node_modules has a link to secretlint and the other packages
+        let installDirectory: string;
+        let projectDirectory: string;
+        const installPackage = (directory: string, packageName: string, code: string) => {
+            const packagePath = path.join(directory, "node_modules", packageName);
+            fs.mkdirSync(packagePath, { recursive: true });
+            fs.writeFileSync(
+                path.join(packagePath, "package.json"),
+                JSON.stringify({ name: packageName, type: "module", main: "index.js" }),
+            );
+            fs.writeFileSync(path.join(packagePath, "index.js"), code);
+        };
+        const ruleCode = `export const creator = {
+            messages: {},
+            meta: { id: "secretlint-rule-linked", recommended: false, type: "scanner", supportedContentTypes: ["text"] },
+            create(context) {
+                return { file(source) { context.report({ message: "linked", range: [0, 1] }); } };
+            },
+        };`;
+        const formatterCode =
+            "export default (results) => results.flatMap((result) => result.messages.map((message) => message.ruleId)).join();";
+        const runLinkedBin = (args: string[]) =>
+            runBin(args, projectDirectory, path.join(installDirectory, "node_modules/secretlint/bin/secretlint.js"));
+        beforeEach(() => {
+            installDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-bin-install-"));
+            projectDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-bin-project-"));
+            fs.mkdirSync(path.join(installDirectory, "node_modules"));
+            fs.symlinkSync(packageDirectory, path.join(installDirectory, "node_modules/secretlint"), "junction");
+            fs.writeFileSync(path.join(projectDirectory, "input.txt"), "text");
+            fs.writeFileSync(
+                path.join(projectDirectory, ".secretlintrc.json"),
+                JSON.stringify({ rules: [{ id: "secretlint-rule-linked" }] }),
+            );
+        });
+        afterEach(() => {
+            fs.rmSync(installDirectory, { recursive: true, force: true });
+            fs.rmSync(projectDirectory, { recursive: true, force: true });
+        });
+        it("loads a rule and a formatter next to the link of the command", async () => {
+            installPackage(installDirectory, "secretlint-rule-linked", ruleCode);
+            installPackage(installDirectory, "secretlint-formatter-linked", formatterCode);
+            const { exitCode, stdout, stderr } = await runLinkedBin(["--format=linked", "input.txt"]);
+            assert.strictEqual(exitCode, 1, stderr);
+            assert.strictEqual(stdout, "secretlint-rule-linked\n");
+        });
+        it("does not load a rule of the current directory", async () => {
+            installPackage(projectDirectory, "secretlint-rule-linked", ruleCode);
+            const { exitCode, stderr } = await runLinkedBin(["input.txt"]);
+            assert.strictEqual(exitCode, 2);
+            assert.match(stderr, /"secretlint-rule-linked" is not found/);
+        });
+        // The script of pnpm in `node_modules/.bin` starts the file in the global virtual store with this NODE_PATH
+        const getNodePath = (directory: string) => path.join(directory, "node_modules/.pnpm/node_modules");
+        it("loads a rule and a formatter from the project in NODE_PATH that has a link to this secretlint", async () => {
+            installPackage(installDirectory, "secretlint-rule-linked", ruleCode);
+            installPackage(installDirectory, "secretlint-formatter-linked", formatterCode);
+            const { exitCode, stdout, stderr } = await runBin(
+                ["--format=linked", "input.txt"],
+                projectDirectory,
+                binPath,
+                getNodePath(installDirectory),
+            );
+            assert.strictEqual(exitCode, 1, stderr);
+            assert.strictEqual(stdout, "secretlint-rule-linked\n");
+        });
+        it("does not load a rule from the project in NODE_PATH that has another secretlint", async () => {
+            installPackage(projectDirectory, "secretlint", "");
+            installPackage(projectDirectory, "secretlint-rule-linked", ruleCode);
+            const { exitCode, stderr } = await runBin(
+                ["input.txt"],
+                projectDirectory,
+                binPath,
+                getNodePath(projectDirectory),
+            );
+            assert.strictEqual(exitCode, 2);
+            assert.match(stderr, /"secretlint-rule-linked" is not found/);
+        });
     });
     it("does not truncate large output piped to another process", async () => {
         const input = `SECRET\n${"a".repeat(2 * 1024 * 1024)}`;

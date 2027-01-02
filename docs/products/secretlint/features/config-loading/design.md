@@ -72,6 +72,12 @@ The `id` of the descriptor entry is copied to the result, which is why the messa
 A hook can return a fixed URL for a package name, and the import hook can return the exports of a module that is already loaded.
 This lets a bundled program, such as the single-executable binary, provide packages that are not in a `node_modules` directory. Built-in rules do not need hooks, because they are found before the resolver runs.
 
+`registerFallbackResolveHook()` registers a hook that runs only when the resolve hooks and `require.resolve()` do not find the package.
+`bin/secretlint.js` uses it through `registerCommandResolver()`, which resolves the package from `process.argv[1]`. Node.js keeps the path of the link in it, while `require.resolve()` of `@secretlint/resolver` starts from the real path of its file.
+The command in `node_modules/.bin` of pnpm starts the file in the global virtual store, so `process.argv[1]` has no link to the project. It adds `<project>/node_modules/.pnpm/node_modules` to `NODE_PATH`, and the package search of Node.js goes up from there to `<project>/node_modules`. `registerCommandResolver()` therefore also resolves from each directory in `NODE_PATH`.
+`NODE_PATH` can also have a directory that is not related to the running Secretlint. A directory is used only when `secretlint/package.json` resolved from it has the same real path as the one of the running Secretlint.
+Only the command registers it. A program that uses the API has its own file in `process.argv[1]`.
+
 #### Failures
 
 An error of one entry is collected, and the loader continues with the other entries. After all entries, the loader throws an `AggregationError` with all errors, each prefixed with `Failed to load rule module: <id>`.
@@ -144,6 +150,7 @@ The Docker image is still needed as the distribution without Node.js. It keeps `
 ## Alternatives considered
 
 - **Resolve built-in rules with resolver hooks:** The binary did this for its packages. It was not chosen, because every program would have to register the hooks, and the npm package would still need the packages installed.
+- **Look for packages from the current directory or the directory of the configuration file:** It was not chosen (azu, 2026-12-30). Running Secretlint in a cloned repository could run a package of that repository. Packages are found only from the place where the user installed Secretlint.
 - **Let an installed package win over the built-in rule:** It was not chosen, so that the rules always have the version of the installed Secretlint, and an older preset package does not hide new rules.
 - **Keep the error when no configuration is found, and only improve its message:** It was not chosen. The recommend preset is part of Secretlint and designed for few false positives, so making every user create a file first costs more than it protects.
 - **Use the default configuration only with an option:** It was not chosen, because a user who knows the option can run `--init` instead, so it would not help the first run.
