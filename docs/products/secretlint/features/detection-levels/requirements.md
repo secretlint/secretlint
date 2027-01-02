@@ -243,7 +243,7 @@ A value is reported only when both the name and the value meet the conditions.
 - An expression that reads the value from an environment variable or another source
 - A placeholder, and a value made of words
 - A value under a name that means a public value, such as `PUBLIC_KEY`
-- A JWT. Tokens that can be public and tokens that are secret have the same form, and some are already expired, so a report does not help the user decide what to do.
+- A JWT. A JWT is only a data format, so being a JWT does not mean being a secret. Tokens that can be public and tokens that are secret have the same form, and some are already expired, so a report does not help the user decide what to do. Detection that decodes a JWT and decides from its content is a separate feature, and is not covered here.
 - A value that another rule reports. A message of a rule that knows the kind of the secret makes it easier for the user to decide what to do next.
 
 ##### How to enable the rule
