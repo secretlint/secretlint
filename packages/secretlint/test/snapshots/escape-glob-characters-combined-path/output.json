@@ -1,11 +1,1 @@
-{
-    "exitStatus": 0,
-    "stdout": [
-        {
-            "filePath": "[SNAPSHOT]/escape-glob-characters-combined-path/input-(group).[test].md",
-            "sourceContentType": "text",
-            "messages": []
-        }
-    ],
-    "stderr": null
-}
+"Error: Not found target files. These arguments are paths that exist, but they are read as glob patterns because they have glob characters: \"input-(group).[test].md\". Pass --no-glob to read every argument as a path."

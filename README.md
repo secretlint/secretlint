@@ -364,7 +364,7 @@ secretlint --no-gitignore "**/*"
 > **Migrating to v13:**
 > - `.gitignore` is now respected by default. Previously, secretlint scanned all matching files regardless of `.gitignore`. Pass `--no-gitignore` to restore the previous behaviour.
 > - The file arguments have the syntax of [Glob patterns](#glob-patterns) (brace expansion, `**`, character classes, …). The cascaded ignore stack (`.gitignore`, `.secretlintignore`, and the built-in ignore list) follows standard `.gitignore` semantics, which does NOT support brace expansion — write `**/.cache` rather than `**/{cache,tmp}` for ignore patterns.
-> - An argument that is the path of an existing file or directory is used as that path, even if the name has glob characters (`[`, `(`, `{`, `?`). Any other argument is a glob pattern. See [Glob patterns](#glob-patterns). Pass `--no-glob` to treat every argument as a path.
+> - An argument with a glob character (`*`, `?`, `[`, `]`, `{`, `}`, or `(` after `@`, `+`, or `!`) is a glob pattern, also when a file of that name exists. See [Glob patterns](#glob-patterns). Pass `--no-glob` to treat every argument as a path.
 > - Symlinks (both files and directories) are not followed, also when the symlink is written in an argument. Pass the real path to scan the target.
 
 ### Glob patterns
@@ -372,8 +372,11 @@ secretlint --no-gitignore "**/*"
 Secretlint reads each file argument in this order:
 
 1. With `--no-glob`, every argument is a path.
-2. An argument that is the path of an existing file or directory is that path, even when its name has `[`, `{`, `(`, or `?`. A directory selects all files in it.
-3. Any other argument is a glob pattern.
+2. An argument that starts with `!` is an exclusion.
+3. An argument with a glob character (`*`, `?`, `[`, `]`, `{`, `}`, or `(` after `@`, `+`, or `!`) is a glob pattern.
+4. Any other argument is a path. A directory selects all files in it.
+
+Only the text of an argument decides, not the files that exist. `secretlint "app/[id]/page.tsx"` is a glob pattern also when the file `app/[id]/page.tsx` exists, and it does not match that file: pass `--no-glob` for a path with a glob character. If the files could decide, a file with the name of a glob pattern, such as `*` in a directory `**`, would make `secretlint "**/*"` lint only that file.
 
 The syntax of a glob pattern is the one of [`path.matchesGlob()`](https://nodejs.org/docs/latest-v24.x/api/path.html#pathmatchesglobpath-pattern) of Node.js. Secretlint matches the patterns by itself, without a glob library.
 
@@ -394,7 +397,7 @@ The syntax of a glob pattern is the one of [`path.matchesGlob()`](https://nodejs
 | `!(a\|b)` | Anything but the alternatives | `!(*.min).js` |
 | `!` at the start | Leaves out the files that the rest of the pattern matches | `secretlint "**/*" "!**/*.test.js"` |
 
-- `\` is a path separator, so `src\*.js` works on Windows. There is no escape character: pass a path that exists, or use `--no-glob`, for a name with a special character.
+- `\` is a path separator, so `src\*.js` works on Windows. There is no escape character: use `--no-glob` for a name with a special character.
 - `**` at the end needs one name or more after it: `src/**` matches `src/a.js`, not `src` itself.
 - `**` that is not a whole part between `/` is the same as `*`: `src/**.js` does not match `src/x/a.js`.
 - `[abc]` is always one of the characters: `**/[param]/*.ts` does not match the directory `[param]`. `(` and `)` without one of `@?*+!` before them are the characters themselves, so `app/(group)/**/*` matches the directory `(group)`.

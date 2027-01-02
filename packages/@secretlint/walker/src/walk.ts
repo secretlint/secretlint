@@ -193,13 +193,15 @@ const DOT_DOT_SEGMENT = /(?:^|[/{,])\.\.(?:[/},]|$)/;
  * Each pattern is read in this order:
  *
  * 1. With `noGlob`, it is a path.
- * 2. A pattern that is the path of an existing file or directory is that path, even when its name has
- *    glob characters (e.g. `input-[group].md`) or starts with `!`, so users don't need `--no-glob` for it.
- * 3. A pattern that starts with `!` is an exclusion: the rest of it is a glob pattern from `cwd`,
+ * 2. A pattern that starts with `!` is an exclusion: the rest of it is a glob pattern from `cwd`,
  *    and the files that it matches are left out. This is decided for the whole pattern, before it is split,
  *    so the `!` of `src/!(a).ts` is not an exclusion.
- * 4. A pattern without glob characters is a path. As a glob pattern it would match only itself.
- * 5. Any other pattern is a glob pattern.
+ * 3. A pattern with a glob character is a glob pattern.
+ * 4. Any other pattern is a path. As a glob pattern it would match only itself.
+ *
+ * Only the text of a pattern decides, never the files that exist: if a file with the name of a glob pattern
+ * made the pattern a path, the writer of the files could make `**\/*` select that one file and nothing else.
+ * A path with a glob character in its name needs `noGlob`.
  *
  * A path is flagged with the empty-string sentinel so the caller knows to
  * take the literal-path branch via {@link handleStaticPath}.
@@ -218,14 +220,6 @@ const groupPatterns = (
     if (patterns === undefined || patterns.length === 0) {
         return { groups: [{ rootDir: cwd, matchPatterns: [], sources: new Map() }], exclusions: [] };
     }
-    const exists = (pattern: string): boolean => {
-        try {
-            statSync(path.resolve(cwd, pattern));
-            return true;
-        } catch {
-            return false;
-        }
-    };
     const byRoot = new Map<string, PatternGroup>();
     const upsert = (rootDir: string, pattern: string, source: string): void => {
         const absoluteRoot = rootDir === "" ? toPosix(cwd) : toPosix(path.resolve(cwd, rootDir));
@@ -245,7 +239,7 @@ const groupPatterns = (
         const normalized = raw.replaceAll("\\", "/");
         const isExclusion = normalized.startsWith("!");
         const isDynamic = isDynamicPattern(normalized);
-        if (noGlob || ((isDynamic || isExclusion) && exists(normalized)) || (!isDynamic && !isExclusion)) {
+        if (noGlob || (!isDynamic && !isExclusion)) {
             upsert(normalized, "", raw);
             continue;
         }

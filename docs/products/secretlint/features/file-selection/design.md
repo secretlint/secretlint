@@ -28,8 +28,8 @@ The command uses `searchFilesIterable()`, which returns the files while the walk
 
 ### An argument is a path or a glob
 
-`groupPatterns()` of the walker decides it for each entry of `patterns`, in the order of the Requirements: `noGlob`, then `statSync()` of the entry, then a glob. It is decided for the whole entry, before the entry is split: an entry that starts with `!` and is not an existing path is an exclusion, so the `!` of `src/!(main).ts` is not one.
-An entry without a glob character (`*`, `?`, `[`, `]`, `{`, `}`, or `(` after one of `@+!`) is a path without the `statSync()`: as a glob it could match only the path itself, so the result is the same and one call is saved.
+`groupPatterns()` of the walker decides it for each entry of `patterns`, in the order of the Requirements, from the text of the entry only: `noGlob`, then a `!` at the start, then a glob character (`*`, `?`, `[`, `]`, `{`, `}`, or `(` after one of `@+!`). It does not look at the file system, so a file can not change how an entry is read. It is decided for the whole entry, before the entry is split: an entry that starts with `!` is an exclusion, so the `!` of `src/!(main).ts` is not one.
+When the CLI finds no file, `findPathsReadAsGlobs()` of `search.ts` looks for the arguments that were read as globs and are existing paths (`lstatSync()`), and the error names them and `--no-glob`. This is only for the message: it does not select a file.
 
 The walker splits a glob into the directory to walk, which is the segments before the first one with a glob character, and the rest. For an absolute glob, the root of the file system stays in the directory to walk, so `/*.md` walks `/` and `C:/*.md` walks `C:/`. The directory is read after `..` is removed with the segment before it, as Node.js does before it matches, so `docs/*/../**/*.md` walks `docs` with `**/*.md`. The rest is compiled by `compileGlobPattern()` of `glob-pattern.ts` and tested against the path of each file from that directory.
 Braces are expanded before the split when the patterns that they expand to start in different directories: `{src,test}/**/*.ts` walks only `src` and `test`, and `src/{../test,lib}/**` selects files of `test` as for Node.js. When they start in the same directory, the glob is compiled as one pattern, which is one automaton.
@@ -256,12 +256,16 @@ None in addition to the Requirements.
 The syntax of the globs changes from the one of picomatch to the one of Node.js, so the change is released in a major version. What changes for a user of the command:
 
 - `src/**` no longer matches `src` itself, and `**` that is not a whole segment is `*`.
-- `[param]` in a glob is only a class. It no longer matches the directory `[param]`. A path that exists is still linted as a path.
+- `[param]` in a glob is only a class. It no longer matches the directory `[param]`. A path with such a name is given with `--no-glob`.
 - `\` is a path separator and no longer an escape character.
 - `{a}` and `${a,b}` are the characters themselves.
 - A glob over a limit is an error.
 
 ## Alternatives considered
+
+### Read an argument that is an existing path as a path, before it is read as a glob
+
+A path such as `app/[param]/page.tsx` could be given without `--no-glob`, and the walker did this at first. It was not chosen, because the files then decide how an argument is read: a file `*` in a directory `**` made `secretlint "**/*"` lint that file only. Reading such an argument as both a path and a glob keeps all files of the glob, but it has two meanings for one argument, and a file can still add itself to what is linted.
 
 ### Keep picomatch for the globs
 

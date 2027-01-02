@@ -59,8 +59,13 @@ describe("walk - a glob pattern means the same after it is split into a director
         expect(find(["!src/**", "!*.txt"])).toEqual(["docs/c.ts", "test/a.ts"]);
     });
 
-    it("a path that exists is a path, also when it starts with `!`", () => {
-        expect(find(["!keep.txt"])).toEqual(["!keep.txt"]);
+    it("a pattern that starts with `!` is an exclusion, also when a file of that name exists", () => {
+        // All files but `keep.txt`: the file `!keep.txt` is one of them
+        expect(find(["!keep.txt"]).length).toBeGreaterThan(1);
+        expect(find(["!keep.txt"])).toEqual(find(["**/*", "!keep.txt"]));
+        expect(walkSync({ cwd, patterns: ["!keep.txt"], noGlob: true }).map((file) => path.basename(file))).toEqual([
+            "!keep.txt",
+        ]);
     });
 
     it("braces are expanded before the directory to walk is chosen", () => {

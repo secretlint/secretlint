@@ -68,6 +68,12 @@ Scenario: When a UTF-16 file with a byte order mark is masked in place, it stays
 - When: The developer runs `secretlint` for the file with `--format=mask-result` and `--output` to the same file.
 - Then: The reported value is masked in the file. The file is still in UTF-16, and all other bytes are the same as before. The exit status is 0.
 
+Scenario: When the file of `--output` is given as an argument that is read as a glob and the glob does not select it, the command fails and writes nothing
+
+- Given: A directory has `notes/[id].txt` and `notes/i.txt`.
+- When: The developer runs `secretlint "notes/[id].txt" --format=mask-result --output="notes/[id].txt"`.
+- Then: The standard error shows that the argument is read as a glob, and names `--no-glob`. `notes/[id].txt` is not written. The exit status is 2.
+
 Scenario: When a file is changed during the lint, the command fails and writes nothing
 
 - Given: Another program changes the linted file while Secretlint lints it.
@@ -132,6 +138,10 @@ The standard output is for reading, so it does not keep the bytes that are not v
 ##### A file that is changed during the lint
 
 With `--output`, the command fails with an error and writes nothing. The positions of the reported values are for the linted content, so masking another content could leave a secret.
+
+##### The file of `--output` that the argument does not select
+
+An argument with a glob character is a glob, also when a file of that name exists (see the feature "File selection"). So `notes/[id].txt` as an argument can select `notes/i.txt` and not the file `notes/[id].txt`. Writing the result to `--output` would replace the file with the content of another file. When an argument is the path of the file of `--output`, is read as a glob, and the files that it selects do not have that file, the command fails with an error and writes nothing. With `--no-glob`, the argument is the path.
 
 ## Data requirements
 

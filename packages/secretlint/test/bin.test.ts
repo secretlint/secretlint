@@ -127,6 +127,39 @@ describe("secretlint bin", () => {
             fs.rmSync(temporaryDirectory, { recursive: true, force: true });
         }
     });
+    it("does not replace the file of --output with another file that its name selects as a glob", async () => {
+        const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-bin-mask-glob-"));
+        try {
+            fs.mkdirSync(path.join(temporaryDirectory, "notes"));
+            const filePath = path.join(temporaryDirectory, "notes", "[id].txt");
+            const content = "curl https://user:passw0rdabc@example.com/\n";
+            fs.writeFileSync(filePath, content);
+            fs.writeFileSync(path.join(temporaryDirectory, "notes", "i.txt"), "another file\n");
+            const args = ["notes/[id].txt", "--format=mask-result", "--output=notes/[id].txt"];
+            // `notes/[id].txt` is a glob pattern, and it selects `notes/i.txt` only
+            const { exitCode, stderr } = await runBin(args, temporaryDirectory);
+            assert.strictEqual(exitCode, 2);
+            assert.match(stderr, /--no-glob/);
+            assert.strictEqual(fs.readFileSync(filePath, "utf-8"), content);
+            // --output is a path from the directory of the process, also with --cwd
+            const withCwd = await runBin(
+                ["--cwd=notes", "[id].txt", "--format=mask-result", "--output=notes/[id].txt"],
+                temporaryDirectory,
+            );
+            assert.strictEqual(withCwd.exitCode, 2);
+            assert.match(withCwd.stderr, /--no-glob/);
+            assert.strictEqual(fs.readFileSync(filePath, "utf-8"), content);
+            // with --no-glob the argument is the path
+            const noGlob = await runBin(["--no-glob", ...args], temporaryDirectory);
+            assert.strictEqual(noGlob.exitCode, 0, noGlob.stderr);
+            const masked = fs.readFileSync(filePath, "utf-8");
+            assert.strictEqual(masked.length, content.length);
+            assert.ok(!masked.includes("passw0rdabc"));
+            assert.ok(masked.startsWith("curl "));
+        } finally {
+            fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+        }
+    });
     it("finds a secret in a Shift_JIS file, and masks only the secret", async () => {
         const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-bin-sjis-"));
         try {
