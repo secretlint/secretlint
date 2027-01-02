@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.pkcs8-ed25519-in-json/input.json",
+    "messages": [
+        {
+            "message": "found private key: -----BEGIN PRIVATE KEY-----\\nMC4CAQAwBQYDK2VwBCIEIIImah0vDKm6kmGT9YKyr+I17AwuH43vwu+Vd2l3miKf\\n-----END PRIVATE KEY-----",
+            "range": [
+                12,
+                132
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-privatekey",
+            "loc": {
+                "start": {
+                    "line": 2,
+                    "column": 10
+                },
+                "end": {
+                    "line": 2,
+                    "column": 130
+                }
+            },
+            "severity": "error",
+            "messageId": "PrivateKey",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/privatekey.md#PrivateKey",
+            "data": {
+                "KEY": "-----BEGIN PRIVATE KEY-----\\nMC4CAQAwBQYDK2VwBCIEIIImah0vDKm6kmGT9YKyr+I17AwuH43vwu+Vd2l3miKf\\n-----END PRIVATE KEY-----"
+            }
+        }
+    ],
+    "sourceContent": "{\n  \"key\": \"-----BEGIN PRIVATE KEY-----\\nMC4CAQAwBQYDK2VwBCIEIIImah0vDKm6kmGT9YKyr+I17AwuH43vwu+Vd2l3miKf\\n-----END PRIVATE KEY-----\\n\"\n}\n",
+    "sourceContentType": "text"
+}
