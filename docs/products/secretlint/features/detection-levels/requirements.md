@@ -280,11 +280,12 @@ The decision is based on the context, such as an assignment to a variable, the d
 
 Even a person who looks at the value of a generic key can hardly tell whether it is a secret. The report alone tells why the value was reported.
 
-- **Reason:** It states the kind of the context, the name that was the clue, and the form of the value. An example is "a 128-digit hexadecimal value is written directly as the default value of the environment variable `QUEENBEE_API_TOKEN`".
+- **Reason:** It states three things, always in the same order: the kind of the place, how the value is written with the name that was the clue, and the form of the value. An example is "in a configuration file, the key `client_secret` is set directly to 40 letters and digits". A person who does not know code can understand the reason from the text.
+- **Kind of the place:** It is one of an environment variable file, a configuration file, a test, a document or an example, and third-party code. When none of them applies, the text says "this file", and does not say that it is production code. For a file that an option includes again, it is the category that was included.
 - **Certainty:** It states that the report is a guess from the name and the form of the value. This distinguishes it from a report of a distinct format.
 - **What to do next:** It tells the user to revoke the value and move it out of the code if it is real, and to add it to the allowed values if it is not.
 - **Value:** The value itself is masked by default, as in the other rules. The name that was the clue, and the length and the kinds of characters of the value, are not masked.
-- **Kind of the context:** It can be told apart not only in the text for people, but also in the JSON output.
+- **Information for machines:** The kind of the place and how the value is written can also be told apart in the JSON output.
 - **Details:** The report links to the documentation of the rule. The documentation explains each kind of context, and the files excluded by default.
 
 ##### Files excluded by default
