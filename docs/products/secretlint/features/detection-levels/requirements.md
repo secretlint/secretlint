@@ -66,7 +66,7 @@ Scenario: When the generic key rule is enabled and a name that means a secret ha
 
 - Given: The configuration file enables the generic key rule, and a file assigns a long random hexadecimal number to a variable named `API_TOKEN`.
 - When: The developer lints the file.
-- Then: The result has a message with the range of the value. The message explains what in the name and the value caused the report, and links to the documentation of the rule.
+- Then: The result has a message with the range of the value. From the message alone, the developer can tell that it was reported because a long hexadecimal number is written directly to a variable named `API_TOKEN`. The message does not show the value itself.
 
 Scenario: When a key is written as the default value of an environment variable, it is also reported
 
@@ -275,6 +275,17 @@ The decision is based on the context, such as an assignment to a variable, the d
 - A value under a name that means a public value, such as `PUBLIC_KEY`
 - A JWT. A JWT is only a data format, so being a JWT does not mean being a secret. Tokens that can be public and tokens that are secret have the same form, and some are already expired, so a report does not help the user decide what to do. Detection that decodes a JWT and decides from its content is a separate feature, and is not covered here.
 - A value that another rule reports. A message of a rule that knows the kind of the secret makes it easier for the user to decide what to do next.
+
+##### Content of the report
+
+Even a person who looks at the value of a generic key can hardly tell whether it is a secret. The report alone tells why the value was reported.
+
+- **Reason:** It states the kind of the context, the name that was the clue, and the form of the value. An example is "a 128-digit hexadecimal value is written directly as the default value of the environment variable `QUEENBEE_API_TOKEN`".
+- **Certainty:** It states that the report is a guess from the name and the form of the value. This distinguishes it from a report of a distinct format.
+- **What to do next:** It tells the user to revoke the value and move it out of the code if it is real, and to add it to the allowed values if it is not.
+- **Value:** The value itself is masked by default, as in the other rules. The name that was the clue, and the length and the kinds of characters of the value, are not masked.
+- **Kind of the context:** It can be told apart not only in the text for people, but also in the JSON output.
+- **Details:** The report links to the documentation of the rule. The documentation explains each kind of context, and the files excluded by default.
 
 ##### Files excluded by default
 
