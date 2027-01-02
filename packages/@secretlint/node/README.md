@@ -39,7 +39,7 @@ console.log(result.output);
 process.exitCode = result.ok ? 0 : 1;
 ```
 
-`maskSecrets: true` hides detected secret values in lint messages, and in the lines of the file that the `pretty-error` formatter shows.
+`maskSecrets: true` hides detected secret values in the output.
 
 `profile: true` enables the profiler of [`@secretlint/profiler`](../profiler). The profiler is disabled by default because profiling costs performance.
 
