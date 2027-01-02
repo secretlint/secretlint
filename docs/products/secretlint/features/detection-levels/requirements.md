@@ -55,9 +55,9 @@ Scenario: When a URL is written as an example, it is not reported
 - When: The developer lints the file.
 - Then: The result has no message about the URL, for both an HTTP URL and a database connection URL.
 
-### Notice an in-house key without a format during development
+### Notice a key without a distinct format during development
 
-As a developer, I want to notice a key without a distinct format, such as a token of an in-house service, before I commit it, because the rules for each service do not find such a key.
+As a developer, I want to notice a key without a distinct format before I commit it, because the rules for each service do not find such a key. Examples are an API key of an external service that issues keys without a recognizable form, and a token of a service that we made ourselves.
 
 **Acceptance criteria:**
 
@@ -262,7 +262,7 @@ The lint does not get slower while the generic key rule is disabled. The time th
 
 ##### No name that means a secret
 
-A value without a name that means a secret is not reported, even when it looks random. Some secrets are missed, but not reporting hashes and identifiers has priority. When an in-house key has a known form, `@secretlint/secretlint-rule-pattern` can detect it.
+A value without a name that means a secret is not reported, even when it looks random. Some secrets are missed, but not reporting hashes and identifiers has priority. When a key of a service without a rule has a known form, `@secretlint/secretlint-rule-pattern` can detect it.
 
 ## Data requirements
 
