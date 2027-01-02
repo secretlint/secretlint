@@ -1,6 +1,6 @@
 {
     "name": "@secretlint/profiler",
-    "version": "15.5.0",
+    "version": "15.6.0",
     "description": "Profile manager for Secretlint.",
     "keywords": [
         "secretlint"
