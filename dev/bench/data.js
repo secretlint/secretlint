@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798893349495,
+  "lastUpdate": 1798893483234,
   "repoUrl": "https://github.com/secretlint/secretlint",
   "entries": {
     "Secretlint benchmark": [
@@ -65738,6 +65738,44 @@ window.BENCHMARK_DATA = {
             "name": "run secretlint for js-primer",
             "value": 3.85,
             "range": "±5.50%",
+            "unit": "ops/sec",
+            "extra": "14 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "41898282+github-actions[bot]@users.noreply.github.com",
+            "name": "github-actions[bot]",
+            "username": "github-actions[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "bd5a80df7cc152001ae8790de701f5e1729e6849",
+          "message": "v15.7.1 (#1953)\n\n<!-- Release notes generated using configuration in .github/release.yml\nat main -->\n\n## What's Changed\n### Bug Fixes\n* fix(binary): exit with 2 for a fatal error, the same as the npm\npackage by @azu in https://github.com/secretlint/secretlint/pull/1952\n\n\n**Full Changelog**:\nhttps://github.com/secretlint/secretlint/compare/v15.7.0...v15.7.1\n\nCo-authored-by: azu <azu@users.noreply.github.com>",
+          "timestamp": "2027-01-02T12:37:03Z",
+          "tree_id": "9b2a93f542e81c06f54e7fa9177f5fc6b15f68b3",
+          "url": "https://github.com/secretlint/secretlint/commit/bd5a80df7cc152001ae8790de701f5e1729e6849"
+        },
+        "date": 1798893479003,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "run secretlint for textling.github.io",
+            "value": 4.41,
+            "range": "±0.61%",
+            "unit": "ops/sec",
+            "extra": "15 samples"
+          },
+          {
+            "name": "run secretlint for js-primer",
+            "value": 3.92,
+            "range": "±0.60%",
             "unit": "ops/sec",
             "extra": "14 samples"
           }
