@@ -44,6 +44,10 @@ const createFiles = (): { dir: string; filePathList: string[]; secretIndexes: nu
     }
     return { dir, filePathList, secretIndexes };
 };
+/**
+ * Content of a binary file: it has a NUL byte and another control character, and is not valid UTF-8
+ */
+const createBinary = (content: string): Buffer => Buffer.concat([Buffer.from([0xff, 0, 0x01]), Buffer.from(content)]);
 const loadPlan = async (configDescriptor: SecretLintConfigDescriptor = configFileJSON) => {
     const { config } = await loadPackagesFromConfigDescriptor({ configDescriptor });
     const plan = getKeywordScanPlan({ config });
@@ -186,10 +190,9 @@ describe("parallel keyword scan", () => {
     it("should not hand a binary file, and tell that it is binary", async () => {
         const plan = await loadPlan();
         const binaryFilePath = path.join(files.dir, "secret.png");
-        // A NUL byte makes the file binary
-        fs.writeFileSync(binaryFilePath, "THIS IS SECRET\0");
+        fs.writeFileSync(binaryFilePath, createBinary("THIS IS SECRET"));
         const largeFilePath = path.join(files.dir, "large.png");
-        fs.writeFileSync(largeFilePath, `\0${"THIS IS SECRET\n".repeat(FILE_PART_SIZE / 10)}`);
+        fs.writeFileSync(largeFilePath, createBinary("THIS IS SECRET\n".repeat(FILE_PART_SIZE / 10)));
         for (const alwaysRunsRules of [false, true]) {
             const { handed, states } = scan({ alwaysRunsRules, filePathList: [binaryFilePath, largeFilePath] }, plan);
             assert.strictEqual(handed.length, 0);
@@ -342,7 +345,7 @@ describe("parallel keyword scan", () => {
         it("should read a binary file as a whole only if a rule reads its content", async () => {
             const filePathList = ["large.png", "large.p12"].map((name) => {
                 const filePath = path.join(files.dir, name);
-                fs.writeFileSync(filePath, `\0${filler(FILE_PART_SIZE)}`);
+                fs.writeFileSync(filePath, createBinary(filler(FILE_PART_SIZE)));
                 return filePath;
             });
             const readFileSync = vi.spyOn(fs, "readFileSync");
@@ -368,7 +371,7 @@ describe("parallel keyword scan", () => {
         });
         it("should report a binary file that a rule fails to read, and lint the other files", async () => {
             const binaryFilePath = path.join(files.dir, "large.json");
-            fs.writeFileSync(binaryFilePath, `\0${filler(FILE_PART_SIZE)}`);
+            fs.writeFileSync(binaryFilePath, createBinary(filler(FILE_PART_SIZE)));
             const readFileSync = fs.readFileSync;
             vi.spyOn(fs, "readFileSync").mockImplementation(((filePath: string, ...args: []) => {
                 if (filePath === binaryFilePath) {
@@ -394,7 +397,7 @@ describe("parallel keyword scan", () => {
             const contents = {
                 "none.txt": filler(FILE_PART_SIZE * 2),
                 "secret.txt": `${filler(FILE_PART_SIZE)}THIS IS SECRET\n${filler(FILE_PART_SIZE)}`,
-                "binary.bin": `\0${filler(FILE_PART_SIZE)}THIS IS SECRET\n`,
+                "binary.bin": createBinary(`${filler(FILE_PART_SIZE)}THIS IS SECRET\n`),
             };
             const filePathList = Object.entries(contents).map(([name, content]) => {
                 const filePath = path.join(files.dir, name);

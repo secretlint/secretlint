@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import fs from "node:fs";
 import path from "node:path";
 import type { SecretLintRawSource } from "@secretlint/types";
@@ -6,6 +7,17 @@ import type { SecretLintRawSource } from "@secretlint/types";
  * The number of bytes at the start of a file that decide its content type. It is the same number as Git has
  */
 const CONTENT_TYPE_CHECK_SIZE = 8000;
+/**
+ * The control characters that do not appear in text: 0x01-0x06, 0x10-0x19, 0x1C-0x1F
+ * They are the bytes that both the `file` command and the MIME Sniffing Standard treat as not text, except NUL.
+ * A byte on which they differ, such as BEL or DEL, does not make a file binary.
+ *
+ * - https://github.com/file/file/blob/master/src/encoding.c (`text_chars`)
+ * - https://mimesniff.spec.whatwg.org/#binary-data-byte
+ */
+const isBinaryControlCharacter = (byte: number): boolean => {
+    return (byte >= 0x01 && byte <= 0x06) || (byte >= 0x10 && byte <= 0x19) || (byte >= 0x1c && byte <= 0x1f);
+};
 /**
  * The number of UTF-16 code units that are converted at once
  */
@@ -27,20 +39,42 @@ const detectUtf16 = (content: Buffer): "utf-16le" | "utf-16be" | undefined => {
  */
 export const isUtf16 = (content: Buffer): boolean => detectUtf16(content) !== undefined;
 /**
- * Detect the content type of a file from its bytes, in the same way as Git:
- * a file that has a NUL character near the start is binary, and any other file is text.
+ * true if the start of a file is valid UTF-8. A character that the end of the checked bytes divides is valid
+ */
+const isStartOfUtf8 = (content: Buffer): boolean => {
+    const head = content.subarray(0, CONTENT_TYPE_CHECK_SIZE);
+    // A character is 4 bytes or less, so at most 3 bytes of a divided character are at the end
+    const maxDividedBytes = content.length > head.length ? 3 : 0;
+    for (let dividedBytes = 0; dividedBytes <= maxDividedBytes; dividedBytes++) {
+        if (isUtf8(head.subarray(0, head.length - dividedBytes))) {
+            return true;
+        }
+    }
+    return false;
+};
+/**
+ * Detect the content type of a file from the bytes near its start:
+ * a file is binary only if it has a NUL byte, is not valid UTF-8, and has another control character that text does
+ * not have. Any other file is text.
  *
- * A file that starts with the byte order mark of UTF-16 is the only difference from Git. Half of the bytes of its
+ * In doubt, a file is text. A secret in a file that is wrongly binary is missed without a message, and a user can not
+ * change the content type. A binary file that is read as text only costs a little time.
+ *
+ * A NUL byte alone does not make a file binary, because text can have it. For example, MySQL writes a NUL byte at the
+ * end of the private keys that it generates, and source code can have a NUL byte in a string.
+ *
+ * A file that starts with the byte order mark of UTF-16 is checked in another way. Half of the bytes of its
  * ASCII characters are 0, so a NUL character is 2 bytes there. UTF-32LE starts with the same 2 bytes, and it is binary,
  * because its next 2 bytes are a NUL character.
  *
  * The file name is not used, because an extension does not tell whether the content can be read as text.
- * The bytes do not have to be valid UTF-8: a source file in another encoding can still have a secret in ASCII.
+ * Text without a NUL byte does not have to be valid UTF-8: a source file in another encoding can still have a secret
+ * in ASCII.
  */
 export const detectContentType = (_filePath: string, content: Buffer): SecretLintRawSource["contentType"] => {
     const head = content.subarray(0, CONTENT_TYPE_CHECK_SIZE);
     if (!isUtf16(head)) {
-        return head.includes(0) ? "binary" : "text";
+        return head.includes(0) && !isStartOfUtf8(content) && head.some(isBinaryControlCharacter) ? "binary" : "text";
     }
     for (let index = 2; index + 1 < head.length; index += 2) {
         if (head[index] === 0 && head[index + 1] === 0) {

@@ -74,7 +74,58 @@ It reads each file into one buffer that is shared by all files, decides the cont
 The buffer has a file only until the next file is read, so the engine lints one file at a time and waits for the result before it reads the next file.
 `lintSource()` waits for the rules that return a promise before it returns, so the bytes stay valid for the whole lint of the file.
 
-The content type of a file comes from its bytes, in the same way as Git: a file that has a NUL byte in its first 8000 bytes is `binary`, and any other file is `text`.
+The content type of a file comes from its first 8000 bytes: a file is `binary` only if these bytes have a NUL byte, are not valid UTF-8, and have a control character that text does not have. Any other file is `text`.
+Each condition alone can be true for text, so a file is `binary` only when all of them agree.
+
+The content type is decided in this order.
+
+```mermaid
+sequenceDiagram
+    participant Engine as Engine
+    participant Creator as source-creator
+    participant File as File
+    Engine->>Creator: Create a source
+    Creator->>File: Read
+    File-->>Creator: Bytes
+    Creator->>Creator: Look at the first 2 bytes
+    alt The bytes start with the byte order mark of UTF-16
+        Creator->>Creator: Search the first 8000 bytes for a NUL character of 2 bytes
+        alt There is a NUL character
+            Creator-->>Engine: binary
+        else There is no NUL character
+            Creator->>Creator: Convert the bytes to UTF-8
+            Creator-->>Engine: text
+        end
+    else There is no byte order mark of UTF-16
+        Creator->>Creator: Search the first 8000 bytes for a NUL byte
+        opt There is a NUL byte
+            Creator->>Creator: Check that the bytes are valid UTF-8
+            opt The bytes are not valid UTF-8
+                Creator->>Creator: Search for a control character that text does not have
+            end
+        end
+        alt All three conditions are true
+            Creator-->>Engine: binary
+        else Otherwise
+            Creator-->>Engine: text
+        end
+    end
+```
+
+The control characters are the bytes that both the `file` command and the MIME Sniffing Standard treat as not text. A byte on which the two differ does not make a file `binary`.
+
+| Bytes | [`file` command](https://github.com/file/file/blob/master/src/encoding.c) | [MIME Sniffing Standard](https://mimesniff.spec.whatwg.org/#binary-data-byte) | Counts for `binary` |
+| --- | --- | --- | --- |
+| 0x01-0x06 | Not text | Not text | Yes |
+| 0x07 (BEL), 0x08 (BS), 0x0B (VT), 0x0E (SO), 0x0F (SI), 0x1A (SUB) | Text | Not text | No |
+| 0x09 (TAB), 0x0A (LF), 0x0C (FF), 0x0D (CR), 0x1B (ESC) | Text | Text | No |
+| 0x10-0x19 | Not text | Not text | Yes |
+| 0x1C-0x1F | Not text | Not text | Yes |
+| 0x7F (DEL) | Not text | Text | No |
+
+The NUL byte (0x00) is checked separately, as the first condition.
+If the end of the 8000 bytes divides a character, the part of that character is not checked.
+Most text files have no NUL byte, so the other two checks do not run for them.
 The check reads a fixed number of bytes, so its cost does not grow with the file, and it needs no list of file extensions.
 The file name is not used. The extension is only a name, so it can not tell whether the content can be read as text.
 A file that starts with the byte order mark of UTF-16 (`FF FE` or `FE FF`) is checked in the same number of bytes, but for a NUL character of 2 bytes at the place of a character. A file in UTF-32 little endian starts with `FF FE 00 00`, so it has a NUL character right after the mark and stays `binary` without a check of its own.
@@ -835,6 +886,22 @@ It was not chosen because an extension can be wrong, the lists need updates, and
 
 A file that is not valid UTF-8 would be binary.
 It was not chosen because the rules for text would then not run for a source file in an encoding such as Shift_JIS or Latin-1, and a secret in ASCII in it would be missed. It also has to read the whole file.
+
+### Treat every file with a NUL byte as binary
+
+This is the check that Git has, and it needs only one search for a byte.
+It was not chosen because text with a NUL byte exists, and a secret in it would be missed without a message. Examples are the private keys that MySQL generates, which end with a NUL byte, source code with a NUL byte in a string, and a file to which Windows PowerShell 5.1 appended UTF-16 with `>>`.
+Some binary files, such as a tar archive of text, become `text` in return. This costs little, because the rules look for distinct formats.
+
+### Let a user choose the content type
+
+An option or a setting would tell that a file is text or binary, as `.gitattributes` of Git does.
+It was not chosen because a binary file is skipped without a message, so a user does not know when the option is needed. Reading a file as text in doubt needs no option.
+
+### List the signatures of binary formats
+
+A file would be binary if it starts with the signature of a known format, such as ELF or PNG.
+It was not chosen because the list needs updates, and a format that is not in the list would be text.
 
 ### Scan the bytes of UTF-16 without converting them
 
