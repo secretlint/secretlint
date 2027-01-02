@@ -76,7 +76,18 @@ source-creatorは、すべてのファイルで共有する1つのバッファ�
 
 ファイルの内容の種類は、先頭の8000バイトから決める。そこにNULバイトがあり、UTF-8として正しくなく、テキストには出てこない制御文字もあるファイルだけが`binary`、それ以外は`text`になる。
 どの条件も1つだけならテキストでも当てはまることがあるので、すべてがそろったときだけ`binary`にする。
-制御文字は、0x01から0x06、0x10から0x19、0x1Cから0x1Fである。[`file`コマンド](https://github.com/file/file/blob/master/src/encoding.c)と[MIME Sniffing Standard](https://mimesniff.spec.whatwg.org/#binary-data-byte)の両方が、テキストではないとするバイトである。BEL（0x07）やDEL（0x7F）のように2つの扱いが違うバイトでは、`binary`にしない。
+制御文字は、`file`コマンドとMIME Sniffing Standardの両方が、テキストではないとするバイトである。2つの扱いが違うバイトでは、`binary`にしない。
+
+| バイト | [`file`コマンド](https://github.com/file/file/blob/master/src/encoding.c) | [MIME Sniffing Standard](https://mimesniff.spec.whatwg.org/#binary-data-byte) | `binary`の条件になる |
+| --- | --- | --- | --- |
+| 0x01-0x06 | テキストではない | テキストではない | はい |
+| 0x07 (BEL)、0x08 (BS)、0x0B (VT)、0x0E (SO)、0x0F (SI)、0x1A (SUB) | テキスト | テキストではない | いいえ |
+| 0x09 (TAB)、0x0A (LF)、0x0C (FF)、0x0D (CR)、0x1B (ESC) | テキスト | テキスト | いいえ |
+| 0x10-0x19 | テキストではない | テキストではない | はい |
+| 0x1C-0x1F | テキストではない | テキストではない | はい |
+| 0x7F (DEL) | テキストではない | テキスト | いいえ |
+
+NULバイト（0x00）は、1つ目の条件として別に確かめる。
 8000バイトの終わりが文字の途中になる場合、その文字の部分は確かめない。
 ほとんどのテキストファイルにはNULバイトがないので、残りの2つの確認は動かない。
 確かめるバイト数は決まっているので、ファイルが大きくても時間は増えない。拡張子の一覧も要らない。

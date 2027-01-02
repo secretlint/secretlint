@@ -74,9 +74,20 @@ It reads each file into one buffer that is shared by all files, decides the cont
 The buffer has a file only until the next file is read, so the engine lints one file at a time and waits for the result before it reads the next file.
 `lintSource()` waits for the rules that return a promise before it returns, so the bytes stay valid for the whole lint of the file.
 
-The content type of a file comes from its first 8000 bytes: a file is `binary` only if they have a NUL byte, are not valid UTF-8, and have a control character that text does not have. Any other file is `text`.
+The content type of a file comes from its first 8000 bytes: a file is `binary` only if these bytes have a NUL byte, are not valid UTF-8, and have a control character that text does not have. Any other file is `text`.
 Each condition alone can be true for text, so a file is `binary` only when all of them agree.
-The control characters are 0x01 to 0x06, 0x10 to 0x19, and 0x1C to 0x1F. Both the [`file` command](https://github.com/file/file/blob/master/src/encoding.c) and the [MIME Sniffing Standard](https://mimesniff.spec.whatwg.org/#binary-data-byte) treat them as not text. A byte on which the two differ, such as BEL (0x07) or DEL (0x7F), does not make a file `binary`.
+The control characters are the bytes that both the `file` command and the MIME Sniffing Standard treat as not text. A byte on which the two differ does not make a file `binary`.
+
+| Bytes | [`file` command](https://github.com/file/file/blob/master/src/encoding.c) | [MIME Sniffing Standard](https://mimesniff.spec.whatwg.org/#binary-data-byte) | Counts for `binary` |
+| --- | --- | --- | --- |
+| 0x01-0x06 | Not text | Not text | Yes |
+| 0x07 (BEL), 0x08 (BS), 0x0B (VT), 0x0E (SO), 0x0F (SI), 0x1A (SUB) | Text | Not text | No |
+| 0x09 (TAB), 0x0A (LF), 0x0C (FF), 0x0D (CR), 0x1B (ESC) | Text | Text | No |
+| 0x10-0x19 | Not text | Not text | Yes |
+| 0x1C-0x1F | Not text | Not text | Yes |
+| 0x7F (DEL) | Not text | Text | No |
+
+The NUL byte (0x00) is checked separately, as the first condition.
 If the end of the 8000 bytes divides a character, the part of that character is not checked.
 Most text files have no NUL byte, so the other two checks do not run for them.
 The check reads a fixed number of bytes, so its cost does not grow with the file, and it needs no list of file extensions.
