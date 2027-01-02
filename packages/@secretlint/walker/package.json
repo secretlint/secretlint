@@ -1,6 +1,6 @@
 {
     "name": "@secretlint/walker",
-    "version": "15.7.0",
+    "version": "15.7.1",
     "description": "Promise-based file system walker with nested .gitignore cascade support.",
     "keywords": [
         "secretlint",

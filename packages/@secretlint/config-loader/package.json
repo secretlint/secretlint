@@ -1,6 +1,6 @@
 {
     "name": "@secretlint/config-loader",
-    "version": "15.7.0",
+    "version": "15.7.1",
     "description": "Config loader for secretlint.",
     "keywords": [
         "secretlint",
