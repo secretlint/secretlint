@@ -1,0 +1,71 @@
+{
+  "keys": [
+    {
+      "kid": "key-0",
+      "kty": "EC",
+      "x": "6NHSsNsOiM5Dutt94CV4ZCxi6_wEOyOJC2LbaMr3W7o",
+      "y": "Y8ERxk1zbn6tLjtjVORsQIMMataqFWk8lgZtTE9Pxco",
+      "crv": "P-256",
+      "use": "sig"
+    },
+    {
+      "kid": "key-1",
+      "kty": "EC",
+      "x": "aMYNoqEnP_BETIFJ_1bmJjf5tFZXo-9GWyGOAK6_bds",
+      "y": "3wqCDnhwUs0Rbn__9or4icp23B8ec-uLQJ4phghjI-I",
+      "crv": "secp256k1",
+      "use": "sig"
+    },
+    {
+      "kid": "key-2",
+      "kty": "EC",
+      "x": "gySxmGNzLch93uESaA_PJBmwy_CTpm2a2zke1SmEzjCO_9qJuZWflsjo5EoJT6Cm",
+      "y": "-CEIMWy3Q39yfdiLvz6wfOeMdgCunAIdPyBbJhp6m2G5pZX0WuAtMiqM845l_a0j",
+      "crv": "P-384",
+      "use": "sig"
+    },
+    {
+      "kid": "key-3",
+      "kty": "EC",
+      "x": "ACw8LK3bxfBazeURznbHoVRlCiNxfPkGVpsZDjZpwq2wxhzBk0vVb4fwRNd1JxoIF5MqAOlz0mjGK3x9r5FjIoBb",
+      "y": "ALGlMkC99TPyfkjlDUKNkmveAE6xgLOp-g3dT2r1BJGfpvUH7yzQRX8gdHDqGkd1jD33r49ZEsfd0n4pb2QSAc3m",
+      "crv": "P-521",
+      "use": "sig"
+    },
+    {
+      "kid": "key-4",
+      "crv": "Ed25519",
+      "x": "qJ0FDQ2lh2-Wx9krSrmo6OIofCEZ2Dva2rSLxI4icQk",
+      "kty": "OKP",
+      "use": "sig"
+    },
+    {
+      "kid": "key-5",
+      "crv": "Ed448",
+      "x": "EUAVEd5WOJzXTImgedkYP6Caw-7hfKHzy4xow85HQ7SKqiGsYphPJrs5XFAp_XvFhyPIrDME9YmA",
+      "kty": "OKP",
+      "use": "sig"
+    },
+    {
+      "kid": "key-6",
+      "crv": "X25519",
+      "x": "Y_Qe9PAj2qXEt9CRN1tcAjiJX7MEHg58ZqCGkMKSR0M",
+      "kty": "OKP",
+      "use": "sig"
+    },
+    {
+      "kid": "key-7",
+      "crv": "X448",
+      "x": "L1-fsdyhAMCeygVu_G2WW861RGn9iJ-2FUqh2O_sOHBZwEJ5JtPmVnGrgyDL4NIkf2FrMWyLrIQ",
+      "kty": "OKP",
+      "use": "sig"
+    },
+    {
+      "kid": "key-8",
+      "kty": "RSA",
+      "n": "qtVsLB6K1_wNxW2_r8SuGTHoNsH0vxTrilze_AttWQ6m3CHVTh8GRAV-e_WQ40bffYMwq6uvNGMxBkwG46RQiSyJrzhkndRjbvH2s2mSE-Hcl7Y_GzzuQy27cJ-87TwtJvp5GqlGHUL_cyChAyByonXwcefudsEhhnDrvTFsBgm-QR1W6QZBR8qk2qjfOUm9pngg-IOqpCNq6O95rpZf6Ni1x0ZxEDfgP2h4s22NmRMG6Q3G3cyNBCuL4qRPNK0_O9Oayuktz6jWy-xzkCWfgA2Nmb_qlrZZOH55WMlrC3X4DnNKWxtKJY3kDdFNDICjmcO5mRy_6bKPMIcfdMUlLw",
+      "e": "AQAB",
+      "use": "sig"
+    }
+  ]
+}

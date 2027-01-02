@@ -22,7 +22,7 @@ import {
     type KeywordScanResult,
     type KeywordScanTables,
 } from "@secretlint/core/keyword-scan";
-import { detectContentType } from "@secretlint/source-creator";
+import { detectContentType, isUtf16, toUtf8Bytes } from "@secretlint/source-creator";
 
 /**
  * The state of a file in the shared buffer
@@ -355,7 +355,7 @@ export const createThreadStageTimer = (now: () => number = () => performance.now
 /**
  * What a thread gets when it reads a file that it claimed:
  *
- * - The bytes, if the file is text and a rule may run for it
+ * - The bytes in UTF-8, if the file is text and a rule may run for it
  * - "no-messages", if the file is text and the scan in parts found that no rule runs for it
  * - "binary", if the file is binary. Most rules for binary files check only the file name, so nobody needs the bytes yet
  */
@@ -384,6 +384,7 @@ const fillBuffer = (fd: number, buffer: Buffer, length: number, position: number
  *   the content is available until the next file is read
  * - A larger text file is scanned for the keywords in parts. It is read as a whole, into its own memory,
  *   only if a rule may run for it. So the memory of a thread does not depend on the largest file that it has read
+ * - Text in UTF-16 is converted to UTF-8 into its own memory. A larger file in UTF-16 is rare, so it is read as a whole
  */
 export const createClaimedFileReader = ({
     plan,
@@ -401,7 +402,8 @@ export const createClaimedFileReader = ({
     let part: Buffer | undefined;
     /**
      * Scan a large file in parts. A part ends after its last line feed, so that no line is cut,
-     * and the rest of it is moved to the start of the next part.
+     * and the rest of it is moved to the start of the next part. If a keyword can go over a line feed,
+     * the last bytes of the part are moved too, and they are scanned together with the first bytes of the next part.
      * It returns "whole" if the whole file has to be read. The position of the file does not change
      */
     const scanInParts = (fd: number, filePath: string): "no-messages" | "binary" | "whole" => {
@@ -413,31 +415,41 @@ export const createClaimedFileReader = ({
             timer?.addBytes(length);
             return "binary";
         }
-        if (plan.alwaysRunsRules || !getScanner().scansInParts) {
+        if (plan.alwaysRunsRules || !getScanner().scansInParts || isUtf16(part)) {
             return "whole";
         }
+        const { partOverlap } = getScanner();
+        // The bytes before it are the end of the last part, which was scanned
+        let start = 0;
         while (true) {
             // Only the last part is not full
             const isLast = length < part.length;
             const end = isLast ? length : part.lastIndexOf(LINE_FEED, length - 1) + 1;
-            if (end === 0 && !isLast) {
+            if (end <= start && !isLast) {
                 // A line is longer than a part
                 return "whole";
             }
             timer?.enter("scan");
-            const { runsRules } = getScanner().scan(part.subarray(0, end), { offset });
+            // The line of a keyword that goes over the end of the last part is not whole here,
+            // so any keyword in these few bytes is a reason to read the file as a whole
+            const mayRunRules =
+                (start > 0 &&
+                    getScanner().scan(part.subarray(0, Math.min(start + partOverlap, length)), { offset })
+                        .hasKeyword) ||
+                getScanner().scan(part.subarray(start, end), { offset: offset + start }).runsRules;
             timer?.enter("read");
-            if (runsRules) {
+            if (mayRunRules) {
                 return "whole";
             }
             if (isLast) {
                 timer?.addBytes(offset + length);
                 return "no-messages";
             }
-            const restLength = length - end;
-            part.copyWithin(0, end, length);
-            offset += end;
-            length = fillBuffer(fd, part, restLength, offset + restLength);
+            start = Math.min(partOverlap, end);
+            const nextOffset = end - start;
+            part.copyWithin(0, nextOffset, length);
+            offset += nextOffset;
+            length = fillBuffer(fd, part, length - nextOffset, offset + length - nextOffset);
         }
     };
     // The buffer that is reused for the files. It does not grow for a large file
@@ -477,7 +489,7 @@ export const createClaimedFileReader = ({
             }
             const content = buffer.subarray(0, length);
             timer?.addBytes(length);
-            return detectContentType(filePath, content) === "binary" ? "binary" : content;
+            return detectContentType(filePath, content) === "binary" ? "binary" : toUtf8Bytes(content);
         } finally {
             fs.closeSync(fd);
         }
@@ -500,7 +512,7 @@ export const createClaimedFileReader = ({
  */
 export type HandedFiles = {
     /**
-     * The bytes of all files of the batch, one after another
+     * The bytes of all files of the batch in UTF-8, one after another
      */
     bytes: ArrayBuffer;
     files: {

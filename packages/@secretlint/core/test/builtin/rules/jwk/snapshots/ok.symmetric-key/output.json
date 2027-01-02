@@ -1,0 +1,6 @@
+{
+    "filePath": "[SNAPSHOT]/ok.symmetric-key/input.txt",
+    "messages": [],
+    "sourceContent": "{\n  \"kty\": \"oct\",\n  \"alg\": \"HS256\",\n  \"k\": \"5i7UHdLFh6sU_PBan86I4RNmj8ji_oh2okHEwM0I92g\"\n}\n",
+    "sourceContentType": "text"
+}

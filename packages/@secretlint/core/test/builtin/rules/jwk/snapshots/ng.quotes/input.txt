@@ -1,0 +1,11 @@
+JWK='{"kty":"EC","x":"nQjjtXjf6FtLcBY1K2ZAKHoOGDsQpZZJG_5J_6bkWdA","y":"uUFZabVAQ3G-SZgiEzQPobdsUXG9f47bodJFSLJOQG4","crv":"P-256","d":"jrTrRRKeoJ5SVq60j1-iLS8Mei0SvsgBuZxQVivkLts"}'
+JWK_ESCAPED="{\"kty\":\"EC\",\"x\":\"o5A9152VxfKZ3xKt8N8Fe6fXJNczWrU5mLeTPqsJFfA\",\"y\":\"5_hK5WbN83ovwmB-CuOJsKK9XzEiY0V02M9WHI4WkYE\",\"crv\":\"P-256\",\"d\":\"XunqCo__P1vMPgTD24o-TizKZsfuk2c3ekez2XBYVmg\"}"
+{"key":"{\n  \"d\": \"sMwemVLWg6yMurbBmMcUotayg0Sc-ciAYYkrE01mm60\",\n  \"x\": \"DHVXIqMmu3I7ShixL-cMG964Lp-dVDLwq-aKkTAh5MQ\",\n  \"y\": \"UC56tsKgw96wG1N-njO4lB2L4qIi0OPuVfRIMuiSqtQ\",\n  \"crv\": \"P-256\",\n  \"kty\": \"EC\"\n}"}
+const jwk = {
+    kty: "EC",
+    crv: "P-256",
+    x: "QY0GqZ4--LfIJJsV10rYBVuuup3ULRpm8XmVk3OzasU",
+    y: "IuCFGN8nN0nYiOcbK2erT7L0s98w--gs-aP7BURzNDc",
+    d: "GuWn8pPltsYF5vXuJqVNmDW2PTuZV6sA86UEdALvkZQ", // private
+};
+jwk = {'kty': 'EC', 'crv': 'P-256', 'x': 'Gxg_88F6EfSnycIJO_fEWKPT3mLwFJa7b88zN3QVTp4', 'y': 'ml95CVLu4Rpee2adxMjIna-t1XnZz2-cZWkyenL2MB4', 'd': 'BNrTEus-aBf0Syb5blL6cocIGkc1BgCqSklmS-1GgOQ'}

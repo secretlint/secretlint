@@ -429,9 +429,9 @@ For more details, please see [Configuring Secretlint](./docs/configuration.md).
 
 ## Use Cases
 
-### Mask secrets in lint error message (Default behavior)
+### Mask secrets in the output (Default behavior)
 
-Secretlint masks secrets in lint error messages by default. This is useful to prevent accidental secret exposure in CI logs, terminal output, or when using AI agent tools.
+Secretlint masks the secrets that it finds in the output of all built-in formatters by default. This is useful to prevent accidental secret exposure in CI logs, terminal output, or when using AI agent tools.
 
 ```bash
 # Secrets are masked by default
@@ -555,6 +555,7 @@ These rules are in [@secretlint/secretlint-rule-preset-canary](./docs/rules/pres
 - [@secretlint/secretlint-rule-flutterwave](./docs/rules/flutterwave.md)
 - [@secretlint/secretlint-rule-gitbook](./docs/rules/gitbook.md)
 - [@secretlint/secretlint-rule-jfrog](./docs/rules/jfrog.md)
+- [@secretlint/secretlint-rule-jwk](./docs/rules/jwk.md)
 - [@secretlint/secretlint-rule-loops](./docs/rules/loops.md)
 - [@secretlint/secretlint-rule-portainer](./docs/rules/portainer.md)
 - [@secretlint/secretlint-rule-thunderstore](./docs/rules/thunderstore.md)

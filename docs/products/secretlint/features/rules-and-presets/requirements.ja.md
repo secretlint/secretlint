@@ -422,7 +422,7 @@ Secretlintはこのオプションを、組み込みルールが宣言するパ�
 
 プルリクエストのチェックには、リポジトリのファイルへのリンクのチェックがあります。存在しないファイルを指すリンクがあると、このチェックは失敗します。
 
-- Markdown、コード、`package.json`など、リポジトリのテキストファイルにあるURL`https://github.com/secretlint/secretlint/{blob,tree,raw}/{master,HEAD}/<path>`と`https://raw.githubusercontent.com/secretlint/secretlint/{master,HEAD}/<path>`を確かめます。パッケージやメッセージを通じて利用者に届くのは、これらのURLです。
+- Markdown、コード、`package.json`など、リポジトリのテキストファイルにあるURL`https://github.com/secretlint/secretlint/{blob,tree,raw}/{main,master,HEAD}/<path>`と`https://raw.githubusercontent.com/secretlint/secretlint/{main,master,HEAD}/<path>`を確かめます。パッケージやメッセージを通じて利用者に届くのは、これらのURLです。
 - Markdownファイルの、コード以外の部分にある相対リンクを確かめます。
 - ネットワークは使いません。そのため、どのマシンでも同じ結果になり、ほかのサイトが落ちていても失敗しません。
 - `#`以降の部分、ほかのサイトへのリンク、変更履歴、テストのスナップショットとフィクスチャ、アーカイブしたパッケージ、ベンチマークで使うほかのプロジェクトのファイルは確かめません。

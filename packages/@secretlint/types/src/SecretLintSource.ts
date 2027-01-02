@@ -16,6 +16,7 @@ export type SecretLintRawSource = {
      * Rules receive the bytes as `contentBytes` of the source code.
      *
      * - For text, `contentBytes` must be the UTF-8 encoding of `content`. A byte order mark at the start is allowed.
+     *   The bytes of a file in another encoding, such as UTF-16, have to be converted first.
      * - For binary, `contentBytes` is the bytes of the file, and `content` is the bytes decoded as UTF-8.
      *   A rule that checks binary content needs the bytes, because the decoding loses them.
      *

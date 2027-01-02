@@ -1,3 +1,5 @@
+import path from "node:path";
+
 /**
  * Remove `prefix` from `text`.
  */
@@ -40,4 +42,22 @@ export const createFullPackageName = (prefix: string, name: string): string => {
         }
     }
     return `${prefix}${name}`;
+};
+
+/**
+ * Return true if the rule id is written as a path or a URL, not as the name of an installed package.
+ * `..` is checked in every segment, because Node.js resolves `name/../../file.js` to a file outside of `node_modules`.
+ * The separators of Windows are checked on every platform, so an id has the same result on all of them.
+ * A path inside a package, such as `package/rules/a.js`, is not a path in this meaning.
+ */
+export const isPathLikeRuleId = (id: string): boolean => {
+    // path.win32.isAbsolute() is also true for "/file.js"
+    if (path.win32.isAbsolute(id)) {
+        return true;
+    }
+    // "file:///file.js", and "C:file.js"
+    if (/^[a-z][a-z0-9+.-]*:/i.test(id)) {
+        return true;
+    }
+    return id.split(/[\\/]/).some((segment) => segment === "." || segment === "..");
 };

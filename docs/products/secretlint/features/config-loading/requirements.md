@@ -146,6 +146,12 @@ Scenario: When a third-party rule is installed, it is used by its package name
 - When: The developer lints a file.
 - Then: The rule of `secretlint-rule-example` runs.
 
+Scenario: When the rule id is a path of a file, the file is not run
+
+- Given: The repository has `rule.js`, and the configuration file has the absolute path of the file as a rule id, or a path such as `./rule.js` or `name/../../rule.js`.
+- When: The developer runs Secretlint.
+- Then: Secretlint stops with an error that says the id should be a package name, `rule.js` is not run, no file is linted, and the exit status is 2.
+
 ### Know which rule is missing
 
 As a developer, I want to know which rule id cannot be loaded, so that I can install the missing package.
@@ -240,6 +246,8 @@ For a rule id that is not built-in, the id is first read as the short form, and 
 An id that already has the prefix is used as it is.
 If no package of that name is found, the id itself is tried as a package name.
 
+A rule id cannot be a path or a URL. To use a rule in the repository, the user makes it a package, such as a package of a workspace, and installs it.
+
 ##### Where packages are found
 
 Packages are found in the same way as Node.js `require.resolve`, from the location where Secretlint is installed.
@@ -259,6 +267,11 @@ The id written in the configuration file is kept as the rule id, so the messages
 ##### A package is not found
 
 When a rule id cannot be resolved, loading fails with an error that names the id, the current directory, and the base directory. Errors of all entries are collected into one error, and no file is linted.
+
+##### A rule id is a path or a URL
+
+When a rule id is an absolute path, a URL, or has `.` or `..` between the separators, loading fails with an error that names the id and says that it should be a package name. The file is not looked for. The rule is the same on every platform, and for the npm package and the single-executable binary.
+A path inside a package, such as `package/rules/a.js`, can be used.
 
 ##### A package does not export `creator`
 
@@ -288,6 +301,7 @@ None. Built-in rules are part of `@secretlint/core`. Packages are read from the 
 The default configuration runs only built-in rules, so running Secretlint in a directory without a configuration does not import any package.
 Secret values in the results are masked by default, as with a configuration file.
 A rule id names a built-in rule, or a package that is imported and run with the permissions of Secretlint, so only built-in rules and packages that the user installed are run.
+A path is not accepted as a rule id, because the configuration file of a repository that the user does not trust could name a file of that repository.
 A built-in rule cannot be replaced by installing a package of the same name.
 
 ## Open questions

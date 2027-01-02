@@ -12,6 +12,8 @@ import {
     recommendedRules,
 } from "../../src/builtin/index.js";
 import { getRecommendedRule } from "../../src/builtin/recommend.js";
+import { getKeywordScanPlan } from "../../src/index.js";
+import { createKeywordScanner } from "../../src/keyword-scan.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const builtinDir = path.join(__dirname, "../../src/builtin");
@@ -82,6 +84,15 @@ describe("builtin", () => {
         for (const file of files) {
             const content = fs.readFileSync(path.join(builtinDir, file), "utf-8");
             assert.doesNotMatch(content, /^import [^;]*from "node:/m, `${file} imports a Node.js module`);
+        }
+    });
+    it("lets a large file be scanned in parts, so that it is not read as a whole", () => {
+        // One rule with a pattern without keywords turns it off for all rules
+        for (const rule of canaryRules) {
+            const plan = getKeywordScanPlan({ config: { rules: [{ id: rule.meta.id, rule }] } });
+            if (plan !== undefined) {
+                assert.ok(createKeywordScanner(plan).scansInParts, `${rule.meta.id} can not be scanned in parts`);
+            }
         }
     });
 });

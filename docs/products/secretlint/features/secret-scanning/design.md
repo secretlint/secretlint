@@ -77,7 +77,13 @@ The buffer has a file only until the next file is read, so the engine lints one 
 The content type of a file comes from its bytes, in the same way as Git: a file that has a NUL byte in its first 8000 bytes is `binary`, and any other file is `text`.
 The check reads a fixed number of bytes, so its cost does not grow with the file, and it needs no list of file extensions.
 The file name is not used. The extension is only a name, so it can not tell whether the content can be read as text.
+A file that starts with the byte order mark of UTF-16 (`FF FE` or `FE FF`) is checked in the same number of bytes, but for a NUL character of 2 bytes at the place of a character. A file in UTF-32 little endian starts with `FF FE 00 00`, so it has a NUL character right after the mark and stays `binary` without a check of its own.
 A file is not required to be valid UTF-8 to be `text`. A source file in an encoding such as Shift_JIS can have a token in ASCII, and the rules for text find it.
+
+A text file in UTF-16 is converted to UTF-8 right after it is read, with its byte order mark, and the rest of the lint gets only the converted bytes.
+So the keyword scan, the check of the lines, and the rules have one encoding for text, and a file that is not in UTF-16 only costs a look at its first 2 bytes.
+The file is converted in parts, because a large file can be longer than the longest string of the runtime.
+The number of UTF-16 code units of the content stays the same as in the file: a lone surrogate becomes U+FFFD, which is also one code unit. So the range of a message points to the same place in the original file.
 
 The `mask-result` formatter needs the content of every file, so for it the engine reads each file into its own buffer with `createRawSource()` and passes that source to the core, with its bytes.
 When the reader throws an error of the file system, the engine does not lint the file and creates its result by itself: the content type `unknown` and one message of the rule id `secretlint`, the message ID `UNREADABLE_FILE`, and the severity `error`, in the same form as the messages about the configuration file. The message has the code of the error, such as `EACCES`.
@@ -380,7 +386,7 @@ The result does not have the positions of the keywords. A position has a number 
 The scanner can also scan a source in parts, so that the caller does not need the whole source in memory.
 Each part ends after a line feed, and the caller passes where the part starts in the source as `offset`, because only the part at the offset 0 can start with a byte order mark.
 A keyword, its guard, and the line that a pattern is tested on are then always inside one part, so no rule runs for the source if `runsRules` is false for every part.
-This is not true if a keyword or the characters of a guard include a line feed. The scanner tells it with `scansInParts: false`, and the caller scans the whole source.
+If a keyword or the characters of a guard include a line feed, a keyword with its guard can go over the end of a part. So the scanner has `partOverlap`: the length of the longest such keyword with its guard, without its last byte. The caller also scans this number of bytes before and after the end of each part together, so every keyword is whole in one scan. The line of a keyword can be cut there, so the caller scans the whole source if these few bytes have any keyword. `partOverlap` is 0 if nothing includes a line feed. So a line feed in a keyword of one rule does not make the caller read every large source as a whole.
 
 A match of a pattern that runs on the whole content can go over the end of a part, and `^` and `$` mean something else in a part. So the scanner tests such a pattern only if the caller tells with `isWhole: true` that the bytes are the whole source.
 Without it, `runsRules` is true if the part has a keyword of such a pattern. The caller then reads the whole source and scans it with `isWhole: true`. The default is the one that never misses a match.
@@ -428,10 +434,11 @@ If the search fails, the lint fails with the error of the search, and nothing is
 | File | What is read |
 | --- | --- |
 | Up to 512KB | The whole file, into a buffer that the thread reuses |
-| Larger, and text | Parts of 512KB, which are scanned for the keywords one by one. A part ends after its last line feed, and the rest is moved to the start of the next part |
+| Larger, and text | Parts of 512KB, which are scanned for the keywords one by one. A part ends after its last line feed, and the rest is moved to the start of the next part. If `partOverlap` is not 0, the last bytes of the part are moved too, and scanned together with the first bytes of the next part |
+| Larger, and text in UTF-16 | The whole file, into memory that is not kept. The scan in parts reads UTF-8, and a large file in UTF-16 is rare |
 | Larger, and binary | The first part, which tells that the file is binary |
 
-A large text file is read again as a whole, into memory that is not kept, only if a rule runs for one of its parts or if a line is longer than a part. This is rare, so the second read costs little.
+A large text file is read again as a whole, into memory that is not kept, only if a rule runs for one of its parts or if a line is too long for a part. This is rare, so the second read costs little.
 If a rule runs for every file, or if a pattern has no keywords, a large text file is not scanned in parts, because the whole content is needed.
 
 **Lint.** What happens next depends on the file.
@@ -640,6 +647,7 @@ A rule returns handlers, and the `file(source)` handler receives the source code
 ### `@secretlint/source-creator`
 
 `createRawSource(filePath)` reads a file into its own buffer. `createFileSourceReader()` returns a reader that reads files into one shared buffer; `contentBytes` of a source is `undefined` after the reader reads the next file, and reading `content` for the first time after that throws.
+These sources have the bytes in UTF-8 for a text file in UTF-16. `toUtf8Bytes(bytes)` is the conversion, and it returns the given bytes for any other file. The reader of the worker threads uses the same function.
 `createLazyRawSource(filePath, contentType, onReadError)` returns a source that reads the file once, when `content` or `contentBytes` is read first. If the read fails, the content is empty and `onReadError` gets the error, and the engine reports the file as unreadable after the lint. The source does not throw, because a rule could catch the error and nobody would know that the file was not checked.
 
 ### `@secretlint/core/keyword-scan`
@@ -647,7 +655,7 @@ A rule returns handlers, and the `file(source)` handler receives the source code
 `createKeywordScanner(plan)` returns a scanner, and `scanner.scan(bytes)` returns a `KeywordScanResult`: the id of the plan, the keywords that were found, `hasKeyword`, `lineMatched`, and `runsRules`.
 `createKeywordScanner(plan, { profile: true })` also counts the tests of lines for each pattern, and `scanner.lineTests()` returns them.
 `scanner.scan(bytes, { isWhole: true })` also tests the patterns that run on the whole content.
-`scanner.scan(bytes, { offset })` scans a part of a source that starts at the offset, and `scanner.scansInParts` tells whether a source can be scanned in parts.
+`scanner.scan(bytes, { offset })` scans a part of a source that starts at the offset, and `scanner.scansInParts` tells whether a source can be scanned in parts. `scanner.partOverlap` is the number of bytes before and after the end of a part that have to be scanned together.
 `getKeywordScanPlan({ config, locale?, contentType? })` of `@secretlint/core` returns the `KeywordScanPlan` for a configuration, or `undefined` when no rule has keywords.
 The plan and the result are plain data and typed arrays, so they can be sent to another thread. `getKeywordScanTables(plan)` returns the tables for the scanners of other threads. `createKeywordScanner()` does not create tables if it gets them.
 `lintSource({ source, options, keywordScanResult })` uses the result as written in "The scan as a step of its own".
@@ -827,6 +835,16 @@ It was not chosen because an extension can be wrong, the lists need updates, and
 
 A file that is not valid UTF-8 would be binary.
 It was not chosen because the rules for text would then not run for a source file in an encoding such as Shift_JIS or Latin-1, and a secret in ASCII in it would be missed. It also has to read the whole file.
+
+### Scan the bytes of UTF-16 without converting them
+
+The keyword matcher would read two bytes for a character, or have tables for UTF-16.
+It was not chosen because every part that reads bytes, such as the prefilter, the guards, and the rules, would need a second form for a rare kind of file.
+
+### Guess UTF-16 without a byte order mark
+
+A text in ASCII has a NUL byte in every second byte in UTF-16, so the encoding could be guessed from it.
+It was not chosen because the Product does not guess an encoding. A guess can be wrong, and it is not clear which encodings would be next.
 
 ## Open questions
 

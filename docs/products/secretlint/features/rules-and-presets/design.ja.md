@@ -259,7 +259,7 @@ recommendプリセットに入れる予定のないルールは、`builtinRules`
 `scripts/check-links.mts`が、リポジトリのファイルへのリンクを確かめます。Node.jsが型を取り除いて実行するTypeScriptで、Node.jsのモジュールだけを使うので、インストールもビルドも要りません。`pnpm run check-links`で実行でき、ワークフロー`test`のジョブ`links`がプルリクエストごとに実行します。
 
 1. `git ls-files`でファイルを列挙し、除外するもの（`CHANGELOG.md`、`snapshots/`と`test/fixtures/`、`archieves/`、`node_modules/`、`examples/benchmark/targets/`）を除いたテキストファイル（`.md`、`.ts`、`.mts`、`.cts`、`.js`、`.mjs`、`.cjs`、`.json`、`.yml`、`.yaml`）を対象にします。
-2. 各ファイルからURL`github.com/secretlint/secretlint/{blob,tree,raw}/{master,HEAD}/<path>`と`raw.githubusercontent.com/secretlint/secretlint/{master,HEAD}/<path>`を探し、`<path>`をデコードして、作業ツリーにそのパスがあるかを確かめます。
+2. 各ファイルからURL`github.com/secretlint/secretlint/{blob,tree,raw}/{main,master,HEAD}/<path>`と`raw.githubusercontent.com/secretlint/secretlint/{main,master,HEAD}/<path>`を探し、`<path>`をデコードして、作業ツリーにそのパスがあるかを確かめます。
 3. 各Markdownファイルからコードブロックとインラインコードを取り除き、URLでもアンカーでもないリンク`[text](path)`を探して、そのパスがファイルからの相対パス（`/`で始まるときはルートからのパス）に存在するかを確かめます。
 4. テンプレートのプレースホルダー（`{{`または`<`）を含むパスと、`#`や`?`以降の部分は確かめません。
 5. 存在しないパスを指すリンクを`file:line: link -> path`の形でそれぞれ出力し、終了コード1で終わります。

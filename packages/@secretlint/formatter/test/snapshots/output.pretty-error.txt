@@ -2,7 +2,7 @@ example: [message-id] warning found secret: SECRET
 [SNAPSHOT]/input.txt:1:8
               v
     0. 
-    1. THIS IS SECRET SOURCE
+    1. THIS IS ****** SOURCE
     2. 
               ^
 
@@ -10,7 +10,7 @@ example: [message-id] error found secret: SECRET
 [SNAPSHOT]/input.txt:1:8
               v
     0. 
-    1. THIS IS SECRET SOURCE
+    1. THIS IS ****** SOURCE
     2. 
               ^
 
@@ -18,7 +18,7 @@ parent > example: [message-id] error found secret: SECRET
 [SNAPSHOT]/input.txt:1:8
               v
     0. 
-    1. THIS IS SECRET SOURCE
+    1. THIS IS ****** SOURCE
     2. 
               ^
 

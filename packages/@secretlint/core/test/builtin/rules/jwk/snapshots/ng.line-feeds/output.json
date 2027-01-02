@@ -1,0 +1,107 @@
+{
+    "filePath": "[SNAPSHOT]/ng.line-feeds/input.txt",
+    "messages": [
+        {
+            "message": "found JWK private key: {\n    \"kty\":\n        \"EC\",\n    \"crv\":\n        \"P-256\",\n    \"x\":\n        \"yca7qDUWXnZniiZgwciZ0dicx_8TDd8sUlpBo2iKPao\",\n    \"y\":\n        \"Tpu2uxa6JlEUWnqom0QCqfqo4DemD_5JzJq55q7-yU4\",\n    \"d\":\n        \"_vGPklgYPFgf3I203EZkA8m1XRC0l6iV7756QDHJM0I\"\n}",
+            "range": [
+                0,
+                247
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-jwk",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 0
+                },
+                "end": {
+                    "line": 12,
+                    "column": 1
+                }
+            },
+            "severity": "error",
+            "messageId": "JWK_PRIVATE_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/jwk.md#JWK_PRIVATE_KEY",
+            "data": {
+                "KEY": "{\n    \"kty\":\n        \"EC\",\n    \"crv\":\n        \"P-256\",\n    \"x\":\n        \"yca7qDUWXnZniiZgwciZ0dicx_8TDd8sUlpBo2iKPao\",\n    \"y\":\n        \"Tpu2uxa6JlEUWnqom0QCqfqo4DemD_5JzJq55q7-yU4\",\n    \"d\":\n        \"_vGPklgYPFgf3I203EZkA8m1XRC0l6iV7756QDHJM0I\"\n}"
+            }
+        },
+        {
+            "message": "found JWK private key: {\n    \"kty\"\n    :\n                    \"EC\",\n    \"x\"\n    :\n                    \"l0kmw_NDGrMbcaqvXce_5uGQxfzb9hrJwontIVv71MQ\",\n    \"y\"\n    :\n                    \"JzIGZ30gs19EiA3D7w3bmvzkCuq1AocQLGTseiYYB0Y\",\n    \"crv\"\n    :\n                    \"P-256\",\n    \"d\"\n    :\n                    \"-8TaeR9kIwH8V9XlRH9JbAPwimxfCV6bKOJmQaoDeDs\"\n}",
+            "range": [
+                248,
+                580
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-jwk",
+            "loc": {
+                "start": {
+                    "line": 13,
+                    "column": 0
+                },
+                "end": {
+                    "line": 29,
+                    "column": 1
+                }
+            },
+            "severity": "error",
+            "messageId": "JWK_PRIVATE_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/jwk.md#JWK_PRIVATE_KEY",
+            "data": {
+                "KEY": "{\n    \"kty\"\n    :\n                    \"EC\",\n    \"x\"\n    :\n                    \"l0kmw_NDGrMbcaqvXce_5uGQxfzb9hrJwontIVv71MQ\",\n    \"y\"\n    :\n                    \"JzIGZ30gs19EiA3D7w3bmvzkCuq1AocQLGTseiYYB0Y\",\n    \"crv\"\n    :\n                    \"P-256\",\n    \"d\"\n    :\n                    \"-8TaeR9kIwH8V9XlRH9JbAPwimxfCV6bKOJmQaoDeDs\"\n}"
+            }
+        },
+        {
+            "message": "found JWK private key: ewogICAgImt0eSIKICAgIDoKICAgICAgICAgICAgICAgICAgICAiRUMiLAogICAgIngiCiAgICA6CiAgICAgICAgICAgICAgICAgICAgInJJaVZJbS1PbXJUS1JYQWk1QWxWZHBXQUpkaWhxcFpUbnAxQ1FpUXBMLW8iLAogICAgInkiCiAgICA6CiAgICAgICAgICAgICAgICAgICAgInQ0U2F5bXhuUm9yd1BaYWFiTThWcFN6S21RWklvSlRPMDl1QU9zWm9aQWMiLAogICAgImNydiIKICAgIDoKICAgICAgICAgICAgICAgICAgICAiUC0yNTYiLAogICAgImQiCiAgICA6CiAgICAgICAgICAgICAgICAgICAgIlIweW52ZkwzLU5lZm9qaHFyOWpxVGozOHo4aGRDTi0zZDkxcXYyWDY5S1UiCn0",
+            "range": [
+                585,
+                1028
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-jwk",
+            "loc": {
+                "start": {
+                    "line": 30,
+                    "column": 4
+                },
+                "end": {
+                    "line": 30,
+                    "column": 447
+                }
+            },
+            "severity": "error",
+            "messageId": "JWK_PRIVATE_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/jwk.md#JWK_PRIVATE_KEY",
+            "data": {
+                "KEY": "ewogICAgImt0eSIKICAgIDoKICAgICAgICAgICAgICAgICAgICAiRUMiLAogICAgIngiCiAgICA6CiAgICAgICAgICAgICAgICAgICAgInJJaVZJbS1PbXJUS1JYQWk1QWxWZHBXQUpkaWhxcFpUbnAxQ1FpUXBMLW8iLAogICAgInkiCiAgICA6CiAgICAgICAgICAgICAgICAgICAgInQ0U2F5bXhuUm9yd1BaYWFiTThWcFN6S21RWklvSlRPMDl1QU9zWm9aQWMiLAogICAgImNydiIKICAgIDoKICAgICAgICAgICAgICAgICAgICAiUC0yNTYiLAogICAgImQiCiAgICA6CiAgICAgICAgICAgICAgICAgICAgIlIweW52ZkwzLU5lZm9qaHFyOWpxVGozOHo4aGRDTi0zZDkxcXYyWDY5S1UiCn0"
+            }
+        },
+        {
+            "message": "found JWK private key: ew0KICAgICJrdHkiDQogICAgOg0KICAgICAgICAgICAgICAgICAgICAiRUMiLA0KICAgICJ4Ig0KICAgIDoNCiAgICAgICAgICAgICAgICAgICAgImQ5QVdFTnB4cmJDdzhNb1NiZmlSbUpTUmRfbDZpZGFLU2Z2R1pkaldOa00iLA0KICAgICJ5Ig0KICAgIDoNCiAgICAgICAgICAgICAgICAgICAgIjRXZ2tIM3pZTmhmTnplNk9EMFhORDZ3dGZFTDdXOEpjLUJMVzNoT0dILWMiLA0KICAgICJjcnYiDQogICAgOg0KICAgICAgICAgICAgICAgICAgICAiUC0yNTYiLA0KICAgICJkIg0KICAgIDoNCiAgICAgICAgICAgICAgICAgICAgIjA4TVluaFhqMXAwWUlGbVZjZmQ1V29Pekh6cmZsSkdfWlI0b3NrMnBZR0kiDQp9",
+            "range": [
+                1038,
+                1502
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-jwk",
+            "loc": {
+                "start": {
+                    "line": 31,
+                    "column": 9
+                },
+                "end": {
+                    "line": 31,
+                    "column": 473
+                }
+            },
+            "severity": "error",
+            "messageId": "JWK_PRIVATE_KEY",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/jwk.md#JWK_PRIVATE_KEY",
+            "data": {
+                "KEY": "ew0KICAgICJrdHkiDQogICAgOg0KICAgICAgICAgICAgICAgICAgICAiRUMiLA0KICAgICJ4Ig0KICAgIDoNCiAgICAgICAgICAgICAgICAgICAgImQ5QVdFTnB4cmJDdzhNb1NiZmlSbUpTUmRfbDZpZGFLU2Z2R1pkaldOa00iLA0KICAgICJ5Ig0KICAgIDoNCiAgICAgICAgICAgICAgICAgICAgIjRXZ2tIM3pZTmhmTnplNk9EMFhORDZ3dGZFTDdXOEpjLUJMVzNoT0dILWMiLA0KICAgICJjcnYiDQogICAgOg0KICAgICAgICAgICAgICAgICAgICAiUC0yNTYiLA0KICAgICJkIg0KICAgIDoNCiAgICAgICAgICAgICAgICAgICAgIjA4TVluaFhqMXAwWUlGbVZjZmQ1V29Pekh6cmZsSkdfWlI0b3NrMnBZR0kiDQp9"
+            }
+        }
+    ],
+    "sourceContent": "{\n    \"kty\":\n        \"EC\",\n    \"crv\":\n        \"P-256\",\n    \"x\":\n        \"yca7qDUWXnZniiZgwciZ0dicx_8TDd8sUlpBo2iKPao\",\n    \"y\":\n        \"Tpu2uxa6JlEUWnqom0QCqfqo4DemD_5JzJq55q7-yU4\",\n    \"d\":\n        \"_vGPklgYPFgf3I203EZkA8m1XRC0l6iV7756QDHJM0I\"\n}\n{\n    \"kty\"\n    :\n                    \"EC\",\n    \"x\"\n    :\n                    \"l0kmw_NDGrMbcaqvXce_5uGQxfzb9hrJwontIVv71MQ\",\n    \"y\"\n    :\n                    \"JzIGZ30gs19EiA3D7w3bmvzkCuq1AocQLGTseiYYB0Y\",\n    \"crv\"\n    :\n                    \"P-256\",\n    \"d\"\n    :\n                    \"-8TaeR9kIwH8V9XlRH9JbAPwimxfCV6bKOJmQaoDeDs\"\n}\nJWK=ewogICAgImt0eSIKICAgIDoKICAgICAgICAgICAgICAgICAgICAiRUMiLAogICAgIngiCiAgICA6CiAgICAgICAgICAgICAgICAgICAgInJJaVZJbS1PbXJUS1JYQWk1QWxWZHBXQUpkaWhxcFpUbnAxQ1FpUXBMLW8iLAogICAgInkiCiAgICA6CiAgICAgICAgICAgICAgICAgICAgInQ0U2F5bXhuUm9yd1BaYWFiTThWcFN6S21RWklvSlRPMDl1QU9zWm9aQWMiLAogICAgImNydiIKICAgIDoKICAgICAgICAgICAgICAgICAgICAiUC0yNTYiLAogICAgImQiCiAgICA6CiAgICAgICAgICAgICAgICAgICAgIlIweW52ZkwzLU5lZm9qaHFyOWpxVGozOHo4aGRDTi0zZDkxcXYyWDY5S1UiCn0\nJWK_CRLF=ew0KICAgICJrdHkiDQogICAgOg0KICAgICAgICAgICAgICAgICAgICAiRUMiLA0KICAgICJ4Ig0KICAgIDoNCiAgICAgICAgICAgICAgICAgICAgImQ5QVdFTnB4cmJDdzhNb1NiZmlSbUpTUmRfbDZpZGFLU2Z2R1pkaldOa00iLA0KICAgICJ5Ig0KICAgIDoNCiAgICAgICAgICAgICAgICAgICAgIjRXZ2tIM3pZTmhmTnplNk9EMFhORDZ3dGZFTDdXOEpjLUJMVzNoT0dILWMiLA0KICAgICJjcnYiDQogICAgOg0KICAgICAgICAgICAgICAgICAgICAiUC0yNTYiLA0KICAgICJkIg0KICAgIDoNCiAgICAgICAgICAgICAgICAgICAgIjA4TVluaFhqMXAwWUlGbVZjZmQ1V29Pekh6cmZsSkdfWlI0b3NrMnBZR0kiDQp9\n",
+    "sourceContentType": "text"
+}

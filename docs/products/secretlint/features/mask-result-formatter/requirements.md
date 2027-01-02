@@ -62,6 +62,12 @@ Scenario: When a file that is not valid UTF-8 is masked in place, only the secre
 - When: The developer runs `secretlint` for the file with `--format=mask-result` and `--output` to the same file.
 - Then: The reported value is masked in the file. All other bytes of the file are the same as before. The exit status is 0.
 
+Scenario: When a UTF-16 file with a byte order mark is masked in place, it stays in UTF-16
+
+- Given: A text file in UTF-16 with a byte order mark has a secret.
+- When: The developer runs `secretlint` for the file with `--format=mask-result` and `--output` to the same file.
+- Then: The reported value is masked in the file. The file is still in UTF-16, and all other bytes are the same as before. The exit status is 0.
+
 Scenario: When the file of `--output` is given as an argument that is read as a glob and the glob does not select it, the command fails and writes nothing
 
 - Given: A directory has `notes/[id].txt` and `notes/i.txt`.
@@ -110,6 +116,7 @@ Messages about problems of the configuration file are not output with `mask-resu
 | Empty file | Nothing | 0 |
 | Binary file | Nothing for all files. The standard error shows that a binary file is not supported | 2 |
 | Text file that is not valid UTF-8 | With `--output`, the bytes of the file with each reported value replaced by `*`. On the standard output, the same as text, where the bytes that are not valid UTF-8 are replaced | The same as other text files |
+| Text file in UTF-16 with a byte order mark | With `--output`, the bytes of the file in UTF-16 with each reported value replaced by `*`. On the standard output, the same text in UTF-8 | The same as other text files |
 | STDIN content | The content with each reported value replaced by `*` | 1 when a message has the severity error, otherwise 0 |
 | Configuration file with a problem | Nothing. The messages about the configuration are not output | Not changed by these messages |
 
