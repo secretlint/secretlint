@@ -1,0 +1,57 @@
+{
+    "filePath": "[SNAPSHOT]/ng.kind-secret-between/input.yml",
+    "messages": [
+        {
+            "message": "disallow to use Kind: Secret in manifest: input.yml",
+            "range": [
+                57,
+                207
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-no-k8s-kind-secret",
+            "loc": {
+                "start": {
+                    "line": 6,
+                    "column": 0
+                },
+                "end": {
+                    "line": 14,
+                    "column": 20
+                }
+            },
+            "severity": "error",
+            "messageId": "disallowToUseKindSecret",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/master/packages/%40secretlint/secretlint-rule-no-k8s-kind-secret/README.md#disallowToUseKindSecret",
+            "data": {
+                "FILE_NAME": "input.yml"
+            }
+        },
+        {
+            "message": "disallow to use Kind: Secret in manifest: input.yml",
+            "range": [
+                212,
+                266
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-no-k8s-kind-secret",
+            "loc": {
+                "start": {
+                    "line": 16,
+                    "column": 0
+                },
+                "end": {
+                    "line": 19,
+                    "column": 16
+                }
+            },
+            "severity": "error",
+            "messageId": "disallowToUseKindSecret",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/master/packages/%40secretlint/secretlint-rule-no-k8s-kind-secret/README.md#disallowToUseKindSecret",
+            "data": {
+                "FILE_NAME": "input.yml"
+            }
+        }
+    ],
+    "sourceContent": "apiVersion: v1\nkind: Service\nmetadata:\n  name: first\n---\n# The comment is a part of the Secret\napiVersion: v1\nkind: Secret\nmetadata:\n  name: secret-1\nstringData:\n  note: |\n    first line\n    --- not a marker\n---\napiVersion: v1\nkind: Secret\nmetadata:\n  name: secret-2\n...\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: last\n",
+    "sourceContentType": "text"
+}

@@ -209,6 +209,51 @@ describe("parallel keyword scan", () => {
         const { states } = scan({ alwaysRunsRules: false, filePathList }, plan);
         assert.deepStrictEqual([...states], [FileScanState.NotScanned, FileScanState.Handed]);
     });
+    it("should have the same results for UTF-16 with a byte order mark as for UTF-8, with and without workers", async () => {
+        const plan = await loadPlan();
+        const filler = `${"x".repeat(98)}\n`.repeat(Math.ceil((FILE_PART_SIZE * 3) / 99));
+        const small = "\ufeffあ😀\r\nTHIS IS SECRET\r\n";
+        const contents = [
+            small,
+            `${small}${filler}`,
+            `\ufeff${filler}${small.slice(1)}`,
+            "\ufeffnothing",
+            `\ufeff${filler}`,
+        ];
+        const write = (name: string, encode: (content: string) => Buffer) => {
+            return contents.map((content, index) => {
+                const filePath = path.join(files.dir, `${name}-${index}.txt`);
+                fs.writeFileSync(filePath, encode(content));
+                return filePath;
+            });
+        };
+        const utf8 = write("utf8", (content) => Buffer.from(content));
+        const littleEndian = write("le", (content) => Buffer.from(content, "utf16le"));
+        const bigEndian = write("be", (content) => Buffer.from(content, "utf16le").swap16());
+        const { Handed, NoMessages } = FileScanState;
+        for (const filePathList of [utf8, littleEndian, bigEndian]) {
+            const { handed, states } = scan({ alwaysRunsRules: false, filePathList }, plan);
+            assert.deepStrictEqual([...states], [Handed, Handed, Handed, NoMessages, NoMessages]);
+            handed.forEach(({ batch, file }) => {
+                assert.ok(contentOf(batch, file) === contents[file.fileIndex]);
+            });
+        }
+        vi.spyOn(os, "availableParallelism").mockReturnValue(1);
+        for (const formatter of ["json", "mask-result"]) {
+            const engine = await createEngine({ color: false, configFileJSON, formatter });
+            const execute = async (filePathList: string[]) => {
+                const { results } = await engine.executeOnFiles({ filePathList });
+                return results.map(({ sourceContentType, messages }) => ({ sourceContentType, messages }));
+            };
+            const expected = await execute(utf8);
+            assert.deepStrictEqual(
+                expected.map(({ messages }) => messages.length),
+                [1, 1, 1, 0, 0],
+            );
+            assert.deepStrictEqual(await execute(littleEndian), expected);
+            assert.deepStrictEqual(await execute(bigEndian), expected);
+        }
+    });
     describe("a large file", () => {
         const line = `${"x".repeat(98)}\n`;
         const filler = (size: number) => line.repeat(Math.ceil(size / line.length)).slice(0, size - 1) + "\n";

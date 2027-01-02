@@ -22,7 +22,7 @@ import {
     type KeywordScanResult,
     type KeywordScanTables,
 } from "@secretlint/core/keyword-scan";
-import { detectContentType } from "@secretlint/source-creator";
+import { detectContentType, isUtf16, toUtf8Bytes } from "@secretlint/source-creator";
 
 /**
  * The state of a file in the shared buffer
@@ -355,7 +355,7 @@ export const createThreadStageTimer = (now: () => number = () => performance.now
 /**
  * What a thread gets when it reads a file that it claimed:
  *
- * - The bytes, if the file is text and a rule may run for it
+ * - The bytes in UTF-8, if the file is text and a rule may run for it
  * - "no-messages", if the file is text and the scan in parts found that no rule runs for it
  * - "binary", if the file is binary. Most rules for binary files check only the file name, so nobody needs the bytes yet
  */
@@ -384,6 +384,7 @@ const fillBuffer = (fd: number, buffer: Buffer, length: number, position: number
  *   the content is available until the next file is read
  * - A larger text file is scanned for the keywords in parts. It is read as a whole, into its own memory,
  *   only if a rule may run for it. So the memory of a thread does not depend on the largest file that it has read
+ * - Text in UTF-16 is converted to UTF-8 into its own memory. A larger file in UTF-16 is rare, so it is read as a whole
  */
 export const createClaimedFileReader = ({
     plan,
@@ -414,7 +415,7 @@ export const createClaimedFileReader = ({
             timer?.addBytes(length);
             return "binary";
         }
-        if (plan.alwaysRunsRules || !getScanner().scansInParts) {
+        if (plan.alwaysRunsRules || !getScanner().scansInParts || isUtf16(part)) {
             return "whole";
         }
         const { partOverlap } = getScanner();
@@ -488,7 +489,7 @@ export const createClaimedFileReader = ({
             }
             const content = buffer.subarray(0, length);
             timer?.addBytes(length);
-            return detectContentType(filePath, content) === "binary" ? "binary" : content;
+            return detectContentType(filePath, content) === "binary" ? "binary" : toUtf8Bytes(content);
         } finally {
             fs.closeSync(fd);
         }
@@ -511,7 +512,7 @@ export const createClaimedFileReader = ({
  */
 export type HandedFiles = {
     /**
-     * The bytes of all files of the batch, one after another
+     * The bytes of all files of the batch in UTF-8, one after another
      */
     bytes: ArrayBuffer;
     files: {

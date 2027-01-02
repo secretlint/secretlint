@@ -29,7 +29,7 @@ This document is written for the part of the feature that a change needs: what c
 - Disable comments. They belong to the feature "Ignoring by comment".
 - Masking secret values in messages. It belongs to the feature "Secret masking in results".
 - Showing the results. It belongs to [Result output](../result-output/requirements.md).
-- Text encodings other than UTF-8. The Product limits text to UTF-8.
+- Text encodings other than UTF-8 and UTF-16 with a byte order mark. The Product does not guess the encoding of text.
 - How a rule declares keywords and declarative patterns. It belongs to the feature "Rules and rule presets".
 - How the declarative patterns of rules are checked after the keywords are found. It is not written yet.
 
@@ -52,6 +52,12 @@ Scenario: When a text file starts with a byte order mark, the location does not 
 - Given: A UTF-8 text file starts with a byte order mark and has a secret on the first line.
 - When: The developer runs `secretlint` for the file.
 - Then: The column of the message is the same as for the file without the byte order mark.
+
+Scenario: When a text file is in UTF-16 with a byte order mark, its secrets are reported
+
+- Given: A file such as a `.env` that a tool on Windows saved is in UTF-16, little endian or big endian, starts with a byte order mark, and has a value that an enabled rule reports.
+- When: The developer runs `secretlint` for the file.
+- Then: The result of the file has the same message, with the same line and column, as for the same text in UTF-8.
 
 ### Find a secret in a binary file
 
@@ -218,12 +224,23 @@ None for this part of the feature.
 For a file, Secretlint decides the content type by whether the content can be read as text, not by the file name.
 As in Git, a file that has a NUL byte near its start is binary, and any other file is text.
 So an image whose name ends with `.txt` is binary, and a text file whose name ends with `.png` is text.
-A text file in UTF-16 has NUL bytes, so it is binary. A text file in another encoding that has no NUL byte is text, and a secret in ASCII in it is found.
+A text file in another encoding that has no NUL byte is text, and a secret in ASCII in it is found.
+
+A file that starts with the byte order mark of UTF-16 is the exception: the bytes `FF FE` for little endian, or `FE FF` for big endian. ASCII characters in UTF-16 have NUL bytes, so Secretlint looks for a NUL character of UTF-16, which is 2 bytes, instead of a NUL byte.
+Without such a character near its start, the file is text, and it is read as UTF-16.
+
+| Start of the file | Content type |
+| --- | --- |
+| The byte order mark of UTF-16, without a NUL character near the start | Text, read as UTF-16 |
+| The byte order mark of UTF-16, with a NUL character near the start, such as a file in UTF-32 little endian | Binary |
+| Anything else, with a NUL byte near the start, such as UTF-16 without a byte order mark | Binary |
+| Anything else | Text, read as UTF-8 |
+
 A file is never unknown. Unknown is only for a file that can not be read, and for a source from a program.
 
 ##### STDIN
 
-The STDIN content is always text.
+The STDIN content is always text, and it is read as UTF-8. UTF-16 is read only from files.
 
 ##### A source from a program
 
@@ -507,7 +524,7 @@ The program gives a result only for the same bytes as the source. `lintSource()`
 
 ##### The content
 
-The content is the text of the source decoded as UTF-8, without the byte order mark.
+The content is the text of the source, without the byte order mark. A file is decoded as UTF-8, or as UTF-16 if it has the byte order mark of UTF-16.
 For binary content, the content is also the bytes decoded as UTF-8, so bytes that are not valid UTF-8 are replaced and the original bytes can not be read from it.
 
 ##### The bytes
@@ -516,6 +533,7 @@ A rule also receives the bytes of the source when the caller gives them, for eve
 For a file linted by the command, the bytes are always given.
 For the STDIN content, the bytes are not given.
 The bytes are the bytes of the file as they are: for binary content they are the original bytes, and for text they include the byte order mark if the file has one.
+For a text file in UTF-16, they are the bytes of the same text in UTF-8. So the bytes of text are always in one encoding, and a rule does not need to know the encoding of the file.
 The bytes can be read until the lint of the source ends. A rule that keeps them after that copies them.
 
 ##### Rules that need the bytes

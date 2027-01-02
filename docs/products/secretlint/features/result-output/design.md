@@ -38,7 +38,7 @@ The command (`secretlint`) writes the text to the standard output or to the file
 
 Secretlint reuses the formatters of textlint for the formats for people and for CI tools.
 For these formatters, each lint result is converted to the result format of textlint: the severity becomes a number, the rule ID gets the ID of its preset as a prefix, and the message gets its message ID as a prefix.
-The converted result has only the file path and the messages. The formatters of textlint do not get the content of the file from Secretlint.
+The converted result has only the file path and the messages. Of these formatters, only `pretty-error` needs the content of the file, and it gets it in the same way as the other formatters, as the next section describes.
 
 When no formatter is found in the three steps, loading throws an error that names the formatter.
 
@@ -63,8 +63,10 @@ Nothing is read again from the disk for a formatter.
 Reading the content of a source after the buffer was reused throws an error instead of reading the file again, so a content that no rule has checked can not reach a formatter.
 Each call of `executeOnFiles` has its own buffer, so calls that run at the same time do not replace the file of each other.
 
-`pretty-error` of textlint shows the lines around a message. It gets them by reading the file of the file path from the disk, not from `getSource`.
-When the file can not be read, it shows the message without the lines.
+`pretty-error` shows the lines around a message. It gets them from `getSource`, so the lines are always the lines that were linted, also for the STDIN content.
+Before it cuts the lines, it masks the ranges of all messages of the file with `applyMask` of the core, because a line around a message can have the secret of another message. It keeps the line breaks in a range, so the line numbers stay the same for a secret with many lines, such as a private key.
+It does not mask them when `maskSecrets` of the formatter options is `false`, which the engine passes for `--no-maskSecrets`.
+When the content is not available or empty, it shows the message without the lines.
 
 ### Snapshots of rule tests
 
@@ -75,7 +77,7 @@ The tester adds `sourceContent` to the snapshot from the source that it linted, 
 
 File paths, messages, message IDs, and rule IDs come from linted files and rules, so they are untrusted text for a terminal.
 The conversion for the formatters of textlint and the `table` formatter remove ANSI escape sequences and control characters from them, except tabs and line breaks.
-`pretty-error` needs the real file path to read the file, so the path is passed as it is, and the formatter cleans the path and the lines of the file when it writes them.
+`pretty-error` needs the real file path to get the content from `getSource`, so the path is passed as it is, and the formatter cleans the path and the lines of the file when it writes them.
 `json` does not remove control characters, because `JSON.stringify` escapes them.
 
 Terminal links are added in the conversion for `stylish` and `pretty-error` only, with the URL of the documentation of the rule.
@@ -99,7 +101,7 @@ sequenceDiagram
         Core-->>Engine: lint result
         Engine->>Engine: keep the content if the result has messages
     end
-    Engine->>Formatter: loadFormatter(name, color, terminalLink, getSource)
+    Engine->>Formatter: loadFormatter(name, color, terminalLink, getSource, maskSecrets)
     Engine->>Formatter: format(all lint results)
     Formatter->>Engine: getSource(file path)
     Engine-->>Formatter: kept content or undefined
@@ -126,15 +128,16 @@ A diagram is not needed, because the only relationships are that a lint result h
 ### Formatter
 
 A formatter is a function that receives the list of lint results and the formatter options, and returns the output text.
-The formatter options have `color`, which tells whether ANSI colors are used, and `getSource`.
+The formatter options have `color`, which tells whether ANSI colors are used, `getSource`, and `maskSecrets`.
+`maskSecrets` tells whether a formatter that outputs the content masks the ranges of the messages in it. A formatter treats a missing value as `true`.
 `getSource(filePath)` returns the content of the linted file as a string, or `undefined` when the content is not available. It is synchronous, because the caller already has the content in memory.
 `getSource` itself can be missing when a caller of the formatter does not provide it, so a formatter treats a missing function like a content that is not available.
 A formatter that a user adds exports this function as the default export of its module.
 
 ### `loadFormatter`
 
-`loadFormatter` of `@secretlint/formatter` receives the name of the formatter, `color`, `terminalLink`, and `getSource`, and returns an object with `format(results)`.
-`getSource` is passed to the formatter in the formatter options.
+`loadFormatter` of `@secretlint/formatter` receives the name of the formatter, `color`, `terminalLink`, `getSource`, and `maskSecrets`, and returns an object with `format(results)`.
+`getSource` and `maskSecrets` are passed to the formatter in the formatter options.
 It rejects when the formatter is not found.
 
 ### Engine
@@ -165,7 +168,8 @@ None. The feature reads the files that the user of the command can read, and has
 
 The removal of control characters described in [Output for a terminal](#output-for-a-terminal) prevents a file name or a message from hiding lines, changing the title, or forging links in a terminal.
 Masking of secret values in messages is done before the results reach the formatter, so every formatter gets masked messages by default.
-The content from `getSource` is not masked. The lint result does not have it, so `json` and the formatters of textlint can not output it.
+The content from `getSource` is not masked. The lint result does not have it, so a formatter that does not call `getSource`, such as `json`, can not output it.
+`pretty-error` and `mask-result` output it, and they mask the ranges of the messages by themselves.
 
 ## Deployment notes
 
