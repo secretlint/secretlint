@@ -19,6 +19,7 @@ The parent Product is [Secretlint](../../product.md).
 - The level of each kind of secret
 - The kinds of level 2 that are reported, and the values that none of the rules for them reports
 - The rule that reports generic keys, and how to enable it
+- The files that the generic key rule excludes by default, and how to include them
 - How to suppress a false positive of a generic key
 
 ### Out of scope
@@ -127,11 +128,29 @@ Scenario: When a value is in `allows`, only that value is not reported
 - When: The developer lints the same file.
 - Then: There is no message about the value in `allows`, and there is a message about the other value.
 
-Scenario: When a key is written in a directory for tests, it is also reported
+Scenario: When a key is written in a test file, it is not reported by default
 
 - Given: The generic key rule is enabled, and a file in `test/` has a generic key.
 - When: The developer lints the file.
-- Then: The result has a message about the value. The developer can exclude files from the lint by writing them in `.secretlintignore`.
+- Then: The result has no message of the generic key rule.
+
+Scenario: When an option includes the excluded files, a key in them is reported
+
+- Given: The generic key rule is enabled, and the configuration file has the option that includes test files. A file in `test/` has a generic key.
+- When: The developer lints the file.
+- Then: The result has a message about the value.
+
+Scenario: When a key is written in the configuration of a development environment, it is reported
+
+- Given: The generic key rule is enabled, and `.env.development` has a generic key.
+- When: The developer lints the file.
+- Then: The result has a message about the value.
+
+Scenario: When a test file has a key with a distinct format, it is reported as before
+
+- Given: The generic key rule and the recommended preset are enabled, and a file in `test/` has a private key in the PEM format.
+- When: The developer lints the file.
+- Then: The result has a message of `@secretlint/secretlint-rule-privatekey`.
 
 ## KPIs
 
@@ -140,8 +159,8 @@ Scenario: When a key is written in a directory for tests, it is also reported
 - **Current value:** None, because the rule is new.
 - **Target value:** Both of the following are met. The same targets apply when `--init` enables the rule.
   - **Share of repositories:** At most 3% of the checked repositories have one or more false positives. This shows how often false positives trouble a person who enables the rule.
-  - **Share of reports:** At most 20% of the reports are false positives. This shows how far the reports can be trusted. 20% is a provisional value.
-- **Measurement method:** Lint public repositories and count the reports of values that are not secrets. The same value in the same repository counts once. A value written for tests in the same form as a real key is not a false positive.
+  - **Share of reports:** At most 10% of the reports are false positives. This shows how far the reports can be trusted.
+- **Measurement method:** Lint public repositories, and count the reports of values that are clearly not secrets as false positives. When the value and its context do not tell whether it is real, it is not counted as a false positive. The same value in the same repository counts once. When a condition for exclusion is added, the number of values that look real and are no longer reported is also compared before and after. Missed secrets are not a target, because the values that are not reported can not all be known, and a criterion is hard to set.
 - **Measurement period:** Before the rule is released, and when the conditions that the rule uses change.
 
 ## Functional requirements
@@ -182,7 +201,7 @@ Scenario: When a key is written in a directory for tests, it is also reported
 
 ##### Why a guess is not reported by default
 
-Only secrets that cause almost no false positives without any configuration are reported by default. With a guess from the name of a variable and the randomness of the value, real keys and false positives can not be fully separated.
+Only secrets that cause almost no false positives without any configuration are reported by default. With a guess from the name of a variable and the form of the value, real keys and false positives can not be fully separated.
 
 ##### Presets
 
@@ -227,7 +246,7 @@ Every character that the notation allows in a password is supported, including s
 
 **Overview:** Report a value that looks random and is written to a name that means a secret.
 
-**Input:** The content of a file and the options of the rule.
+**Input:** The content and the path of a file, and the options of the rule.
 
 **Output:** A message that shows the range of the value and the reason for the report.
 
@@ -238,7 +257,9 @@ Every character that the notation allows in a password is supported, including s
 A value is reported only when both the name and the value meet the conditions.
 
 - **Name:** The name of the variable, key, or argument that has the value means a secret, such as `token`, `secret`, and `api_key`.
-- **Value:** It is a string written directly in the code or the data, and it looks randomly generated.
+- **Value:** It is a string written directly in the code or the data, and its length and its kinds of characters fit a fixed form of randomly generated values.
+
+The decision is based on the context, such as an assignment to a variable, the default value of an environment variable, and an item of a configuration file, and on the fixed form of the value. It is not based on a probability, such as how random the value is (entropy). This lets users explain why a value is reported and why it is not.
 
 ##### Values that are not reported
 
@@ -247,6 +268,23 @@ A value is reported only when both the name and the value meet the conditions.
 - A value under a name that means a public value, such as `PUBLIC_KEY`
 - A JWT. A JWT is only a data format, so being a JWT does not mean being a secret. Tokens that can be public and tokens that are secret have the same form, and some are already expired, so a report does not help the user decide what to do. Detection that decodes a JWT and decides from its content is a separate feature, and is not covered here.
 - A value that another rule reports. A message of a rule that knows the kind of the secret makes it easier for the user to decide what to do next.
+
+##### Files excluded by default
+
+Values that exist are reported by default, and the user decides whether to exclude them. Values in the configuration of a development or local environment, and in a sample configuration such as `.env.example`, can also exist, so they are reported by default.
+
+The files of these three categories are exceptions to this principle, and are excluded by default.
+
+| Category | Example | Reason to exclude |
+| --- | --- | --- |
+| Tests | `*.test.ts`, `*_test.go`, `test/`, `.env.test` | The values are for checking behavior, and they practically do not exist |
+| Documents and examples | `*.md`, `docs/`, `examples/` | Many values are made up for an explanation. Real values can be among them, but false positives would stand out in the reports |
+| Third-party code | `vendor/`, `third_party/` | Other people made and distribute it, so the user can not fix the values |
+
+- The category is decided by the names of the file and its directories. The names of test files follow the names that the test tools of each language define.
+- The user can include each category again with an option.
+- The exclusion applies only to the generic key rule. It does not change the reports of other rules.
+- Build output made from the user's own code is not third-party code, because the user's own values can be published in it.
 
 ##### How to enable the rule
 
@@ -273,11 +311,12 @@ A value without a name that means a secret is not reported, even when it looks r
 ### Required data
 
 - **Names that mean a secret:** The list of words used to guess that a value is a secret. The rule has it.
+- **Categories of files:** The lists of file names and directory names that tell tests, documents and examples, and third-party code.
 - **Allowed values:** The values that the user decided are not secrets. They are written in `allows` of the configuration file.
 
 ### Relationships
 
-Allowed values suppress only the reports of the generic key rule. They do not change the reports of other rules.
+Allowed values and the categories of files excluded by default suppress only the reports of the generic key rule. They do not change the reports of other rules.
 
 ### Personal information
 
@@ -285,13 +324,13 @@ None. A reported value can be a secret such as a password. Hiding the value is a
 
 ## External service dependencies
 
-None. The decision uses only the content of the file.
+None. The decision uses only the content and the path of the file.
 
 ## Security considerations
 
 - The value of a generic key is masked in messages by default, in the same way as other secrets.
 - A value is not sent outside to check whether it works.
-- No report does not mean that there is no secret. The documentation of the rule explains that there are notations it can not find.
+- No report does not mean that there is no secret. The documentation of the rule explains that there are notations it can not find, and which files are excluded by default.
 
 ## Open questions
 
