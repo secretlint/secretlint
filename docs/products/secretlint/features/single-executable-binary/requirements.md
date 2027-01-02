@@ -6,7 +6,8 @@
 
 The single-executable binary runs Secretlint without Node.js and without installing packages.
 It has the built-in rules of Secretlint and the SARIF formatter, so a repository can lint with the recommended rules by downloading one file.
-The binary does not have the feature of loading code from the disk, because linting with the built-in rules does not use it. It runs only the code that it has: it reads static configuration files only, and does not run a rule, a formatter, or a configuration file from the disk.
+The binary is the way to run Secretlint as it is, and the `secretlint` npm package is the way to extend it with custom rules, custom formatters, and a configuration file in JavaScript or TypeScript.
+So the binary does not have the feature of loading code from the disk, because linting with the built-in rules does not use it. With fewer features, the binary has fewer cases to consider and is easier to make small and fast. It runs only the code that it has: it reads static configuration files only, and does not run a rule, a formatter, or a configuration file from the disk.
 A static configuration file is a configuration file that is data and is read without running it, such as `.secretlintrc.json` (JSON) and `.secretlintrc.yaml` (YAML). A configuration file in JavaScript or TypeScript is a program, so it is not static.
 The parent Product is [Secretlint](../../product.md).
 
@@ -192,10 +193,11 @@ A rule that can be written as regular expressions is given as data, in the optio
 A rule that needs its own code is used with the `secretlint` npm package, which loads the rule packages that are installed together with it.
 This includes the rules of Secretlint that are not built-in: `@secretlint/secretlint-rule-no-dotenv`, `@secretlint/secretlint-rule-no-homedir`, `@secretlint/secretlint-rule-no-k8s-kind-secret`, and `@secretlint/secretlint-rule-secp256k1-privatekey`.
 
-##### What is guaranteed
+##### What the binary does not run
 
-Running the binary does not load and run code that is not a part of Secretlint: code in a configuration file, and code that is placed in the linted repository, such as a package in `node_modules`, a formatter file, and a script that `bunfig.toml`, `.env`, or `package.json` of the repository names.
-The binary does not promise more than this. What the person who runs the binary gives to it by themselves, such as an environment variable of the runtime, is outside of this guarantee.
+This is how the binary is made, not a promise of security. Running the binary does not load and run code that is not a part of Secretlint: code in a configuration file, and code that is placed in the linted repository, such as a package in `node_modules`, a formatter file, and a script that `bunfig.toml`, `.env`, or `package.json` of the repository names.
+The binary does not promise more than this. What the person who runs the binary gives to it by themselves, such as an environment variable of the runtime, is outside of it.
+A user who wants to extend Secretlint uses the `secretlint` npm package.
 
 ##### How it is checked
 
