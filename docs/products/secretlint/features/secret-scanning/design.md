@@ -74,7 +74,9 @@ It reads each file into one buffer that is shared by all files, decides the cont
 The buffer has a file only until the next file is read, so the engine lints one file at a time and waits for the result before it reads the next file.
 `lintSource()` waits for the rules that return a promise before it returns, so the bytes stay valid for the whole lint of the file.
 
-The content type of a file comes from its bytes, in the same way as Git: a file that has a NUL byte in its first 8000 bytes is `binary`, and any other file is `text`.
+The content type of a file comes from its first 8000 bytes: a file that has a NUL byte there and is not valid UTF-8 there is `binary`, and any other file is `text`.
+If the end of the 8000 bytes divides a character, the part of that character is not checked.
+Most text files have no NUL byte, so the check of UTF-8 does not run for them.
 The check reads a fixed number of bytes, so its cost does not grow with the file, and it needs no list of file extensions.
 The file name is not used. The extension is only a name, so it can not tell whether the content can be read as text.
 A file that starts with the byte order mark of UTF-16 (`FF FE` or `FE FF`) is checked in the same number of bytes, but for a NUL character of 2 bytes at the place of a character. A file in UTF-32 little endian starts with `FF FE 00 00`, so it has a NUL character right after the mark and stays `binary` without a check of its own.
@@ -835,6 +837,17 @@ It was not chosen because an extension can be wrong, the lists need updates, and
 
 A file that is not valid UTF-8 would be binary.
 It was not chosen because the rules for text would then not run for a source file in an encoding such as Shift_JIS or Latin-1, and a secret in ASCII in it would be missed. It also has to read the whole file.
+
+### Treat every file with a NUL byte as binary
+
+This is the check that Git has, and it needs only one search for a byte.
+It was not chosen because text with a NUL byte exists, and a secret in it would be missed without a message. Examples are the private keys that MySQL generates, which end with a NUL byte, source code with a NUL byte in a string, and a file to which Windows PowerShell 5.1 appended UTF-16 with `>>`.
+A small binary file whose start is valid UTF-8, such as a tar archive of text, becomes `text` in return. This costs little, because the rules look for distinct formats.
+
+### List the signatures of binary formats
+
+A file would be binary if it starts with the signature of a known format, such as ELF or PNG.
+It was not chosen because the list needs updates, and a format that is not in the list would be text.
 
 ### Scan the bytes of UTF-16 without converting them
 

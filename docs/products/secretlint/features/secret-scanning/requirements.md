@@ -59,6 +59,12 @@ Scenario: When a text file is in UTF-16 with a byte order mark, its secrets are 
 - When: The developer runs `secretlint` for the file.
 - Then: The result of the file has the same message, with the same line and column, as for the same text in UTF-8.
 
+Scenario: When a text file has a NUL byte, its secrets are reported
+
+- Given: A private key file ends with a NUL byte, as MySQL generates it, and an enabled rule reports private keys.
+- When: The developer runs `secretlint` for the file.
+- Then: The result of the file has the message about the private key.
+
 ### Find a secret in a binary file
 
 As a developer, I want a secret that is stored as a binary file, such as a GCP service account key in the PKCS#12 format (`.p12`), to be reported so that I do not commit it.
@@ -222,7 +228,8 @@ None for this part of the feature.
 ##### Files
 
 For a file, Secretlint decides the content type by whether the content can be read as text, not by the file name.
-As in Git, a file that has a NUL byte near its start is binary, and any other file is text.
+A file that has a NUL byte near its start and is not valid UTF-8 there is binary, and any other file is text.
+A NUL byte alone does not make a file binary, because text can have one: MySQL writes a NUL byte at the end of the private keys that it generates, and source code can have one in a string.
 So an image whose name ends with `.txt` is binary, and a text file whose name ends with `.png` is text.
 A text file in another encoding that has no NUL byte is text, and a secret in ASCII in it is found.
 
@@ -233,8 +240,11 @@ Without such a character near its start, the file is text, and it is read as UTF
 | --- | --- |
 | The byte order mark of UTF-16, without a NUL character near the start | Text, read as UTF-16 |
 | The byte order mark of UTF-16, with a NUL character near the start, such as a file in UTF-32 little endian | Binary |
-| Anything else, with a NUL byte near the start, such as UTF-16 without a byte order mark | Binary |
+| Anything else, with a NUL byte near the start, and not valid UTF-8 there, such as an image | Binary |
 | Anything else | Text, read as UTF-8 |
+
+The encoding is not guessed from NUL bytes. UTF-16 without a byte order mark that has only ASCII characters near its start is text, but it is read as UTF-8, so a secret in it is not found.
+The same is true for a part in UTF-16 in a file that starts as UTF-8. A secret in the UTF-8 part is found.
 
 A file is never unknown. Unknown is only for a file that can not be read, and for a source from a program.
 

@@ -68,10 +68,18 @@ describe("detectContentType", () => {
         assert.strictEqual(detectContentType("no-extension", Buffer.from("日本語")), "text");
         assert.strictEqual(detectContentType("empty.png", Buffer.alloc(0)), "text");
     });
-    it("is binary if the content has a NUL byte, whatever the extension is", () => {
-        assert.strictEqual(detectContentType("a.png", Buffer.from("a\0b")), "binary");
-        assert.strictEqual(detectContentType("a.txt", Buffer.from("a\0b")), "binary");
-        assert.strictEqual(detectContentType("no-extension", Buffer.from("\0")), "binary");
+    it("is binary if the content has a NUL byte and is not valid UTF-8, whatever the extension is", () => {
+        const pngStart = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+        assert.strictEqual(detectContentType("a.png", pngStart), "binary");
+        assert.strictEqual(detectContentType("a.txt", pngStart), "binary");
+        assert.strictEqual(detectContentType("no-extension", pngStart), "binary");
+    });
+    it("is text if the content has a NUL byte but is valid UTF-8", () => {
+        assert.strictEqual(detectContentType("server-key.pem", Buffer.from("-----END KEY-----\n\0")), "text");
+        assert.strictEqual(detectContentType("key.ts", Buffer.from("const key = `${a}\0${b}`; // 日本語")), "text");
+        // PowerShell 5.1 appends UTF-16 with `>>`
+        const appended = Buffer.concat([Buffer.from("A=1\r\n"), utf16le("B=2\r\n")]);
+        assert.strictEqual(detectContentType(".env", appended), "text");
     });
     it("is text if the content is UTF-16 with a byte order mark", () => {
         assert.strictEqual(detectContentType("le.txt", utf16le("\ufefftext")), "text");
@@ -80,9 +88,11 @@ describe("detectContentType", () => {
         assert.strictEqual(detectContentType("le.txt", utf16le("\ufeffa\u0100")), "text");
         assert.strictEqual(detectContentType("bom-only.txt", utf16le("\ufeff")), "text");
     });
-    it("is binary if the content is UTF-16 without a byte order mark, because no encoding is guessed", () => {
-        assert.strictEqual(detectContentType("le.txt", utf16le("text")), "binary");
-        assert.strictEqual(detectContentType("be.txt", utf16be("text")), "binary");
+    it("does not guess UTF-16 without a byte order mark", () => {
+        // ASCII characters in UTF-16 are also valid UTF-8 with NUL bytes
+        assert.strictEqual(detectContentType("le.txt", utf16le("text")), "text");
+        assert.strictEqual(detectContentType("be.txt", utf16be("text")), "text");
+        assert.strictEqual(detectContentType("le.txt", utf16le("a秘密")), "binary");
     });
     it("is binary if the content has a NUL character after the byte order mark of UTF-16", () => {
         assert.strictEqual(detectContentType("le.txt", utf16le("\ufeffa\0b")), "binary");
@@ -98,10 +108,23 @@ describe("detectContentType", () => {
     });
     it("checks only the first 8000 bytes", () => {
         const content = Buffer.alloc(8001, "a");
+        content[0] = 0xff;
         content[8000] = 0;
         assert.strictEqual(detectContentType("a.txt", content), "text");
         content[7999] = 0;
         assert.strictEqual(detectContentType("a.txt", content), "binary");
+    });
+    it("is text if the end of the checked bytes divides a character", () => {
+        for (const character of ["é", "あ", "😀"]) {
+            for (let bytesBefore = 1; bytesBefore < Buffer.byteLength(character); bytesBefore++) {
+                const start = Buffer.alloc(8000 - bytesBefore, "a");
+                start[0] = 0;
+                const content = Buffer.concat([start, Buffer.from(character)]);
+                assert.strictEqual(detectContentType("a.txt", content), "text");
+                // The same bytes are not valid at the end of a file
+                assert.strictEqual(detectContentType("a.txt", content.subarray(0, 8000)), "binary");
+            }
+        }
     });
 });
 
