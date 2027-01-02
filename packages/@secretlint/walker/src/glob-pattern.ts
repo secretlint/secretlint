@@ -955,6 +955,20 @@ const treeText = (tree: Tree): string =>
         ? tree.parts.map((part) => (typeof part === "string" ? part : treeText(part))).join("")
         : `${tree.type}(${tree.parts.map((part) => (typeof part === "string" ? part : treeText(part))).join("|")})`;
 
+/**
+ * Add a group without content that became text, such as `+()` of `!(a)+()`. Only `!(...)` can be before it.
+ * minimatch puts this text into its regular expression as it is, so `+`, `*` and `?` repeat the `!(...)`,
+ * and `@()` is the character `@`.
+ * `!(...)` ends with any characters, so to match it once or more is to match it once.
+ */
+const pushEmptyGroup = (items: Expression[], type: GroupType): void => {
+    if (type === "@") {
+        items.push({ kind: "char", code: 64 });
+    } else if (type !== "+") {
+        items.push({ kind: "repeat", item: items.pop() as Expression, min: 0, isMany: false });
+    }
+};
+
 const literalExpression = (text: string): Expression => ({
     kind: "sequence",
     items: Array.from({ length: text.length }, (_, index) => ({ kind: "char", code: text.charCodeAt(index) })),
@@ -976,7 +990,15 @@ const treeToExpression = (tree: Tree, allowDot: boolean | undefined, context: Ex
                 if (index === 0) startsWithMagic = converted.startsWithMagic;
                 items.push(...converted.items);
             } else {
-                items.push(treeToExpression(part, allowDot, context));
+                const type = part.type;
+                const converted = treeToExpression(part, allowDot, context);
+                const isEmptyGroup = type !== null && part.type === null;
+                if (isEmptyGroup && (items.length > 0 || (type === "@" && tree.parent !== null))) {
+                    pushEmptyGroup(items, type);
+                } else {
+                    // Also a group without content that is the whole segment, which matches its text
+                    items.push(converted);
+                }
             }
         });
         const first = tree.parts[0];
@@ -1016,8 +1038,12 @@ const treeToExpression = (tree: Tree, allowDot: boolean | undefined, context: Ex
         tree.type !== "!" &&
         (alternatives.length === 0 || (alternatives.length === 1 && isEmptyExpression(body)))
     ) {
-        // A group without content that is the whole segment is its text, such as `@()`
-        return literalExpression(treeText(tree));
+        // A group without content that is the whole segment is its text, such as `@()`.
+        // It stays text when it is converted again for the later rounds of a group around it, as in minimatch.
+        const text = treeText(tree);
+        tree.type = null;
+        tree.parts = [text];
+        return literalExpression(text);
     }
     const isRepeated = tree.type === "*" || tree.type === "+";
     let hasDotAllowedRounds = false;

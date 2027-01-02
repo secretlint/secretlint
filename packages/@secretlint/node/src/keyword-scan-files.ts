@@ -311,11 +311,14 @@ export type ThreadStageTimer = {
      */
     addBytes(bytes: number): void;
     /**
-     * The totals until now
+     * The totals until `endTime`, on `performance.now()`. The default is now
      */
-    totals(): { stages: ThreadStageTimes; bytes: number };
+    totals(endTime?: number): { stages: ThreadStageTimes; bytes: number };
 };
-export const createThreadStageTimer = (now: () => number = () => performance.now()): ThreadStageTimer => {
+/**
+ * @param startTime When the thread started, on `performance.now()`. The default is now
+ */
+export const createThreadStageTimer = (startTime: number = performance.now()): ThreadStageTimer => {
     const stages: ThreadStageTimes = {
         open: { count: 0, duration: 0, maxDuration: 0 },
         read: { count: 0, duration: 0, maxDuration: 0 },
@@ -326,9 +329,8 @@ export const createThreadStageTimer = (now: () => number = () => performance.now
     };
     let bytes = 0;
     let current = stages.other;
-    let enteredAt = now();
-    const endCurrent = () => {
-        const time = now();
+    let enteredAt = startTime;
+    const endCurrent = (time: number) => {
         const duration = time - enteredAt;
         current.duration += duration;
         if (duration > current.maxDuration) {
@@ -338,15 +340,15 @@ export const createThreadStageTimer = (now: () => number = () => performance.now
     };
     return {
         enter(stage) {
-            endCurrent();
+            endCurrent(performance.now());
             current = stages[stage];
             current.count++;
         },
         addBytes(length) {
             bytes += length;
         },
-        totals() {
-            endCurrent();
+        totals(endTime = performance.now()) {
+            endCurrent(endTime);
             return { stages, bytes };
         },
     };
@@ -585,7 +587,8 @@ export const scanFilesInWorker = (
     post: (message: WorkerMessage, transfer: ArrayBuffer[]) => void,
 ): void => {
     const startTime = performance.now();
-    const timer = profile ? createThreadStageTimer() : undefined;
+    // The timer starts and ends at the same times as the duration, so the stages add up to the duration
+    const timer = profile ? createThreadStageTimer(startTime) : undefined;
     const scanner = createKeywordScanner(plan, { profile, tables });
     const { pathOf, states } = openSharedFileList(fileList);
     const state = openSharedScanState(header);
@@ -604,15 +607,16 @@ export const scanFilesInWorker = (
         const fileCount = state.waitForFile(start);
         timer?.enter("other");
         if (start >= fileCount) {
+            const endTime = performance.now();
             post(
                 {
                     type: "done",
                     scannedCount,
-                    duration: performance.now() - startTime,
+                    duration: endTime - startTime,
                     lineTests: scanner.lineTests(),
                     guardCounts: scanner.takeGuardCounts(),
                     startedAt: performance.timeOrigin + startTime,
-                    timer: timer?.totals(),
+                    timer: timer?.totals(endTime),
                 },
                 [],
             );

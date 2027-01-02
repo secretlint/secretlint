@@ -159,9 +159,10 @@ describe("parallel keyword scan", () => {
         );
         assert.strictEqual(stages.open.count, filePathList.length);
         assert.ok(stages.scan.count > FILE_COUNT);
-        // The thread is always in one stage
+        // The thread is always in one stage, and the stages start and end with the thread.
+        // So the times are equal however slow the machine is, except for the rounding of the sum
         const total = Object.values(stages).reduce((sum, stage) => sum + stage.duration, 0);
-        assert.ok(Math.abs(total - done.duration) < 5, `${total} should be close to ${done.duration}`);
+        assert.ok(Math.abs(total - done.duration) < 0.001, `${total} should be close to ${done.duration}`);
     });
     it("should hand all files if a rule without patterns and keywords runs", async () => {
         const plan = await loadPlan();
