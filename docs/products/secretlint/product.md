@@ -116,6 +116,7 @@ GitHub secret scanning works on the GitHub side, after a commit is made or pushe
 | Configuration loading | Find and validate the configuration file and decide the rules, options, severities, and allowed messages | [Requirements](features/config-loading/requirements.md) |
 | Configuration creation | Create a `.secretlintrc.json` with `--init` | Not written |
 | Rules and rule presets | Detect each kind of secret with the built-in rules, and group them into the recommended and canary presets | [Requirements](features/rules-and-presets/requirements.md) |
+| Detection levels | Divide what is detected into three levels, which are distinct format, specific context, and generic format, and decide by the level whether it is reported by default | [Requirements](features/detection-levels/requirements.md) |
 | Ignoring by comment | Suppress reports in a range of a file with disable comments | Not written |
 | Secret masking in results | Mask secret values in reported messages by default | Not written |
 | Result output | Show results with a chosen formatter, write them to a file, and set the exit status | [Requirements](features/result-output/requirements.md) |
@@ -136,7 +137,7 @@ Not decided yet. See [Open questions](#open-questions).
 ## Development principles
 
 - **Reduce false positives.** A rule reports a value only when it is likely to be a secret, and validates matches when possible. Secretlint is a linting tool that developers keep running, not a scanner that lists every candidate: when reporting less and finding more conflict, it chooses fewer false positives. A report in a file that the user excluded is also a false positive, so when an ignore rule can be read in two ways, the reading that ignores more files is taken.
-- **Choose secrets by their format, not by the number of rules.** Secretlint adds a rule only for a real secret whose format is distinct and known from a reliable source, and starts with widely used services. The number of rules of other scanners is not a goal.
+- **Choose secrets by their format, not by the number of rules.** Secretlint adds a rule only for a real secret whose format is distinct and known from a reliable source, and starts with widely used services. A secret without a distinct format is reported by default only when it is a credential in a specific context, such as a password in a URL; otherwise its rule is opt-in. The number of rules of other scanners is not a goal.
 - **Stay fast as rules are added.** Adding a rule does not make the lint slower. When the number of rules grows, Secretlint looks for an optimization that the larger number makes possible.
 - **Ignore rules mean the same as in Git.** A user writes `.gitignore` for Git, and `.secretlintignore` has the same syntax. The reference is what Git itself does with a rule, not what a library does. Where this differs from reducing false positives, reducing false positives wins.
 - **Opt-in instead of opt-out, except for the recommend preset.** Only the rules that are needed are enabled. The recommend preset, which is designed for few false positives, runs when there is no configuration file.
