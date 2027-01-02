@@ -347,11 +347,10 @@ export const loadConfigDescriptor = async (
     });
     // No config is found from cwd up to the root: use the recommend preset
     if (!results) {
-        // rcFile() skips a `.secretlintrc` without an extension that no loader can read,
-        // so read it again to throw its error instead of using the default config
+        // rcFile() skips a `.secretlintrc` without an extension that no loader can read
         const unreadableRcFilePath = findRcFileWithoutExtension(options.cwd ?? process.cwd());
         if (unreadableRcFilePath !== undefined) {
-            loadConfigFile<SecretLintConfigDescriptor>(unreadableRcFilePath);
+            throw createExtensionlessError(unreadableRcFilePath);
         }
         return {
             ok: true,
@@ -359,6 +358,11 @@ export const loadConfigDescriptor = async (
             configFilePath: undefined,
             isDefault: true,
         };
+    }
+    // `extensionless: false` of rcFile() would ignore the file without an error, and another config would be used.
+    // So search it too, and tell the user to rename it
+    if (path.basename(results.filePath) === RC_FILE_NAME) {
+        throw createExtensionlessError(results.filePath);
     }
     return {
         ok: true,
@@ -381,13 +385,20 @@ const CONFIG_FILE_EXTENSIONS: NonNullable<Parameters<typeof rcFile>[1]>["extensi
     ".ts",
 ];
 
+const RC_FILE_NAME = ".secretlintrc";
+
+const createExtensionlessError = (filePath: string): Error => {
+    return new Error(`secretlint config file needs an extension: ${filePath}
+Rename it to match its content: ${RC_FILE_NAME}.json for JSON, ${RC_FILE_NAME}.yaml for YAML, or ${RC_FILE_NAME}.js for JavaScript.`);
+};
+
 /**
  * Find `.secretlintrc` (without an extension) from the directory up to the root
  */
 const findRcFileWithoutExtension = (cwd: string): string | undefined => {
     let directory = path.resolve(cwd);
     while (true) {
-        const filePath = path.join(directory, ".secretlintrc");
+        const filePath = path.join(directory, RC_FILE_NAME);
         if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
             return filePath;
         }

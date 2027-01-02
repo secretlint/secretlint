@@ -35,6 +35,9 @@ rc-config-loader v5 loads `.js`, `.cjs`, and `.ts` with `require()` of Node.js, 
 `.jsonc` comes right after `.json`, so a directory that already has `.secretlintrc.json` keeps using it. `.jsonc` needs rc-config-loader 5.1.0 or later.
 `configFileName` is `.secretlintrc`.
 
+When `rcFile()` returns a `.secretlintrc` without an extension, `loadConfigDescriptor()` throws an error that tells to rename the file. `rcFile()` skips such a file when no loader can read it, so when nothing is found, `loadConfigDescriptor()` looks for the file from `cwd` up to the root and throws the same error.
+`extensionless: false` of `rcFile()` is not used, because it ignores the file without an error.
+
 When `configFilePath` is given (`--secretlintrc`), `loadConfigDescriptor()` does not search. It reads only `path.resolve(cwd, configFilePath)` with an API of `rc-config-loader` that loads exactly one file, requested from rc-config-loader for this change. That API chooses the loader by the extension (`.json`, `.jsonc`, `.yaml`, `.yml`, `.js`, `.cjs`, `.mjs`, `.ts`, `.cts`, `.mts`; a name without these extensions is read as JSON, YAML, then JavaScript, like `.secretlintrc`), so Secretlint does not have its own loaders.
 Before this change, `configFilePath` was passed to `rcFile()` as `configFileName`, which joined it to each directory, so a relative path was also looked for in the parent directories with the extensions appended.
 When the file is not found, `loadConfigDescriptor()` decides by `configFilePath`:
@@ -140,6 +143,8 @@ Importing a package runs its code, so the loader imports only the package names 
 The change is released in the next major version, v14, together with the release note that a run without a configuration no longer fails.
 The Docker image is still needed as the distribution without Node.js. It keeps `/.secretlintrc.json` in this change, which has the same rules as the default configuration.
 `@secretlint/quick-start` has no role left with the default configuration. It was removed after v14.0.0 and deprecated on npm.
+
+The error for a `.secretlintrc` without an extension is a breaking change, so it is released in a later major version. Users rename the file to match its content, such as `.secretlintrc.json`.
 
 ## Alternatives considered
 

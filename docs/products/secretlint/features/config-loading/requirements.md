@@ -197,11 +197,13 @@ None. This feature is a step of every lint, and no metric has been defined for i
 In the current directory, Secretlint looks for these, in this order, and uses the first one that it can read:
 
 1. `.secretlintrc.json`, `.secretlintrc.jsonc`, `.secretlintrc.yaml`, `.secretlintrc.yml`, `.secretlintrc.js`, `.secretlintrc.cjs`, `.secretlintrc.ts`
-2. `.secretlintrc`, read as JSON, YAML, or JavaScript
+2. `.secretlintrc` without an extension, which is an error
 3. The `secretlint` field of `package.json`
 
 If none is found, it looks in the parent directory in the same way, up to the root of the file system.
 Configurations of different directories are not merged.
+
+`.secretlintrc` without an extension is not read as a configuration, because its format is not known from its name. When the search finds it, Secretlint stops with an error that names the file and tells to rename it to match its content, such as `.secretlintrc.json`. It is not ignored, because Secretlint would run with another configuration without notice.
 
 `.secretlintrc.json` and `.secretlintrc.jsonc` are read in the same way, as JSON that can have comments and trailing commas. `.secretlintrc.jsonc` is searched because editors often report comments in a `.json` file as errors.
 `.secretlintrc.js` is read as CommonJS or as ES Modules, following the `type` field of the nearest `package.json`, like other `.js` files of Node.js. `.secretlintrc.cjs` is always CommonJS, and `.secretlintrc.ts` is TypeScript that Node.js can run by removing its types.
