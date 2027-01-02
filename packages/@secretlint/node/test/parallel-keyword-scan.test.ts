@@ -45,9 +45,9 @@ const createFiles = (): { dir: string; filePathList: string[]; secretIndexes: nu
     return { dir, filePathList, secretIndexes };
 };
 /**
- * Content of a binary file: it has a NUL byte and is not valid UTF-8
+ * Content of a binary file: it has a NUL byte and another control character, and is not valid UTF-8
  */
-const createBinary = (content: string): Buffer => Buffer.concat([Buffer.from([0xff, 0]), Buffer.from(content)]);
+const createBinary = (content: string): Buffer => Buffer.concat([Buffer.from([0xff, 0, 0x01]), Buffer.from(content)]);
 const loadPlan = async (configDescriptor: SecretLintConfigDescriptor = configFileJSON) => {
     const { config } = await loadPackagesFromConfigDescriptor({ configDescriptor });
     const plan = getKeywordScanPlan({ config });

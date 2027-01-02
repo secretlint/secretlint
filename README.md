@@ -412,7 +412,7 @@ The ignore files (`.gitignore` and `.secretlintignore`) do not support braces, a
 
 ### Binary files and text encodings
 
-Secretlint decides whether a file is text or binary from its first 8,000 bytes, whatever its extension is. A file is binary if it has a NUL byte there and is not valid UTF-8. Most rules check only text, so they skip a binary file without a message.
+Secretlint decides whether a file is text or binary from its first 8,000 bytes, whatever its extension is. A file is binary only if it has a NUL byte there, is not valid UTF-8, and has another control character that text does not have. Most rules check only text, so they skip a binary file without a message.
 
 Any other file is text and is read as UTF-8. A UTF-16 file is read as UTF-16 only if it starts with a byte order mark (BOM). Secretlint does not guess other encodings, so convert a UTF-16 file without a BOM to UTF-8 to check it.
 

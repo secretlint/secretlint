@@ -8,6 +8,17 @@ import type { SecretLintRawSource } from "@secretlint/types";
  */
 const CONTENT_TYPE_CHECK_SIZE = 8000;
 /**
+ * The control characters that do not appear in text: 0x01-0x06, 0x10-0x19, 0x1C-0x1F
+ * They are the bytes that both the `file` command and the MIME Sniffing Standard treat as not text, except NUL.
+ * A byte on which they differ, such as BEL or DEL, does not make a file binary.
+ *
+ * - https://github.com/file/file/blob/master/src/encoding.c (`text_chars`)
+ * - https://mimesniff.spec.whatwg.org/#binary-data-byte
+ */
+const isBinaryControlCharacter = (byte: number): boolean => {
+    return (byte >= 0x01 && byte <= 0x06) || (byte >= 0x10 && byte <= 0x19) || (byte >= 0x1c && byte <= 0x1f);
+};
+/**
  * The number of UTF-16 code units that are converted at once
  */
 const UTF16_CONVERT_UNITS = 64 * 1024;
@@ -43,7 +54,11 @@ const isStartOfUtf8 = (content: Buffer): boolean => {
 };
 /**
  * Detect the content type of a file from the bytes near its start:
- * a file that has a NUL byte and is not valid UTF-8 is binary, and any other file is text.
+ * a file is binary only if it has a NUL byte, is not valid UTF-8, and has another control character that text does
+ * not have. Any other file is text.
+ *
+ * In doubt, a file is text. A secret in a file that is wrongly binary is missed without a message, and a user can not
+ * change the content type. A binary file that is read as text only costs a little time.
  *
  * A NUL byte alone does not make a file binary, because text can have it. For example, MySQL writes a NUL byte at the
  * end of the private keys that it generates, and source code can have a NUL byte in a string.
@@ -59,7 +74,7 @@ const isStartOfUtf8 = (content: Buffer): boolean => {
 export const detectContentType = (_filePath: string, content: Buffer): SecretLintRawSource["contentType"] => {
     const head = content.subarray(0, CONTENT_TYPE_CHECK_SIZE);
     if (!isUtf16(head)) {
-        return head.includes(0) && !isStartOfUtf8(content) ? "binary" : "text";
+        return head.includes(0) && !isStartOfUtf8(content) && head.some(isBinaryControlCharacter) ? "binary" : "text";
     }
     for (let index = 2; index + 1 < head.length; index += 2) {
         if (head[index] === 0 && head[index + 1] === 0) {
