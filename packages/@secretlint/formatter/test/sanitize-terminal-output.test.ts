@@ -1,5 +1,4 @@
 import assert from "node:assert";
-import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
@@ -58,7 +57,7 @@ describe("formatter output does not contain control characters from results", ()
 });
 
 describe("pretty-error formatter", () => {
-    it("prints the message without the lines of the file if the file can not be read", async () => {
+    it("prints the message without the lines of the file if the content is not available", async () => {
         const results = createResults();
         results[0].filePath = path.join(os.tmpdir(), "secretlint-formatter-not-found.txt");
         const formatter = await loadFormatter({ color: false, formatterName: "pretty-error" });
@@ -67,28 +66,22 @@ describe("pretty-error formatter", () => {
         assert.ok(output.includes("secretlint-formatter-not-found.txt:1:8"), output);
         assert.ok(output.includes("1 problem"), output);
     });
-    // Windows can not create a file name that includes control characters
-    const it_ = process.platform === "win32" ? it.skip : it;
-    it_("reads the original file and prints the sanitized file path and lines", async () => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "secretlint-formatter-"));
-        try {
-            const filePath = path.join(dir, `evil${ESC}]0;title${BEL}\r\b.txt`);
-            fs.writeFileSync(filePath, `${ESC}[2JTHIS IS\r SECRET SOURCE\n${ESC}]0;title${BEL}next\n`);
-            const results = createResults();
-            results[0].filePath = filePath;
-            const formatter = await loadFormatter({ color: false, formatterName: "pretty-error" });
-            const output = formatter.format(results);
-            assert.ok(!hasControlCharacter(output), JSON.stringify(output));
-            assert.ok(output.includes(path.join(dir, "evil.txt")), output);
-            assert.ok(output.includes("THIS IS SECRET SOURCE"), output);
-            const colorFormatter = await loadFormatter({ color: true, formatterName: "pretty-error" });
-            const colorOutput = colorFormatter.format(results);
-            assert.ok(colorOutput.includes(`${ESC}[31m`), JSON.stringify(colorOutput));
-            assert.ok(!hasControlCharacter(stripVTControlCharacters(colorOutput)), JSON.stringify(colorOutput));
-            assert.ok(!colorOutput.includes(`${ESC}[2J`), JSON.stringify(colorOutput));
-            assert.ok(!colorOutput.includes(`${ESC}]`), JSON.stringify(colorOutput));
-        } finally {
-            fs.rmSync(dir, { recursive: true, force: true });
-        }
+    it("gets the content by the original file path and prints the sanitized file path and lines", async () => {
+        const filePath = `evil${ESC}]0;title${BEL}\r\b.txt`;
+        const contents = new Map([[filePath, `${ESC}[2JTHIS IS\r SECRET SOURCE\n${ESC}]0;title${BEL}next\n`]]);
+        const getSource = (sourceFilePath: string) => contents.get(sourceFilePath);
+        const results = createResults();
+        results[0].filePath = filePath;
+        const formatter = await loadFormatter({ color: false, formatterName: "pretty-error", getSource });
+        const output = formatter.format(results);
+        assert.ok(!hasControlCharacter(output), JSON.stringify(output));
+        assert.ok(output.includes("evil.txt"), output);
+        assert.ok(output.includes("THIS IS SECRET SOURCE"), output);
+        const colorFormatter = await loadFormatter({ color: true, formatterName: "pretty-error", getSource });
+        const colorOutput = colorFormatter.format(results);
+        assert.ok(colorOutput.includes(`${ESC}[31m`), JSON.stringify(colorOutput));
+        assert.ok(!hasControlCharacter(stripVTControlCharacters(colorOutput)), JSON.stringify(colorOutput));
+        assert.ok(!colorOutput.includes(`${ESC}[2J`), JSON.stringify(colorOutput));
+        assert.ok(!colorOutput.includes(`${ESC}]`), JSON.stringify(colorOutput));
     });
 });

@@ -4,7 +4,6 @@
  * Original code is https://github.com/azer/prettify-error
  * Author : azer
  */
-import { readFileSync } from "node:fs";
 import { stripVTControlCharacters, styleText } from "node:util";
 import { sanitizeTerminalOutput } from "../../sanitize-terminal-output.js";
 import { stringWidth } from "../../helper/string-width.js";
@@ -68,18 +67,6 @@ function showColumn(codes: CodeLine[], ch: string): string {
     return result + ch;
 }
 
-/**
- * Read the file to show its lines. It returns `undefined` if the file can not be read,
- * because the message can be about that.
- */
-function readCode(filePath: string): string | undefined {
-    try {
-        return readFileSync(filePath, "utf-8");
-    } catch {
-        return;
-    }
-}
-
 function prettyError(code: string | undefined, filePath: string, message: LintMessage): string | undefined {
     const heading =
         `${GREY}${message.ruleId}: ${RED}${message.message}${RESET}\n` +
@@ -123,7 +110,8 @@ const formatter: LintFormatter = (results, options) => {
         if (messages.length === 0) {
             return;
         }
-        const code = readCode(result.filePath);
+        // The result does not have the content. If it is not available, the message is shown without the lines
+        const code = options.getSource?.(result.filePath);
         total += messages.length;
         messages.forEach(function (message) {
             if (message.severity === 2) {

@@ -1,4 +1,8 @@
-import type { SecretLintSourceNodeLocation, SecretLintSourceNodeRange } from "@secretlint/types";
+import type {
+    SecretLintFormatterGetSource,
+    SecretLintSourceNodeLocation,
+    SecretLintSourceNodeRange,
+} from "@secretlint/types";
 
 /**
  * The severity of a message as a number.
@@ -39,5 +43,9 @@ export type LintFormatterOptions = {
      * Default: true
      */
     color?: boolean;
+    /**
+     * Get the content of the linted source by `filePath` of the result
+     */
+    getSource?: SecretLintFormatterGetSource;
 };
 export type LintFormatter = (results: LintResult[], options: LintFormatterOptions) => string;

@@ -38,7 +38,7 @@ The command (`secretlint`) writes the text to the standard output or to the file
 
 Secretlint reuses the formatters of textlint for the formats for people and for CI tools.
 For these formatters, each lint result is converted to the result format of textlint: the severity becomes a number, the rule ID gets the ID of its preset as a prefix, and the message gets its message ID as a prefix.
-The converted result has only the file path and the messages. The formatters of textlint do not get the content of the file from Secretlint.
+The converted result has only the file path and the messages. Of these formatters, only `pretty-error` needs the content of the file, and it gets it in the same way as the other formatters, as the next section describes.
 
 When no formatter is found in the three steps, loading throws an error that names the formatter.
 
@@ -63,8 +63,8 @@ Nothing is read again from the disk for a formatter.
 Reading the content of a source after the buffer was reused throws an error instead of reading the file again, so a content that no rule has checked can not reach a formatter.
 Each call of `executeOnFiles` has its own buffer, so calls that run at the same time do not replace the file of each other.
 
-`pretty-error` of textlint shows the lines around a message. It gets them by reading the file of the file path from the disk, not from `getSource`.
-When the file can not be read, it shows the message without the lines.
+`pretty-error` shows the lines around a message. It gets them from `getSource`, so the lines are always the lines that were linted, also for the STDIN content.
+When the content is not available, it shows the message without the lines.
 
 ### Snapshots of rule tests
 
@@ -75,7 +75,7 @@ The tester adds `sourceContent` to the snapshot from the source that it linted, 
 
 File paths, messages, message IDs, and rule IDs come from linted files and rules, so they are untrusted text for a terminal.
 The conversion for the formatters of textlint and the `table` formatter remove ANSI escape sequences and control characters from them, except tabs and line breaks.
-`pretty-error` needs the real file path to read the file, so the path is passed as it is, and the formatter cleans the path and the lines of the file when it writes them.
+`pretty-error` needs the real file path to get the content from `getSource`, so the path is passed as it is, and the formatter cleans the path and the lines of the file when it writes them.
 `json` does not remove control characters, because `JSON.stringify` escapes them.
 
 Terminal links are added in the conversion for `stylish` and `pretty-error` only, with the URL of the documentation of the rule.
@@ -165,7 +165,8 @@ None. The feature reads the files that the user of the command can read, and has
 
 The removal of control characters described in [Output for a terminal](#output-for-a-terminal) prevents a file name or a message from hiding lines, changing the title, or forging links in a terminal.
 Masking of secret values in messages is done before the results reach the formatter, so every formatter gets masked messages by default.
-The content from `getSource` is not masked. The lint result does not have it, so `json` and the formatters of textlint can not output it.
+The content from `getSource` is not masked. The lint result does not have it, so a formatter that does not call `getSource`, such as `json`, can not output it.
+`pretty-error` outputs the line of a message and the lines around it as they are in the content.
 
 ## Deployment notes
 

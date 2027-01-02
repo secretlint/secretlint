@@ -110,6 +110,18 @@ describe("createEngine", () => {
             { filePath: "/path/to/stdin.txt", messageCount: 0, source: "no secret" },
         ]);
     });
+    it("should show the lines of the given content with pretty-error formatter on executeOnContent", async () => {
+        const engine = await createEngine({
+            color: false,
+            cwd: path.join(__dirname, "fixtures/valid-config"),
+            formatter: "pretty-error",
+        });
+        const content = fs.readFileSync(path.join(__dirname, "fixtures/SECRET.txt"), "utf-8");
+        // The file of this path exists and has another content
+        const existingFilePath = path.join(__dirname, "index.test.ts");
+        const result = await engine.executeOnContent({ content: `1st line\n${content}`, filePath: existingFilePath });
+        assert.ok(result.output.includes("    1. 1st line\n    2. "), result.output);
+    });
     it("should lint files in concurrent executeOnFiles calls", async () => {
         const engine = await createEngine({
             color: false,

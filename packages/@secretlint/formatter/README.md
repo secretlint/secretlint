@@ -63,6 +63,7 @@ export default (results, { getSource }) => {
 ```
 
 `getSource()` returns `undefined` if the content is not available.
+`pretty-error` outputs the message without the lines of the source in this case. No formatter reads the file by itself.
 `secretlint` command keeps the content of the files that have messages.
 It keeps the content of all files only for `mask-result` formatter.
 
