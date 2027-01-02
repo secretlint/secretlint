@@ -21,8 +21,9 @@ export type Options = {
  * Based on https://docs.cribl.io/docs/regexesyml
  * Captures the Base64 content (group 1) between BEGIN and END markers
  *
- * Length constraint {100,10000} (heuristic):
- * - Minimum 100: Heuristically excludes short placeholders (smallest real key ECDSA-256 ≈ 288 chars)
+ * Length constraint {50,10000} (heuristic):
+ * - Minimum 50: Excludes short placeholders. An Ed25519 key has 64 chars, and a P-256 key without
+ *   the curve and the public key (RFC 5915) has 52 chars. validateBase64KeyContent() checks the rest
  * - Maximum 10000: Heuristically prevents catastrophic backtracking and extremely large inputs
  *
  * Character class [A-Za-z0-9+/=\s\\]:
@@ -36,7 +37,40 @@ export type Options = {
  * - Length limit ensures bounded execution time
  */
 const PEM_CONTENT_PATTERN =
-    /-----BEGIN[ ]?(?:(?:RSA|DSA|EC|OPENSSH|PGP) )?PRIVATE KEY(?: BLOCK)?-----\n?([A-Za-z0-9+/=\s\\]{100,10000})\n?-----END[ ]?(?:(?:RSA|DSA|EC|OPENSSH|PGP) )?PRIVATE KEY(?: BLOCK)?-----/gm;
+    /-----BEGIN[ ]?(?:(?:RSA|DSA|EC|OPENSSH|PGP) )?PRIVATE KEY(?: BLOCK)?-----\n?([A-Za-z0-9+/=\s\\]{50,10000})\n?-----END[ ]?(?:(?:RSA|DSA|EC|OPENSSH|PGP) )?PRIVATE KEY(?: BLOCK)?-----/gm;
+
+/**
+ * Check if the Base64 content is a whole DER private key of less than 130 bytes.
+ * The keys of Ed25519, Ed448, X25519, X448, small EC curves such as P-256, and ML-DSA with only the seed are so short.
+ *
+ * The first bytes are:
+ * - 0x30 <length>: SEQUENCE. The length is one byte below 0x80, so the Base64 does not start with "MI"
+ * - 0x02 0x01 <version>: INTEGER
+ * - 0x30 (AlgorithmIdentifier of PKCS#8) or 0x04 (OCTET STRING of an EC private key)
+ *
+ * These bytes are few, so the length must also be equal to the length of the content.
+ * It rejects a placeholder that only starts like a key.
+ */
+function isShortDerPrivateKey(base64Content: string): boolean {
+    // 8 chars of Base64 without padding = 6 bytes. atob() throws if a placeholder has fewer chars
+    const headerBase64 = /^[A-Za-z0-9+/]{8}/.exec(base64Content)?.[0];
+    if (headerBase64 === undefined) {
+        return false;
+    }
+    const header = atob(headerBase64);
+    const [sequence, length, integer, integerLength, version, next] = Array.from(header, (c) => c.charCodeAt(0));
+    if (sequence !== 0x30 || length >= 0x80 || integer !== 0x02 || integerLength !== 0x01) {
+        return false;
+    }
+    // PKCS#8: version is 0 (RFC 5208) or 1 (RFC 5958). EC private key: version is 1 (RFC 5915)
+    const isPkcs8 = (version === 0 || version === 1) && next === 0x30;
+    const isEcPrivateKey = version === 1 && next === 0x04;
+    if (!isPkcs8 && !isEcPrivateKey) {
+        return false;
+    }
+    const contentBytes = Math.floor((base64Content.replace(/=+$/, "").length * 3) / 4);
+    return contentBytes === length + 2;
+}
 
 /**
  * Validate if the Base64 content is a real private key or a placeholder
@@ -51,6 +85,10 @@ const PEM_CONTENT_PATTERN =
  *   https://datatracker.ietf.org/doc/html/rfc5208
  * - RFC 5958: Asymmetric Key Packages
  *   https://datatracker.ietf.org/doc/html/rfc5958
+ * - RFC 5915: Elliptic Curve Private Key Structure
+ *   https://datatracker.ietf.org/doc/html/rfc5915
+ * - RFC 8410: Algorithm Identifiers for Ed25519, Ed448, X25519, and X448
+ *   https://datatracker.ietf.org/doc/html/rfc8410
  * - RFC 3447: PKCS #1: RSA Cryptography Specifications v2.1
  *   https://datatracker.ietf.org/doc/html/rfc3447
  * - OpenSSH PROTOCOL.key
@@ -66,14 +104,19 @@ function validateBase64KeyContent(base64Content: string): boolean {
         return false;
     }
 
-    // 2. Minimum length check (Base64 100 chars = ~75 bytes decoded)
-    // Real keys are much longer: RSA-1024 ≈ 800 chars, EC-256 ≈ 120 chars
+    // 2. Short keys: Ed25519 = 64 chars, EC P-256 ("BEGIN EC PRIVATE KEY") = 164 chars
+    if (isShortDerPrivateKey(base64Content)) {
+        return true;
+    }
+
+    // 3. Minimum length check (Base64 100 chars = ~75 bytes decoded)
+    // The other keys are longer: EC P-256 in PKCS#8 = 184 chars, RSA-1024 ≈ 800 chars
     if (base64Content.length < 100) {
         return false;
     }
 
-    // 3. Magic byte check (in Base64)
-    // ASN.1 format (PKCS#1, PKCS#8, SEC1): 0x30 (SEQUENCE) → "MI*"
+    // 4. Magic byte check (in Base64)
+    // ASN.1 format (PKCS#1, PKCS#8, SEC1) of 130 bytes or more: 0x30 0x81 or 0x30 0x82 (SEQUENCE) → "MI*"
     // OpenSSH format: "openssh-key-v1\0" → "b3BlbnNzaC1rZXktdjE"
     const validMagicBytes = /^(MI|b3BlbnNzaC1rZXktdjE)/;
 

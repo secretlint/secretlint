@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.ec-secp256k1/input.pem",
+    "messages": [
+        {
+            "message": "found private key: -----BEGIN EC PRIVATE KEY-----\nMHQCAQEEIAT4zkxyG+2yYvzhryoo7x2+CsruCHyvBvaSY4IRpASLoAcGBSuBBAAK\noUQDQgAEEHyM4wH0L+C2GDhgXbecqASyeattrU69M2CyesxorYPjP8IfdgWmAUQO\nV6bdQSl2Hi/gqUz7yiGs+dlV1hA2ZQ==\n-----END EC PRIVATE KEY-----",
+            "range": [
+                0,
+                222
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-privatekey",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 0
+                },
+                "end": {
+                    "line": 5,
+                    "column": 28
+                }
+            },
+            "severity": "error",
+            "messageId": "PrivateKey",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/privatekey.md#PrivateKey",
+            "data": {
+                "KEY": "-----BEGIN EC PRIVATE KEY-----\nMHQCAQEEIAT4zkxyG+2yYvzhryoo7x2+CsruCHyvBvaSY4IRpASLoAcGBSuBBAAK\noUQDQgAEEHyM4wH0L+C2GDhgXbecqASyeattrU69M2CyesxorYPjP8IfdgWmAUQO\nV6bdQSl2Hi/gqUz7yiGs+dlV1hA2ZQ==\n-----END EC PRIVATE KEY-----"
+            }
+        }
+    ],
+    "sourceContent": "-----BEGIN EC PRIVATE KEY-----\nMHQCAQEEIAT4zkxyG+2yYvzhryoo7x2+CsruCHyvBvaSY4IRpASLoAcGBSuBBAAK\noUQDQgAEEHyM4wH0L+C2GDhgXbecqASyeattrU69M2CyesxorYPjP8IfdgWmAUQO\nV6bdQSl2Hi/gqUz7yiGs+dlV1hA2ZQ==\n-----END EC PRIVATE KEY-----\n",
+    "sourceContentType": "text"
+}

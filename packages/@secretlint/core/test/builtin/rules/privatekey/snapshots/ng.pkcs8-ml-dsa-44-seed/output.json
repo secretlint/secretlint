@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.pkcs8-ml-dsa-44-seed/input.pem",
+    "messages": [
+        {
+            "message": "found private key: -----BEGIN PRIVATE KEY-----\nMDQCAQAwCwYJYIZIAWUDBAMRBCKAICunu4YbaPWXCQz/kxNGrLkI0ih3FtjBmyEA\nlbsZUcnb\n-----END PRIVATE KEY-----",
+            "range": [
+                0,
+                127
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-privatekey",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 0
+                },
+                "end": {
+                    "line": 4,
+                    "column": 25
+                }
+            },
+            "severity": "error",
+            "messageId": "PrivateKey",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/privatekey.md#PrivateKey",
+            "data": {
+                "KEY": "-----BEGIN PRIVATE KEY-----\nMDQCAQAwCwYJYIZIAWUDBAMRBCKAICunu4YbaPWXCQz/kxNGrLkI0ih3FtjBmyEA\nlbsZUcnb\n-----END PRIVATE KEY-----"
+            }
+        }
+    ],
+    "sourceContent": "-----BEGIN PRIVATE KEY-----\nMDQCAQAwCwYJYIZIAWUDBAMRBCKAICunu4YbaPWXCQz/kxNGrLkI0ih3FtjBmyEA\nlbsZUcnb\n-----END PRIVATE KEY-----\n",
+    "sourceContentType": "text"
+}
