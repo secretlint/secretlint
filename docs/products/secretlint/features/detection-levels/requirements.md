@@ -160,8 +160,15 @@ Scenario: When a test file has a key with a distinct format, it is reported as b
 - **Target value:** Both of the following are met. The same targets apply when `--init` enables the rule.
   - **Share of repositories:** At most 3% of the checked repositories have one or more false positives. This shows how often false positives trouble a person who enables the rule.
   - **Share of reports:** At most 10% of the reports are false positives. This shows how far the reports can be trusted.
-- **Measurement method:** Lint public repositories, and count the reports of values that are clearly not secrets as false positives. When the value and its context do not tell whether it is real, it is not counted as a false positive. The same value in the same repository counts once. When a condition for exclusion is added, the number of values that look real and are no longer reported is also compared before and after. Missed secrets are not a target, because the values that are not reported can not all be known, and a criterion is hard to set.
+- **Measurement method:** Lint public repositories, and count the reports of values that are clearly not secrets as false positives. When the value and its context do not tell whether it is real, it is not counted as a false positive. The same value in the same repository counts once. When a condition for exclusion is added, the number of values that look real and are no longer reported is also compared before and after. Missed secrets are not a target, because the values that are not reported can not all be known, and a criterion is hard to set. The [list of examples with known answers](#list-of-examples-for-the-generic-key-rule) is used instead.
 - **Measurement period:** Before the rule is released, and when the conditions that the rule uses change.
+
+### List of examples for the generic key rule
+
+- **Current value:** None, because the rule is new.
+- **Target value:** In a list of examples with known answers, every example that must be reported is reported, and no example that must not be reported is reported.
+- **Measurement method:** Tests lint the examples in the list every time. The examples that must be reported reproduce the ways of writing in published incidents, and the places where keys are often written. The examples that must not be reported reproduce the causes of false positives, such as made-up values, samples, and values that may be public. Every value is made up, and the list contains no real secret. When a new condition for exclusion stops the report of even one example that must be reported, the condition is not added. When a new incident is published and its way of writing is known, an example is added to the list. This measure does not show missed secrets that are written in ways the list does not have.
+- **Measurement period:** Every time the code of the rule changes.
 
 ## Functional requirements
 
