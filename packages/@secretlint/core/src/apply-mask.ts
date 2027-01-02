@@ -116,6 +116,31 @@ const maskBytes = (source: Uint8Array, messages: readonly MaskMessage[]): Uint8A
 };
 
 /**
+ * Return true if the bytes start with the byte order mark of UTF-16, in little endian or big endian
+ */
+const hasUtf16BOM = (bytes: Uint8Array): boolean => {
+    return (bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff);
+};
+
+/**
+ * An index in the decoded content is a UTF-16 code unit, so it is always 2 bytes after the byte order mark
+ */
+const maskUtf16Bytes = (source: Uint8Array, messages: readonly MaskMessage[]): Uint8Array => {
+    // `slice()` of a Buffer does not copy
+    const output = new Uint8Array(source);
+    const isLittleEndian = source[0] === 0xff;
+    const BOM_SIZE = 2;
+    for (const [rangeStart, rangeEnd] of sortRanges(messages)) {
+        const end = Math.min(BOM_SIZE + rangeEnd * 2, source.length - (source.length % 2));
+        for (let index = BOM_SIZE + Math.max(rangeStart, 0) * 2; index < end; index += 2) {
+            output[index] = isLittleEndian ? ASTERISK : 0;
+            output[index + 1] = isLittleEndian ? 0 : ASTERISK;
+        }
+    }
+    return output;
+};
+
+/**
  * Return the content with the ranges of the lint messages replaced by `*`.
  * A string returns a string, and bytes return bytes.
  *
@@ -125,9 +150,13 @@ const maskBytes = (source: Uint8Array, messages: readonly MaskMessage[]): Uint8A
  *
  * Use the bytes for a file that may not be valid UTF-8: all bytes outside the ranges are kept.
  * A string has already lost the invalid bytes.
+ * The bytes of a text file in UTF-16 with a byte order mark stay in UTF-16.
  */
 export function applyMask(content: string, messages: readonly MaskMessage[]): string;
 export function applyMask(content: Uint8Array, messages: readonly MaskMessage[]): Uint8Array;
 export function applyMask(content: string | Uint8Array, messages: readonly MaskMessage[]): string | Uint8Array {
-    return typeof content === "string" ? maskString(content, messages) : maskBytes(content, messages);
+    if (typeof content === "string") {
+        return maskString(content, messages);
+    }
+    return hasUtf16BOM(content) ? maskUtf16Bytes(content, messages) : maskBytes(content, messages);
 }

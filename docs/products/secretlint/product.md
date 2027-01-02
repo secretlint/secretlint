@@ -146,7 +146,7 @@ Not decided yet. See [Open questions](#open-questions).
 - **Semantic Versioning.** Releases follow Semantic Versioning, except for `@secretlint/secretlint-rule-preset-canary`. A change that makes Secretlint report more errors by default, such as adding a rule to a preset, is a major release.
 - **Keep the meaning of the pattern format.** A new property of a rule's declarative pattern gets a new name, and the meaning of an existing property does not change, so an older Secretlint never runs a newer rule with a different result.
 - **Run `@secretlint/core` and its built-in rules in browsers.** They do not depend on Node.js, so that tools such as Secretlint WebExtension can use them. File access and configuration loading belong to the Node.js packages.
-- **Read text as UTF-8 only.** Supporting other encodings is desirable, but Secretlint currently limits text to UTF-8 because of the realistic cost of supporting them.
+- **Do not guess the encoding of text.** Secretlint reads text as UTF-8. The only other encoding is UTF-16 with a byte order mark, because the first bytes of the file tell it. Any other encoding, such as Shift_JIS or UTF-16 without the mark, would have to be guessed, so it is not supported.
 
 ## SLA, SLI, and SLO
 

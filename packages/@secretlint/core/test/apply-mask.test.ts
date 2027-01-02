@@ -127,4 +127,21 @@ describe("applyMask", () => {
         const view = new TextEncoder().encode("xxあSECRETxx").subarray(2, 11);
         assert.strictEqual(new TextDecoder().decode(applyMask(view, [{ range: [1, 7] }])), "あ******");
     });
+    it("keeps the encoding of UTF-16 bytes with a byte order mark", () => {
+        const littleEndian = (content: string) => Buffer.from(content, "utf16le");
+        const bigEndian = (content: string) => littleEndian(content).swap16();
+        // Half of a character at the end
+        const rest = Buffer.from([0x61]);
+        for (const encode of [littleEndian, bigEndian]) {
+            const bytes = Buffer.concat([encode("\ufeff😀\ud83d SECRET 秘密。"), rest]);
+            const input = Buffer.from(bytes);
+            // The ranges in the decoded content without the byte order mark
+            const masked = applyMask(bytes, [{ range: [11, 13] }, { range: [4, 10] }]);
+            const expected = Buffer.concat([encode("\ufeff😀\ud83d ****** **。"), rest]);
+            assert.deepStrictEqual(Buffer.from(masked), expected);
+            assert.deepStrictEqual(bytes, input);
+            const maskedAll = Buffer.from(applyMask(bytes, [{ range: [0, 100] }]));
+            assert.deepStrictEqual(maskedAll, Buffer.concat([encode(`\ufeff${"*".repeat(14)}`), rest]));
+        }
+    });
 });
