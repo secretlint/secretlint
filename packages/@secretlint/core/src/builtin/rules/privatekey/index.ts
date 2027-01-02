@@ -46,12 +46,12 @@ const PEM_CONTENT_PATTERN =
  * - Maximum 100000: a key with subkeys, user IDs, and signatures is longer than the other private keys
  *
  * ReDoS mitigation:
- * - An armor header starts with a line break, and its value has no line break and no backslash,
+ * - An armor header starts with a line break, and its value has no line break and no backslash but an escaped quote,
  *   so there is only one way to match the headers
  * - The content has no "-", so it stops at the next marker
  */
 const PGP_CONTENT_PATTERN =
-    /-----BEGIN PGP PRIVATE KEY BLOCK-----(?:(?:\r?\n|(?:\\{1,4}r)?\\{1,4}n)[ \t]{0,100}[A-Za-z]{1,30}: [^\r\n\\]{0,300}){0,10}([A-Za-z0-9+/=\s\\]{50,100000})-----END PGP PRIVATE KEY BLOCK-----/g;
+    /-----BEGIN PGP PRIVATE KEY BLOCK-----(?:(?:\r?\n|(?:\\{1,4}r)?\\{1,4}n)(?:\\\r?\n)?[ \t]{0,100}[A-Za-z]{1,30}: (?:[^\r\n\\]|\\{1,4}[\"']){0,300}){0,10}([A-Za-z0-9+/=\s\\]{50,100000})-----END PGP PRIVATE KEY BLOCK-----/g;
 
 /**
  * Remove the line breaks and the escape characters of a string literal from the content.
