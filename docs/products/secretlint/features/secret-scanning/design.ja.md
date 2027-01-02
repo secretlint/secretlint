@@ -76,6 +76,42 @@ source-creatorは、すべてのファイルで共有する1つのバッファ�
 
 ファイルの内容の種類は、先頭の8000バイトから決める。そこにNULバイトがあり、UTF-8として正しくなく、テキストには出てこない制御文字もあるファイルだけが`binary`、それ以外は`text`になる。
 どの条件も1つだけならテキストでも当てはまることがあるので、すべてがそろったときだけ`binary`にする。
+
+内容の種類は、次の順に決める。
+
+```mermaid
+sequenceDiagram
+    participant Engine as エンジン
+    participant Creator as source-creator
+    participant File as ファイル
+    Engine->>Creator: ソースを作る
+    Creator->>File: 読む
+    File-->>Creator: バイト列
+    Creator->>Creator: 先頭の2バイトを見る
+    alt UTF-16のバイトオーダーマークがある
+        Creator->>Creator: 先頭の8000バイトで、2バイトのNUL文字を探す
+        alt NUL文字がある
+            Creator-->>Engine: binary
+        else NUL文字がない
+            Creator->>Creator: UTF-8に変換する
+            Creator-->>Engine: text
+        end
+    else UTF-16のバイトオーダーマークがない
+        Creator->>Creator: 先頭の8000バイトで、NULバイトを探す
+        opt NULバイトがある
+            Creator->>Creator: UTF-8として正しいかを見る
+            opt UTF-8として正しくない
+                Creator->>Creator: テキストには出てこない制御文字を探す
+            end
+        end
+        alt 3つの条件がすべてそろった
+            Creator-->>Engine: binary
+        else それ以外
+            Creator-->>Engine: text
+        end
+    end
+```
+
 制御文字は、`file`コマンドとMIME Sniffing Standardの両方が、テキストではないとするバイトである。2つの扱いが違うバイトでは、`binary`にしない。
 
 | バイト | [`file`コマンド](https://github.com/file/file/blob/master/src/encoding.c) | [MIME Sniffing Standard](https://mimesniff.spec.whatwg.org/#binary-data-byte) | `binary`の条件になる |

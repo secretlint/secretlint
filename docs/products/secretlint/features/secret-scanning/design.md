@@ -76,6 +76,42 @@ The buffer has a file only until the next file is read, so the engine lints one 
 
 The content type of a file comes from its first 8000 bytes: a file is `binary` only if these bytes have a NUL byte, are not valid UTF-8, and have a control character that text does not have. Any other file is `text`.
 Each condition alone can be true for text, so a file is `binary` only when all of them agree.
+
+The content type is decided in this order.
+
+```mermaid
+sequenceDiagram
+    participant Engine as Engine
+    participant Creator as source-creator
+    participant File as File
+    Engine->>Creator: Create a source
+    Creator->>File: Read
+    File-->>Creator: Bytes
+    Creator->>Creator: Look at the first 2 bytes
+    alt The bytes start with the byte order mark of UTF-16
+        Creator->>Creator: Search the first 8000 bytes for a NUL character of 2 bytes
+        alt There is a NUL character
+            Creator-->>Engine: binary
+        else There is no NUL character
+            Creator->>Creator: Convert the bytes to UTF-8
+            Creator-->>Engine: text
+        end
+    else There is no byte order mark of UTF-16
+        Creator->>Creator: Search the first 8000 bytes for a NUL byte
+        opt There is a NUL byte
+            Creator->>Creator: Check that the bytes are valid UTF-8
+            opt The bytes are not valid UTF-8
+                Creator->>Creator: Search for a control character that text does not have
+            end
+        end
+        alt All three conditions are true
+            Creator-->>Engine: binary
+        else Otherwise
+            Creator-->>Engine: text
+        end
+    end
+```
+
 The control characters are the bytes that both the `file` command and the MIME Sniffing Standard treat as not text. A byte on which the two differ does not make a file `binary`.
 
 | Bytes | [`file` command](https://github.com/file/file/blob/master/src/encoding.c) | [MIME Sniffing Standard](https://mimesniff.spec.whatwg.org/#binary-data-byte) | Counts for `binary` |
