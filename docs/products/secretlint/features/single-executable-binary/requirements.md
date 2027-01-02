@@ -60,12 +60,6 @@ Scenario: When the configuration has regular expressions of the repository, the 
 - When: The maintainer runs the binary on a file that the pattern matches.
 - Then: The binary reports the match with `@secretlint/secretlint-rule-pattern`.
 
-Scenario: When the directory has a `.env` or a `bunfig.toml`, the binary does not read them
-
-- Given: The current directory has a `bunfig.toml` that preloads a script, and a `.env`.
-- When: The maintainer runs the binary to lint the directory.
-- Then: The script does not run, and the environment variables of the binary do not change.
-
 ### Lint with only what the binary has
 
 As a CI and repository maintainer, I want the binary to have only the features that linting with the built-in rules uses, so that what it does is decided by the binary and the static configuration file alone.
@@ -114,10 +108,10 @@ Scenario: When a rule that is not built-in is disabled, the binary still stops
 - When: The maintainer runs the binary.
 - Then: The binary stops with the same error as for a rule that is not disabled.
 
-Scenario: When the environment or the directory asks the runtime to load a script, the script does not run
+Scenario: When a file of the linted directory asks the runtime to load a script, the script does not run
 
-- Given: A script file on the disk, and one of these names it: the `BUN_OPTIONS` environment variable with `--preload`, the `NODE_OPTIONS` environment variable with `--require`, or `bunfig.toml` of the current directory.
-- When: The maintainer runs the binary to lint a file.
+- Given: A script file in the directory, and `bunfig.toml`, `.env`, or `package.json` of the directory names it as a script to load first.
+- When: The maintainer runs the binary to lint the directory.
 - Then: The script does not run.
 
 ### Output SARIF
@@ -198,18 +192,14 @@ A rule that can be written as regular expressions is given as data, in the optio
 A rule that needs its own code is used with the `secretlint` npm package, which loads the rule packages that are installed together with it.
 This includes the rules of Secretlint that are not built-in: `@secretlint/secretlint-rule-no-dotenv`, `@secretlint/secretlint-rule-no-homedir`, `@secretlint/secretlint-rule-no-k8s-kind-secret`, and `@secretlint/secretlint-rule-secp256k1-privatekey`.
 
-##### Code from a string
+##### What is guaranteed
 
-The binary does not make code from a string at run time: `eval` and `new Function` are not available in it.
-A regular expression of the configuration is compiled as a regular expression, not as code.
-
-##### What starts code
-
-Only the arguments of the command and a static configuration file decide what the binary does. An environment variable or a file of the current directory does not make the binary load a script.
+Running the binary does not load and run code that is not a part of Secretlint: code in a configuration file, and code that is placed in the linted repository, such as a package in `node_modules`, a formatter file, and a script that `bunfig.toml`, `.env`, or `package.json` of the repository names.
+The binary does not promise more than this. What the person who runs the binary gives to it by themselves, such as an environment variable of the runtime, is outside of this guarantee.
 
 ##### How it is checked
 
-The test of the binary puts a rule package, a formatter, a configuration file in JavaScript, and a preload script on the disk. Each of them writes a file when it runs. The test runs the binary with them and checks that no such file is written.
+The test of the binary puts a rule package, a formatter, a configuration file in JavaScript, and a script named by `bunfig.toml`, `.env`, and `package.json` in the linted directory. Each of them writes a file when it runs. The test runs the binary with them and checks that no such file is written.
 The test runs for the binary of every platform that the release publishes.
 
 #### Exceptional behavior
@@ -253,11 +243,11 @@ None.
 ## Security considerations
 
 The binaries are not code-signed. A user checks a download with the checksum file.
-The binary does not run code of the linted repository or of `node_modules`: it reads static configuration files only, and rules and formatters are the built-in ones only.
-So the linted repository cannot run a program through the binary.
-The binary also does not read `.env` and `bunfig.toml` of the current directory.
+The binary does not load and run code of a configuration file or of the linted repository: it reads static configuration files only, and rules and formatters are the built-in ones only.
+It also does not read `.env` and `bunfig.toml` of the current directory.
+The binary does not promise that no code can run in any way. The person who runs the binary can still change the runtime by themselves, for example with an environment variable.
 A regular expression of the configuration is data, but a slow one can still make a lint take long.
 
 ## Open questions
 
-- **The macOS binaries and `BUN_BE_BUN`:** The macOS binaries are built in another way than the Linux and Windows binaries, and contain the Bun command. When the person who runs the binary sets the `BUN_BE_BUN` environment variable, the binary works as the `bun` command and can run a script. A linted repository cannot set it. The Design decides between building the macOS binaries like the others and accepting this as a known limit.
+None.
