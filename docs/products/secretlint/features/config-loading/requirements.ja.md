@@ -194,6 +194,8 @@ Secretlintはカレントディレクトリで次のものをこの順に探し�
 `.secretlintrc.js`は、Node.jsのほかの`.js`ファイルと同じく、最も近い`package.json`の`type`フィールドに従ってCommonJSかES Modulesとして読みます。`.secretlintrc.cjs`は常にCommonJSで、`.secretlintrc.ts`はNode.jsが型を取り除いて実行できるTypeScriptです。
 `.secretlintrc.cjs`を探すのは、`"type": "module"`のパッケージにあるCommonJSの設定を読み飛ばさないためです。設定ファイルを読み飛ばすと、Secretlintは代わりに既定の設定で動くため、読み飛ばしたことに気づけません。
 
+単一実行ファイルは静的な設定ファイルだけを読み、最初に見つけたファイルがJavaScriptやTypeScriptのときは停止します: [単一実行ファイル](../single-executable-binary/requirements.ja.md)。
+
 ##### `--secretlintrc`
 
 このオプションは、ちょうど1つのファイルを指します。相対パスはカレントディレクトリから解決し、指定した名前のファイルをそのまま読みます。

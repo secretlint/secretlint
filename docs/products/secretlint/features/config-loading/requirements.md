@@ -194,6 +194,8 @@ Configurations of different directories are not merged.
 `.secretlintrc.js` is read as CommonJS or as ES Modules, following the `type` field of the nearest `package.json`, like other `.js` files of Node.js. `.secretlintrc.cjs` is always CommonJS, and `.secretlintrc.ts` is TypeScript that Node.js can run by removing its types.
 `.secretlintrc.cjs` is searched so that a CommonJS configuration in a package with `"type": "module"` is not skipped. A skipped configuration file would not be noticed, because Secretlint would run with the default configuration instead.
 
+The single-executable binary reads static configuration files only, and stops when the first file that it finds is JavaScript or TypeScript: [Single-executable binary](../single-executable-binary/requirements.md).
+
 ##### `--secretlintrc`
 
 The option names exactly one file. A relative path is resolved from the current directory, and the file is read as it is named.

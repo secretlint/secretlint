@@ -6,12 +6,14 @@
 
 The single-executable binary runs Secretlint without Node.js and without installing packages.
 It has the built-in rules of Secretlint and the SARIF formatter, so a repository can lint with the recommended rules by downloading one file.
+The binary runs only the code that it has. It reads static configuration files only, and does not run a rule, a formatter, or a configuration file from the disk.
+A static configuration file is a configuration file that is data and is read without running it, such as `.secretlintrc.json` (JSON) and `.secretlintrc.yaml` (YAML). A configuration file in JavaScript or TypeScript is a program, so it is not static.
 The parent Product is [Secretlint](../../product.md).
 
 ### Scope
 
 - The platforms of the binary and where it is published
-- Loading custom rules and configuration files from the disk
+- The static configuration files that the binary reads, and the code on the disk that it does not run
 - The rules and formatters that the binary has
 - `--init` and `--version` of the binary
 
@@ -52,29 +54,59 @@ Scenario: When the configuration lists a built-in rule by its own id, the binary
 - When: The maintainer runs `secretlint "**/*"` on a file that contains an AWS access key.
 - Then: The binary reports the key with `@secretlint/secretlint-rule-aws`.
 
-Scenario: When the configuration uses a custom rule, loading fails
+Scenario: When the configuration has regular expressions of the repository, the binary lints with them
 
-- Given: `.secretlintrc.json` lists the custom rule `@secretlint/secretlint-rule-no-dotenv`, and it is not installed.
-- When: The maintainer runs the binary.
-- Then: The binary stops with an error that the rule module is not found.
-
-Scenario: When a custom rule is installed in `node_modules`, the binary uses it
-
-- Given: `.secretlintrc.json` lists a third-party rule, and `node_modules` of the current directory or of a directory above it has the package of the rule and its dependencies.
-- When: The maintainer runs the binary on a file that the rule reports.
-- Then: The binary reports the same problem as the npm package.
-
-Scenario: When the configuration is written in JavaScript or TypeScript, the binary reads it
-
-- Given: The configuration file is `.secretlintrc.js`, `.secretlintrc.cjs`, or `.secretlintrc.ts`.
-- When: The maintainer runs the binary.
-- Then: The binary lints with the rules of the configuration.
+- Given: `.secretlintrc.json` lists `@secretlint/secretlint-rule-pattern` with a pattern in its options, and no `node_modules` directory exists.
+- When: The maintainer runs the binary on a file that the pattern matches.
+- Then: The binary reports the match with `@secretlint/secretlint-rule-pattern`.
 
 Scenario: When the directory has a `.env` or a `bunfig.toml`, the binary does not read them
 
 - Given: The current directory has a `bunfig.toml` that preloads a script, and a `.env`.
 - When: The maintainer runs the binary to lint the directory.
 - Then: The script does not run, and the environment variables of the binary do not change.
+
+### Lint a repository without running its code
+
+As a CI and repository maintainer, I want the binary to run only its own code, so that linting a repository that I do not trust cannot run a program of that repository.
+
+**Acceptance criteria:**
+
+Scenario: When the configuration lists a rule that is not built-in, the binary stops
+
+- Given: `.secretlintrc.json` lists `@secretlint/secretlint-rule-no-dotenv` or a third-party rule.
+- When: The maintainer runs the binary.
+- Then: The binary stops with an error that names the rule, says that the binary has only the built-in rules, and points to the `secretlint` npm package. No file is linted, and the exit status is 2.
+
+Scenario: When the rule that is not built-in is installed in `node_modules`, the binary does not run it
+
+- Given: `.secretlintrc.json` lists a third-party rule, and `node_modules` of the current directory has the package of the rule.
+- When: The maintainer runs the binary.
+- Then: The binary stops with the same error as without `node_modules`, and no code of the package is run.
+
+Scenario: When the configuration file is JavaScript or TypeScript, the binary stops
+
+- Given: The directory has `.secretlintrc.js`, `.secretlintrc.cjs`, or `.secretlintrc.ts`, and no other configuration file.
+- When: The maintainer runs the binary.
+- Then: The binary stops with an error that names the file, says that the binary reads static configuration files (JSON and YAML) only, and points to the `secretlint` npm package. The file is not run, no file is linted, and the exit status is 2. The default configuration is not used.
+
+Scenario: When `--secretlintrc` names a JavaScript or TypeScript file, the binary stops
+
+- Given: `config/secretlint.js` has a configuration.
+- When: The maintainer runs the binary with `--secretlintrc config/secretlint.js`.
+- Then: The binary stops with the same error, and the file is not run.
+
+Scenario: When `.secretlintrc` is not JSON or YAML, the binary stops
+
+- Given: `.secretlintrc` has JavaScript code.
+- When: The maintainer runs the binary.
+- Then: The binary stops with an error that names `.secretlintrc`, the code is not run, and the exit status is 2.
+
+Scenario: When `--format` names a formatter that is not built-in, the binary stops
+
+- Given: A configuration with the built-in rules, and a formatter in `node_modules` or in a file of the repository.
+- When: The maintainer runs the binary with `--format` and the package name or the path of that formatter.
+- Then: The binary stops with an error that names the formatter and lists the built-in formatters. The formatter is not run, and the exit status is 2.
 
 ### Output SARIF
 
@@ -109,20 +141,13 @@ None. No metric has been defined for the binary.
 The binary has every built-in rule and preset of the Secretlint version it was built from: the recommended preset, the canary preset, each rule of them by its own id, `@secretlint/secretlint-rule-pattern`, and `@secretlint/secretlint-rule-azure`.
 The short forms of these ids, such as `@secretlint/preset-recommend`, also use them.
 
-##### Built-in formatter
+##### Built-in formatters
 
-The binary contains `@secretlint/secretlint-formatter-sarif` in the version of the binary.
-
-##### Other packages
-
-Custom rules, such as `@secretlint/secretlint-rule-no-dotenv` and third-party rules, are not in the binary.
-The binary loads them from `node_modules`. It loads custom formatters in the same way.
+The binary contains `@secretlint/secretlint-formatter-sarif` in the version of the binary, and the formatters that come with Secretlint, such as `stylish`, `json`, and `mask-result`.
 
 ##### Speed
 
 The binary starts faster than the npm package, and lints with the built-in rules as fast as the npm package or faster.
-On Linux and Windows, the code of a custom rule is interpreted, so a custom rule that loops over the characters of a file by itself is slower than in the npm package. A rule that uses regular expressions does not have this difference.
-The macOS binaries do not interpret custom rules in this way, but they are larger and start slower than the Linux and Windows binaries.
 
 ##### Platforms
 
@@ -131,6 +156,54 @@ The binary is published on the GitHub Releases page for Linux x64 and arm64, Win
 ##### Version
 
 `secretlint --version` prints the version of Secretlint that the binary was built from.
+
+### Code outside the binary
+
+**Overview:** The binary runs only the code that it has. It does not load or run a rule, a formatter, or a configuration file in JavaScript or TypeScript from the disk.
+
+**Input:** The configuration file, the `--secretlintrc` and `--format` options.
+
+**Output:** The results of the built-in rules, or an error before any file is linted.
+
+#### Applicable conditions
+
+##### All platforms
+
+The conditions are the same for the binaries of Linux, Windows, and macOS.
+The binary has no option that turns the loading of code from the disk on.
+
+##### Static configuration files
+
+The binary reads static configuration files only: `.secretlintrc.json`, `.secretlintrc.yaml`, `.secretlintrc.yml`, `.secretlintrc` as JSON or YAML, and the `secretlint` field of `package.json`. `--secretlintrc` names one of such files, and `--secretlintrcJSON` gives the configuration as a JSON string.
+The search order and the default configuration are those of [Configuration loading](../config-loading/requirements.md).
+
+##### Custom rules are not supported
+
+The binary does not support custom rules, which are rules that are not built-in and come as a package. This is a limit of the binary.
+A rule that can be written as regular expressions is given as data, in the options of `@secretlint/secretlint-rule-pattern`.
+A rule that needs its own code is used with the `secretlint` npm package, which loads the rule packages that are installed together with it.
+This includes the rules of Secretlint that are not built-in: `@secretlint/secretlint-rule-no-dotenv`, `@secretlint/secretlint-rule-no-homedir`, `@secretlint/secretlint-rule-no-k8s-kind-secret`, and `@secretlint/secretlint-rule-secp256k1-privatekey`.
+
+##### Breaking change
+
+These conditions change what the binary does for configurations that worked before, so they are released in a major version, Secretlint 16.
+
+#### Exceptional behavior
+
+##### A rule is not built-in
+
+The binary stops before linting, with the exit status 2. The error names the rule id, says that the binary has only the built-in rules, and points to the `secretlint` npm package.
+The binary does not look for the rule in `node_modules`, and does not skip the rule and continue, because the result would then look like a lint with all rules of the configuration.
+
+##### A configuration file is JavaScript or TypeScript
+
+When the first configuration file that the search finds is `.secretlintrc.js`, `.secretlintrc.cjs`, or `.secretlintrc.ts`, or `--secretlintrc` names such a file, the binary stops with the exit status 2. The error names the file, says that the binary reads static configuration files (JSON and YAML) only, and points to the `secretlint` npm package.
+The binary does not skip the file, because it would then lint with the default configuration or with the configuration of a parent directory without a notice.
+A `.secretlintrc` that is not JSON or YAML is an error in the same way.
+
+##### A formatter is not built-in
+
+The binary stops with the exit status 2. The error names the formatter and lists the built-in formatters.
 
 ## Data requirements
 
@@ -156,7 +229,10 @@ None.
 ## Security considerations
 
 The binaries are not code-signed. A user checks a download with the checksum file.
-The binary runs code of the linted repository only when the configuration names it: a configuration file in JavaScript or TypeScript, custom rules, and custom formatters.
+The binary does not run code of the linted repository or of `node_modules`: it reads static configuration files only, and rules and formatters are the built-in ones only.
+So a person or a CI job can run the binary in a repository that they do not trust, and the repository cannot run a program through Secretlint.
+The binary also does not read `.env` and `bunfig.toml` of the current directory.
+A regular expression of the configuration is data, but a slow one can still make a lint take long.
 
 ## Open questions
 
