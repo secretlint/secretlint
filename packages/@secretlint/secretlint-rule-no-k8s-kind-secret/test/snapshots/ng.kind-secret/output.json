@@ -5,7 +5,7 @@
             "message": "disallow to use Kind: Secret in manifest: input.yml",
             "range": [
                 0,
-                124
+                123
             ],
             "type": "message",
             "ruleId": "@secretlint/secretlint-rule-no-k8s-kind-secret",
@@ -15,8 +15,8 @@
                     "column": 0
                 },
                 "end": {
-                    "line": 9,
-                    "column": 0
+                    "line": 8,
+                    "column": 28
                 }
             },
             "severity": "error",

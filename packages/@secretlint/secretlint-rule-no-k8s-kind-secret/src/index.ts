@@ -5,7 +5,7 @@ import type {
     SecretLintSourceCode,
 } from "@secretlint/types";
 import path from "node:path";
-import { loadAll } from "js-yaml";
+import { constructFromEvents, EVENT_ID, parseEvents } from "js-yaml";
 
 export const messages = {
     disallowToUseKindSecret: {
@@ -15,6 +15,34 @@ export const messages = {
 };
 
 export type Options = {};
+
+/**
+ * Return the documents of the YAML that have a mapping at the root, with the range of each document.
+ * The range does not include the markers (`---` and `...`) and the white space around the document.
+ */
+const loadMappingDocuments = (content: string) => {
+    const events = parseEvents(content, {});
+    const documents = constructFromEvents(events, { source: content });
+    // A line that starts with a marker is always a boundary of documents, even in a block scalar
+    const markers = [...content.matchAll(/^(?:---|\.\.\.)(?=\s|$)/gm)];
+    // A document event is followed by the event of the root node
+    const roots = events.flatMap((event, index) => (event.type === EVENT_ID.DOCUMENT ? [events[index + 1]] : []));
+    return roots.flatMap((root, index) => {
+        if (root?.type !== EVENT_ID.MAPPING) {
+            return [];
+        }
+        const previousMarker = markers.findLast((marker) => marker.index < root.start);
+        const nextMarker = markers.find((marker) => marker.index > root.start);
+        const start = previousMarker ? previousMarker.index + previousMarker[0].length : 0;
+        const text = content.slice(start, nextMarker?.index);
+        return [
+            {
+                manifest: documents[index] as Record<string, unknown>,
+                range: [start + text.length - text.trimStart().length, start + text.trimEnd().length] as const,
+            },
+        ];
+    });
+};
 
 function reportIfFoundKindSecret({
     source,
@@ -28,25 +56,18 @@ function reportIfFoundKindSecret({
 }) {
     try {
         // Support multi manifest
-        const manifestObjects = loadAll(source.content);
-        manifestObjects.forEach((manifestObject: any) => {
-            if (typeof manifestObject !== "object" || manifestObject === null) {
-                return;
-            }
-            if (!("kind" in manifestObject)) {
-                return;
-            }
+        for (const { manifest, range } of loadMappingDocuments(source.content)) {
             // kind: Secret (the field names of Kubernetes are case-sensitive)
-            if (manifestObject["kind"] !== "Secret") {
-                return;
+            if (manifest["kind"] !== "Secret") {
+                continue;
             }
             context.report({
                 message: t("disallowToUseKindSecret", {
                     FILE_NAME: source.filePath ? path.basename(source.filePath) : "",
                 }),
-                range: [0, source.content.length],
+                range,
             });
-        });
+        }
     } catch {
         // nope
     }

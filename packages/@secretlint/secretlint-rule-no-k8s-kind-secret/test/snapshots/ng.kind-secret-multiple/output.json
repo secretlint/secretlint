@@ -4,19 +4,19 @@
         {
             "message": "disallow to use Kind: Secret in manifest: input.yml",
             "range": [
-                0,
-                291
+                167,
+                290
             ],
             "type": "message",
             "ruleId": "@secretlint/secretlint-rule-no-k8s-kind-secret",
             "loc": {
                 "start": {
-                    "line": 1,
+                    "line": 14,
                     "column": 0
                 },
                 "end": {
-                    "line": 22,
-                    "column": 0
+                    "line": 21,
+                    "column": 28
                 }
             },
             "severity": "error",
