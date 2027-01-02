@@ -6,7 +6,7 @@
 
 The single-executable binary runs Secretlint without Node.js and without installing packages.
 It has the built-in rules of Secretlint and the SARIF formatter, so a repository can lint with the recommended rules by downloading one file.
-The binary runs only the code that it has. It reads static configuration files only, and does not run a rule, a formatter, or a configuration file from the disk.
+The binary does not have the feature of loading code from the disk, because linting with the built-in rules does not use it. It runs only the code that it has: it reads static configuration files only, and does not run a rule, a formatter, or a configuration file from the disk.
 A static configuration file is a configuration file that is data and is read without running it, such as `.secretlintrc.json` (JSON) and `.secretlintrc.yaml` (YAML). A configuration file in JavaScript or TypeScript is a program, so it is not static.
 The parent Product is [Secretlint](../../product.md).
 
@@ -66,9 +66,9 @@ Scenario: When the directory has a `.env` or a `bunfig.toml`, the binary does no
 - When: The maintainer runs the binary to lint the directory.
 - Then: The script does not run, and the environment variables of the binary do not change.
 
-### Lint a repository without running its code
+### Lint with only what the binary has
 
-As a CI and repository maintainer, I want the binary to run only its own code, so that linting a repository that I do not trust cannot run a program of that repository.
+As a CI and repository maintainer, I want the binary to have only the features that linting with the built-in rules uses, so that what it does is decided by the binary and the static configuration file alone.
 
 **Acceptance criteria:**
 
@@ -159,7 +159,7 @@ The binary is published on the GitHub Releases page for Linux x64 and arm64, Win
 
 ### Code outside the binary
 
-**Overview:** The binary runs only the code that it has. It does not load or run a rule, a formatter, or a configuration file in JavaScript or TypeScript from the disk.
+**Overview:** Loading code from the disk is not a feature of the binary, because linting with the built-in rules does not use it. The binary runs only the code that it has, and does not load or run a rule, a formatter, or a configuration file in JavaScript or TypeScript from the disk.
 
 **Input:** The configuration file, the `--secretlintrc` and `--format` options.
 
@@ -170,7 +170,7 @@ The binary is published on the GitHub Releases page for Linux x64 and arm64, Win
 ##### All platforms
 
 The conditions are the same for the binaries of Linux, Windows, and macOS.
-The binary has no option that turns the loading of code from the disk on.
+The feature is left out when the binary is built, so the binary has no option that turns the loading of code from the disk on.
 
 ##### Static configuration files
 
@@ -230,7 +230,7 @@ None.
 
 The binaries are not code-signed. A user checks a download with the checksum file.
 The binary does not run code of the linted repository or of `node_modules`: it reads static configuration files only, and rules and formatters are the built-in ones only.
-So a person or a CI job can run the binary in a repository that they do not trust, and the repository cannot run a program through Secretlint.
+So the linted repository cannot run a program through the binary.
 The binary also does not read `.env` and `bunfig.toml` of the current directory.
 A regular expression of the configuration is data, but a slow one can still make a lint take long.
 
