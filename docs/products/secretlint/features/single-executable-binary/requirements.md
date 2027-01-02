@@ -182,7 +182,7 @@ The Docker image has the `secretlint` npm package, not the binary, so these cond
 
 ##### Static configuration files
 
-The binary reads static configuration files only: `.secretlintrc.json`, `.secretlintrc.yaml`, `.secretlintrc.yml`, `.secretlintrc` as JSON or YAML, and the `secretlint` field of `package.json`. `--secretlintrc` names a file that is read as JSON or YAML, whatever its name is, and `--secretlintrcJSON` gives the configuration as a JSON string.
+The binary reads static configuration files only: `.secretlintrc.json`, `.secretlintrc.jsonc`, `.secretlintrc.yaml`, `.secretlintrc.yml`, `.secretlintrc` as JSON or YAML, and the `secretlint` field of `package.json`. `--secretlintrc` names a file that is read as JSON or YAML, whatever its name is, and `--secretlintrcJSON` gives the configuration as a JSON string.
 The search order and the default configuration are those of [Configuration loading](../config-loading/requirements.md).
 
 ##### Custom rules are not supported

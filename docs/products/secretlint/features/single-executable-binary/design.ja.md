@@ -63,8 +63,8 @@ Bunは、ビルド済みのJavaScriptを読むよりも、TypeScriptのソース
 
 - **resolver:** どのフックも提供しない名前は、解決しません。その名前をimportすると、例外を投げます。`node_modules`は探しません。
 - **ルール:** 設定の読み込みは、これまでどおり、ルールIDを`@secretlint/core`の組み込みの対応表から探します。対応表にないIDについては、パッケージを解決せず、エラーを記録します。無効にしたルールでも同じです。対応表を探すのは、`disabled`を読む前だからです。すべてのIDを確認したあと、該当するIDをすべて示す1つのエラーを投げます。
-- **設定ファイル:** 設定の読み込みは、`.secretlintrc.json`、`.secretlintrc.yaml`、`.secretlintrc.yml`、`.secretlintrc`、`package.json`の`secretlint`フィールドを探します。知っている拡張子のないファイルは、JSONまたはYAMLとしてだけ読みます。`--secretlintrc`で指定したファイルも、名前にかかわらず同じように読みます。ただし、名前が`.js`、`.cjs`、`.mjs`、`.ts`、`.cts`、`.mts`で終わるときは、ファイルを読む前にエラーにします。
-- **JavaScriptやTypeScriptのファイルが先に見つかる場合:** 静的なファイルだけを探すと、`.secretlintrc.js`、`.secretlintrc.cjs`、`.secretlintrc.ts`は読み飛ばされます。そこで設定の読み込みは、現在のディレクトリから、見つけた設定のあるディレクトリまで、これらの名前のファイルがあるかも調べます。ファイルの中身は読みません。通常のモードならそのファイルが使われる場合は、ファイルを示すエラーを投げます。順番は通常のモードと同じです。同じディレクトリでは、`.secretlintrc.json`、`.yaml`、`.yml`がこれらより先で、`.secretlintrc`と`package.json`はこれらより後です。
+- **設定ファイル:** 設定の読み込みは、`.secretlintrc.json`、`.secretlintrc.jsonc`、`.secretlintrc.yaml`、`.secretlintrc.yml`、`.secretlintrc`、`package.json`の`secretlint`フィールドを探します。知っている拡張子のないファイルは、JSONまたはYAMLとしてだけ読みます。`--secretlintrc`で指定したファイルも、名前にかかわらず同じように読みます。ただし、名前が`.js`、`.cjs`、`.mjs`、`.ts`、`.cts`、`.mts`で終わるときは、ファイルを読む前にエラーにします。
+- **JavaScriptやTypeScriptのファイルが先に見つかる場合:** 静的なファイルだけを探すと、`.secretlintrc.js`、`.secretlintrc.cjs`、`.secretlintrc.ts`は読み飛ばされます。そこで設定の読み込みは、現在のディレクトリから、見つけた設定のあるディレクトリまで、これらの名前のファイルがあるかも調べます。ファイルの中身は読みません。通常のモードならそのファイルが使われる場合は、ファイルを示すエラーを投げます。順番は通常のモードと同じです。同じディレクトリでは、`.secretlintrc.json`、`.jsonc`、`.yaml`、`.yml`がこれらより先で、`.secretlintrc`と`package.json`はこれらより後です。
 - **フォーマッター:** 組み込みでない名前やパスは、エラーにします。エラーは、組み込みのフォーマッターと`@secretlint/secretlint-formatter-sarif`の一覧を示します。
 
 ### ビルド

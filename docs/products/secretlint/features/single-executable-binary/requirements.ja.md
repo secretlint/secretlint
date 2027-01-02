@@ -182,7 +182,7 @@ Dockerイメージに入っているのは`secretlint`のnpmパッケージで�
 
 ##### 静的な設定ファイル
 
-実行ファイルは、静的な設定ファイルだけを読みます。`.secretlintrc.json`、`.secretlintrc.yaml`、`.secretlintrc.yml`、JSONまたはYAMLとして読む`.secretlintrc`、`package.json`の`secretlint`フィールドです。`--secretlintrc`で指定したファイルは、名前にかかわらずJSONまたはYAMLとして読みます。`--secretlintrcJSON`は設定をJSONの文字列で渡します。
+実行ファイルは、静的な設定ファイルだけを読みます。`.secretlintrc.json`、`.secretlintrc.jsonc`、`.secretlintrc.yaml`、`.secretlintrc.yml`、JSONまたはYAMLとして読む`.secretlintrc`、`package.json`の`secretlint`フィールドです。`--secretlintrc`で指定したファイルは、名前にかかわらずJSONまたはYAMLとして読みます。`--secretlintrcJSON`は設定をJSONの文字列で渡します。
 探す順番と既定の設定は、[設定の読み込み](../config-loading/requirements.ja.md)のとおりです。
 
 ##### カスタムルールはサポートしない
