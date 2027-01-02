@@ -367,6 +367,12 @@ Secretlint reads the option and decides whether the pattern is a part of the lin
 - The option must be a boolean option of the rule. In TypeScript, a name that is not a boolean option of the rule is a type error.
 - The condition is a small subset of an expression language such as CEL: a reference to an option, and `!`. Other operators, such as `&&`, `||`, and `==`, are not supported. If one is needed, it is added to the condition, and a Secretlint that does not know it stops with an error instead of reading the condition in another way.
 
+##### Options that allow a whole file
+
+A rule that reports a whole file, not a value in it, has no reported value to compare with an option.
+Each option of such a rule that allows a file has the name of what it is compared with, so that the user can see what the option allows.
+The user can allow a file without writing the secret itself in the configuration file.
+
 ##### User-defined patterns
 
 `@secretlint/secretlint-rule-pattern` reports the matches of the patterns that the configuration file defines in its options.
