@@ -37,7 +37,74 @@ export type Options = {
  * - Length limit ensures bounded execution time
  */
 const PEM_CONTENT_PATTERN =
-    /-----BEGIN[ ]?(?:(?:RSA|DSA|EC|OPENSSH|PGP) )?PRIVATE KEY(?: BLOCK)?-----\n?([A-Za-z0-9+/=\s\\]{50,10000})\n?-----END[ ]?(?:(?:RSA|DSA|EC|OPENSSH|PGP) )?PRIVATE KEY(?: BLOCK)?-----/gm;
+    /-----BEGIN[ ]?(?:(?:RSA|DSA|EC|OPENSSH) )?PRIVATE KEY-----\n?([A-Za-z0-9+/=\s\\]{50,10000})\n?-----END[ ]?(?:(?:RSA|DSA|EC|OPENSSH) )?PRIVATE KEY-----/gm;
+
+/**
+ * Regular expression to detect the private key block of OpenPGP (RFC 9580, 6.2)
+ * Captures the Base64 content (group 1) after the armor headers such as "Version: GnuPG v2"
+ *
+ * - Maximum 100000: a key with subkeys, user IDs, and signatures is longer than the other private keys
+ *
+ * ReDoS mitigation:
+ * - An armor header starts with a line break, and its value has no line break and no backslash,
+ *   so there is only one way to match the headers
+ * - The content has no "-", so it stops at the next marker
+ */
+const PGP_CONTENT_PATTERN =
+    /-----BEGIN PGP PRIVATE KEY BLOCK-----(?:(?:\r?\n|(?:\\{1,4}r)?\\{1,4}n)[ \t]{0,100}[A-Za-z]{1,30}: [^\r\n\\]{0,300}){0,10}([A-Za-z0-9+/=\s\\]{50,100000})-----END PGP PRIVATE KEY BLOCK-----/g;
+
+/**
+ * Remove the line breaks and the escape characters of a string literal from the content.
+ *
+ * - "\n" and "\r\n": a key in JSON or a string literal
+ * - "\\n": a key in a string that is escaped twice, such as JSON in JSON
+ * - "\/": "/" in JSON written by some serializers, such as json_encode() of PHP
+ * - "\" at the end of a line: a string literal of multiple lines
+ */
+function removeEscapes(content: string): string {
+    return content.replace(/\s|\\+[nr]|\\/g, "");
+}
+
+/**
+ * Check if the Base64 content is an OpenPGP secret key.
+ * The first packet of a private key block is a Secret-Key packet (type 5): 0x94 to 0x96 in the legacy format, or 0xC5.
+ * A key that is protected by a passphrase is a Secret-Key packet too.
+ *
+ * - RFC 9580: OpenPGP, 4.2 (packet headers) and 5.5 (key material packets)
+ *   https://datatracker.ietf.org/doc/html/rfc9580
+ */
+function isPgpSecretKey(base64Content: string): boolean {
+    // 12 chars of Base64 without padding = 9 bytes: the type (1), the length (1 to 5), and the version (1)
+    const headerBase64 = /^[A-Za-z0-9+/]{12}/.exec(base64Content)?.[0];
+    if (headerBase64 === undefined) {
+        return false;
+    }
+    const header = new DataView(Uint8Array.from(atob(headerBase64), (c) => c.charCodeAt(0)).buffer);
+    const type = header.getUint8(0);
+    const first = header.getUint8(1);
+    let length: number;
+    let lengthBytes: number;
+    if (type === 0x94 || (type === 0xc5 && first < 192)) {
+        [length, lengthBytes] = [first, 1];
+    } else if (type === 0x95) {
+        [length, lengthBytes] = [header.getUint16(1), 2];
+    } else if (type === 0x96) {
+        [length, lengthBytes] = [header.getUint32(1), 4];
+    } else if (type === 0xc5 && first < 224) {
+        [length, lengthBytes] = [(first - 192) * 256 + header.getUint8(2) + 192, 2];
+    } else if (type === 0xc5 && first === 255) {
+        [length, lengthBytes] = [header.getUint32(2), 5];
+    } else {
+        return false;
+    }
+    const version = header.getUint8(1 + lengthBytes);
+    if (version < 3 || version > 6) {
+        return false;
+    }
+    // The content also has the other packets and the optional checksum ("=" and 4 chars), so it is longer than the packet
+    const contentBytes = Math.floor((base64Content.replace(/=.*$/, "").length * 3) / 4);
+    return contentBytes >= 1 + lengthBytes + length;
+}
 
 /**
  * Check if the Base64 content is a whole DER private key of less than 130 bytes.
@@ -150,10 +217,30 @@ export const creator: SecretLintRuleCreator<Options> = {
                 if (allowedResults.length > 0) {
                     return;
                 }
-                // Remove whitespace and escaped newlines for validation
-                const base64Content = base64Raw.replace(/\s|\\n/g, "");
+                const base64Content = removeEscapes(base64Raw);
                 // Validate if it's a real private key or a placeholder
                 if (!validateBase64KeyContent(base64Content)) {
+                    return;
+                }
+                const t = context.createTranslator(messages);
+                context.report({
+                    message: t("PrivateKey", {
+                        KEY: match.text,
+                    }),
+                    range: match.range,
+                });
+            },
+        },
+        {
+            // A private key has multiple lines, so the scope is "file"
+            pattern: PGP_CONTENT_PATTERN,
+            keywords: ["PGP PRIVATE KEY BLOCK"],
+            scope: "file",
+            report(match, context) {
+                if (matchPatterns(match.text, context.options.allows ?? []).length > 0) {
+                    return;
+                }
+                if (!isPgpSecretKey(removeEscapes(match.captures[1] || ""))) {
                     return;
                 }
                 const t = context.createTranslator(messages);

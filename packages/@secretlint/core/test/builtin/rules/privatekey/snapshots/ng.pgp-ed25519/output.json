@@ -1,0 +1,32 @@
+{
+    "filePath": "[SNAPSHOT]/ng.pgp-ed25519/input.asc",
+    "messages": [
+        {
+            "message": "found private key: -----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlFgEaziL2xYJKwYBBAHaRw8BAQdA6uErq1MaOVsQaq+V7xHgY7GNSz+kD4tmHhzK\ne4Bi0vcAAQCeyLi7GwSvUOshK5Kr1azqvHOPapOZVCjqGRs/q4R8XRAMtAtmdWxs\nQHgudGVzdIiZBBMWCgBBFiEEDLEHBZtPp1BXF9OAFiuXoyLrjJEFAms4i9sCGwMF\nCQWjmoAFCwkIBwICIgIGFQoJCAsCBBYCAwECHgcCF4AACgkQFiuXoyLrjJEPawD7\nBmJXYjSyFMKzbPxzyHf8ze1+UDH2X8iiIun1xUO1BQQBAONjH37Cw9HgnttuRdVF\nDSe1OPEwdv8CId8If55eBFYKnF0EaziL2xIKKwYBBAGXVQEFAQEHQFuLP6a/jMgU\nuVE3qUbw+2wAKwtBxWEjJf/ElldiHj9aAwEIBwAA/2UtHbxLr6vf6bJZu1lMS9/y\nH675Tca7mUdHIOtIxIVgEhWIeAQYFgoAIBYhBAyxBwWbT6dQVxfTgBYrl6Mi64yR\nBQJrOIvbAhsMAAoJEBYrl6Mi64yR+g0A/R+1IPCHfxsMFfMtGGy3dt+cmMaGOsT5\ngY6SzG7V41BaAQDGzYco442lGFco/xL+ySeCYDJmvXpB3YJaAMkDV25jDA==\n=xRCa\n-----END PGP PRIVATE KEY BLOCK-----",
+            "range": [
+                0,
+                726
+            ],
+            "type": "message",
+            "ruleId": "@secretlint/secretlint-rule-privatekey",
+            "loc": {
+                "start": {
+                    "line": 1,
+                    "column": 0
+                },
+                "end": {
+                    "line": 14,
+                    "column": 35
+                }
+            },
+            "severity": "error",
+            "messageId": "PrivateKey",
+            "docsUrl": "https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/privatekey.md#PrivateKey",
+            "data": {
+                "KEY": "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlFgEaziL2xYJKwYBBAHaRw8BAQdA6uErq1MaOVsQaq+V7xHgY7GNSz+kD4tmHhzK\ne4Bi0vcAAQCeyLi7GwSvUOshK5Kr1azqvHOPapOZVCjqGRs/q4R8XRAMtAtmdWxs\nQHgudGVzdIiZBBMWCgBBFiEEDLEHBZtPp1BXF9OAFiuXoyLrjJEFAms4i9sCGwMF\nCQWjmoAFCwkIBwICIgIGFQoJCAsCBBYCAwECHgcCF4AACgkQFiuXoyLrjJEPawD7\nBmJXYjSyFMKzbPxzyHf8ze1+UDH2X8iiIun1xUO1BQQBAONjH37Cw9HgnttuRdVF\nDSe1OPEwdv8CId8If55eBFYKnF0EaziL2xIKKwYBBAGXVQEFAQEHQFuLP6a/jMgU\nuVE3qUbw+2wAKwtBxWEjJf/ElldiHj9aAwEIBwAA/2UtHbxLr6vf6bJZu1lMS9/y\nH675Tca7mUdHIOtIxIVgEhWIeAQYFgoAIBYhBAyxBwWbT6dQVxfTgBYrl6Mi64yR\nBQJrOIvbAhsMAAoJEBYrl6Mi64yR+g0A/R+1IPCHfxsMFfMtGGy3dt+cmMaGOsT5\ngY6SzG7V41BaAQDGzYco442lGFco/xL+ySeCYDJmvXpB3YJaAMkDV25jDA==\n=xRCa\n-----END PGP PRIVATE KEY BLOCK-----"
+            }
+        }
+    ],
+    "sourceContent": "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlFgEaziL2xYJKwYBBAHaRw8BAQdA6uErq1MaOVsQaq+V7xHgY7GNSz+kD4tmHhzK\ne4Bi0vcAAQCeyLi7GwSvUOshK5Kr1azqvHOPapOZVCjqGRs/q4R8XRAMtAtmdWxs\nQHgudGVzdIiZBBMWCgBBFiEEDLEHBZtPp1BXF9OAFiuXoyLrjJEFAms4i9sCGwMF\nCQWjmoAFCwkIBwICIgIGFQoJCAsCBBYCAwECHgcCF4AACgkQFiuXoyLrjJEPawD7\nBmJXYjSyFMKzbPxzyHf8ze1+UDH2X8iiIun1xUO1BQQBAONjH37Cw9HgnttuRdVF\nDSe1OPEwdv8CId8If55eBFYKnF0EaziL2xIKKwYBBAGXVQEFAQEHQFuLP6a/jMgU\nuVE3qUbw+2wAKwtBxWEjJf/ElldiHj9aAwEIBwAA/2UtHbxLr6vf6bJZu1lMS9/y\nH675Tca7mUdHIOtIxIVgEhWIeAQYFgoAIBYhBAyxBwWbT6dQVxfTgBYrl6Mi64yR\nBQJrOIvbAhsMAAoJEBYrl6Mi64yR+g0A/R+1IPCHfxsMFfMtGGy3dt+cmMaGOsT5\ngY6SzG7V41BaAQDGzYco442lGFco/xL+ySeCYDJmvXpB3YJaAMkDV25jDA==\n=xRCa\n-----END PGP PRIVATE KEY BLOCK-----\n",
+    "sourceContentType": "text"
+}

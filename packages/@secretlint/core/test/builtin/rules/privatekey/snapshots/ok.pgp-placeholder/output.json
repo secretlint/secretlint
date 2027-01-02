@@ -1,0 +1,6 @@
+{
+    "filePath": "[SNAPSHOT]/ok.pgp-placeholder/input.asc",
+    "messages": [],
+    "sourceContent": "-----BEGIN PGP PRIVATE KEY BLOCK-----\nVersion: GnuPG v2\n\nYourPrivateKeyGoesHereYourPrivateKeyGoesHereYourPrivateKeyGoesHere\n-----END PGP PRIVATE KEY BLOCK-----\n",
+    "sourceContentType": "text"
+}
