@@ -35,6 +35,9 @@ v5の`rcFile()`は既定の`extensions`に`.jsonc`と`.cjs`を含まないため
 `.jsonc`は`.json`のすぐ後に置くので、すでに`.secretlintrc.json`があるディレクトリでは、これまでどおりそれを使います。`.jsonc`にはrc-config-loader 5.1.0以降が必要です。
 `configFileName`は`.secretlintrc`です。
 
+`rcFile()`が拡張子のない`.secretlintrc`を返したとき、`loadConfigDescriptor()`は、ファイルの名前を変えるよう伝えるエラーを投げます。どの読み込み方でも読めないとき、`rcFile()`はこのファイルを読み飛ばします。そのため、何も見つからなかったときは、`loadConfigDescriptor()`が`cwd`からルートまでこのファイルを探し、同じエラーを投げます。
+`rcFile()`の`extensionless: false`は、エラーを出さずにファイルを無視するので使いません。
+
 `configFilePath`が指定されたとき（`--secretlintrc`）は、`loadConfigDescriptor()`は探索しません。この変更のためにrc-config-loaderへ依頼した、ちょうど1つのファイルを読むAPIで、`path.resolve(cwd, configFilePath)`だけを読みます。このAPIは拡張子で読み込み方を選ぶので（`.json`、`.jsonc`、`.yaml`、`.yml`、`.js`、`.cjs`、`.mjs`、`.ts`、`.cts`、`.mts`。これらの拡張子がない名前は、`.secretlintrc`と同じくJSON、YAML、JavaScriptの順に読みます）、Secretlintは自前の読み込み方を持ちません。
 この変更の前は、`configFilePath`を`configFileName`として`rcFile()`に渡していたため、各ディレクトリと結合され、相対パスは親ディレクトリでも、拡張子を付けた名前でも探されていました。
 ファイルが見つからないと、`loadConfigDescriptor()`は`configFilePath`によって次のように決めます。
@@ -140,6 +143,8 @@ sequenceDiagram
 この変更は次のメジャーバージョンv14で、設定がなくても実行が失敗しなくなったというリリースノートと一緒にリリースします。
 Dockerイメージは、Node.jsなしで使える配布形態として引き続き必要です。この変更では、既定の設定と同じルールを持つ`/.secretlintrc.json`を残します。
 既定の設定があれば`@secretlint/quick-start`の役目はなくなります。v14.0.0のあとにリポジトリから削除し、npmで非推奨にしました。
+
+拡張子のない`.secretlintrc`をエラーにすることは破壊的変更なので、後のメジャーバージョンでリリースします。利用者は、`.secretlintrc.json`のように、中身に合う名前へファイルの名前を変えます。
 
 ## 検討した代替手段
 

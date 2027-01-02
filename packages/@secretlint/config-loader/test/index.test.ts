@@ -125,15 +125,32 @@ describe("@secretlint/config-loader", () => {
             fs.writeFileSync(path.join(tmpDir, ".secretlintrc.json"), "{");
             await expect(loadConfig({ cwd: tmpDir })).rejects.toThrow(/Cannot read config file/);
         });
-        it("should throw when the found .secretlintrc without an extension is broken", async () => {
-            fs.writeFileSync(path.join(tmpDir, ".secretlintrc"), "{");
-            await expect(loadConfig({ cwd: tmpDir })).rejects.toThrow(/Cannot read config file/);
-        });
-        it("should throw when .secretlintrc of a parent directory is broken", async () => {
-            fs.writeFileSync(path.join(tmpDir, ".secretlintrc"), "{");
+        it.each([
+            { name: "JSON", content: JSON.stringify({ rules: [] }) },
+            { name: "YAML", content: "rules: []\n" },
+            { name: "broken", content: "{" },
+        ])("should throw when .secretlintrc without an extension is found: $name", async ({ content }) => {
+            fs.writeFileSync(path.join(tmpDir, ".secretlintrc"), content);
             const subDir = path.join(tmpDir, "sub");
             fs.mkdirSync(subDir);
-            await expect(loadConfig({ cwd: subDir })).rejects.toThrow(/Cannot read config file/);
+            for (const cwd of [tmpDir, subDir]) {
+                await expect(loadConfig({ cwd })).rejects.toThrow(
+                    `secretlint config file needs an extension: ${path.join(tmpDir, ".secretlintrc")}\nRename it`,
+                );
+            }
+        });
+        it("should throw for .secretlintrc also when a parent directory has a config with an extension", async () => {
+            fs.writeFileSync(path.join(tmpDir, ".secretlintrc.json"), JSON.stringify({ rules: [] }));
+            const subDir = path.join(tmpDir, "sub");
+            fs.mkdirSync(subDir);
+            fs.writeFileSync(path.join(subDir, ".secretlintrc"), JSON.stringify({ rules: [] }));
+            await expect(loadConfig({ cwd: subDir })).rejects.toThrow("needs an extension");
+        });
+        it("should use the config with an extension when .secretlintrc is in the same directory", async () => {
+            fs.writeFileSync(path.join(tmpDir, ".secretlintrc.json"), JSON.stringify({ rules: [] }));
+            fs.writeFileSync(path.join(tmpDir, ".secretlintrc"), "{");
+            const result = await loadConfig({ cwd: tmpDir });
+            assert.strictEqual(result.configFilePath, path.join(tmpDir, ".secretlintrc.json"));
         });
     });
     describe("config file formats", () => {

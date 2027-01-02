@@ -197,11 +197,13 @@ Scenario: ルールのパッケージがインストールされていないと�
 Secretlintはカレントディレクトリで次のものをこの順に探し、最初に読めたものを使います。
 
 1. `.secretlintrc.json`、`.secretlintrc.jsonc`、`.secretlintrc.yaml`、`.secretlintrc.yml`、`.secretlintrc.js`、`.secretlintrc.cjs`、`.secretlintrc.ts`
-2. `.secretlintrc`（JSON、YAML、JavaScriptとして読む）
+2. 拡張子のない`.secretlintrc`（見つかるとエラーになる）
 3. `package.json`の`secretlint`フィールド
 
 どれも見つからなければ、親ディレクトリで同じように探し、ファイルシステムのルートまで続けます。
 別々のディレクトリの設定はマージしません。
+
+拡張子のない`.secretlintrc`は、名前から形式が分からないため、設定として読みません。探索で見つかると、Secretlintはエラーで停止し、そのファイルのパスと、`.secretlintrc.json`のように中身に合う名前へ変えることを伝えます。無視しないのは、気づかないまま別の設定で動くのを避けるためです。
 
 `.secretlintrc.json`と`.secretlintrc.jsonc`は、どちらもコメントと末尾のカンマを書けるJSONとして、同じように読みます。`.secretlintrc.jsonc`を探すのは、`.json`ファイルのコメントをエラーと表示するエディタが多いためです。
 `.secretlintrc.js`は、Node.jsのほかの`.js`ファイルと同じく、最も近い`package.json`の`type`フィールドに従ってCommonJSかES Modulesとして読みます。`.secretlintrc.cjs`は常にCommonJSで、`.secretlintrc.ts`はNode.jsが型を取り除いて実行できるTypeScriptです。
