@@ -241,6 +241,29 @@ fi
 rm -rf autoload
 echo "✅ Autoload check passed"
 
+# Verify that a fatal error exits with 2, the same as the npm package. 1 means that a secret was found
+mkdir fatal-error
+echo "hello" > fatal-error/input.txt
+echo '{ "rules": [' > fatal-error/.secretlintrc.json
+check_fatal_error() {
+    local expected_message="$1"
+    shift
+    set +e
+    FATAL_STDERR=$(cd fatal-error && ../secretlint "$@" 2>&1 >/dev/null)
+    FATAL_STATUS=$?
+    set -e
+    if [ "$FATAL_STATUS" -ne 2 ] || ! grep -q "$expected_message" <<<"$FATAL_STDERR"; then
+        echo "❌ secretlint $* should exit with 2 and show \"$expected_message\" (status: $FATAL_STATUS)"
+        echo "$FATAL_STDERR"
+        exit 1
+    fi
+}
+check_fatal_error "Cannot read config file" input.txt
+check_fatal_error "Unknown option" --unknown-option
+check_fatal_error "ENOENT" --init --cwd not-found
+rm -rf fatal-error
+echo "✅ Exit status of a fatal error check passed"
+
 # Verify the bundled formatter
 echo "hello" > input.txt
 SARIF_VERSION=$(./secretlint input.txt --format @secretlint/secretlint-formatter-sarif | jq -r .version | tr -d '\r')
